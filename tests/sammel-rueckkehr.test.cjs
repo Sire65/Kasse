@@ -47,6 +47,26 @@ async function seite(b, basis, ort) {
   p(`${ort}: Pfeil → normale Ansicht`, !(await z()).sammel);
   await auf(); await knopf('abbruch'); await s.waitForTimeout(1200);
   p(`${ort}: Abbrechen → normale Ansicht`, !(await z()).sammel);
+  // Rückgeld-Seite: genau passend gegeben → keine Pfeile neben 0,00; zu viel → rote Pfeile; zu wenig → Pfeile nach links
+  await s.evaluate(() => { state.cart = []; renderCart(); });
+  await auf(); await waehle(1); await knopf('rueckgeld'); await s.waitForTimeout(600);
+  const pfeile = () => s.evaluate(() => { const f = document.querySelector('.kc-bereich.berechnung .change-card .kc-pfeilfeld'); return f ? [...f.querySelectorAll('span')].map((x) => x.textContent).join('') : 'kein Feld'; });
+  const geld = (t) => s.evaluate((t) => [...document.querySelectorAll('button')].find((b) => b.getBoundingClientRect().width > 0 && b.textContent.trim() === t).click(), t);
+  const due = await s.evaluate(() => Math.round(total() * 100));
+  await geld('5 €'); await s.waitForTimeout(400);
+  const zuWenig = await pfeile();
+  // Rest genau passend: Münzen bis zum Zahlbetrag
+  let rest = due - 500;
+  for (const [t, c] of [['2 €', 200], ['1 €', 100], ['50 ct', 50], ['20 ct', 20], ['10 ct', 10], ['5 ct', 5], ['2 ct', 2], ['1 ct', 1]]) while (rest >= c) { await geld(t); rest -= c; }
+  await s.waitForTimeout(500);
+  const passend = await pfeile();
+  const rgAnzeige = await s.evaluate(() => document.getElementById('changeDisplay')?.textContent.trim());
+  p(`${ort}: Rückgeld-Seite, zu wenig gegeben → Pfeile nach links`, /◀/.test(zuWenig), zuWenig);
+  p(`${ort}: genau passend gegeben → keine Pfeile neben ${rgAnzeige}`, passend === '' && /0,00/.test(rgAnzeige || ''), JSON.stringify([passend, rgAnzeige]));
+  await geld('10 €'); await s.waitForTimeout(500);
+  p(`${ort}: zu viel gegeben → rote Pfeile (Rückgeld)`, /▶/.test(await pfeile()), await pfeile());
+  await s.click('#kcZahlenZurueckTaste'); await s.waitForTimeout(800);
+  await s.evaluate(() => { state.cart = []; state.given = 0; renderCart(); });
   // Letzter Bon (Mehr → Letzten Bon)
   await s.evaluate(() => document.querySelector('.more-grid button[data-action="lastbon"]').click()); await s.waitForTimeout(500);
   const bons = await s.evaluate(() => document.querySelectorAll('#recentBons .recent-bon').length);

@@ -1283,7 +1283,11 @@
     let feld = $('.kc-pfeilfeld', kopf);
     if (!feld) { feld = document.createElement('span'); feld.className = 'kc-pfeilfeld kc-pfeilfeld-klein'; feld.setAttribute('aria-hidden', 'true'); kopf.appendChild(feld); }
     const insufficient = card.classList.contains('payment-insufficient');
-    const auszahlend = card.classList.contains('payment-sufficient') || card.classList.contains('payment-payout');
+    // 28.11.2026 (Betreiber: „stimmt der gegebene Betrag mit dem Zahlbetrag überein, dürfen keine blinkenden Pfeile neben den
+    // 0,00 erscheinen, weil ja nix rauszugeben ist“): Pfeile nach rechts nur, wenn wirklich Rückgeld (> 0 ct) fällig ist.
+    let rueckgeldCent = 1;
+    try { if (typeof state !== 'undefined' && typeof total === 'function') rueckgeldCent = Math.round((Number(state.given || 0) - Number(total())) * 100); } catch (e) { rueckgeldCent = 1; } // eslint-disable-line no-undef
+    const auszahlend = (card.classList.contains('payment-sufficient') && rueckgeldCent > 0) || card.classList.contains('payment-payout');
     const richtung = insufficient ? '◀' : auszahlend ? '▶' : null;
     const schluessel = richtung || 'aus';
     if (feld.dataset.kcStand === schluessel) return;
