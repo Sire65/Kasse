@@ -1,4 +1,4 @@
-// KC Kasse – Mengenfenster neben den Kacheln.                                                        Build 1.6.2
+// KC Kasse – Mengenfenster neben den Kacheln.                                                        Build 1.7.0
 // 28.11.2026 (Betreiber: „wenn ich z. B. Kachel Eierpunsch anklicke, soll daneben ein großes Eingabefeld über dem Warenkorb
 // aufgehen mit Buttons für die Menge, dass ich sofort 3 wählen kann. Wähle ich in der Zeit schon einen anderen Artikel, muss das
 // Mengenfenster schon für den nächsten offen sein – das soll nicht irritieren, sondern die Bedienung einfacher und schneller
@@ -30,6 +30,9 @@
 // 1.6.0 (Betreiber 28.11.2026: „Pfand gewählt, dann bekommt der Kunde Geld zurück – bei Pfandartikeln der grüne Haken in rot und
 // im neuen Fenster die Zahlen rot hinterlegt“): Zeilen mit Minus-Betrag (Pfandrückgabe) – Abzeichen rot, Mengenfenster mit rotem
 // Rahmen, roter Markierung und „Geld zurück“. Rot = Geld geht raus (wie Entnahme/Storno), grün = verkauft.
+// 1.7.0 (Betreiber 28.11.2026: „Anzahl der Artikel im Warenkorb im neuen Fenster anzeigen“ → Vorschlag B: „zeige am besten die
+// ganze Zeile aus dem Warenkorb mit Pos., Gesamt, Pfand – nur etwas größer“): Zeile „🛒 Pos.: 3 | Ges.: 6 | Pfand 6 | % 0“ über
+// dem Zeitbalken, gerechnet wie die Zeile unter dem Warenkorb (Pfand = Stück der Artikel mit Pfand, % = Zeilen mit Rabatt).
 // Zu: Tür 🚪, 25 s ohne Antippen, Bon leer/kassiert, Artikel aus dem Bon gelöscht. GESAMT/BAR/KONTO bleiben immer frei.
 (function (global) {
   'use strict';
@@ -80,6 +83,10 @@
 #kcMenge.km-minus .km-preis{color:#b91c1c}
 #productGrid .product-tile-wrap .kc-im-bon.kc-im-bon-minus{background:#dc2626}
 @keyframes kmNeu{0%{box-shadow:0 0 0 0 rgba(29,78,216,.75)}100%{box-shadow:0 0 0 16px rgba(29,78,216,0),0 10px 30px rgba(0,0,0,.28)}}
+#kcMenge .km-bon{flex:none;display:flex;justify-content:center;align-items:baseline;flex-wrap:wrap;gap:4px 12px;padding:6px 10px;border-radius:10px;background:#f1f5f9;color:#0f172a;font:700 17px/1.2 system-ui,Segoe UI,Arial,sans-serif}
+#kcMenge .km-bon b{font-size:22px;font-weight:900}
+#kcMenge .km-bon i{font-style:normal;color:#94a3b8}
+#kcMenge .km-bon .km-bon-ges b{color:#15803d}
 /* 28.11.2026 (Betreiber: „Laufbalken im neuen Fenster etwas höher und rot, damit er mehr auffällt“) */
 #kcMenge .km-zeit{height:10px;border-radius:5px;background:#fee2e2;overflow:hidden;flex:none}
 #kcMenge .km-zeit i{display:block;height:100%;background:#dc2626;width:100%;border-radius:5px}
@@ -112,7 +119,7 @@
       + '<button type="button" class="km-zu" data-km="zu" title="Mengenfenster verlassen" aria-label="Mengenfenster verlassen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.5h9.5v19H4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.6 3.2l6.6 1.6v17L4.6 21z" fill="currentColor"/><circle cx="9.4" cy="12.6" r="1" fill="#b91c1c"/><path d="M15.5 12h6m-2.6-3l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>'
       + '<div class="km-zahlen">' + [1, 2, 3, 4, 5, 6].map((z) => `<button type="button" class="km-zahl" data-km-zahl="${z}">${z}</button>`).join('') + '</div>'
       + '<div class="km-fuss"><button type="button" class="km-pm" data-km="minus" aria-label="eins weniger">−</button><div class="km-summe"></div>'
-      + '<button type="button" class="km-pm" data-km="plus" aria-label="eins mehr">+</button></div><div class="km-zeit"><i></i></div>';
+      + '<button type="button" class="km-pm" data-km="plus" aria-label="eins mehr">+</button></div><div class="km-bon" aria-live="polite"></div><div class="km-zeit"><i></i></div>';
     doc.body.appendChild(w);
     w.addEventListener('click', klick);
     return w;
@@ -165,6 +172,14 @@
     w.querySelector('[data-km="info"]').hidden = !produkt;
     const q = Number(x.qty), mark = q >= 1 && q <= 6 && Number.isInteger(q) ? q : offen.gewaehlt;   // Markierung zeigt die Menge (1–6), darüber die zuletzt getippte Zahl
     w.querySelectorAll('[data-km-zahl]').forEach((b) => b.classList.toggle('km-gewaehlt', !zu1 && Number(b.dataset.kmZahl) === mark));
+    // Zeile wie unter dem Warenkorb: Positionen, Stück gesamt, Pfand-Stück, Rabatt-Zeilen
+    const bon = (S() && S().cart) || [];
+    const pos = bon.length, ges = bon.reduce((n, y) => n + (Number(y.qty) || 0), 0);
+    const pfandStk = bon.filter((y) => (y.deposits || []).length).reduce((n, y) => n + (Number(y.qty) || 0), 0);
+    const rab = bon.filter((y) => y.positionDiscount && y.positionDiscount.percent).length;
+    const zahl = (v) => String(v).replace('.', ',');
+    const bonHtml = `🛒 <span>Pos.: <b>${pos}</b></span><i>|</i><span class="km-bon-ges">Ges.: <b>${zahl(ges)}</b></span><i>|</i><span>Pfand <b>${zahl(pfandStk)}</b></span><i>|</i><span>% <b>${rab}</b></span>`;
+    const bz = w.querySelector('.km-bon'); if (bz && bz.dataset.kmHtml !== bonHtml) { bz.dataset.kmHtml = bonHtml; bz.innerHTML = bonHtml; }
     w.querySelector('.km-summe').innerHTML = `<span class="km-anzahl">${esc(String(x.qty).replace('.', ','))}</span>× ${esc(x.name)} = ${minus ? '−' + esc(eu(-preis * x.qty)) + ' zurück' : esc(eu(preis * x.qty))}`
       + `<small>${zu1 ? 'Menge steht fest' : offen.getippt ? 'Nochmal tippen zählt dazu (5 + 5 = 10)' : 'Nächsten Artikel antippen – das Fenster wechselt mit'}</small>`;
   }
@@ -187,7 +202,7 @@
     } else offen = { key, basis: Math.max(0, Number(basis) || 0), getippt: false, gewaehlt: 0 };
     w.hidden = false; lage(); zeichnen(); zeitNeu();
     if (wechsel || w.dataset.einmal !== '1') { w.classList.remove('km-neu'); void w.offsetWidth; w.classList.add('km-neu'); w.dataset.einmal = '1'; }
-    clearInterval(lageTimer); lageTimer = setInterval(() => { lage(); if (!zeile()) zu(); }, 700);
+    clearInterval(lageTimer); lageTimer = setInterval(() => { lage(); if (!zeile()) zu(); else zeichnen(); }, 700);   // Bon-Zeile folgt auch Änderungen von anderer Stelle
   }
   function zu() {
     const w = doc.getElementById('kcMenge'); if (w) { w.hidden = true; w.dataset.einmal = ''; }
@@ -340,5 +355,5 @@
     global.addEventListener('adaptive-layout-change', lage);
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', los); else los();
-  global.KCMengenfenster = { oeffnen, zu, an, offen: () => (offen ? { ...offen } : null), abzeichen, version: '1.6.2' };
+  global.KCMengenfenster = { oeffnen, zu, an, offen: () => (offen ? { ...offen } : null), abzeichen, version: '1.7.0' };
 })(window);

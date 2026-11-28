@@ -53,6 +53,9 @@ async function seite(b, basis, ort, groesse) {
   f = await fenster();
   p(`${tag}: nächste Kachel → Fenster wechselt an Ort und Stelle, voriger Artikel bleibt bei 7`, !!f && f.top === vorLage.top && f.h === vorLage.h && f.l === vorLage.l && f.name !== vorLage.name && await menge(ids.a) === 7 && await menge(ids.b) === 1, JSON.stringify([vorLage.name, f && f.name]));
   await s.tap('#kcMenge [data-km-zahl="5"]'); await s.tap('#kcMenge [data-km-zahl="5"]'); await s.waitForTimeout(150);
+  const bonZeile = () => s.evaluate(() => document.querySelector('#kcMenge .km-bon')?.textContent.replace(/\s+/g, ' ').trim());
+  const bonSoll = await s.evaluate(() => { const c = state.cart; return `Pos.: ${c.length} | Ges.: ${c.reduce((n, x) => n + x.qty, 0)} | Pfand ${c.filter((x) => (x.deposits || []).length).reduce((n, x) => n + x.qty, 0)} | % 0`; });
+  p(`${tag}: Zeile wie unter dem Warenkorb im Fenster (${bonSoll})`, (await bonZeile()).replace(/\s/g, '') === ('🛒 ' + bonSoll).replace(/\s/g, '') && await s.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#kcMenge .km-bon b')).fontSize) >= 20), await bonZeile());
   p(`${tag}: „5“ + „5“ = 10, die 5 bleibt markiert`, await menge(ids.b) === 10 && await markiert() === '5');
   p(`${tag}: blaues + im Fenster bei Artikeln mit Varianten`, await s.evaluate((id) => !!PRODUCTS.find((q) => q.id === id)?.optionGroup, ids.b) ? f.plus : !f.plus);
   // Abzeichen „✓ Menge“ auf den Kacheln im Bon, Mülleimer rot
