@@ -72,9 +72,12 @@ async function seite(b, basis, ort) {
     KCReklamation.oeffnen(); await w(200);
     document.querySelector('[data-rek-plus]').click(); await w(150);
     document.querySelector('[data-rek-weiter]').click(); await w(150);
-    document.querySelector('[data-rek-grund]').click(); await w(200);
+    const gruende = [...document.querySelectorAll('[data-rek-grund]')].map((b) => b.dataset.rekGrund);
+    document.querySelector('[data-rek-grund="Glas defekt / unrein"]').click(); await w(200);
+    const titel = document.querySelector('.kc-rek-titel')?.textContent || '';
     const a = document.querySelector('[data-rek-ergebnis="auszahlung"]'), e = document.querySelector('[data-rek-ergebnis="ersatz"]');
-    const r = a ? { aus: getComputedStyle(a).backgroundColor, ers: getComputedStyle(e).backgroundColor } : null; KCReklamation.schliessen(); return r; });
+    const r = a ? { aus: getComputedStyle(a).backgroundColor, ers: getComputedStyle(e).backgroundColor, gruende, titel } : null; KCReklamation.schliessen(); return r; });
+  p(`${ort}: Reklamationsgrund „Glas defekt / unrein“ vorhanden und wählbar`, !!rek && rek.gruende.includes('Glas defekt / unrein') && /Glas defekt \/ unrein/.test(rek.titel), JSON.stringify(rek && rek.gruende));
   p(`${ort}: Reklamation: AUSZAHLUNG rot, ERSATZ grün`, !!rek && rek.aus === 'rgb(185, 28, 28)' && rek.ers === 'rgb(30, 104, 72)', JSON.stringify(rek));
   // Letzter Bon (Mehr → Letzten Bon)
   await s.evaluate(() => document.querySelector('.more-grid button[data-action="lastbon"]').click()); await s.waitForTimeout(500);

@@ -21,7 +21,9 @@
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const GRUENDE = [
     ['Kalt ausgegeben', '🥶'], ['Verbrannt', '🔥'], ['Verdorben', '🤢'], ['Hat nicht geschmeckt', '👎'],
-    ['Zu kleine Menge', '📉'], ['Falscher Artikel', '❌'], ['Beschädigt oder verschüttet', '💥'], ['Sonstiges', '⋯'],
+    ['Zu kleine Menge', '📉'], ['Falscher Artikel', '❌'], ['Beschädigt oder verschüttet', '💥'],
+    // 28.11.2026 (Betreiber: „unter Reklamation-Gründe muss noch Glas defekt / unrein als Rückgabegrund hin“)
+    ['Glas defekt / unrein', '🍷'], ['Sonstiges', '⋯'],
   ];
   let schritt = 1, grund = null, ebene = null, gruppe = null;
   const auswahl = new Map();   // "artikelId|optionId" -> Menge
