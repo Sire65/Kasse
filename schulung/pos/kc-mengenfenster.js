@@ -1,4 +1,4 @@
-// KC Kasse – Mengenfenster neben den Kacheln.                                                        Build 1.6.1
+// KC Kasse – Mengenfenster neben den Kacheln.                                                        Build 1.6.2
 // 28.11.2026 (Betreiber: „wenn ich z. B. Kachel Eierpunsch anklicke, soll daneben ein großes Eingabefeld über dem Warenkorb
 // aufgehen mit Buttons für die Menge, dass ich sofort 3 wählen kann. Wähle ich in der Zeit schon einen anderen Artikel, muss das
 // Mengenfenster schon für den nächsten offen sein – das soll nicht irritieren, sondern die Bedienung einfacher und schneller
@@ -80,8 +80,9 @@
 #kcMenge.km-minus .km-preis{color:#b91c1c}
 #productGrid .product-tile-wrap .kc-im-bon.kc-im-bon-minus{background:#dc2626}
 @keyframes kmNeu{0%{box-shadow:0 0 0 0 rgba(29,78,216,.75)}100%{box-shadow:0 0 0 16px rgba(29,78,216,0),0 10px 30px rgba(0,0,0,.28)}}
-#kcMenge .km-zeit{height:4px;border-radius:2px;background:#e2e8f0;overflow:hidden}
-#kcMenge .km-zeit i{display:block;height:100%;background:#93c5fd;width:100%}
+/* 28.11.2026 (Betreiber: „Laufbalken im neuen Fenster etwas höher und rot, damit er mehr auffällt“) */
+#kcMenge .km-zeit{height:10px;border-radius:5px;background:#fee2e2;overflow:hidden;flex:none}
+#kcMenge .km-zeit i{display:block;height:100%;background:#dc2626;width:100%;border-radius:5px}
 #productGrid .product-tile-wrap .kc-im-bon{position:absolute;top:6px;right:6px;z-index:6;min-width:54px;height:42px;padding:0 10px;box-sizing:border-box;
   border-radius:21px;background:#16a34a;color:#fff;font:900 22px/1 system-ui,Segoe UI,Arial,sans-serif;display:flex;align-items:center;justify-content:center;
   gap:3px;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45);pointer-events:none}
@@ -339,5 +340,5 @@
     global.addEventListener('adaptive-layout-change', lage);
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', los); else los();
-  global.KCMengenfenster = { oeffnen, zu, an, offen: () => (offen ? { ...offen } : null), abzeichen, version: '1.6.1' };
+  global.KCMengenfenster = { oeffnen, zu, an, offen: () => (offen ? { ...offen } : null), abzeichen, version: '1.6.2' };
 })(window);

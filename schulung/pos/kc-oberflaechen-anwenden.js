@@ -250,6 +250,8 @@
     } else {
       zahlenEbene.hidden = true;
       document.body.classList.remove('kc-zahlenseite-offen');
+      /* 28.11.2026: Zahlen-Seite verlassen = es wird nicht mehr gezählt -> Zoom (Artikel ausgeblendet) beenden */
+      try { if (global.KCZahlZoom) global.KCZahlZoom.schliesse(); } catch (e) { /* */ }
       /* 23.09.2026: Sonderverkauf ohne OK verlassen -> Zahlenblock zurueck auf Bargeld */
       keypadAufBargeld();
       verteile(seiteFinden(aktiv, 'kasse') || { bausteine: [] }, hauptRaster, aktiv);

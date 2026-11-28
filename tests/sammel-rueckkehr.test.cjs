@@ -79,6 +79,35 @@ async function seite(b, basis, ort) {
     const r = a ? { aus: getComputedStyle(a).backgroundColor, ers: getComputedStyle(e).backgroundColor, gruende, titel } : null; KCReklamation.schliessen(); return r; });
   p(`${ort}: Reklamationsgrund „Glas defekt / unrein“ vorhanden und wählbar`, !!rek && rek.gruende.includes('Glas defekt / unrein') && /Glas defekt \/ unrein/.test(rek.titel), JSON.stringify(rek && rek.gruende));
   p(`${ort}: Reklamation: AUSZAHLUNG rot, ERSATZ grün`, !!rek && rek.aus === 'rgb(185, 28, 28)' && rek.ers === 'rgb(30, 104, 72)', JSON.stringify(rek));
+  // Geld eingetippt (Zahl-Zoom blendet die Artikel aus) → Reklamation bzw. Zahlen-Seite verlassen → Artikel wieder da
+  const kachelFrei = () => s.evaluate(() => { const t = document.querySelector('#productGrid .product-tile[data-id="eier"]'); const r = t.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !document.body.classList.contains('kc-zahl-zoom') && !!e && e.closest('.product-tile') === t && getComputedStyle(document.getElementById('productGrid')).opacity === '1'; });
+  for (const weg of ['reklamation', 'zurueck']) {
+    await s.evaluate(() => { state.cart = []; state.given = 0; renderCart(); window.KCMengenfenster && KCMengenfenster.zu(); });
+    await s.evaluate(() => document.querySelector('#productGrid .product-tile[data-id="eier"]').click()); await s.waitForTimeout(150);
+    await s.evaluate(() => window.KCMengenfenster && KCMengenfenster.zu());
+    await s.evaluate(() => { keypadAufBargeld(); KCAufbau.zahlenSeite(true); }); await s.waitForTimeout(400);
+    await s.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.getBoundingClientRect().width > 0 && /^5\s*€$/.test(b.textContent.trim())).click());
+    await s.waitForTimeout(1400);
+    const zoomAn = await s.evaluate(() => document.body.classList.contains('kc-zahl-zoom'));
+    if (weg === 'reklamation') { await s.evaluate(() => document.getElementById('complaintBtn').click()); await s.waitForTimeout(400); await s.evaluate(() => document.querySelector('[data-rek="schliessen"]').click()); await s.waitForTimeout(300); await s.evaluate(() => KCAufbau.zahlenSeite(false)); }
+    else { await s.click('#kcZahlenZurueckTaste'); }
+    await s.waitForTimeout(700);
+    p(`${ort}: Geld eingetippt (Zoom ${zoomAn ? 'an' : 'aus'}) → ${weg === 'reklamation' ? 'Reklamation und zurück' : 'Zahlen-Seite verlassen'} → Artikel-Kacheln sichtbar und antippbar`, zoomAn && await kachelFrei());
+  }
+  await s.evaluate(() => { state.cart = []; state.given = 0; renderCart(); });
+  // Vorher angetippter Artikel erscheint in der Reklamation; Abbrechen lässt den Bon, Abschluss nimmt ihn heraus
+  await s.evaluate(() => { state.cart = []; renderCart(); window.KCMengenfenster && KCMengenfenster.zu(); });
+  await s.click('#productGrid .product-tile[data-id="eier"]'); await s.click('#productGrid .product-tile[data-id="eier"]'); await s.waitForTimeout(200);
+  await s.evaluate(() => window.KCMengenfenster && KCMengenfenster.zu());
+  await s.evaluate(() => document.getElementById('complaintBtn').click()); await s.waitForTimeout(400);
+  const vorg = await s.evaluate(() => ({ zeilen: [...document.querySelectorAll('#kcReklamationEbene .kc-rek-zeile b')].map((b) => b.textContent), hinweis: /Aus dem Bon übernommen/.test(document.querySelector('#kcReklamationEbene .kc-rek-auswahl').textContent), weiter: !document.querySelector('[data-rek-weiter]').disabled }));
+  p(`${ort}: vorher angetippter Artikel steht schon in der Reklamation (2 ×)`, vorg.zeilen.length === 1 && /^2 × Eierlik/.test(vorg.zeilen[0]) && vorg.hinweis && vorg.weiter, JSON.stringify(vorg));
+  await s.evaluate(() => document.querySelector('[data-rek="schliessen"]').click()); await s.waitForTimeout(300);
+  p(`${ort}: Abbrechen → Bon unverändert (2 × Eierlikörpunsch)`, await s.evaluate(() => state.cart.length === 1 && state.cart[0].id === 'eier' && state.cart[0].qty === 2));
+  await s.evaluate(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms)); document.getElementById('complaintBtn').click(); await w(300); document.querySelector('[data-rek-weiter]').click(); await w(150); document.querySelector('[data-rek-grund]').click(); await w(150); document.querySelector('[data-rek-ergebnis="auszahlung"]').click(); await w(1200); });
+  const nach = await s.evaluate(() => ({ zeilen: state.cart.map((x) => `${x.id}:${x.qty}:${Math.round(lineUnit(x) * 100)}`), summe: Math.round(total() * 100) }));
+  p(`${ort}: Abschluss Auszahlung → angetippter Artikel aus dem Bon, nur noch die Auszahlung (−9,00 €)`, !nach.zeilen.some((z) => /^eier:\d+:[1-9]/.test(z)) && nach.summe === -900, JSON.stringify(nach));
+  await s.evaluate(() => { state.cart = []; renderCart(); });
   // Letzter Bon (Mehr → Letzten Bon)
   await s.evaluate(() => document.querySelector('.more-grid button[data-action="lastbon"]').click()); await s.waitForTimeout(500);
   const bons = await s.evaluate(() => document.querySelectorAll('#recentBons .recent-bon').length);

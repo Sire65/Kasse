@@ -23,6 +23,7 @@ async function seite(b, basis, ort, groesse) {
   await s.tap(`#productGrid .product-tile[data-id="${ids.a}"]`); await s.waitForTimeout(250);
   let f = await fenster();
   p(`${tag}: Kachel → Artikel mit 1 im Bon, Mengenfenster über dem Warenkorb, BAR frei`, await menge(ids.a) === 1 && !!f && f.barFrei && f.info, JSON.stringify(f));
+  p(`${tag}: Zeitbalken 10 px hoch und rot`, await s.evaluate(() => { const z = document.querySelector('#kcMenge .km-zeit'), i = z.querySelector('i'); return Math.round(z.getBoundingClientRect().height) === 10 && getComputedStyle(i).backgroundColor === 'rgb(220, 38, 38)'; }));
   p(`${tag}: Mengentasten 1–6 groß (mind. 70 px)`, f && f.zahl >= 70, String(f && f.zahl));
   const markiert = () => s.evaluate(() => [...document.querySelectorAll('#kcMenge .km-zahl.km-gewaehlt')].map((x) => x.dataset.kmZahl).join(','));
   p(`${tag}: beim Öffnen ist die 1 farbig markiert, Tür (weiß auf rot, kontrastreich) statt rotem X`, await markiert() === '1' && await s.evaluate(() => { const t = document.querySelector('#kcMenge [data-km="zu"]'); return !!t.querySelector('svg') && getComputedStyle(t).backgroundColor === 'rgb(185, 28, 28)' && getComputedStyle(t).borderTopColor === 'rgb(255, 255, 255)'; }) && await s.evaluate(() => getComputedStyle(document.querySelector('#kcMenge .km-gewaehlt')).backgroundColor) === 'rgb(22, 163, 74)');

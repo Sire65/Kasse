@@ -127,9 +127,48 @@
     if (n) auswahl.set(key, Math.min(n, 99)); else auswahl.delete(key);
     zeichneSchritt1(false);
   }
+  // 28.11.2026 (Betreiber: „wenn ich unter Artikel schon einen Artikel anwähle und gehe dann auf Reklamation, muss im nächsten
+  // Fenster der schon vorher gewählte Artikel erscheinen“): reklamierbare Artikel aus dem offenen Bon werden in Schritt 1
+  // übernommen (Menge, Schuss-Variante). Wird die Reklamation abgeschlossen, verlassen diese Zeilen den Bon (sie waren ja kein
+  // Verkauf); bei Abbrechen bleibt der Bon unverändert. Halbe Portionen, Gutscheine, Pfand und Minus-Zeilen werden nicht übernommen.
+  let uebernommen = [];   // [{ key: Bon-Zeile, qty }]
+  function ausBonUebernehmen() {
+    uebernommen = [];
+    let st; try { st = state; } catch (e) { return null; }
+    let ersteGruppe = null;
+    for (const x of (st && st.cart) || []) {
+      const menge = Number(x && x.qty) || 0;
+      if (menge <= 0 || Number(x.portionFactor || 1) !== 1 || x.voucherCredit || x.lockedQuantity) continue;
+      const p = produkte().find((q) => q.id === x.id);
+      if (!reklamierbar(p)) continue;
+      const mitAufpreis = x.option && Number(x.option.price || 0) > 0;
+      const opt = mitAufpreis ? optionen(p).find((c) => c.id === x.option.id) : null;
+      if (mitAufpreis && !opt) continue;
+      const k = `${p.id}|${opt ? opt.id : ''}`;
+      auswahl.set(k, Math.min(99, (auswahl.get(k) || 0) + menge));
+      uebernommen.push({ key: x.key, qty: menge });
+      if (!ersteGruppe) ersteGruppe = p.category || null;
+    }
+    return ersteGruppe;
+  }
+  function uebernommeneAusBonNehmen() {
+    if (!uebernommen.length) return;
+    let st; try { st = state; } catch (e) { return; }
+    for (const u of uebernommen) {
+      const i = st.cart.findIndex((x) => x.key === u.key); if (i < 0) continue;
+      st.cart[i].qty = Number(st.cart[i].qty) - u.qty;
+      if (!(st.cart[i].qty > 0)) st.cart.splice(i, 1);
+    }
+    if (st.selectedCartKey && !st.cart.some((x) => x.key === st.selectedCartKey)) st.selectedCartKey = st.cart.length ? st.cart[st.cart.length - 1].key : null;
+    uebernommen = [];
+    try { renderCart(); } catch (e) { /* */ }
+  }
   function oeffnen() {
+    try { if (global.KCZahlZoom) global.KCZahlZoom.schliesse(); } catch (e) { /* */ }   // Geldzählen endet hier (Artikel wieder da)
     bauen(); schritt = 1; grund = null; auswahl.clear();
     const gr = kategorien(); gruppe = gr[0] || null;
+    const ausBon = ausBonUebernehmen();
+    if (ausBon && gr.includes(ausBon)) gruppe = ausBon;
     ebene.hidden = false; zeichnen();
   }
   function schliessen() { if (ebene) ebene.hidden = true; }
@@ -154,6 +193,7 @@
     return `<h3>Reklamiert</h3>
       <div class="kc-rek-zeilen">${l.length ? l.map((x) => `<div class="kc-rek-zeile"><b>${x.qty} × ${esc(x.name)}</b><small>${geld(x.preis)} je Stück · ${geld(x.preis * x.qty)}</small><span class="kc-rek-pm"><button type="button" data-rek-minus="${esc(x.key)}" aria-label="eins weniger">−</button><button type="button" data-rek-plus="${esc(x.key)}" aria-label="eins mehr">+</button></span></div>`).join('')
         : '<p class="kc-rek-hinweis">Artikel antippen – jedes Antippen zählt 1 Stück.<br>Glühwein mit Schuss: unter dem Bild „+ Rum“ oder „+ Amaretto“.</p>'}</div>
+      ${uebernommen.length ? '<p class="kc-rek-hinweis">Aus dem Bon übernommen – wird beim Abschluss aus dem Bon genommen.</p>' : ''}
       <div class="kc-rek-summe"><span>${stueck()} Stück</span><span>${geld(summe())}</span></div>
       <button type="button" class="kc-rek-weiter" data-rek-weiter ${stueck() ? '' : 'disabled'}>Weiter → Grund</button>`;
   }
@@ -201,8 +241,11 @@
   async function ergebnisWaehlen(ergebnis) {
     const buttons = $$('.kc-rek-ergebnisse button', ebene); buttons.forEach((b) => { b.disabled = true; });
     const l = posten(), betrag = summe(), n = stueck();
+    let bonVorher = null;
     try {
       const ref = ($('#kcRekBon', ebene) || {}).value || '';
+      try { bonVorher = JSON.parse(JSON.stringify(state.cart)); } catch (e) { bonVorher = null; }
+      uebernommeneAusBonNehmen();   // vorher angetippte Artikel verlassen den Bon (kein Verkauf)
       await kcReklamationBuchenPosten(l.map((x) => ({id: x.id, optionId: x.optionId, qty: x.qty})), grund, ergebnis, ref);
       const was = l.length === 1 ? `${l[0].qty} × ${l[0].name}` : `${n} Artikel`;
       const text = ergebnis === 'ersatz' ? `✔ ${was} als Ersatz gebucht - kostenlos.`
@@ -214,6 +257,8 @@
       try { setSystemHint(text, 'ok'); } catch (e) { /* egal */ }
       try { notify('success', text, 'reklamation', 5000); } catch (e) { /* egal */ }
     } catch (err) {
+      // Buchung gescheitert: übernommene Bon-Zeilen zurück in den Bon, nichts geht verloren.
+      if (bonVorher) { try { state.cart = bonVorher; renderCart(); } catch (e) { /* */ } }
       try { setSystemHint(err.message || 'Reklamation konnte nicht gespeichert werden', 'error'); } catch (e) { /* egal */ }
       buttons.forEach((b) => { b.disabled = false; });
       return;
@@ -221,5 +266,5 @@
     schliessen();
   }
 
-  global.KCReklamation = { version: '0.2.0', oeffnen, schliessen };
+  global.KCReklamation = { version: '0.3.0', oeffnen, schliessen };
 })(window);
