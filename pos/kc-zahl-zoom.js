@@ -69,6 +69,16 @@
       .forEach((id) => document.getElementById(id)?.addEventListener('click', abbrechen, {capture: true}));
     // Nach dem Abschluss sofort zu - ohne dass jemand etwas schließen muss.
     document.addEventListener('kc:sale-completed', schliesse);
+    // 28.11.2026 (Betreiber: „wenn ich aus dem Reklamationsfenster zurückgehe, sind die Artikel-Buttons weg – sie kommen erst,
+    // wenn ich den Vorgang mit BAR abgeschlossen habe“): Der Zoom (Artikel ausgeblendet, nicht antippbar) endete bisher NUR mit
+    // einem abgeschlossenen Verkauf. Jetzt auch, sobald nicht mehr gezählt wird: Bon leer, kein Geld mehr eingegeben,
+    // Reklamation oder Sammelbestellung geöffnet. (Die Zahlen-Seite schließt ihn beim Verlassen selbst.)
+    setInterval(() => {
+      if (!aktiv()) return;
+      let st = null; try { st = state; } catch (e) { st = null; } // eslint-disable-line no-undef
+      const offen = (id) => { const e = document.getElementById(id); return !!e && !e.hidden; };
+      if ((st && (!st.cart.length || !(toCentsSicher(st.given) > 0))) || offen('kcReklamationEbene') || offen('kcSammelEbene')) schliesse();
+    }, 400);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', verdrahten);

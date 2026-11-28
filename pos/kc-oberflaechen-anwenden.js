@@ -250,6 +250,8 @@
     } else {
       zahlenEbene.hidden = true;
       document.body.classList.remove('kc-zahlenseite-offen');
+      /* 28.11.2026: Zahlen-Seite verlassen = es wird nicht mehr gezählt -> Zoom (Artikel ausgeblendet) beenden */
+      try { if (global.KCZahlZoom) global.KCZahlZoom.schliesse(); } catch (e) { /* */ }
       /* 23.09.2026: Sonderverkauf ohne OK verlassen -> Zahlenblock zurueck auf Bargeld */
       keypadAufBargeld();
       verteile(seiteFinden(aktiv, 'kasse') || { bausteine: [] }, hauptRaster, aktiv);
@@ -834,6 +836,27 @@
     return liste.filter((p) => !SAMMEL_AUSBLENDEN.includes(p.id));
   }
   const SAMMEL_AUSBLENDEN = ['zangeminus'];
+  // 28.11.2026 (Betreiber: „In der gesamten Übersicht Artikel wählen und BAR: ich muss in der Übersicht bleiben, jetzt geht das
+  // Programm in die normale Ansicht zurück. Übernehmen → normale Ansicht. Rückgeld → nach dem Kassieren zurück zur gesamten
+  // Übersicht. Pfeil und Abbrechen → normale Ansicht.“): nach BAR bzw. Rückgeld wartet die Sammelbestellung, bis der Verkauf
+  // abgeschlossen ist (Bon leer, Zahlen-Seite zu, kein Fenster offen), und öffnet sich dann wieder für die nächste Bestellung.
+  // Wird nicht kassiert (z. B. Zahlen-Seite mit „← Zurück zur Kasse“ verlassen, Bon noch voll), bleibt die normale Ansicht.
+  let sammelRueckkehrUhr = null;
+  function sammelRueckkehr(art) {
+    clearInterval(sammelRueckkehrUhr);
+    const start = Date.now(), frist = art === 'bar' ? 20000 : 15 * 60000;
+    sammelRueckkehrUhr = setInterval(() => {
+      const st = (typeof state !== 'undefined') ? state : null; // eslint-disable-line no-undef
+      const stop = () => { clearInterval(sammelRueckkehrUhr); sammelRueckkehrUhr = null; };
+      if (!st || !document.body.classList.contains('kc-aufbau') || Date.now() - start > frist) return stop();
+      if (sammelEbene && !sammelEbene.hidden) return stop();              // schon wieder offen
+      if (st.saleInProgress) return;
+      const leer = !st.cart.length, zahlenOffen = document.body.classList.contains('kc-zahlenseite-offen');
+      const fensterOffen = !!document.querySelector('dialog[open]');
+      if (leer && !zahlenOffen && !fensterOffen) { stop(); sammelSeite(true); return; }
+      if (!leer && !zahlenOffen && !fensterOffen && Date.now() - start > (art === 'bar' ? 2500 : 800)) stop();   // nicht kassiert
+    }, 250);
+  }
   function sammelSeite(auf) {
     if (!sammelEbene) {
       sammelEbene = document.createElement('div'); sammelEbene.id = 'kcSammelEbene'; sammelEbene.className = 'kc-ebene'; sammelEbene.hidden = true;
@@ -856,8 +879,8 @@
         else if (f.dataset.sammel === 'abbruch') { sammelWahl = {}; sammelSeite(false); }
         else if (f.dataset.sammel === 'uebernehmen') { sammelUebernehmen(); sammelSeite(false); }
         /* 08.09. (Betreiber): direkt aus der Sammelbestellung kassieren bzw. abschließen */
-        else if (f.dataset.sammel === 'bar') { sammelUebernehmen(); sammelSeite(false); setTimeout(() => { const b = $('#payBtn'); if (b) b.click(); }, 150); }
-        else if (f.dataset.sammel === 'rueckgeld') { sammelUebernehmen(); sammelSeite(false); setTimeout(() => { keypadAufBargeld(); zahlenSeite(true); }, 150); }
+        else if (f.dataset.sammel === 'bar') { sammelUebernehmen(); sammelSeite(false); setTimeout(() => { const b = $('#payBtn'); if (b) b.click(); sammelRueckkehr('bar'); }, 150); }
+        else if (f.dataset.sammel === 'rueckgeld') { sammelUebernehmen(); sammelSeite(false); setTimeout(() => { keypadAufBargeld(); zahlenSeite(true); sammelRueckkehr('rueckgeld'); }, 150); }
         // 10.09.2026: MEHR oeffnet/schliesst das kleine Einblendfeld mit Bild/Farbe/Text.
         else if (f.dataset.sammel === 'mehr') { sammelMehrUmschalten(f); }
       });
@@ -1262,7 +1285,11 @@
     let feld = $('.kc-pfeilfeld', kopf);
     if (!feld) { feld = document.createElement('span'); feld.className = 'kc-pfeilfeld kc-pfeilfeld-klein'; feld.setAttribute('aria-hidden', 'true'); kopf.appendChild(feld); }
     const insufficient = card.classList.contains('payment-insufficient');
-    const auszahlend = card.classList.contains('payment-sufficient') || card.classList.contains('payment-payout');
+    // 28.11.2026 (Betreiber: „stimmt der gegebene Betrag mit dem Zahlbetrag überein, dürfen keine blinkenden Pfeile neben den
+    // 0,00 erscheinen, weil ja nix rauszugeben ist“): Pfeile nach rechts nur, wenn wirklich Rückgeld (> 0 ct) fällig ist.
+    let rueckgeldCent = 1;
+    try { if (typeof state !== 'undefined' && typeof total === 'function') rueckgeldCent = Math.round((Number(state.given || 0) - Number(total())) * 100); } catch (e) { rueckgeldCent = 1; } // eslint-disable-line no-undef
+    const auszahlend = (card.classList.contains('payment-sufficient') && rueckgeldCent > 0) || card.classList.contains('payment-payout');
     const richtung = insufficient ? '◀' : auszahlend ? '▶' : null;
     const schluessel = richtung || 'aus';
     if (feld.dataset.kcStand === schluessel) return;

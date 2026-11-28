@@ -23,6 +23,7 @@ async function seite(b, basis, ort, groesse) {
   await s.tap(`#productGrid .product-tile[data-id="${ids.a}"]`); await s.waitForTimeout(250);
   let f = await fenster();
   p(`${tag}: Kachel → Artikel mit 1 im Bon, Mengenfenster über dem Warenkorb, BAR frei`, await menge(ids.a) === 1 && !!f && f.barFrei && f.info, JSON.stringify(f));
+  p(`${tag}: Zeitbalken 10 px hoch und rot`, await s.evaluate(() => { const z = document.querySelector('#kcMenge .km-zeit'), i = z.querySelector('i'); return Math.round(z.getBoundingClientRect().height) === 10 && getComputedStyle(i).backgroundColor === 'rgb(220, 38, 38)'; }));
   p(`${tag}: Mengentasten 1–6 groß (mind. 70 px)`, f && f.zahl >= 70, String(f && f.zahl));
   const markiert = () => s.evaluate(() => [...document.querySelectorAll('#kcMenge .km-zahl.km-gewaehlt')].map((x) => x.dataset.kmZahl).join(','));
   p(`${tag}: beim Öffnen ist die 1 farbig markiert, Tür (weiß auf rot, kontrastreich) statt rotem X`, await markiert() === '1' && await s.evaluate(() => { const t = document.querySelector('#kcMenge [data-km="zu"]'); return !!t.querySelector('svg') && getComputedStyle(t).backgroundColor === 'rgb(185, 28, 28)' && getComputedStyle(t).borderTopColor === 'rgb(255, 255, 255)'; }) && await s.evaluate(() => getComputedStyle(document.querySelector('#kcMenge .km-gewaehlt')).backgroundColor) === 'rgb(22, 163, 74)');
@@ -52,6 +53,9 @@ async function seite(b, basis, ort, groesse) {
   f = await fenster();
   p(`${tag}: nächste Kachel → Fenster wechselt an Ort und Stelle, voriger Artikel bleibt bei 7`, !!f && f.top === vorLage.top && f.h === vorLage.h && f.l === vorLage.l && f.name !== vorLage.name && await menge(ids.a) === 7 && await menge(ids.b) === 1, JSON.stringify([vorLage.name, f && f.name]));
   await s.tap('#kcMenge [data-km-zahl="5"]'); await s.tap('#kcMenge [data-km-zahl="5"]'); await s.waitForTimeout(150);
+  const bonZeile = () => s.evaluate(() => document.querySelector('#kcMenge .km-bon')?.textContent.replace(/\s+/g, ' ').trim());
+  const bonSoll = await s.evaluate(() => { const c = state.cart; return `Pos.: ${c.length} | Ges.: ${c.reduce((n, x) => n + x.qty, 0)} | Pfand ${c.filter((x) => (x.deposits || []).length).reduce((n, x) => n + x.qty, 0)} | % 0`; });
+  p(`${tag}: Zeile wie unter dem Warenkorb im Fenster (${bonSoll})`, (await bonZeile()).replace(/\s/g, '') === ('🛒 ' + bonSoll).replace(/\s/g, '') && await s.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#kcMenge .km-bon b')).fontSize) >= 20), await bonZeile());
   p(`${tag}: „5“ + „5“ = 10, die 5 bleibt markiert`, await menge(ids.b) === 10 && await markiert() === '5');
   p(`${tag}: blaues + im Fenster bei Artikeln mit Varianten`, await s.evaluate((id) => !!PRODUCTS.find((q) => q.id === id)?.optionGroup, ids.b) ? f.plus : !f.plus);
   // Abzeichen „✓ Menge“ auf den Kacheln im Bon, Mülleimer rot

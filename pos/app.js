@@ -3171,7 +3171,10 @@ el("applyBackupImport").onclick=()=>{
 };
 
 
-function allTransactions(){return readTransactions()}
+// 28.11.2026 (Betreiber: „In der Trainingsversion habe ich keine Bons – Mehr, Letzter Bon bekomme ich keine“): Im Trainingsmodus
+// landen alle Bons in der getrennten Trainingsliste; Bon-Anzeige, -Suche und -Druck lasen nur die echten Bons. Jetzt im
+// Trainingsmodus die Trainingsbons (nie gemischt – echte Bons bleiben in der echten Liste, Abschluss/Berichte unberührt).
+function allTransactions(){return state.master.trainingMode?readTrainingTransactions():readTransactions()}
 function renderRecentBons(){
   const tx=allTransactions().slice(-5).reverse();
   el("recentBons").innerHTML=tx.map(t=>`<div class="recent-bon"><span class="recent-bon-view" data-view-bon="${t.bon||t.bonNumber}" role="button" tabindex="0" title="Bon ansehen">Bon ${String(t.bon||t.bonNumber||"").padStart(6,"0")} · ${money(t.due||t.total||0)}</span><button type="button" data-print-bon="${t.bon||t.bonNumber}">Drucken</button>${t.type!=="reversal"?`<button type="button" class="superadmin-only" data-reverse-bon="${t.bon||t.bonNumber}">Stornieren</button>`:""}</div>`).join("")||"<p>Keine Bons vorhanden.</p>";
