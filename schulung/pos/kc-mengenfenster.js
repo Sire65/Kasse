@@ -1,4 +1,4 @@
-// KC Kasse – Mengenfenster neben den Kacheln.                                                        Build 1.2.0
+// KC Kasse – Mengenfenster neben den Kacheln.                                                        Build 1.6.1
 // 28.11.2026 (Betreiber: „wenn ich z. B. Kachel Eierpunsch anklicke, soll daneben ein großes Eingabefeld über dem Warenkorb
 // aufgehen mit Buttons für die Menge, dass ich sofort 3 wählen kann. Wähle ich in der Zeit schon einen anderen Artikel, muss das
 // Mengenfenster schon für den nächsten offen sein – das soll nicht irritieren, sondern die Bedienung einfacher und schneller
@@ -16,6 +16,20 @@
 // „im Warenkorb war der Mülleimer in den Zeilen weiß, der soll rot sein“): grünes Abzeichen „✓ Menge“ oben rechts auf jeder
 // Kachel, deren Artikel im Bon ist (geht nach Kassieren/Löschen sofort weg, fängt keine Berührung ab). Mülleimer in den
 // Bon-Zeilen als rotes Bild statt Emoji (das Emoji wird auf den Tablets grau/weiß gezeichnet und lässt sich nicht färben).
+// 1.3.0 (Betreiber 28.11.2026: „Icons in den Buttons nicht mittig – das blaue i, das Plus, die Tür; die Tür erkennt man vom
+// Kontrast schlecht; tippe ich mehrmals auf eine Kachel, zählt der grüne Haken hoch, im Fenster aber nicht“): i, + und Tür als
+// eigene Grafiken (SVG) genau in der Mitte – unabhängig von Schrift/Emoji des Tablets; Tür weiß mit Pfeil (Ausgang) auf dunkelrot.
+// Erneutes Antippen derselben Kachel zählt im Fenster mit: Markierung = Menge (1–6), große Mengenanzeige.
+// 1.4.0 (Betreiber: „oben die Tür muss gleich sein“): Tür in der Kopfzeile (#headerExitBtn) mit derselben Grafik und Farbe.
+// 1.5.0 (Betreiber 28.11.2026: „den blauen Pfeil-Button unter der oberen Tür – Icon passt nicht und ist nicht mittig; der
+// Gesamt-Mülleimer soll aussehen wie die anderen Mülleimer; alle i-Buttons nachmessen, teilweise verschiedene Größen – alle wie
+// das i beim Roter Feger“). Gemessen: die Info-Knöpfe sind alle 43 × 43 px, aber unsichtbar – das sichtbare „i“ ist in die
+// Artikelbilder eingemalt, in verschiedenen Größen. Jetzt zeichnet der Knopf selbst ein einheitliches i (Ø 40 px, Farbe und
+// weißer Rand wie das „i“ im Roter-Feger-Bild) und überdeckt das eingemalte. Meldungs-Pfeil (#messageHistoryBtn) als mittige
+// Grafik; „Bon verwerfen“ (#voidBonBtn) mit demselben roten Mülleimer wie in den Bon-Zeilen.
+// 1.6.0 (Betreiber 28.11.2026: „Pfand gewählt, dann bekommt der Kunde Geld zurück – bei Pfandartikeln der grüne Haken in rot und
+// im neuen Fenster die Zahlen rot hinterlegt“): Zeilen mit Minus-Betrag (Pfandrückgabe) – Abzeichen rot, Mengenfenster mit rotem
+// Rahmen, roter Markierung und „Geld zurück“. Rot = Geld geht raus (wie Entnahme/Storno), grün = verkauft.
 // Zu: Tür 🚪, 25 s ohne Antippen, Bon leer/kassiert, Artikel aus dem Bon gelöscht. GESAMT/BAR/KONTO bleiben immer frei.
 (function (global) {
   'use strict';
@@ -39,9 +53,15 @@
 #kcMenge .km-text{flex:1;min-width:0}
 #kcMenge .km-name{font-size:22px;font-weight:900;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #kcMenge .km-preis{font-size:14px;font-weight:700;color:#475569}
-#kcMenge .km-rund{flex:none;width:62px;height:62px;border:0;border-radius:50%;background:#0f3e75;color:#fff;font:900 34px Georgia,serif;cursor:pointer}
-#kcMenge .km-plus{flex:none;width:62px;height:62px;border:0;border-radius:14px;background:#1d5fa8;color:#fff;font:900 38px system-ui;cursor:pointer}
-#kcMenge .km-zu{flex:none;width:62px;height:62px;border:2px solid #ef9a9a;border-radius:14px;background:#7f1d1d;color:#fff;font:400 32px system-ui,'KC Emoji',sans-serif;cursor:pointer;line-height:1}
+#kcMenge .km-kopf button,#kcMenge .km-zahl,#kcMenge .km-pm{display:flex;align-items:center;justify-content:center;padding:0!important;line-height:1}
+#kcMenge .km-kopf svg{display:block;width:34px;height:34px;pointer-events:none}
+#kcMenge .km-rund{flex:none;width:62px;height:62px;border:0;border-radius:50%;background:#0f3e75;color:#fff;cursor:pointer}
+#kcMenge .km-plus{flex:none;width:62px;height:62px;border:0;border-radius:14px;background:#1d5fa8;color:#fff;cursor:pointer}
+#kcMenge .km-plus[hidden],#kcMenge .km-rund[hidden]{display:none!important}
+#kcMenge .km-zu{flex:none;width:62px;height:62px;border:3px solid #fff;border-radius:14px;background:#b91c1c;color:#fff;cursor:pointer;box-shadow:0 0 0 2px #7f1d1d}
+#kcMenge .km-zu svg{width:38px;height:38px}
+#headerExitBtn.header-exit-button{background:#b91c1c!important;color:#fff!important;border:2px solid #fff!important;box-shadow:none!important;outline:2px solid #7f1d1d;outline-offset:-4px;display:inline-flex!important;align-items:center!important;justify-content:center!important;padding:0!important;line-height:1!important}
+#headerExitBtn.header-exit-button svg{display:block;width:64%;height:64%;max-width:30px;max-height:30px;pointer-events:none}
 #kcMenge .km-zahlen{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:10px}
 #kcMenge .km-zahl{border:2px solid #cbd5e1;border-radius:16px;background:#f8fafc;color:#0f172a;font:900 46px system-ui;cursor:pointer;touch-action:manipulation;min-height:0}
 #kcMenge .km-zahl:active{background:#dbeafe}
@@ -49,15 +69,29 @@
 #kcMenge .km-fuss{display:flex;align-items:center;gap:10px}
 #kcMenge .km-pm{width:84px;height:54px;flex:none;border:2px solid #cbd5e1;border-radius:12px;background:#f1f5f9;font:900 30px system-ui;cursor:pointer;touch-action:manipulation}
 #kcMenge .km-summe{flex:1;text-align:center;font-size:21px;font-weight:900;color:#15803d;line-height:1.15}
+#kcMenge .km-summe .km-anzahl{display:inline-block;min-width:44px;padding:0 8px;margin-right:4px;border-radius:10px;background:#16a34a;color:#fff;font-size:26px}
 #kcMenge .km-summe small{display:block;font-size:12.5px;font-weight:600;color:#64748b}
 #kcMenge button:disabled{opacity:.35;cursor:default}
 #kcMenge.km-neu{animation:kmNeu .55s ease-out}
+#kcMenge.km-minus{border-color:#dc2626}
+#kcMenge.km-minus .km-zahl.km-gewaehlt{background:#dc2626;border-color:#7f1d1d;box-shadow:0 0 0 3px #fecaca inset}
+#kcMenge.km-minus .km-summe{color:#b91c1c}
+#kcMenge.km-minus .km-summe .km-anzahl{background:#dc2626}
+#kcMenge.km-minus .km-preis{color:#b91c1c}
+#productGrid .product-tile-wrap .kc-im-bon.kc-im-bon-minus{background:#dc2626}
 @keyframes kmNeu{0%{box-shadow:0 0 0 0 rgba(29,78,216,.75)}100%{box-shadow:0 0 0 16px rgba(29,78,216,0),0 10px 30px rgba(0,0,0,.28)}}
 #kcMenge .km-zeit{height:4px;border-radius:2px;background:#e2e8f0;overflow:hidden}
 #kcMenge .km-zeit i{display:block;height:100%;background:#93c5fd;width:100%}
 #productGrid .product-tile-wrap .kc-im-bon{position:absolute;top:6px;right:6px;z-index:6;min-width:54px;height:42px;padding:0 10px;box-sizing:border-box;
   border-radius:21px;background:#16a34a;color:#fff;font:900 22px/1 system-ui,Segoe UI,Arial,sans-serif;display:flex;align-items:center;justify-content:center;
   gap:3px;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45);pointer-events:none}
+#productGrid .product-tile-wrap .product-info-button{left:min(3px,2%)!important;top:min(3px,2%)!important;right:auto!important;bottom:auto!important;width:min(44px,30%)!important;height:auto!important;aspect-ratio:1/1!important;min-width:0!important;min-height:0!important;padding:0!important;margin:0!important;
+  border-radius:50%!important;border:2.5px solid #fff!important;box-sizing:border-box!important;background:#123a68 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='5.2' r='2.4' fill='%23fff'/%3E%3Crect x='9.8' y='9' width='4.4' height='12' rx='1.2' fill='%23fff'/%3E%3C/svg%3E") center/52% 52% no-repeat!important;box-shadow:0 1px 4px rgba(0,0,0,.35)!important;font-size:0!important;color:transparent!important;z-index:9!important;clip-path:none!important;-webkit-clip-path:none!important}
+#productGrid .product-tile-wrap .product-info-button::before,#productGrid .product-tile-wrap .product-info-button::after{content:none!important;display:none!important}
+#messageHistoryBtn.message-history-button{background:#1d4ed8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 7L4 12l5 5' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M4.8 12H14a5.5 5.5 0 0 1 0 11h-2' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E") center/22px 22px no-repeat!important;font-size:0!important;color:transparent!important;padding:0!important}
+#messageHistoryBtn.message-history-button::before,#messageHistoryBtn.message-history-button::after{content:none!important;display:none!important}
+#voidBonBtn.void-bon{background:#fef2f2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23dc2626' d='M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h1.6v-8H10zm2.4 0v8H14v-8h-1.6z'/%3E%3C/svg%3E") center/26px 26px no-repeat!important;border:2px solid #fca5a5!important;color:transparent!important;font-size:0!important;text-shadow:none!important}
+#voidBonBtn.void-bon > *{visibility:hidden!important}
 .cart-row .delete-row{font-size:0!important;color:transparent!important;background:#fef2f2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23dc2626' d='M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h1.6v-8H10zm2.4 0v8H14v-8h-1.6z'/%3E%3C/svg%3E") center/22px 22px no-repeat!important;border-color:#fca5a5!important}
 `;
   function stil() {
@@ -72,9 +106,9 @@
     w = doc.createElement('div');
     w.id = 'kcMenge'; w.hidden = true; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', 'Menge wählen');
     w.innerHTML = '<div class="km-kopf"><img class="km-bild" alt=""><div class="km-text"><div class="km-name"></div><div class="km-preis"></div></div>'
-      + '<button type="button" class="km-rund" data-km="info" aria-label="Artikelinformationen">i</button>'
-      + '<button type="button" class="km-plus" data-km="variante" aria-label="Varianten (z. B. Schuss)">+</button>'
-      + '<button type="button" class="km-zu" data-km="zu" title="Mengenfenster verlassen" aria-label="Mengenfenster verlassen">🚪</button></div>'
+      + '<button type="button" class="km-rund" data-km="info" aria-label="Artikelinformationen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5.2" r="2.3" fill="currentColor"/><rect x="9.9" y="9" width="4.2" height="12" rx="1.2" fill="currentColor"/></svg></button>'
+      + '<button type="button" class="km-plus" data-km="variante" aria-label="Varianten (z. B. Schuss)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="10" y="3" width="4" height="18" rx="1.2" fill="currentColor"/><rect x="3" y="10" width="18" height="4" rx="1.2" fill="currentColor"/></svg></button>'
+      + '<button type="button" class="km-zu" data-km="zu" title="Mengenfenster verlassen" aria-label="Mengenfenster verlassen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.5h9.5v19H4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.6 3.2l6.6 1.6v17L4.6 21z" fill="currentColor"/><circle cx="9.4" cy="12.6" r="1" fill="#b91c1c"/><path d="M15.5 12h6m-2.6-3l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>'
       + '<div class="km-zahlen">' + [1, 2, 3, 4, 5, 6].map((z) => `<button type="button" class="km-zahl" data-km-zahl="${z}">${z}</button>`).join('') + '</div>'
       + '<div class="km-fuss"><button type="button" class="km-pm" data-km="minus" aria-label="eins weniger">−</button><div class="km-summe"></div>'
       + '<button type="button" class="km-pm" data-km="plus" aria-label="eins mehr">+</button></div><div class="km-zeit"><i></i></div>';
@@ -118,15 +152,19 @@
     w.querySelector('.km-bild').src = x.image || '';
     w.querySelector('.km-name').textContent = x.name + (x.option && x.option.id !== 'none' && x.option.id !== 'ohne' ? ` + ${x.option.name}` : '');
     const preis = stueckpreis(x);
-    w.querySelector('.km-preis').textContent = `${eu(preis)} je Stück${(x.deposits || []).length ? ' (inkl. Pfand)' : ''} · Menge antippen`;
+    const minus = preis < 0;
+    w.classList.toggle('km-minus', minus);
+    w.querySelector('.km-preis').textContent = minus ? `Pfand zurück: ${eu(-preis)} je Stück · Menge antippen`
+      : `${eu(preis)} je Stück${(x.deposits || []).length ? ' (inkl. Pfand)' : ''} · Menge antippen`;
     const zu1 = gesperrt(x);
     w.querySelectorAll('[data-km-zahl],[data-km="minus"],[data-km="plus"]').forEach((b) => { b.disabled = zu1; });
     if (!zu1) w.querySelector('[data-km="minus"]').disabled = Number(x.qty) <= 1;
     const produkt = (typeof PRODUCTS !== 'undefined' ? PRODUCTS : []).find((p) => p.id === x.id); // eslint-disable-line no-undef
     w.querySelector('[data-km="variante"]').hidden = !(produkt && produkt.optionGroup);
     w.querySelector('[data-km="info"]').hidden = !produkt;
-    w.querySelectorAll('[data-km-zahl]').forEach((b) => b.classList.toggle('km-gewaehlt', !zu1 && Number(b.dataset.kmZahl) === offen.gewaehlt));
-    w.querySelector('.km-summe').innerHTML = `${esc(x.qty)} × ${esc(x.name)} = ${esc(eu(preis * x.qty))}`
+    const q = Number(x.qty), mark = q >= 1 && q <= 6 && Number.isInteger(q) ? q : offen.gewaehlt;   // Markierung zeigt die Menge (1–6), darüber die zuletzt getippte Zahl
+    w.querySelectorAll('[data-km-zahl]').forEach((b) => b.classList.toggle('km-gewaehlt', !zu1 && Number(b.dataset.kmZahl) === mark));
+    w.querySelector('.km-summe').innerHTML = `<span class="km-anzahl">${esc(String(x.qty).replace('.', ','))}</span>× ${esc(x.name)} = ${minus ? '−' + esc(eu(-preis * x.qty)) + ' zurück' : esc(eu(preis * x.qty))}`
       + `<small>${zu1 ? 'Menge steht fest' : offen.getippt ? 'Nochmal tippen zählt dazu (5 + 5 = 10)' : 'Nächsten Artikel antippen – das Fenster wechselt mit'}</small>`;
   }
 
@@ -142,7 +180,10 @@
     const x = s.cart.find((y) => y.key === key); if (!x) return;
     const w = fenster();
     const wechsel = !w.hidden && offen && offen.key !== key;
-    offen = { key, basis: Math.max(0, Number(basis) || 0), getippt: false, gewaehlt: 1 };
+    if (!w.hidden && offen && offen.key === key) {
+      // Dieselbe Kachel nochmal angetippt, Fenster offen: +1 zählt im Fenster mit, die nächste Zahl kommt dazu.
+      offen.getippt = true; offen.gewaehlt = 0;
+    } else offen = { key, basis: Math.max(0, Number(basis) || 0), getippt: false, gewaehlt: 0 };
     w.hidden = false; lage(); zeichnen(); zeitNeu();
     if (wechsel || w.dataset.einmal !== '1') { w.classList.remove('km-neu'); void w.offsetWidth; w.classList.add('km-neu'); w.dataset.einmal = '1'; }
     clearInterval(lageTimer); lageTimer = setInterval(() => { lage(); if (!zeile()) zu(); }, 700);
@@ -214,19 +255,37 @@
     abzGeplant = false;
     const grid = doc.getElementById('productGrid'), s = S(); if (!grid || !s) return;
     stil();
-    const m = {};
-    s.cart.forEach((x) => { if (x && x.id && Number(x.qty) > 0) m[x.id] = (m[x.id] || 0) + Number(x.qty); });
+    const m = {}, wert = {};
+    s.cart.forEach((x) => { if (x && x.id && Number(x.qty) > 0) { m[x.id] = (m[x.id] || 0) + Number(x.qty); wert[x.id] = (wert[x.id] || 0) + stueckpreis(x) * Number(x.qty); } });
     grid.querySelectorAll('.product-tile-wrap').forEach((w) => {
+      iMitziehen(w);
       const id = w.querySelector('.product-tile')?.dataset.id;
       let a = w.querySelector('.kc-im-bon');
       const menge = id ? m[id] : 0;
       if (!menge) { if (a) a.remove(); return; }
       if (!a) { a = doc.createElement('span'); a.className = 'kc-im-bon'; a.setAttribute('aria-hidden', 'true'); w.appendChild(a); }
+      a.classList.toggle('kc-im-bon-minus', wert[id] < 0);   // Pfandrückgabe: Geld geht raus → rot
       const text = '✓ ' + (Number.isInteger(menge) ? menge : String(menge).replace('.', ','));
       if (a.textContent !== text) a.textContent = text;
     });
   }
-  function abzeichenPlanen() { if (abzGeplant) return; abzGeplant = true; (global.requestAnimationFrame || setTimeout)(abzeichen); }
+  // Die zuletzt angetippte Kachel wird 5 % größer (kc-ameisenrahmen.css), das Bild samt eingemaltem „i“ wandert dabei – das
+  // gezeichnete i wandert genauso mit, sonst schaut das eingemalte daneben hervor.
+  function iMitziehen(w) {
+    const knopf = w.querySelector('.product-info-button'), kachel = w.querySelector('.product-tile');
+    if (!knopf || !kachel) return;
+    let sk = 1, ox = 0, oy = 0;
+    try {
+      const st = getComputedStyle(kachel), m = st.transform;
+      if (m && m !== 'none') { sk = new DOMMatrixReadOnly(m).a || 1; const o = st.transformOrigin.split(' ').map(parseFloat); ox = o[0] || 0; oy = o[1] || 0; }
+    } catch (e) { sk = 1; }
+    if (Math.abs(sk - 1) < 0.001) { if (knopf.style.transform) knopf.style.removeProperty('transform'); return; }
+    const kx = kachel.offsetLeft, ky = kachel.offsetTop, bx = knopf.offsetLeft - kx, by = knopf.offsetTop - ky;
+    const bw = knopf.offsetWidth, cx = bx + bw / 2, cy = by + knopf.offsetHeight / 2;
+    const tx = ox + (cx - ox) * sk - cx, ty = oy + (cy - oy) * sk - cy;
+    knopf.style.setProperty('transform', `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${sk})`, 'important');
+  }
+  function abzeichenPlanen() { if (abzGeplant) return; abzGeplant = true; (global.requestAnimationFrame || setTimeout)(abzeichen); setTimeout(abzeichen, 120); setTimeout(abzeichen, 450); }
   function abzeichenEinhaengen() {
     let ok = true;
     for (const name of ['renderCart', 'renderProducts']) {
@@ -271,6 +330,7 @@
   }
 
   function los() {
+    stil();   // Tür in der Kopfzeile sofort im neuen Aussehen
     let n = 0;
     const versuch = () => { const a = einhaengen(), b = schalter(), c = abzeichenEinhaengen(); if ((a && b && c) || ++n > 60) return; setTimeout(versuch, 500); };
     setInterval(abzeichenPlanen, 1500);   // Sicherheitsnetz (z. B. Bon von anderer Stelle geleert)
@@ -279,5 +339,5 @@
     global.addEventListener('adaptive-layout-change', lage);
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', los); else los();
-  global.KCMengenfenster = { oeffnen, zu, an, offen: () => (offen ? { ...offen } : null), abzeichen, version: '1.2.0' };
+  global.KCMengenfenster = { oeffnen, zu, an, offen: () => (offen ? { ...offen } : null), abzeichen, version: '1.6.1' };
 })(window);
