@@ -1,0 +1,66 @@
+// Sammelbestellung (Warenkorb-Symbol, „gesamte Übersicht“) und Bons in der Schulung (28.11.2026, Betreiber).
+//  BAR → kassieren, danach wieder in der Übersicht; Rückgeld → Zahlen-Seite, nach dem Kassieren zurück in die Übersicht;
+//  Übernehmen, Pfeil, Abbrechen → normale Ansicht; Zahlen-Seite ohne Kassieren verlassen → normale Ansicht.
+//  Schulung: „Mehr → Letzter Bon“ zeigt die Trainingsbons.
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path');
+const W = path.join(__dirname, '..');
+let n = 0, fehler = 0; const p = (t, b, x) => { n++; if (!b) fehler++; console.log(`${b ? '  OK  ' : 'FEHLER'} ${t}${x ? `  [${x}]` : ''}`); };
+const typen = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
+const srv = http.createServer((q, r) => { const f = path.join(W, decodeURIComponent(q.url.split('?')[0])); if (!f.startsWith(W) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': typen[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f)); });
+
+async function seite(b, basis, ort) {
+  const s = await b.newPage({ viewport: { width: 1280, height: 800 } });
+  const jsf = []; s.on('pageerror', (e) => jsf.push(e.message));
+  await s.route('**/*', (r) => (r.request().url().startsWith(basis) ? r.continue() : r.abort()));
+  await s.goto(`${basis}/${ort}/index.html${ort.startsWith('schulung') ? '?schulung=1' : ''}`); await s.waitForTimeout(2800);
+  await s.evaluate(() => { ['fullscreenGate', 'kcStartupSummary', 'kcPinLockOverlay', 'kcStartkarteOverlay'].forEach((id) => { const e = document.getElementById(id); if (e) e.style.display = 'none'; }); document.querySelectorAll('[data-kc-sperrend]').forEach((e) => { e.style.display = 'none'; }); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); });
+  const z = () => s.evaluate(() => ({ sammel: !!document.getElementById('kcSammelEbene') && !document.getElementById('kcSammelEbene').hidden, zahlen: document.body.classList.contains('kc-zahlenseite-offen'), bon: state.cart.reduce((a, x) => a + x.qty, 0) }));
+  const auf = async () => { await s.click('.cart-heading-icon'); await s.waitForTimeout(350); };
+  const waehle = (k = 1) => s.evaluate((k) => { const a = document.querySelector('#kcSammelEbene [data-sammel-key]'); for (let i = 0; i < k; i++) a.click(); }, k);
+  const knopf = (x) => s.click(`#kcSammelEbene [data-sammel="${x}"]`);
+  if (ort.startsWith('schulung')) p(`${ort}: Schulung läuft im Trainingsmodus`, await s.evaluate(() => state.master.trainingMode === true));
+  p(`${ort}: Kasse im Baukasten-Aufbau`, await s.evaluate(() => document.body.classList.contains('kc-aufbau')));
+  // BAR
+  await auf(); p(`${ort}: Warenkorb-Symbol öffnet die gesamte Übersicht`, (await z()).sammel);
+  await waehle(2); await knopf('bar'); await s.waitForTimeout(1800);
+  let r = await z();
+  p(`${ort}: BAR → kassiert, wieder in der Übersicht`, r.sammel && r.bon === 0 && !r.zahlen, JSON.stringify(r));
+  // Rückgeld
+  await waehle(1); await knopf('rueckgeld'); await s.waitForTimeout(600);
+  r = await z(); p(`${ort}: Rückgeld → Zahlen-Seite`, r.zahlen && !r.sammel && r.bon === 1, JSON.stringify(r));
+  await s.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.getBoundingClientRect().width > 0 && /^10\s*€$/.test(b.textContent.trim())).click());
+  await s.waitForTimeout(250); await s.click('#payBtn'); await s.waitForTimeout(2200);
+  r = await z(); p(`${ort}: nach dem Kassieren mit Rückgeld zurück in der Übersicht`, r.sammel && r.bon === 0 && !r.zahlen, JSON.stringify(r));
+  p(`${ort}: „Bon drucken?“ bleibt über der Übersicht bedienbar`, await s.evaluate(() => { const f = document.getElementById('kcBonFrage'); if (!f) return true; const r = f.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && f.contains(e); }));
+  // Rückgeld, aber Zahlen-Seite ohne Kassieren verlassen → normale Ansicht
+  await waehle(1); await knopf('rueckgeld'); await s.waitForTimeout(600);
+  await s.click('#kcZahlenZurueckTaste'); await s.waitForTimeout(1200);
+  r = await z(); p(`${ort}: Zahlen-Seite ohne Kassieren verlassen → normale Ansicht, Bon bleibt`, !r.sammel && !r.zahlen && r.bon === 1, JSON.stringify(r));
+  await s.evaluate(() => { state.cart = []; renderCart(); });
+  // Übernehmen
+  await auf(); await waehle(1); await knopf('uebernehmen'); await s.waitForTimeout(1200);
+  r = await z(); p(`${ort}: Übernehmen → normale Ansicht mit dem Artikel im Bon`, !r.sammel && r.bon === 1, JSON.stringify(r));
+  await s.evaluate(() => { state.cart = []; renderCart(); });
+  // Pfeil und Abbrechen
+  await auf(); await knopf('zurueck'); await s.waitForTimeout(1200);
+  p(`${ort}: Pfeil → normale Ansicht`, !(await z()).sammel);
+  await auf(); await knopf('abbruch'); await s.waitForTimeout(1200);
+  p(`${ort}: Abbrechen → normale Ansicht`, !(await z()).sammel);
+  // Letzter Bon (Mehr → Letzten Bon)
+  await s.evaluate(() => document.querySelector('.more-grid button[data-action="lastbon"]').click()); await s.waitForTimeout(500);
+  const bons = await s.evaluate(() => document.querySelectorAll('#recentBons .recent-bon').length);
+  p(`${ort}: Mehr → Letzten Bon zeigt die eben kassierten Bons`, bons >= 2, String(bons));
+  if (ort.startsWith('schulung')) p(`${ort}: es sind Trainingsbons (keine echten Bons angelegt)`, await s.evaluate(() => readTransactions().length === 0 && readTrainingTransactions().length >= 2));
+  p(`${ort}: keine JS-Fehler`, jsf.length === 0, jsf.join(' | '));
+  await s.close();
+}
+(async () => {
+  await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
+  const basis = `http://127.0.0.1:${srv.address().port}`;
+  const b = await chromium.launch();
+  await seite(b, basis, 'pos'); await seite(b, basis, 'schulung/pos');
+  await b.close(); srv.close();
+  console.log(fehler ? `Sammelbestellung/Bons: ${fehler} von ${n} FEHLGESCHLAGEN` : `Sammelbestellung/Bons: alle ${n} bestanden`);
+  process.exit(fehler ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
