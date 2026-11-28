@@ -5,7 +5,7 @@
 const fs = require('fs'), assert = require('assert');
 for (const pfad of ['pos/kc-reklamation.js', 'schulung/pos/kc-reklamation.js']) {
   const s = fs.readFileSync(pfad, 'utf8');
-  assert(s.includes("version: '0.2.0'"), pfad + ': Version');
+  assert(/version: '0\.[2-9]\.\d+'/.test(s), pfad + ': Version');   // ab 0.2.0 (28.11.2026: 0.3.0)
   assert(s.includes('class="kc-rek-k-bild"><img src="${esc(bild(p))}"'), pfad + ': Bildkacheln fehlen');
   assert(s.includes('data-rek-plus="${esc(p.id)}|${esc(c.id)}"'), pfad + ': Schuss-Knoepfe fehlen');
   assert(s.includes('kc-rek-k-zahl'), pfad + ': Zaehler auf der Kachel fehlt');
@@ -21,6 +21,6 @@ for (const pfad of ['pos/app.js', 'schulung/pos/app.js']) {
 }
 for (const pfad of ['pos/index.html', 'schulung/pos/index.html', 'pos/service-worker.js', 'schulung/pos/service-worker.js']) {
   const s = fs.readFileSync(pfad, 'utf8');
-  assert(/kc-reklamation\.js\?build=0\.2\.\d+/.test(s) && /app\.js\?build=0\.31\.3\.6-r\d+/.test(s), pfad + ': Build fehlt');   // versionsunabhängig (28.11.2026)
+  assert(/kc-reklamation\.js\?build=0\.\d+\.\d+/.test(s) && /app\.js\?build=0\.31\.3\.6-r\d+/.test(s), pfad + ': Build fehlt');   // versionsunabhängig (28.11.2026)
 }
 console.log('reklamation-mehrere-artikel: ok');
