@@ -181,6 +181,8 @@
     $('.kc-rek-inhalt', ebene).innerHTML = listeHtml(false) + '<div class="kc-rek-gruende">' +
       GRUENDE.map(([g, i]) => `<button type="button" data-rek-grund="${g}"><span class="kc-rek-grund-icon">${i}</span><span>${g}</span></button>`).join('') + '</div>';
   }
+  // 28.11.2026 (Betreiber: „in Reklamation muss der Button Auszahlung rot sein, weil es sich um eine Auszahlung handelt“):
+  // AUSZAHLUNG rot wie überall, wo Geld rausgeht (Entnahme, Pfandrückgabe, Storno); ERSATZ bleibt grün.
   function zeichneSchritt3() {
     const n = stueck();
     $('.kc-rek-titel', ebene).textContent = `Reklamation · Schritt 3 von 3 – Was bekommt der Kunde? (${grund})`;
@@ -188,7 +190,7 @@
     $('.kc-rek-inhalt', ebene).innerHTML = listeHtml(true) +
       '<div class="kc-rek-ergebnisse">' +
       `<button type="button" data-rek-ergebnis="ersatz"><span class="kc-rek-erg-icon">🔄</span><b>ERSATZ</b><small>${n === 1 ? 'Neuer Artikel' : `${n} neue Artikel`}, kostenlos</small></button>` +
-      `<button type="button" data-rek-ergebnis="auszahlung"><span class="kc-rek-erg-icon">💶</span><b>AUSZAHLUNG</b><small>${geld(summe())} zurück</small></button>` +
+      `<button type="button" data-rek-ergebnis="auszahlung" class="kc-rek-auszahlung" style="background:#b91c1c;box-shadow:0 0 0 3px #fecaca inset"><span class="kc-rek-erg-icon">💶</span><b>AUSZAHLUNG</b><small>${geld(summe())} zurück</small></button>` +
       '<button type="button" data-rek-ergebnis="nichts"><span class="kc-rek-erg-icon">✔️</span><b>NICHTS</b><small>Kunde ist zufrieden</small></button>' +
       '</div>' +
       '<label class="kc-rek-bonfeld">Bonnummer (optional)<input type="text" id="kcRekBon" maxlength="40" placeholder="nicht nötig"></label>';

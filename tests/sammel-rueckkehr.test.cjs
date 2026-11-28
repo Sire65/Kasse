@@ -67,6 +67,15 @@ async function seite(b, basis, ort) {
   p(`${ort}: zu viel gegeben → rote Pfeile (Rückgeld)`, /▶/.test(await pfeile()), await pfeile());
   await s.click('#kcZahlenZurueckTaste'); await s.waitForTimeout(800);
   await s.evaluate(() => { state.cart = []; state.given = 0; renderCart(); });
+  // Reklamation Schritt 3: AUSZAHLUNG rot, ERSATZ grün
+  const rek = await s.evaluate(async () => { const w = (ms) => new Promise((r) => setTimeout(r, ms));
+    KCReklamation.oeffnen(); await w(200);
+    document.querySelector('[data-rek-plus]').click(); await w(150);
+    document.querySelector('[data-rek-weiter]').click(); await w(150);
+    document.querySelector('[data-rek-grund]').click(); await w(200);
+    const a = document.querySelector('[data-rek-ergebnis="auszahlung"]'), e = document.querySelector('[data-rek-ergebnis="ersatz"]');
+    const r = a ? { aus: getComputedStyle(a).backgroundColor, ers: getComputedStyle(e).backgroundColor } : null; KCReklamation.schliessen(); return r; });
+  p(`${ort}: Reklamation: AUSZAHLUNG rot, ERSATZ grün`, !!rek && rek.aus === 'rgb(185, 28, 28)' && rek.ers === 'rgb(30, 104, 72)', JSON.stringify(rek));
   // Letzter Bon (Mehr → Letzten Bon)
   await s.evaluate(() => document.querySelector('.more-grid button[data-action="lastbon"]').click()); await s.waitForTimeout(500);
   const bons = await s.evaluate(() => document.querySelectorAll('#recentBons .recent-bon').length);
