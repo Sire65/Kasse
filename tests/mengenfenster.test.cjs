@@ -62,8 +62,8 @@ async function seite(b, basis, ort, groesse) {
   p(`${tag}: Abzeichen fängt keine Berührung ab`, await s.evaluate(() => getComputedStyle(document.querySelector('.kc-im-bon')).pointerEvents) === 'none');
   p(`${tag}: Mülleimer in den Bon-Zeilen rot`, await s.evaluate(() => { const d = document.querySelector('.cart-row .delete-row'); const st = getComputedStyle(d); return /dc2626/.test(st.backgroundImage) && st.fontSize === '0px'; }));
   // alle i-Knöpfe gleich (Ø 40 px, Farbe wie im Roter-Feger-Bild), Meldungs-Pfeil und Bon-Mülleimer als Grafik
-  const iKnoepfe = await s.evaluate(() => [...document.querySelectorAll('#productGrid .product-info-button')].map((b) => { const r = b.getBoundingClientRect(), t = b.closest('.product-tile-wrap').getBoundingClientRect(), st = getComputedStyle(b); return [Math.round(r.width), Math.round(r.height), Math.round(r.left - t.left), Math.round(r.top - t.top), st.backgroundColor, st.borderRadius].join('|'); }));
-  p(`${tag}: alle i-Knöpfe gleich groß, gleiche Lage und Farbe`, iKnoepfe.length >= 6 && new Set(iKnoepfe).size === 1 && /^40\|40\|/.test(iKnoepfe[0]) && /rgb\(18, 58, 104\)/.test(iKnoepfe[0]), [...new Set(iKnoepfe)].join(' / '));
+  const iKnoepfe = await s.evaluate(() => [...document.querySelectorAll('#productGrid .product-tile-wrap:not(.last-selected) .product-info-button')].map((b) => { const r = b.getBoundingClientRect(), t = b.closest('.product-tile-wrap').getBoundingClientRect(), st = getComputedStyle(b); return [Math.round(r.width), Math.round(r.height), Math.round(r.left - t.left), Math.round(r.top - t.top), st.backgroundColor, st.borderRadius].join('|'); }));
+  p(`${tag}: alle i-Knöpfe gleich groß, gleiche Lage und Farbe`, iKnoepfe.length >= 6 && new Set(iKnoepfe).size === 1 && /^44\|44\|/.test(iKnoepfe[0]) && /rgb\(18, 58, 104\)/.test(iKnoepfe[0]), [...new Set(iKnoepfe)].join(' / '));
   p(`${tag}: Meldungs-Pfeil als mittige Grafik, Bon-Mülleimer rot wie in den Zeilen`, await s.evaluate(() => { const m = getComputedStyle(document.getElementById('messageHistoryBtn')), mb = getComputedStyle(document.getElementById('messageHistoryBtn'), '::before'), v = getComputedStyle(document.getElementById('voidBonBtn')); return /svg/.test(m.backgroundImage) && /center/.test(m.backgroundPosition + ' center') && mb.content === 'none' && /dc2626/.test(v.backgroundImage) && v.backgroundColor === 'rgb(254, 242, 242)'; }));
   // Info
   await s.tap('#kcMenge [data-km="info"]'); await s.waitForTimeout(400);
@@ -89,6 +89,18 @@ async function seite(b, basis, ort, groesse) {
   p(`${tag}: Kassieren schließt das Fenster`, !(await fenster()));
   await s.waitForTimeout(400);
   p(`${tag}: nach dem Kassieren keine Abzeichen mehr`, await s.evaluate(() => document.querySelectorAll('.kc-im-bon').length) === 0);
+  // Pfandrückgabe (Minus-Betrag): Abzeichen rot, Fenster rot, „… zurück“
+  await s.evaluate(() => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); });
+  if (await s.evaluate(() => !!document.querySelector('#productGrid .product-tile[data-id="glasminus"]'))) {
+    await s.tap('#productGrid .product-tile[data-id="glasminus"]'); await s.waitForTimeout(250);
+    await s.tap('#kcMenge [data-km-zahl="2"]'); await s.waitForTimeout(250);
+    const pf = await s.evaluate(() => { const w = document.getElementById('kcMenge'), g = w.querySelector('.km-gewaehlt'), a = document.querySelector('#productGrid .product-tile[data-id="glasminus"]').closest('.product-tile-wrap').querySelector('.kc-im-bon'); return { minus: w.classList.contains('km-minus'), zahl: g && g.dataset.kmZahl, farbe: g && getComputedStyle(g).backgroundColor, text: w.querySelector('.km-summe').textContent, abz: a && a.textContent, abzFarbe: a && getComputedStyle(a).backgroundColor }; });
+    p(`${tag}: Pfandrückgabe: Fenster rot, Zahl rot markiert, „… zurück“`, pf.minus && pf.zahl === '2' && pf.farbe === 'rgb(220, 38, 38)' && /−4,00 € zurück/.test(pf.text), JSON.stringify(pf));
+    p(`${tag}: Pfandrückgabe: Haken auf der Kachel rot`, pf.abz === '✓ 2' && pf.abzFarbe === 'rgb(220, 38, 38)', JSON.stringify(pf));
+    await s.tap(`#productGrid .product-tile[data-id="${ids.a}"]`); await s.waitForTimeout(250);
+    p(`${tag}: danach normaler Artikel wieder grün`, await s.evaluate(() => { const w = document.getElementById('kcMenge'); return !w.classList.contains('km-minus') && getComputedStyle(w.querySelector('.km-gewaehlt')).backgroundColor === 'rgb(22, 163, 74)'; }));
+    await s.evaluate(() => { state.cart = []; renderCart(); KCMengenfenster.zu(); });
+  }
   // Abschalten unter Mehr
   await frei();
   const schalter = await s.evaluate(() => { const k = document.getElementById('kcMengeSchalter'); return k && k.closest('.more-grid') ? k.textContent : null; });

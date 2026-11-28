@@ -1,4 +1,4 @@
-// KC Kasse – Mengenfenster neben den Kacheln.                                                        Build 1.5.0
+// KC Kasse – Mengenfenster neben den Kacheln.                                                        Build 1.6.1
 // 28.11.2026 (Betreiber: „wenn ich z. B. Kachel Eierpunsch anklicke, soll daneben ein großes Eingabefeld über dem Warenkorb
 // aufgehen mit Buttons für die Menge, dass ich sofort 3 wählen kann. Wähle ich in der Zeit schon einen anderen Artikel, muss das
 // Mengenfenster schon für den nächsten offen sein – das soll nicht irritieren, sondern die Bedienung einfacher und schneller
@@ -27,6 +27,9 @@
 // Artikelbilder eingemalt, in verschiedenen Größen. Jetzt zeichnet der Knopf selbst ein einheitliches i (Ø 40 px, Farbe und
 // weißer Rand wie das „i“ im Roter-Feger-Bild) und überdeckt das eingemalte. Meldungs-Pfeil (#messageHistoryBtn) als mittige
 // Grafik; „Bon verwerfen“ (#voidBonBtn) mit demselben roten Mülleimer wie in den Bon-Zeilen.
+// 1.6.0 (Betreiber 28.11.2026: „Pfand gewählt, dann bekommt der Kunde Geld zurück – bei Pfandartikeln der grüne Haken in rot und
+// im neuen Fenster die Zahlen rot hinterlegt“): Zeilen mit Minus-Betrag (Pfandrückgabe) – Abzeichen rot, Mengenfenster mit rotem
+// Rahmen, roter Markierung und „Geld zurück“. Rot = Geld geht raus (wie Entnahme/Storno), grün = verkauft.
 // Zu: Tür 🚪, 25 s ohne Antippen, Bon leer/kassiert, Artikel aus dem Bon gelöscht. GESAMT/BAR/KONTO bleiben immer frei.
 (function (global) {
   'use strict';
@@ -70,14 +73,20 @@
 #kcMenge .km-summe small{display:block;font-size:12.5px;font-weight:600;color:#64748b}
 #kcMenge button:disabled{opacity:.35;cursor:default}
 #kcMenge.km-neu{animation:kmNeu .55s ease-out}
+#kcMenge.km-minus{border-color:#dc2626}
+#kcMenge.km-minus .km-zahl.km-gewaehlt{background:#dc2626;border-color:#7f1d1d;box-shadow:0 0 0 3px #fecaca inset}
+#kcMenge.km-minus .km-summe{color:#b91c1c}
+#kcMenge.km-minus .km-summe .km-anzahl{background:#dc2626}
+#kcMenge.km-minus .km-preis{color:#b91c1c}
+#productGrid .product-tile-wrap .kc-im-bon.kc-im-bon-minus{background:#dc2626}
 @keyframes kmNeu{0%{box-shadow:0 0 0 0 rgba(29,78,216,.75)}100%{box-shadow:0 0 0 16px rgba(29,78,216,0),0 10px 30px rgba(0,0,0,.28)}}
 #kcMenge .km-zeit{height:4px;border-radius:2px;background:#e2e8f0;overflow:hidden}
 #kcMenge .km-zeit i{display:block;height:100%;background:#93c5fd;width:100%}
 #productGrid .product-tile-wrap .kc-im-bon{position:absolute;top:6px;right:6px;z-index:6;min-width:54px;height:42px;padding:0 10px;box-sizing:border-box;
   border-radius:21px;background:#16a34a;color:#fff;font:900 22px/1 system-ui,Segoe UI,Arial,sans-serif;display:flex;align-items:center;justify-content:center;
   gap:3px;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45);pointer-events:none}
-#productGrid .product-tile-wrap .product-info-button{left:min(6px,3%)!important;top:min(6px,3%)!important;right:auto!important;bottom:auto!important;width:min(40px,28%)!important;height:auto!important;aspect-ratio:1/1!important;min-width:0!important;min-height:0!important;padding:0!important;margin:0!important;
-  border-radius:50%!important;border:2.5px solid #fff!important;box-sizing:border-box!important;background:#123a68 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='5.2' r='2.4' fill='%23fff'/%3E%3Crect x='9.8' y='9' width='4.4' height='12' rx='1.2' fill='%23fff'/%3E%3C/svg%3E") center/52% 52% no-repeat!important;box-shadow:0 1px 4px rgba(0,0,0,.35)!important;font-size:0!important;color:transparent!important;z-index:4!important}
+#productGrid .product-tile-wrap .product-info-button{left:min(3px,2%)!important;top:min(3px,2%)!important;right:auto!important;bottom:auto!important;width:min(44px,30%)!important;height:auto!important;aspect-ratio:1/1!important;min-width:0!important;min-height:0!important;padding:0!important;margin:0!important;
+  border-radius:50%!important;border:2.5px solid #fff!important;box-sizing:border-box!important;background:#123a68 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='5.2' r='2.4' fill='%23fff'/%3E%3Crect x='9.8' y='9' width='4.4' height='12' rx='1.2' fill='%23fff'/%3E%3C/svg%3E") center/52% 52% no-repeat!important;box-shadow:0 1px 4px rgba(0,0,0,.35)!important;font-size:0!important;color:transparent!important;z-index:9!important;clip-path:none!important;-webkit-clip-path:none!important}
 #productGrid .product-tile-wrap .product-info-button::before,#productGrid .product-tile-wrap .product-info-button::after{content:none!important;display:none!important}
 #messageHistoryBtn.message-history-button{background:#1d4ed8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 7L4 12l5 5' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M4.8 12H14a5.5 5.5 0 0 1 0 11h-2' fill='none' stroke='%23fff' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E") center/22px 22px no-repeat!important;font-size:0!important;color:transparent!important;padding:0!important}
 #messageHistoryBtn.message-history-button::before,#messageHistoryBtn.message-history-button::after{content:none!important;display:none!important}
@@ -143,7 +152,10 @@
     w.querySelector('.km-bild').src = x.image || '';
     w.querySelector('.km-name').textContent = x.name + (x.option && x.option.id !== 'none' && x.option.id !== 'ohne' ? ` + ${x.option.name}` : '');
     const preis = stueckpreis(x);
-    w.querySelector('.km-preis').textContent = `${eu(preis)} je Stück${(x.deposits || []).length ? ' (inkl. Pfand)' : ''} · Menge antippen`;
+    const minus = preis < 0;
+    w.classList.toggle('km-minus', minus);
+    w.querySelector('.km-preis').textContent = minus ? `Pfand zurück: ${eu(-preis)} je Stück · Menge antippen`
+      : `${eu(preis)} je Stück${(x.deposits || []).length ? ' (inkl. Pfand)' : ''} · Menge antippen`;
     const zu1 = gesperrt(x);
     w.querySelectorAll('[data-km-zahl],[data-km="minus"],[data-km="plus"]').forEach((b) => { b.disabled = zu1; });
     if (!zu1) w.querySelector('[data-km="minus"]').disabled = Number(x.qty) <= 1;
@@ -152,7 +164,7 @@
     w.querySelector('[data-km="info"]').hidden = !produkt;
     const q = Number(x.qty), mark = q >= 1 && q <= 6 && Number.isInteger(q) ? q : offen.gewaehlt;   // Markierung zeigt die Menge (1–6), darüber die zuletzt getippte Zahl
     w.querySelectorAll('[data-km-zahl]').forEach((b) => b.classList.toggle('km-gewaehlt', !zu1 && Number(b.dataset.kmZahl) === mark));
-    w.querySelector('.km-summe').innerHTML = `<span class="km-anzahl">${esc(String(x.qty).replace('.', ','))}</span>× ${esc(x.name)} = ${esc(eu(preis * x.qty))}`
+    w.querySelector('.km-summe').innerHTML = `<span class="km-anzahl">${esc(String(x.qty).replace('.', ','))}</span>× ${esc(x.name)} = ${minus ? '−' + esc(eu(-preis * x.qty)) + ' zurück' : esc(eu(preis * x.qty))}`
       + `<small>${zu1 ? 'Menge steht fest' : offen.getippt ? 'Nochmal tippen zählt dazu (5 + 5 = 10)' : 'Nächsten Artikel antippen – das Fenster wechselt mit'}</small>`;
   }
 
@@ -243,19 +255,37 @@
     abzGeplant = false;
     const grid = doc.getElementById('productGrid'), s = S(); if (!grid || !s) return;
     stil();
-    const m = {};
-    s.cart.forEach((x) => { if (x && x.id && Number(x.qty) > 0) m[x.id] = (m[x.id] || 0) + Number(x.qty); });
+    const m = {}, wert = {};
+    s.cart.forEach((x) => { if (x && x.id && Number(x.qty) > 0) { m[x.id] = (m[x.id] || 0) + Number(x.qty); wert[x.id] = (wert[x.id] || 0) + stueckpreis(x) * Number(x.qty); } });
     grid.querySelectorAll('.product-tile-wrap').forEach((w) => {
+      iMitziehen(w);
       const id = w.querySelector('.product-tile')?.dataset.id;
       let a = w.querySelector('.kc-im-bon');
       const menge = id ? m[id] : 0;
       if (!menge) { if (a) a.remove(); return; }
       if (!a) { a = doc.createElement('span'); a.className = 'kc-im-bon'; a.setAttribute('aria-hidden', 'true'); w.appendChild(a); }
+      a.classList.toggle('kc-im-bon-minus', wert[id] < 0);   // Pfandrückgabe: Geld geht raus → rot
       const text = '✓ ' + (Number.isInteger(menge) ? menge : String(menge).replace('.', ','));
       if (a.textContent !== text) a.textContent = text;
     });
   }
-  function abzeichenPlanen() { if (abzGeplant) return; abzGeplant = true; (global.requestAnimationFrame || setTimeout)(abzeichen); }
+  // Die zuletzt angetippte Kachel wird 5 % größer (kc-ameisenrahmen.css), das Bild samt eingemaltem „i“ wandert dabei – das
+  // gezeichnete i wandert genauso mit, sonst schaut das eingemalte daneben hervor.
+  function iMitziehen(w) {
+    const knopf = w.querySelector('.product-info-button'), kachel = w.querySelector('.product-tile');
+    if (!knopf || !kachel) return;
+    let sk = 1, ox = 0, oy = 0;
+    try {
+      const st = getComputedStyle(kachel), m = st.transform;
+      if (m && m !== 'none') { sk = new DOMMatrixReadOnly(m).a || 1; const o = st.transformOrigin.split(' ').map(parseFloat); ox = o[0] || 0; oy = o[1] || 0; }
+    } catch (e) { sk = 1; }
+    if (Math.abs(sk - 1) < 0.001) { if (knopf.style.transform) knopf.style.removeProperty('transform'); return; }
+    const kx = kachel.offsetLeft, ky = kachel.offsetTop, bx = knopf.offsetLeft - kx, by = knopf.offsetTop - ky;
+    const bw = knopf.offsetWidth, cx = bx + bw / 2, cy = by + knopf.offsetHeight / 2;
+    const tx = ox + (cx - ox) * sk - cx, ty = oy + (cy - oy) * sk - cy;
+    knopf.style.setProperty('transform', `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px) scale(${sk})`, 'important');
+  }
+  function abzeichenPlanen() { if (abzGeplant) return; abzGeplant = true; (global.requestAnimationFrame || setTimeout)(abzeichen); setTimeout(abzeichen, 120); setTimeout(abzeichen, 450); }
   function abzeichenEinhaengen() {
     let ok = true;
     for (const name of ['renderCart', 'renderProducts']) {
@@ -309,5 +339,5 @@
     global.addEventListener('adaptive-layout-change', lage);
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', los); else los();
-  global.KCMengenfenster = { oeffnen, zu, an, offen: () => (offen ? { ...offen } : null), abzeichen, version: '1.5.0' };
+  global.KCMengenfenster = { oeffnen, zu, an, offen: () => (offen ? { ...offen } : null), abzeichen, version: '1.6.1' };
 })(window);
