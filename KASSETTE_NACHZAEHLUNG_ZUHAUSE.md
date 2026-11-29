@@ -86,3 +86,20 @@ zwei Wege. Beide verlangen die **vierstellige Kassenfunktionen-PIN**, die von de
 
 Beim ersten Mal wird die PIN festgelegt und zur Bestätigung ein zweites Mal eingegeben. Danach: 🧾 Tagesabschluss →
 „Später im Money Butler“ → „Abschlusscode erzeugen“. Test: `tests/kassenfunktionen-qr.test.cjs`.
+
+### Abschluss-Karte – direkt zum Tagesabschluss (29.11.2026, KC-KASSE-ABSCHLUSS-QR)
+
+Wunsch Hansi 29.11.: „ein QR-Code, der genau nur den Tagesabschluss aufmacht“ – „eine Karte für alle“. Konzept: KICC `docs/KONZEPT-KASSE-ABSCHLUSS-QR.md`.
+
+- **Karte `CMD-TAGESABSCHLUSS`** – eine für alle Kassen, druckt der PC-Manager unter „Geräte & QR-Codes“ → „🔒 Abschluss-Karte“. Gehört in die
+  Geldkassette. **Ohne PIN** (Antwort Hansi F2); der Kassenfunktionen-QR mit PIN bleibt unverändert.
+- Scan öffnet **direkt** den Tagesabschluss in der schlichten Ansicht (`pos/kc-abschluss-schnell.js`): Kasse, Tag, wer abschließt, **Soll in der
+  Kasse**, dann „Wie willst du abschließen?“ mit vier Knöpfen untereinander/geordnet – **🔢 Zählen · ⚖ Wiegen · 💶 Nur Scheine · 👜 Beim Kassenwart**
+  (vorgewählt) –, Notiz, **✅ Abschließen**. Kennzahlen und X-Bericht hinter „📊 Einzelheiten anzeigen“.
+- **Ausgegraut, wenn nicht passend:** Zählen/Wiegen/Nur Scheine ohne Eingabe → „Abschließen“ grau mit Grund; offener Bon → gesperrt (rot);
+  heute schon abgeschlossen → gelber Hinweis, Knopf „Trotzdem nochmal abschließen“.
+- Danach „✅ Tagesabschluss gespeichert“ und der Weg: „✅ Beim Mini-PC angekommen“ erst, wenn der Mini-PC ihn angenommen hat (Regel 11),
+  sonst „Mini-PC gerade nicht erreichbar – geht von selbst raus“ und der Notweg (Code/Datei/Drucken).
+- Kein Parallel-Core: derselbe Dialog, dieselbe Zählung (`KCClosingCountUI`), derselbe Abschluss (KCLOSE1, `meldeAbschluss`).
+- Test: `tests/abschluss-qr.test.cjs` (echte Kasse + Schulung, im Workflow Kassen-Marktbetrieb).
+

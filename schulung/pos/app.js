@@ -5353,6 +5353,13 @@ document.addEventListener("keydown",async e=>{if(["INPUT","TEXTAREA","SELECT"].i
     // Die Kasse arbeitet normal weiter und sagt EINMAL dazu, was am Scanner zu tun ist.
     const layoutHinweis=()=>{if(layoutRepariert)setSystemHint("Scanner steht auf amerikanischer Tastatur - Seite 12 im Heft, Code \u201eGerman Keyboard\u201c scannen. Die Kasse rechnet es bis dahin selbst zurueck.")};
     if(ersterTreffer(c=>/^CMD-CHECKOUT$/i.test(c))){layoutHinweis();return checkoutSale("qr")}
+    // KC-KASSE-ABSCHLUSS-QR (29.11.2026, Wunsch Hansi "ein QR-Code, der genau nur den Tagesabschluss aufmacht" - "eine Karte fuer
+    // alle"): Die Abschluss-Karte CMD-TAGESABSCHLUSS oeffnet direkt den Tagesabschluss in der schlichten Ansicht (kc-abschluss-schnell.js).
+    // Ohne PIN (Antwort Hansi F2: wer die Karte aus der Kassette hat und angemeldet ist). Der Kassenfunktionen-QR mit PIN bleibt.
+    if(ersterTreffer(c=>/^CMD[^A-Z0-9]?TAGESABSCHLUSS$/i.test(c.trim()))){
+      layoutHinweis();
+      if(!window.KCAbschlussSchnell?.oeffnen?.())showMessage("Tagesabschluss","!","Die Abschluss-Ansicht ist auf dieser Kasse nicht verfügbar. Tagesabschluss bitte über die Kassenfunktionen öffnen.");
+      return}
     // KC-KASSE-KASSENFUNKTIONEN-QR (29.11.2026, Betreiber: "Bau den QR-Code, aber mit PIN-Abfrage"): Der QR-Code
     // CMD-KASSENFUNKTIONEN oeffnet NUR die vorhandene PIN-Abfrage des Geheimwegs (kc-oberflaechen-anwenden.js) - erst mit
     // richtiger PIN erscheint die Seite "Kassenfunktionen" mit dem Tagesabschluss. Der Code allein gibt nichts frei.

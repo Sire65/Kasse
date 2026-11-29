@@ -13,12 +13,12 @@ const server=http.createServer((q,r)=>{let f=path.join(W,decodeURIComponent(q.ur
 let fehler=0;const pruefe=(n,b,z='')=>{console.log(`${b?'  OK  ':'FEHLER'}  ${n}${z?'  ['+z+']':''}`);if(!b)fehler++};
 const read=p=>fs.readFileSync(path.join(W,p),'utf8');
 
-// Statisch: PC-Manager bietet die Karte zum Drucken an, Kasse laedt die neue Buildkennung (auch im Zwischenspeicher)
+// Statisch: PC-Manager bietet die Karte zum Drucken an, Kasse laedt die aktuelle Buildkennung (auch im Zwischenspeicher; seit KC-KASSE-ABSCHLUSS-QR r79)
 for(const d of ['pc-manager','schulung/pc-manager']){
   pruefe(d+': Karte „Kassenfunktionen-QR“ vorhanden',read(d+'/index.html').includes('id="kassenfunktionenCommandQr"')&&read(d+'/app.js').includes('const KASSENFUNKTIONEN_COMMAND="CMD-KASSENFUNKTIONEN";'));
   pruefe(d+': Bezahl-QR-Druck druckt die neue Karte nicht mit',read(d+'/styles.css').includes('body.print-checkout-qr .command-qr-card:not(#kassenfunktionenQrCard)'));
 }
-for(const d of ['pos','schulung/pos'])pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r78-kassenfunktionen-qr')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r78-kassenfunktionen-qr'));
+for(const d of ['pos','schulung/pos'])pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r79-abschluss-qr')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r79-abschluss-qr'));
 
 async function scanne(pg,code){await pg.evaluate(()=>document.activeElement&&document.activeElement.blur&&document.activeElement.blur());await pg.keyboard.type(code,{delay:5});await pg.keyboard.press('Enter');await pg.waitForTimeout(500);}
 const sichtbar=(pg,sel)=>pg.evaluate(s=>{const n=document.querySelector(s);return !!(n&&!n.hidden&&n.getClientRects().length)},sel);

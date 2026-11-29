@@ -434,6 +434,12 @@
     <canvas id="kassenfunktionenCommandQr" width="300" height="300"></canvas>
     <div class="report-actions"><button id="printKassenfunktionenQr">Kassenfunktionen-QR drucken</button><button id="saveKassenfunktionenQr">QR als Bild speichern</button></div>
   </article>
+  <!-- KC-KASSE-ABSCHLUSS-QR (29.11.2026, Wunsch Hansi): EINE Abschluss-Karte fuer alle Kassen - oeffnet an der Kasse direkt den Tagesabschluss (schlichte Ansicht, ohne PIN) -->
+  <article class="panel command-qr-card" id="abschlussQrCard">
+    <div><h3>🔒 Abschluss-Karte (Tagesabschluss)</h3><p>Eine Karte für alle Kassen. An der Kasse scannen: Es öffnet sich direkt der Tagesabschluss mit vier Knöpfen – Zählen, Wiegen, Nur Scheine oder Beim Kassenwart. Ohne PIN: Die Karte gehört in die Geldkassette, nicht offen an den Stand.</p><code>CMD-TAGESABSCHLUSS</code></div>
+    <canvas id="abschlussCommandQr" width="300" height="300"></canvas>
+    <div class="report-actions"><button id="printAbschlussQr">Abschluss-Karte drucken</button><button id="saveAbschlussQr">QR als Bild speichern</button></div>
+  </article>
 </section>
 
 <section class="view" data-view-panel="receipt">
@@ -1182,7 +1188,7 @@
 <script src="kc-demo-daten.js?build=0.1.0"></script>
 <script src="../shared/kc-artikelnummern-core.js?build=1.0.2"></script>
 <script src="../pos/images-v3.js?build=3-pfand"></script>
-<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="app.js?build=kassenfunktionen-qr-20261129-schulung"></script>
+<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="app.js?build=abschluss-qr-20261129-schulung"></script>
 <script src="kc-sonderbuchungen.js?build=1.0.0"></script>
 <script src="kc-preisliste.js?build=0.2.0"></script>
 <script src="kc-verbindung-pruefen.js?build=0.1.0"></script>

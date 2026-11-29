@@ -1284,11 +1284,15 @@ function drawRealQR(canvas,text){
   return ergebnis;
 }
 const CHECKOUT_COMMAND="CMD-CHECKOUT";
-function renderCheckoutCommandQr(){drawRealQR(el("checkoutCommandQr"),CHECKOUT_COMMAND);if(el("kassenfunktionenCommandQr"))drawRealQR(el("kassenfunktionenCommandQr"),KASSENFUNKTIONEN_COMMAND)}
+function renderCheckoutCommandQr(){drawRealQR(el("checkoutCommandQr"),CHECKOUT_COMMAND);if(el("kassenfunktionenCommandQr"))drawRealQR(el("kassenfunktionenCommandQr"),KASSENFUNKTIONEN_COMMAND);if(el("abschlussCommandQr"))drawRealQR(el("abschlussCommandQr"),ABSCHLUSS_COMMAND)}
 // KC-KASSE-KASSENFUNKTIONEN-QR: an der Kasse folgt IMMER die PIN-Abfrage (pos/app.js, Scanner).
 const KASSENFUNKTIONEN_COMMAND="CMD-KASSENFUNKTIONEN";
 if(el("printKassenfunktionenQr"))el("printKassenfunktionenQr").onclick=()=>{document.body.classList.add("print-kassenfunktionen-qr");window.print();setTimeout(()=>document.body.classList.remove("print-kassenfunktionen-qr"),500)};
 if(el("saveKassenfunktionenQr"))el("saveKassenfunktionenQr").onclick=()=>{const a=document.createElement("a");a.href=el("kassenfunktionenCommandQr").toDataURL("image/png");a.download="KC_Kassenfunktionen_QR.png";a.click()};
+// KC-KASSE-ABSCHLUSS-QR (29.11.2026): eine Abschluss-Karte fuer alle Kassen - oeffnet an der Kasse direkt den Tagesabschluss (pos/kc-abschluss-schnell.js).
+const ABSCHLUSS_COMMAND="CMD-TAGESABSCHLUSS";
+if(el("printAbschlussQr"))el("printAbschlussQr").onclick=()=>{document.body.classList.add("print-abschluss-qr");window.print();setTimeout(()=>document.body.classList.remove("print-abschluss-qr"),500)};
+if(el("saveAbschlussQr"))el("saveAbschlussQr").onclick=()=>{const a=document.createElement("a");a.href=el("abschlussCommandQr").toDataURL("image/png");a.download="KC_Abschluss_Karte_QR.png";a.click()};
 el("printCheckoutQr").onclick=()=>{document.body.classList.add("print-checkout-qr");window.print();setTimeout(()=>document.body.classList.remove("print-checkout-qr"),500)};
 el("saveCheckoutQr").onclick=()=>{const a=document.createElement("a");a.href=el("checkoutCommandQr").toDataURL("image/png");a.download="KC_Bezahlfunktion_QR.png";a.click()};
 window.addEventListener("afterprint",()=>document.body.classList.remove("print-checkout-qr"));
