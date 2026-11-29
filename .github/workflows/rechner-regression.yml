@@ -1,0 +1,28 @@
+name: Bilderrechner ohne Speicherung (RECHNER-001)
+# Laeuft bei jeder Aenderung an der Kasse: der Rechner muss danach neu gebaut sein
+# (node tools/rechner-bauen.cjs), damit jede Verbesserung der Kasse auch im Rechner ankommt,
+# und er darf weiterhin nichts speichern.
+on:
+  pull_request:
+    paths: ['pos/**', 'shared/**', 'cores/**', 'rechner/**', 'tools/rechner-bauen.cjs', 'tests/rechner-ohne-speicherung.test.cjs', 'starter/kc-paket-regeln.js', '.github/workflows/rechner-regression.yml']
+  push:
+    branches: [main]
+    paths: ['pos/**', 'shared/**', 'cores/**', 'rechner/**', 'tools/rechner-bauen.cjs', 'tests/rechner-ohne-speicherung.test.cjs', 'starter/kc-paket-regeln.js', '.github/workflows/rechner-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rechner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Rechner auf dem Stand der Kasse
+        run: node tools/rechner-bauen.cjs --pruefen
+      - run: npm install --no-save playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - name: Rechner speichert nichts, Kasse speichert weiter
+        run: node tests/rechner-ohne-speicherung.test.cjs

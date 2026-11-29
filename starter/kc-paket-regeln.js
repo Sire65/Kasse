@@ -4,7 +4,9 @@
 // Dokumentation, Laufzeit (node_modules) und die Mitglieder-Adressdatei.
 const ORDNER = ['pos', 'pc-manager', 'shared', 'cores', 'tv-player', 'tv-content', 'money-butler', 'media',
   'exchange-core-v31', 'avatar-core', 'market-start-reset', 'kc-mobile-tv', 'assets', 'etiketten', 'training-video',
-  'markt-kasse-suite/backend-source', 'starter'];
+  'markt-kasse-suite/backend-source', 'starter',
+  // RECHNER-001: Bilderrechner ohne Speicherung (erzeugt aus pos/, siehe tools/rechner-bauen.cjs)
+  'rechner'];
 const AUSSCHLUSS = [/(^|\/)node_modules(\/|$)/, /^markt-kasse-suite\/backend-source\/tests\//, /^pc-manager\/kc-mitgliedsdaten\.js$/,
   /\.sqlite(-\w+)?$/, /\.admin-token\.txt$/, /\.key\.pem$/, /\.audit-anchor\.json$/, /zentral-zugang\.json$/, /(^|\/)[._][^/]*/];
 // Dateien, die vom Programm nach C:\KC-Kasse\ (Installationswurzel) kopiert werden - Startdateien, Anleitung.
