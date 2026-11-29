@@ -428,6 +428,12 @@
     <canvas id="checkoutCommandQr" width="300" height="300"></canvas>
     <div class="report-actions"><button id="printCheckoutQr">Bezahl-QR drucken</button><button id="saveCheckoutQr">QR als Bild speichern</button></div>
   </article>
+  <!-- KC-KASSE-KASSENFUNKTIONEN-QR (29.11.2026): oeffnet an der Kasse die PIN-Abfrage der Kassenfunktionen (Tagesabschluss) -->
+  <article class="panel command-qr-card" id="kassenfunktionenQrCard">
+    <div><h3>Kassenfunktionen-QR (Tagesabschluss)</h3><p>An der Kasse scannen: Es erscheint die PIN-Abfrage der Kassenfunktionen. Erst mit der richtigen vierstelligen PIN öffnet sich die Seite „Kassenfunktionen“ mit Tagesabschluss, Eröffnung und Bargeldübergabe. Der Code allein gibt nichts frei – trotzdem nicht offen am Stand aushängen.</p><code>CMD-KASSENFUNKTIONEN</code></div>
+    <canvas id="kassenfunktionenCommandQr" width="300" height="300"></canvas>
+    <div class="report-actions"><button id="printKassenfunktionenQr">Kassenfunktionen-QR drucken</button><button id="saveKassenfunktionenQr">QR als Bild speichern</button></div>
+  </article>
 </section>
 
 <section class="view" data-view-panel="receipt">
@@ -1185,7 +1191,7 @@
 <script src="kc-demo-daten.js?build=0.1.0"></script>
 <script src="../shared/kc-artikelnummern-core.js?build=1.0.2"></script>
 <script src="../pos/images-v3.js?build=3-pfand"></script>
-<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="app.js?build=kassette-nachzaehlung-20261129"></script>
+<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="app.js?build=kassenfunktionen-qr-20261129"></script>
 <script src="kc-sonderbuchungen.js?build=1.0.0"></script>
 <script src="kc-preisliste.js?build=0.2.0"></script>
 <script src="kc-verbindung-pruefen.js?build=0.1.0"></script>

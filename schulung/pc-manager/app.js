@@ -1284,7 +1284,11 @@ function drawRealQR(canvas,text){
   return ergebnis;
 }
 const CHECKOUT_COMMAND="CMD-CHECKOUT";
-function renderCheckoutCommandQr(){drawRealQR(el("checkoutCommandQr"),CHECKOUT_COMMAND)}
+function renderCheckoutCommandQr(){drawRealQR(el("checkoutCommandQr"),CHECKOUT_COMMAND);if(el("kassenfunktionenCommandQr"))drawRealQR(el("kassenfunktionenCommandQr"),KASSENFUNKTIONEN_COMMAND)}
+// KC-KASSE-KASSENFUNKTIONEN-QR: an der Kasse folgt IMMER die PIN-Abfrage (pos/app.js, Scanner).
+const KASSENFUNKTIONEN_COMMAND="CMD-KASSENFUNKTIONEN";
+if(el("printKassenfunktionenQr"))el("printKassenfunktionenQr").onclick=()=>{document.body.classList.add("print-kassenfunktionen-qr");window.print();setTimeout(()=>document.body.classList.remove("print-kassenfunktionen-qr"),500)};
+if(el("saveKassenfunktionenQr"))el("saveKassenfunktionenQr").onclick=()=>{const a=document.createElement("a");a.href=el("kassenfunktionenCommandQr").toDataURL("image/png");a.download="KC_Kassenfunktionen_QR.png";a.click()};
 el("printCheckoutQr").onclick=()=>{document.body.classList.add("print-checkout-qr");window.print();setTimeout(()=>document.body.classList.remove("print-checkout-qr"),500)};
 el("saveCheckoutQr").onclick=()=>{const a=document.createElement("a");a.href=el("checkoutCommandQr").toDataURL("image/png");a.download="KC_Bezahlfunktion_QR.png";a.click()};
 window.addEventListener("afterprint",()=>document.body.classList.remove("print-checkout-qr"));

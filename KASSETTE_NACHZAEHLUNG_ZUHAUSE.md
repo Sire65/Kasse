@@ -72,3 +72,17 @@ prüfbar.
   + Schulung, zentrale Meldung, Cloud-Abholung)
 - `tests/geldkassette-split.test.cjs` (Browser): Schritt 4 prüft jetzt das wählbare Ziel und das Payload der gemeinsamen
   Zählung statt der früheren Sperre.
+
+## Tagesabschluss an der Kasse öffnen (Nachtrag 29.11.2026, KC-KASSE-KASSENFUNKTIONEN-QR)
+
+Der Tagesabschluss steht nicht im MEHR-Fenster. Er ist auf der Seite **„Kassenfunktionen“** erreichbar, und dorthin führen
+zwei Wege. Beide verlangen die **vierstellige Kassenfunktionen-PIN**, die von der Start-PIN der Kasse getrennt ist:
+
+1. **Kassenfunktionen-QR scannen** (`CMD-KASSENFUNKTIONEN`). Den QR-Code druckt der PC-Manager unter „Geräte & QR-Codes“ → „Kassenfunktionen-QR
+   (Tagesabschluss)“ aus. Nach dem Scan erscheint die PIN-Abfrage. Der Code allein gibt nichts frei, auch ein falsches
+   Tastaturlayout am Scanner wird erkannt.
+2. **Einkaufswagen-Symbol 🛒** oben am Bon **6 Sekunden gedrückt halten** und dann die PIN eingeben. Die Kochmütze ist
+   dafür nicht gedacht.
+
+Beim ersten Mal wird die PIN festgelegt und zur Bestätigung ein zweites Mal eingegeben. Danach: 🧾 Tagesabschluss →
+„Später im Money Butler“ → „Abschlusscode erzeugen“. Test: `tests/kassenfunktionen-qr.test.cjs`.
