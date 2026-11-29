@@ -5063,6 +5063,14 @@ document.addEventListener("keydown",async e=>{if(["INPUT","TEXTAREA","SELECT"].i
     const layoutHinweis=()=>{if(layoutRepariert)setSystemHint("Scanner steht auf amerikanischer Tastatur - Seite 12 im Heft, Code \u201eGerman Keyboard\u201c scannen. Die Kasse rechnet es bis dahin selbst zurueck.")};
     // 23.11.2026: Bindestrich darf fehlen oder ein anderes Zeichen sein (Scanner-Tastatur) - „CMDCHECKOUT“, „CMD_CHECKOUT“ …
     if(ersterTreffer(c=>/^CMD[^A-Z0-9]?CHECKOUT$/i.test(c.trim()))){layoutHinweis();return checkoutSale("qr")}
+    // KC-KASSE-KASSENFUNKTIONEN-QR (29.11.2026, Betreiber: "Bau den QR-Code, aber mit PIN-Abfrage"): Der QR-Code
+    // CMD-KASSENFUNKTIONEN oeffnet NUR die vorhandene PIN-Abfrage des Geheimwegs (kc-oberflaechen-anwenden.js) - erst mit
+    // richtiger PIN erscheint die Seite "Kassenfunktionen" mit dem Tagesabschluss. Der Code allein gibt nichts frei.
+    if(ersterTreffer(c=>/^CMD[^A-Z0-9]?KASSENFUNKTIONEN$/i.test(c.trim()))){
+      layoutHinweis();
+      if(!window.KCAufbau?.pinSeite){showMessage("Kassenfunktionen","!","Die PIN-Abfrage ist auf dieser Kasse nicht verfügbar. Tagesabschluss bitte über MEHR öffnen.");return}
+      document.querySelectorAll("dialog[open]").forEach(d=>{try{d.close()}catch{}});
+      window.KCAufbau.pinSeite(true);return}
     // Ein Handscanner ist eine TASTATUR. Steht sein Tastaturlayout auf einer anderen Sprache
     // als das Tablet, kommen Ziffern zwar richtig an, Sonderzeichen aber nicht: aus "|" wird
     // je nach Layout ein anderes Zeichen, aus ":" ebenso. Manche Scanner koennen ausserdem

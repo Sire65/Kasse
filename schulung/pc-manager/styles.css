@@ -55,10 +55,14 @@ button,input,select,textarea{font:inherit}.app{min-height:100vh}.header{height:8
   body.print-cash-qr .qr-card{position:absolute;left:0;top:0;width:100%;border:0;box-shadow:none}
   body.print-cash-qr .qr-card .manager-cash-body[hidden]{display:grid!important}
   body.print-cash-qr .qr-card .manager-cash-lock{display:none}
-  body.print-checkout-qr .command-qr-card,body.print-checkout-qr .command-qr-card *{visibility:visible}
-  body.print-checkout-qr .command-qr-card{position:absolute;left:0;top:0;width:100%;border:0;box-shadow:none;display:block;text-align:center}
+  body.print-checkout-qr .command-qr-card:not(#kassenfunktionenQrCard),body.print-checkout-qr .command-qr-card:not(#kassenfunktionenQrCard) *{visibility:visible}
+  body.print-checkout-qr .command-qr-card:not(#kassenfunktionenQrCard){position:absolute;left:0;top:0;width:100%;border:0;box-shadow:none;display:block;text-align:center}
   body.print-checkout-qr .command-qr-card canvas{width:90mm;height:90mm;margin:10mm auto}
   body.print-checkout-qr .command-qr-card .report-actions{display:none}
+  body.print-kassenfunktionen-qr #kassenfunktionenQrCard,body.print-kassenfunktionen-qr #kassenfunktionenQrCard *{visibility:visible}
+  body.print-kassenfunktionen-qr #kassenfunktionenQrCard{position:absolute;left:0;top:0;width:100%;border:0;box-shadow:none;display:block;text-align:center}
+  body.print-kassenfunktionen-qr #kassenfunktionenQrCard canvas{width:90mm;height:90mm;margin:10mm auto}
+  body.print-kassenfunktionen-qr #kassenfunktionenQrCard .report-actions{display:none}
   body.print-operator-qr .operator-qr-card.print-target,body.print-operator-qr .operator-qr-card.print-target *{visibility:visible}
   body.print-operator-qr .operator-qr-card.print-target{position:absolute;left:0;top:0;width:100%;border:0;box-shadow:none;font-size:16pt}
   body.print-operator-qr .operator-qr-card.print-target canvas{width:90mm;height:90mm}
