@@ -27,7 +27,8 @@
     feld.className = 'tc-status' + (art === 'warn' ? ' warn' : art === 'ok' ? ' ok' : '');
   }
 
-  async function laden() {
+  let letzterStand = '';
+  async function laden(still) {
     try {
       const antwort = await fetch(`http://127.0.0.1:${DIENST}/abschluesse/liste`,
         {signal: AbortSignal.timeout(4000), cache: 'no-store'});
@@ -42,7 +43,11 @@
       }
       zeichne(liste);
       fuelleKassen(liste);
-      setTimeout(() => global.KCTagesabschlussZentrale?.sync?.(), 0);
+      // KC-KASSE-ABSCHLUSS-QR (29.11.2026): beim stillen Nachsehen im Hintergrund nur dann zentral abgleichen, wenn sich etwas
+      // geändert hat (neuer Abschluss oder neue Zählung) – sonst keine Datenbank-Anfrage.
+      const fingerabdruck = liste.map((a) => `${a.closingId}:${a.cashCount ? 1 : 0}`).join('|');
+      if (!still || fingerabdruck !== letzterStand) setTimeout(() => global.KCTagesabschlussZentrale?.sync?.(), 0);
+      letzterStand = fingerabdruck;
       stand(liste.length
         ? `${liste.length} gemeldete(r) Abschluss/Abschlüsse.`
         : 'Es wurde noch kein Abschluss gemeldet.', liste.length ? 'ok' : '');
@@ -104,18 +109,23 @@
         + 'dauert bis zu einer halben Minute. Gibt es dort noch keinen fertigen Abschluss, '
         + 'bleibt diese Liste unverändert.', 'ok');
       // Zweimal nachsehen: einmal nach dem üblichen Abholtakt, einmal mit Puffer.
-      setTimeout(laden, 25000);
-      setTimeout(laden, 45000);
+      setTimeout(() => laden(), 25000);
+      setTimeout(() => laden(), 45000);
     } catch (e) {
       stand('Die Anfrage konnte nicht eingereiht werden – der Manager-Dienst ist nicht erreichbar.', 'warn');
     }
   }
 
   function bind() {
-    el('mgrAbschlussAktualisieren')?.addEventListener('click', laden);
+    // KC-KASSE-ABSCHLUSS-QR (29.11.2026, Hansi: „Ist der ganze Weg plausibel gebaut?“): Bisher holte der PC-Manager die Abschlüsse der
+    // Kassen nur, wenn jemand die Seite „Kassenabschluss“ öffnete. Jetzt auch von selbst: kurz nach dem Start und alle 5 Minuten – nur
+    // beim Manager-Dienst auf demselben Rechner (127.0.0.1), kostet keine Datenbank-Anfrage.
+    setTimeout(() => laden(true), 10000);
+    setInterval(() => { if (!global.document?.hidden) laden(true); }, 5 * 60000);
+    el('mgrAbschlussAktualisieren')?.addEventListener('click', () => laden());
     el('mgrAbschlussAnfordern')?.addEventListener('click', anfordern);
     document.querySelectorAll('[data-view="closing"]').forEach((knopf) =>
-      knopf.addEventListener('click', () => { if (!geladen) setTimeout(laden, 200); }));
+      knopf.addEventListener('click', () => { if (!geladen) setTimeout(() => laden(), 200); }));
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);

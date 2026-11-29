@@ -25,6 +25,14 @@ for(const d of ['pos','schulung/pos']){
   pruefe(d+': Schulung und echte Kasse nutzen dieselbe Datei',read(d+'/kc-abschluss-schnell.js')===read('pos/kc-abschluss-schnell.js'));
   pruefe(d+': Kassenfunktionen-QR mit PIN unverändert',/CMD\[\^A-Z0-9\]\?KASSENFUNKTIONEN\$/.test(read(d+'/app.js'))&&read(d+'/app.js').includes('window.KCAbschlussSchnell?.oeffnen?.()'));
 }
+// Weg zu Ende gedacht (Hansi 29.11. „Ist der ganze Weg plausibel gebaut?“): der PC-Manager holt die Abschlüsse von selbst und gleicht nach
+// einer neuen Zählung des Kassenwarts sofort zentral ab – nicht erst, wenn jemand die Seite „Kassenabschluss“ öffnet.
+for(const d of ['pc-manager','schulung/pc-manager']){
+  const am=read(d+'/kc-abschluesse-manager.js'),ci=read(d+'/kc-money-butler-cloud-intake.js');
+  pruefe(d+': Abschlüsse der Kassen werden von selbst geholt (Start + alle 5 Min.)',am.includes('setTimeout(() => laden(true), 10000)')&&am.includes('if (!global.document?.hidden) laden(true); }, 5 * 60000)'));
+  pruefe(d+': im Hintergrund nur bei Änderung zentral abgleichen',am.includes('fingerabdruck !== letzterStand'));
+  pruefe(d+': nach neuer Zählung des Kassenwarts sofort zentral abgleichen',/if\(neu\)setTimeout\(\(\)=>global\.KCTagesabschlussZentrale\?\.sync\?\.\(\),0\)/.test(ci));
+}
 const modul=read('pos/kc-abschluss-schnell.js');
 pruefe('kein Parallel-Core: derselbe Dialog, dieselbe Zählung, derselbe Abschluss',modul.includes('global.openClosingDialog()')&&modul.includes('KCClosingCountUI')&&!/function createClosing|KCLOSE1:/.test(modul));
 
