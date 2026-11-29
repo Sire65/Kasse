@@ -26,7 +26,8 @@ for(const seite of ['pos','schulung/pos'])for(const verdorben of [false,true]){
  const k=await info('gruenkohl');
  // 16.11.2026 (Betreiber): Gruenkohl enthaelt Haferflocken -> Gluten "Enthalten", Senf/Sellerie "Spuren moeglich" (strukturiert statt Text).
  pr(`${n}: Grünkohl zeigt Gluten, Senf und Sellerie enthalten`,/Glutenhaltiges Getreide: Enthalten/.test(k)&&/Senf: Enthalten/.test(k)&&/Sellerie: Enthalten/.test(k)&&!/object Object/.test(k),k.slice(0,160));
- const d=await p.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());openProductInfo('grot');document.getElementById('productInfoDetailsBtn').click();const e=document.getElementById('productDetailsContent');return e?e.innerText.replace(/\s+/g,' '):''});
+ // 29.11.2026: openProductInfo ist asynchron – erst nach dem Öffnen das Datenblatt anfordern (sonst noch der vorige Artikel).
+ const d=await p.evaluate(async()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());await openProductInfo('grot');document.getElementById('productInfoDetailsBtn').click();await new Promise(r=>setTimeout(r,200));const e=document.getElementById('productDetailsContent');return e?e.innerText.replace(/\s+/g,' '):''});
  pr(`${n}: Datenblatt mit Sulfite „Enthalten“ und Nährwerten`,/Sulfite\s*Enthalten/.test(d)&&/85/.test(d),d.slice(0,160));
  pr(`${n}: keine JS-Fehler`,!js.filter(x=>!/access control|kc-sync|Load failed|Failed to fetch/.test(x)).length,js.join('|').slice(0,200));
  await p.close()}

@@ -45,7 +45,8 @@ try{
    pruefe('Kasse mit Training: Knopf Schulungsvideos sichtbar',await sichtbar(p,'#kcSvMehrBtn'));
    await p.click('#kcSvMehrBtn');await p.waitForTimeout(700);
    const k=await p.evaluate(()=>[...document.querySelectorAll('[data-sv-thema]')].map(x=>x.dataset.svThema+':'+(x.disabled?'aus':'an')+':'+x.querySelector('small').textContent));
-   pruefe('Themen-Kacheln: Oberflaeche 6, Verkaufen 7, Rueckgeld & Bezahlen 5, Entnahmen 4 Videos',k.length===4&&/^oberflaeche:an:6 Videos/.test(k[0])&&/^verkaufen:an:7 Videos/.test(k[1])&&/^rueckgeld:an:5 Videos/.test(k[2])&&/^entnahmen:an:4 Videos/.test(k[3]),k.join(' | '));
+   // 29.11.2026: seit 29.10. (Händlerausweis) 8 Videos unter Verkaufen, zusammen 23
+   pruefe('Themen-Kacheln: Oberflaeche 6, Verkaufen 8, Rueckgeld & Bezahlen 5, Entnahmen 4 Videos',k.length===4&&/^oberflaeche:an:6 Videos/.test(k[0])&&/^verkaufen:an:8 Videos/.test(k[1])&&/^rueckgeld:an:5 Videos/.test(k[2])&&/^entnahmen:an:4 Videos/.test(k[3]),k.join(' | '));
    await p.click('[data-sv-thema="entnahmen"]');await p.waitForTimeout(400);
    pruefe('Entnahmen: Video „Erst einkaufen, dann entnehmen“ mit ▶',await p.evaluate(()=>/Erst einkaufen, dann entnehmen/.test(document.getElementById('kcSvInhalt').textContent)&&!!document.querySelector('[data-sv-start="entnahme-zeitpunkt"]')));
    await p.evaluate(()=>document.getElementById('kcSvFenster').close());
@@ -105,7 +106,7 @@ try{
     },id);
     if(!r.gesehen||r.fe.length||r.offen.length||r.cart||r.lage)kaputt.push(`${id}: ${r.fe.join(' ')} ${r.offen.join(',')} ${r.cart?'Warenkorb '+r.cart:''}`);
    }
-   pruefe(`${name}: alle ${ids.length} Videos laufen streng durch, nichts bleibt offen`,ids.length===22&&!kaputt.length,kaputt.join(' | '));
+   pruefe(`${name}: alle ${ids.length} Videos laufen streng durch, nichts bleibt offen`,ids.length===23&&!kaputt.length,kaputt.join(' | '));
    pruefe(`${name}: nichts gebucht`,(await zst())===vor,vor+' → '+(await zst()));
    pruefe(`${name}: keine Programmfehler`,!js.length,js.join(' | '));await ctx.close();
   }

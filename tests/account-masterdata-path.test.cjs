@@ -10,7 +10,8 @@ const deviceCompanion=fs.readFileSync('markt-kasse-suite/backend-source/device-c
 const deviceDb=fs.readFileSync('markt-kasse-suite/backend-source/device-companion/db.js','utf8');
 
 assert(manager.includes('name:"Stadtmarketing Werne"'),'Managerkonto Stadtmarketing Werne fehlt');
-assert(manager.includes('body: JSON.stringify({ groups, articles, packages: [], accounts, settings })'),'Manager-Push sendet accounts nicht');
+// 29.11.2026: articles laufen seit KC-KASSE-PFAND-GLAS durch kassenArtikel(...) – geprüft wird, dass accounts weiter mitgehen.
+assert(/body: JSON\.stringify\(\{ groups, articles(: kassenArtikel\(articles\))?, packages: \[\], accounts, settings \}\)/.test(manager),'Manager-Push sendet accounts nicht');
 assert(manager.includes('groups,articles,accounts}'),'kcpos-Export enthält accounts nicht');
 
 for(const [name,code] of [['POS',posSync],['Schulung',trainingSync]]){
