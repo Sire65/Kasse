@@ -106,3 +106,18 @@ Wunsch Hansi 29.11.: „ein QR-Code, der genau nur den Tagesabschluss aufmacht�
 - Kein Parallel-Core: derselbe Dialog, dieselbe Zählung (`KCClosingCountUI`), derselbe Abschluss (KCLOSE1, `meldeAbschluss`).
 - Test: `tests/abschluss-qr.test.cjs` (echte Kasse + Schulung, im Workflow Kassen-Marktbetrieb).
 
+
+### Durchlauf „ganzer Weg“ (29.11.2026, KC-KASSE-ABSCHLUSS-QR)
+
+Wunsch Hansi: „Spiel den gesamten Weg einmal durch – mit selbst gezählt und mit Kassenwart soll zählen.“ Test `tests/abschluss-gesamtweg.test.cjs`:
+echte Kasse, **echter Manager-Dienst** (markt-kasse-suite/backend-source, eingebaute SQLite), echter PC-Manager und Money Butler im Browser;
+nur die Datenbank-Funktion `kc-finance-bridge` ist mit denselben Regeln nachgebaut (nie gegen die echte Datenbank).
+
+- Fall A „selbst gezählt“: KASSE-01, Soll 273,50 €, an der Kasse gezählt 273,50 € → im PC-Manager und in der Datenbank Differenz 0.
+- Fall B „Kassenwart zählt“: KASSE-02, Soll 180,00 €, Money Butler zählt 179,50 € (über KC Communicator) → Differenz −0,50 €.
+- KC Verwaltung: findet beide fertigen Tagesabschlüsse (`closing_report_list`, nur nicht übernommene); nach der Übernahme ist nichts mehr offen.
+
+**Dabei gefundener Fehler (behoben):** Der Manager-Dienst gab die Abschlüsse ohne `format:"KC_CASH_CLOSING"` und ohne Geschäftstag an den
+PC-Manager; der PC-Manager verwarf sie still – kein Soll im Tagesabschluss, nichts in der Datenbank. Jetzt liefert `/abschluesse/liste` den
+vollständig gespeicherten Abschluss mit; der PC-Manager nimmt auch Einträge eines noch alten Manager-Dienstes an. Gegenprobe ohne Korrektur:
+7 Fehler. Der Mini-PC braucht dafür den neuen Stand (Neustart des Markttag-Fensters holt ihn über das Stand-Paket).

@@ -1130,11 +1130,16 @@ class ManagerCompanion {
         const zeilen = this.db.prepare(`
           SELECT closing_id, register_id, register_name, created_at, period_start, period_end, status,
                  cash_in, cash_sales, cash_tips, cash_out, expected_cash, staff_total, staff_count,
-                 transaction_count, note, received_at, account_sales, total_sales, account_breakdown, cash_count_json
+                 transaction_count, note, received_at, account_sales, total_sales, account_breakdown, cash_count_json, payload
           FROM closings ORDER BY created_at DESC LIMIT 500
         `).all();
         res.writeHead(200, { 'Content-Type': 'application/json' });
+        // KC-KASSE-ABSCHLUSS-QR (29.11.2026, Durchlauf „ganzer Weg“): Die Liste enthielt nur einzelne Spalten – ohne
+        // format:"KC_CASH_CLOSING" und ohne Geschäftstag. Der PC-Manager nimmt aber nur Abschlüsse mit dieser Kennung an
+        // (ingestClosingPayload) und verwarf darum jeden gemeldeten Abschluss still. Jetzt kommt der vollständige, unverändert
+        // gespeicherte Abschluss der Kasse mit (Spalte payload); die Spalten darunter bleiben wie bisher maßgeblich.
         res.end(JSON.stringify({ abschluesse: zeilen.map((z) => ({
+          ...(() => { try { const g = JSON.parse(z.payload || '{}'); return g && typeof g === 'object' ? g : {}; } catch (e) { return {}; } })(),
           closingId: z.closing_id, registerId: z.register_id, registerName: z.register_name,
           createdAt: z.created_at, periodStart: z.period_start, periodEnd: z.period_end, status: z.status,
           cashIn: z.cash_in, cashSales: z.cash_sales, cashTips: z.cash_tips, cashOut: z.cash_out,
@@ -1142,7 +1147,6 @@ class ManagerCompanion {
           transactionCount: z.transaction_count, note: z.note, receivedAt: z.received_at,
           accountSales: z.account_sales, totalSales: z.total_sales,
           accountBreakdown: (() => { try { return JSON.parse(z.account_breakdown || '[]'); } catch (e) { return []; } })(),
-          cashCount: (() => { try { return z.cash_count_json ? JSON.parse(z.cash_count_json) : null; } catch (e) { return null; } })(),
           cashCount: (() => { try { return z.cash_count_json ? JSON.parse(z.cash_count_json) : null; } catch (e) { return null; } })(),
         })) }));
         return;

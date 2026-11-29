@@ -36,7 +36,9 @@
       const liste = (await antwort.json()).abschluesse || [];
       for (const abschluss of liste) {
         try {
-          global.KCClosingCore?.ingestClosingPayload?.(abschluss, 'companion-auto');
+          // KC-KASSE-ABSCHLUSS-QR (29.11.2026): ein Manager-Dienst mit altem Stand liefert die Kennung „format“ nicht mit – die
+          // Liste enthält aber nur fertige Kassenabschlüsse (Manager-Dienst nimmt nur type "closing", status "fertig" an).
+          global.KCClosingCore?.ingestClosingPayload?.(abschluss.format ? abschluss : { format: 'KC_CASH_CLOSING', ...abschluss }, 'companion-auto');
           if (abschluss.cashCount) global.KCClosingCore?.ingestCashCountPayload?.(abschluss.cashCount, 'companion-closing-count');
         }
         catch (e) { console.warn('Automatische Abschluss-/Zählübernahme übersprungen:', e?.message || e); }
