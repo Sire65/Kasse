@@ -93,13 +93,16 @@ Wunsch Hansi 29.11.: „ein QR-Code, der genau nur den Tagesabschluss aufmacht�
 
 - **Karte `CMD-TAGESABSCHLUSS`** – eine für alle Kassen, druckt der PC-Manager unter „Geräte & QR-Codes“ → „🔒 Abschluss-Karte“. Gehört in die
   Geldkassette. **Ohne PIN** (Antwort Hansi F2); der Kassenfunktionen-QR mit PIN bleibt unverändert.
-- Scan öffnet **direkt** den Tagesabschluss in der schlichten Ansicht (`pos/kc-abschluss-schnell.js`): Kasse, Tag, wer abschließt, **Soll in der
-  Kasse**, dann „Wie willst du abschließen?“ mit vier Knöpfen untereinander/geordnet – **🔢 Zählen · ⚖ Wiegen · 💶 Nur Scheine · 👜 Beim Kassenwart**
-  (vorgewählt) –, Notiz, **✅ Abschließen**. Kennzahlen und X-Bericht hinter „📊 Einzelheiten anzeigen“.
-- **Ausgegraut, wenn nicht passend:** Zählen/Wiegen/Nur Scheine ohne Eingabe → „Abschließen“ grau mit Grund; offener Bon → gesperrt (rot);
+- Scan öffnet **direkt** den Tagesabschluss in der einfachen Ansicht (`pos/kc-abschluss-schnell.js`, Hansi 29.11.: „Ja, einfach, aber den
+  großen Abschluss auch drin lassen, alles mit Einklappbereichen“): oben Kasse, Tag, wer abschließt, **Soll in der Kasse**; darunter zwei
+  Einklappbereiche **„🔢 Selbst zählen“** (freiwillig: Zählen · Wiegen · Nur Scheine · Beim Kassenwart) und **„📊 Einzelheiten“** (alle Kennzahlen,
+  X-Bericht); dann Notiz und **✅ Abschließen**. Zugeklappt gilt „Beim Kassenwart“ – am Stand wird nichts gezählt.
+- **Ausgegraut, wenn nicht passend:** beim Selbstzählen ohne Eingabe → „Abschließen“ grau mit Grund; offener Bon → gesperrt (rot);
   heute schon abgeschlossen → gelber Hinweis, Knopf „Trotzdem nochmal abschließen“.
-- Danach „✅ Tagesabschluss gespeichert“ und der Weg: „✅ Beim Mini-PC angekommen“ erst, wenn der Mini-PC ihn angenommen hat (Regel 11),
-  sonst „Mini-PC gerade nicht erreichbar – geht von selbst raus“ und der Notweg (Code/Datei/Drucken).
+- **Wohin geht der Abschluss?** Kasse → Kassen-Companion (Programm auf dem Tablet, Sende-Warteschlange mit Wiederholung) → **PC-Manager auf dem
+  Mini-PC**. Die Kasse schreibt **nicht** selbst in die Datenbank. In die Datenbank (KC Verwaltung) geht erst das fertige Soll/Ist-Ergebnis vom
+  PC-Manager, nachdem der Kassenwart im Money Butler gezählt hat. Anzeige: „✅ Übergeben – geht automatisch an den PC-Manager“ erst nach Bestätigung
+  (Regel 11), sonst „Gerade keine Verbindung … geht von selbst raus“ und der Notweg (Code/Datei/Drucken).
 - Kein Parallel-Core: derselbe Dialog, dieselbe Zählung (`KCClosingCountUI`), derselbe Abschluss (KCLOSE1, `meldeAbschluss`).
 - Test: `tests/abschluss-qr.test.cjs` (echte Kasse + Schulung, im Workflow Kassen-Marktbetrieb).
 

@@ -10,7 +10,11 @@
 // KEIN Parallel-Core: Es ist derselbe Tagesabschluss-Dialog (#closingDialog), dieselbe Zählung (KCClosingCountUI) und derselbe
 // Abschluss (createClosing → KCLOSE1, stilles Sichern über den Mini-PC). Diese Datei ordnet nur die Ansicht anders an und
 // erklärt die Schritte. Der bisherige Weg (Kassenfunktionen mit PIN, MEHR) bleibt unverändert.
-// Regel 11: „angekommen“ steht erst da, wenn der Mini-PC den Abschluss wirklich angenommen hat.
+// Weg: Kasse → Kassen-Companion (auf dem Tablet, Sende-Warteschlange mit Wiederholung) → PC-Manager auf dem Mini-PC. In die Datenbank
+// geht erst das fertige Soll/Ist-Ergebnis vom PC-Manager, nachdem der Kassenwart gezählt hat (kc-tagesabschluss-zentrale.js).
+// Regel 11: „Übergeben“ steht erst da, wenn der Companion die Übernahme bestätigt hat (meldeAbschluss).
+// 29.11.2026 Hansi „Ja, einfach, aber den großen Abschluss auch drin lassen, alles mit Einklappbereichen“: Standard = Soll, Notiz,
+// „✅ Abschließen“ (zählt der Kassenwart); einklappbar „🔢 Selbst zählen“ und „📊 Einzelheiten“ (Kennzahlen, X-Bericht).
 (function (global) {
   'use strict';
   const doc = global.document;
@@ -37,13 +41,21 @@
 #closingDialog.kc-schnell #kcSchnellKopf{order:0}
 #closingDialog.kc-schnell #closingOpeningHint{order:1}
 #closingDialog.kc-schnell #kcSchnellLage{order:2}
-#closingDialog.kc-schnell .closing-count-section{order:3}
-#closingDialog.kc-schnell .closing-card>label{order:4}
-#closingDialog.kc-schnell .closing-card>.kc-aktion{order:5}
-#closingDialog.kc-schnell #kcSchnellFertig{order:6}
-#closingDialog.kc-schnell #kcSchnellEinzel{order:7}
-#closingDialog.kc-schnell .closing-kpis,#closingDialog.kc-schnell #closingDetails{order:8}
-#closingDialog.kc-schnell #closingPayload,#closingDialog.kc-schnell #closingQrCanvas,#closingDialog.kc-schnell .closing-card>.kc-notweg-knoepfe{order:9}
+#closingDialog.kc-schnell #kcSchnellZaehlen{order:3}
+#closingDialog.kc-schnell .closing-count-section{order:4}
+#closingDialog.kc-schnell #kcSchnellEinzel{order:5}
+#closingDialog.kc-schnell .closing-kpis,#closingDialog.kc-schnell #closingDetails{order:6}
+#closingDialog.kc-schnell .closing-card>label{order:7}
+#closingDialog.kc-schnell .closing-card>.kc-aktion{order:8}
+#closingDialog.kc-schnell #kcSchnellSperre{order:9}
+#closingDialog.kc-schnell #kcSchnellFertig{order:10}
+#closingDialog.kc-schnell #closingPayload,#closingDialog.kc-schnell #closingQrCanvas,#closingDialog.kc-schnell .closing-card>.kc-notweg-knoepfe{order:11}
+#closingDialog.kc-schnell:not(.kc-zaehlen) .closing-count-section{display:none}
+#closingDialog.kc-schnell .kc-klapp{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:52px;padding:10px 14px;border-radius:12px;
+  border:2px solid #c7ced6;background:#f8fafc;color:#0b315d;font-size:1.05rem;font-weight:700;text-align:left}
+#closingDialog.kc-schnell .kc-klapp small{display:block;font-weight:500;font-size:.82rem;color:#475467}
+#closingDialog.kc-schnell .kc-klapp b{font-size:1.2rem}
+#closingDialog.kc-schnell.kc-fertig .kc-klapp,#closingDialog.kc-schnell.kc-fertig .closing-kpis,#closingDialog.kc-schnell.kc-fertig #closingDetails{display:none}
 #closingDialog.kc-schnell:not(.kc-einzel) .closing-kpis,#closingDialog.kc-schnell:not(.kc-einzel) #closingDetails{display:none}
 #closingDialog.kc-schnell:not(.kc-notweg) #closingPayload,#closingDialog.kc-schnell:not(.kc-notweg) #closingQrCanvas,
 #closingDialog.kc-schnell:not(.kc-notweg) .closing-card>.kc-notweg-knoepfe{display:none}
@@ -74,7 +86,6 @@
 #closingDialog.kc-schnell .closing-card>.kc-aktion{display:flex;gap:10px;justify-content:space-between}
 #closingDialog.kc-schnell #createClosingCode{flex:1;min-height:58px;font-size:1.25rem}
 #closingDialog.kc-schnell #createClosingCode:disabled{opacity:.45;cursor:not-allowed}
-#kcSchnellEinzel{align-self:flex-start;min-height:40px}
 #kcSchnellFertig{padding:14px;border-radius:12px;background:#e8f5ee;border:2px solid #0b6b3a;color:#0b3d22}
 #kcSchnellFertig h3{margin:0 0 6px;font-size:1.25rem}
 #kcSchnellFertig p{margin:4px 0}
@@ -84,7 +95,7 @@
 #closingDialog.kc-schnell.kc-fertig .closing-card>.kc-aktion,#closingDialog.kc-schnell.kc-fertig #kcSchnellLage{display:none}
 @media(max-width:700px){#closingDialog.kc-schnell .closing-count-mode{grid-template-columns:1fr}#kcSchnellKopf{flex-wrap:wrap}}
 #closingDialog:not(.kc-schnell) #kcSchnellKopf,#closingDialog:not(.kc-schnell) #kcSchnellLage,#closingDialog:not(.kc-schnell) #kcSchnellFertig,
-#closingDialog:not(.kc-schnell) #kcSchnellEinzel,#closingDialog:not(.kc-schnell) .kc-schnell-nichts,#closingDialog:not(.kc-schnell) .closing-count-mode small{display:none}`;
+#closingDialog:not(.kc-schnell) #kcSchnellEinzel,#closingDialog:not(.kc-schnell) #kcSchnellZaehlen,#closingDialog:not(.kc-schnell) .kc-schnell-nichts,#closingDialog:not(.kc-schnell) .closing-count-mode small{display:none}`;
     doc.head.appendChild(s);
   }
 
@@ -108,13 +119,26 @@
       $('kcSchnellZu').onclick = () => dialog()?.close();
     }
     if (!$('kcSchnellEinzel')) {
-      k.insertAdjacentHTML('beforeend', `<button type="button" id="kcSchnellEinzel" class="kc-schnell-einzel">📊 Einzelheiten anzeigen ▸</button><div id="kcSchnellFertig" hidden></div>`);
-      $('kcSchnellEinzel').onclick = () => { const d = dialog(); d.classList.toggle('kc-einzel'); $('kcSchnellEinzel').textContent = d.classList.contains('kc-einzel') ? '📊 Einzelheiten ausblenden ▴' : '📊 Einzelheiten anzeigen ▸'; };
+      k.insertAdjacentHTML('beforeend', `<button type="button" id="kcSchnellZaehlen" class="kc-klapp" aria-expanded="false"></button>
+        <button type="button" id="kcSchnellEinzel" class="kc-klapp" aria-expanded="false"></button><div id="kcSchnellFertig" hidden></div>`);
+      // Einklappbereich 1: selbst zählen (freiwillig). Zugeklappt = „Beim Kassenwart“ (am Stand wird nichts gezählt).
+      $('kcSchnellZaehlen').onclick = () => { const d = dialog(), auf = d.classList.toggle('kc-zaehlen');
+        if (!auf) global.KCClosingCountUI?.setMode?.('defer');
+        klappTexte(); lage(); };
+      // Einklappbereich 2: der große Abschluss – alle Kennzahlen und der X-Bericht
+      $('kcSchnellEinzel').onclick = () => { dialog().classList.toggle('kc-einzel'); klappTexte(); };
     }
     return true;
   }
 
   // Knöpfe der Zählart: in der schlichten Ansicht mit Erklärzeile und „Beim Kassenwart“ statt „Später im Money Butler“
+  function klappTexte() {
+    const d = dialog(), z = $('kcSchnellZaehlen'), e = $('kcSchnellEinzel'); if (!d || !z || !e) return;
+    const zAuf = d.classList.contains('kc-zaehlen'), eAuf = d.classList.contains('kc-einzel');
+    z.innerHTML = `<span>🔢 Selbst zählen <small>freiwillig – Zählen, Wiegen oder nur Scheine. Sonst zählt der Kassenwart.</small></span><b>${zAuf ? '▾' : '▸'}</b>`;
+    e.innerHTML = `<span>📊 Einzelheiten <small>alle Kennzahlen und der X-Bericht von heute</small></span><b>${eAuf ? '▾' : '▸'}</b>`;
+    z.setAttribute('aria-expanded', String(zAuf)); e.setAttribute('aria-expanded', String(eAuf));
+  }
   function knoepfeBeschriften(schnell) {
     doc.querySelectorAll('#closingDialog [data-closing-count-mode]').forEach((b) => {
       const art = b.dataset.closingCountMode, a = ARTEN[art]; if (!a) return;
@@ -145,7 +169,7 @@
     if (sperre) knopf.title = sperre; else knopf.removeAttribute('title');
     knopf.textContent = schon && !nochmalOk ? '✅ Trotzdem nochmal abschließen' : '✅ Abschließen';
     let hinweis = $('kcSchnellSperre');
-    if (!hinweis) { knopf.closest('.dialog-actions')?.insertAdjacentHTML('afterend', '<p id="kcSchnellSperre" class="hinweis" style="order:5;margin:0;color:#8a1c1c"></p>'); hinweis = $('kcSchnellSperre'); }
+    if (!hinweis) { knopf.closest('.dialog-actions')?.insertAdjacentHTML('afterend', '<p id="kcSchnellSperre" class="hinweis" style="margin:0;color:#8a1c1c"></p>'); hinweis = $('kcSchnellSperre'); }
     if (hinweis) { hinweis.textContent = sperre && !offenerBon() ? sperre : ''; hinweis.hidden = !hinweis.textContent; }
     // „Beim Kassenwart“: kein Eingabefeld nötig – sichtbar erklärt statt leerer Fläche
     const feld = $('closingCountInputs');
@@ -168,10 +192,10 @@
     global.openClosingDialog();                         // derselbe Abschluss wie immer (füllt Kennzahlen, Zählart „defer“, öffnet)
     const d = dialog(); if (!teileAnlegen()) return false;
     an = true; nochmalOk = false;
-    d.classList.add('kc-schnell'); d.classList.remove('kc-einzel', 'kc-notweg', 'kc-fertig');
-    $('kcSchnellFertig').hidden = true; $('kcSchnellEinzel').textContent = '📊 Einzelheiten anzeigen ▸';
+    d.classList.add('kc-schnell'); d.classList.remove('kc-einzel', 'kc-zaehlen', 'kc-notweg', 'kc-fertig');
+    $('kcSchnellFertig').hidden = true;
     const notiz = $('closingNote'); if (notiz && !notiz.value) notiz.placeholder = 'Notiz (freiwillig), z. B. „Kassette an Kassenwart übergeben“';
-    knoepfeBeschriften(true); kopfFuellen();
+    knoepfeBeschriften(true); kopfFuellen(); klappTexte();
     global.KCClosingCountUI?.setMode?.('defer');       // Vorauswahl „Beim Kassenwart“ (Antwort Hansi F3)
     lage();
     clearInterval(wachTimer); wachTimer = setInterval(() => { if (!d.open) { clearInterval(wachTimer); return; } lage(); }, 1500);
@@ -188,18 +212,18 @@
     d.classList.add('kc-fertig'); box.hidden = false;
     box.innerHTML = `<h3>✅ Tagesabschluss gespeichert</h3>
       <p>Art: <b>${a[0]} ${esc(a[1])}</b>${m === 'defer' ? ' – das Geld bitte in die Geldkassette, der Kassenwart zählt.' : m === 'notes' ? ' – Münzen und Rollen zählt der Kassenwart.' : '.'}</p>
-      <p class="kc-schnell-weg wartet" id="kcSchnellWeg">⏳ Wird an den Mini-PC übertragen …</p>
+      <p class="kc-schnell-weg wartet" id="kcSchnellWeg">⏳ Wird an den PC-Manager (Mini-PC) übergeben …</p>
       <div class="dialog-actions"><button type="button" id="kcSchnellNotweg">📄 Notweg: Abschluss-Code / Zettel</button><button type="button" class="primary-action" id="kcSchnellOk">Fertig</button></div>`;
     $('kcSchnellOk').onclick = () => dialog()?.close();
     $('kcSchnellNotweg').onclick = () => { d.classList.toggle('kc-notweg'); };
-    // Regel 11: erst „angekommen“, wenn meldeAbschluss den Abschluss als gemeldet eingetragen hat
+    // Regel 11: erst „Übergeben“, wenn meldeAbschluss den Abschluss als gemeldet eingetragen hat
     let versuche = 0;
     const pruefe = () => {
       const weg = $('kcSchnellWeg'); if (!weg || !d.open) return;
       let gemeldet = []; try { gemeldet = JSON.parse(localStorage.getItem(GEMELDET_KEY) || '[]'); } catch (e) { gemeldet = []; }
-      if (id && gemeldet.includes(id)) { weg.className = 'kc-schnell-weg'; weg.textContent = '✅ Beim Mini-PC angekommen – der Kassenwart bekommt ihn von dort.'; return; }
+      if (id && gemeldet.includes(id)) { weg.className = 'kc-schnell-weg'; weg.textContent = '✅ Übergeben – geht automatisch an den PC-Manager auf dem Mini-PC.'; return; }
       if (++versuche < 10) { setTimeout(pruefe, 800); return; }
-      weg.textContent = '⏳ Der Mini-PC ist gerade nicht erreichbar. Der Abschluss bleibt sicher auf dieser Kasse und geht von selbst raus, sobald der Mini-PC wieder da ist.';
+      weg.textContent = '⏳ Gerade keine Verbindung zum PC-Manager. Der Abschluss bleibt sicher auf dieser Kasse und geht von selbst raus, sobald die Verbindung wieder da ist.';
       d.classList.add('kc-notweg');
     };
     setTimeout(pruefe, 600);
@@ -208,7 +232,7 @@
   function ende() {
     if (!an) return;
     an = false; clearInterval(wachTimer);
-    const d = dialog(); d?.classList.remove('kc-schnell', 'kc-einzel', 'kc-notweg', 'kc-fertig');
+    const d = dialog(); d?.classList.remove('kc-schnell', 'kc-einzel', 'kc-zaehlen', 'kc-notweg', 'kc-fertig');
     knoepfeBeschriften(false);
     const h = $('kcSchnellSperre'); if (h) h.hidden = true;
   }

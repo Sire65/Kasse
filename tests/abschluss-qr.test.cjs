@@ -51,6 +51,14 @@ const aus=(pg)=>pg.evaluate(()=>document.querySelector('#createClosingCode').dis
     pruefe(seite+': Scan öffnet den Tagesabschluss',await pg.evaluate(()=>!!document.querySelector('#closingDialog[open].kc-schnell')));
     pruefe(seite+': ohne PIN-Abfrage',!(await sichtbar(pg,'#kcPinEbene')));
     pruefe(seite+': Kopf mit Kasse und Soll-Betrag',/€/.test(await text(pg,'#kcSchnellSoll'))&&/Abschluss durch/.test(await text(pg,'#kcSchnellWer')));
+    // Einfach (Hansi 29.11. „Ja, einfach, aber den großen Abschluss auch drin lassen, alles mit Einklappbereichen“)
+    pruefe(seite+': einfach: Zählbereich ist zugeklappt, „Beim Kassenwart“ gilt',!(await sichtbar(pg,'#closingDialog .closing-count-section'))&&await pg.evaluate(()=>window.KCClosingCountUI.mode==='defer'));
+    pruefe(seite+': einfach: nur Notiz und „✅ Abschließen“, bereit',await sichtbar(pg,'#closingNote')&&!(await aus(pg))&&/Abschließen/.test(await text(pg,'#createClosingCode')));
+    pruefe(seite+': Einklappbereiche „Selbst zählen“ und „Einzelheiten“ da',/Selbst zählen/.test(await text(pg,'#kcSchnellZaehlen'))&&/Einzelheiten/.test(await text(pg,'#kcSchnellEinzel')));
+    const reihe=await pg.evaluate(()=>['#kcSchnellKopf','#kcSchnellZaehlen','#kcSchnellEinzel','#closingNote','#createClosingCode'].map(s=>document.querySelector(s).getBoundingClientRect().top));
+    pruefe(seite+': ordentlich untereinander: Kopf · Selbst zählen · Einzelheiten · Notiz · Abschließen',reihe.every((y,i)=>!i||y>reihe[i-1]),reihe.map(Math.round).join(' < '));
+    await pg.click('#kcSchnellZaehlen');await pg.waitForTimeout(250);
+    pruefe(seite+': „Selbst zählen ▾“ klappt die vier Knöpfe auf',await sichtbar(pg,'#closingDialog .closing-count-section')&&/▾/.test(await text(pg,'#kcSchnellZaehlen')));
     const knoepfe=await pg.evaluate(()=>[...document.querySelectorAll('#closingDialog [data-closing-count-mode]')].sort((a,b)=>getComputedStyle(a).order-getComputedStyle(b).order).map(b=>b.textContent.replace(/\s+/g,' ').trim()));
     pruefe(seite+': vier Knöpfe untereinander/geordnet: Zählen, Wiegen, Nur Scheine, Beim Kassenwart',knoepfe.length===4&&/Zählen/.test(knoepfe[0])&&/Wiegen/.test(knoepfe[1])&&/Nur Scheine/.test(knoepfe[2])&&/Beim Kassenwart/.test(knoepfe[3]),knoepfe.join(' | '));
     pruefe(seite+': Überschrift „Wie willst du abschließen?“',/Wie willst du abschließen\?/.test(await text(pg,'#closingDialog .closing-count-head h3')));
@@ -71,16 +79,17 @@ const aus=(pg)=>pg.evaluate(()=>document.querySelector('#createClosingCode').dis
     pruefe(seite+': „Nur Scheine“ ohne Scheine → ausgegraut',(await aus(pg))&&/Scheine eintragen/.test(await text(pg,'#kcSchnellSperre')));
     await pg.click('#closingDialog [data-closing-count-mode="weigh"]');await pg.waitForTimeout(250);
     pruefe(seite+': „Wiegen“ zeigt Gewichtsfelder',await pg.evaluate(()=>!!document.querySelector('#closingCountInputs [data-closing-weight]')));
-    await pg.click('#closingDialog [data-closing-count-mode="defer"]');await pg.waitForTimeout(250);
+    await pg.click('#kcSchnellZaehlen');await pg.waitForTimeout(250);
+    pruefe(seite+': Zuklappen setzt zurück auf „Beim Kassenwart“ – Abschließen wieder bereit',!(await sichtbar(pg,'#closingDialog .closing-count-section'))&&await pg.evaluate(()=>window.KCClosingCountUI.mode==='defer')&&!(await aus(pg)));
 
     // 3. Abschließen → klare Rückmeldung, Regel 11: ohne Mini-PC nie „angekommen“
     await pg.click('#createClosingCode');await pg.waitForTimeout(800);
     pruefe(seite+': „Tagesabschluss gespeichert“ erscheint',/Tagesabschluss gespeichert/.test(await text(pg,'#kcSchnellFertig'))&&/Beim Kassenwart/.test(await text(pg,'#kcSchnellFertig')));
     pruefe(seite+': derselbe Abschluss wie immer (KCLOSE1)',await pg.evaluate(()=>document.querySelector('#closingPayload').value.startsWith('KCLOSE1:')));
-    pruefe(seite+': Zählknöpfe nach dem Abschluss weg',!(await sichtbar(pg,'#closingDialog .closing-count-section')));
+    pruefe(seite+': nach dem Abschluss nur noch die Rückmeldung (Zählen und Einklappknöpfe weg)',!(await sichtbar(pg,'#closingDialog .closing-count-section'))&&!(await sichtbar(pg,'#kcSchnellZaehlen')));
     await pg.waitForTimeout(9500);
     const weg=await text(pg,'#kcSchnellWeg');
-    pruefe(seite+': ohne Mini-PC steht „nicht erreichbar“, nie „angekommen“ (Regel 11)',/nicht erreichbar/.test(weg)&&!/angekommen/.test(weg),weg);
+    pruefe(seite+': ohne Verbindung steht das so da, nie „Übergeben“ (Regel 11)',/keine Verbindung/.test(weg)&&!/Übergeben/.test(weg),weg);
     pruefe(seite+': Notweg (Code/Zettel) wird dann angeboten',await sichtbar(pg,'#closingQrCanvas'));
     await pg.click('#kcSchnellOk');await pg.waitForTimeout(300);
     pruefe(seite+': „Fertig“ schließt',!(await pg.evaluate(()=>!!document.querySelector('#closingDialog[open]'))));
