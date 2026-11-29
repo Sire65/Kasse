@@ -20,7 +20,7 @@ ok(central.includes('actualCash:Number(row.actual||0)'),'Ist-Bestand fehlt im ze
 ok(central.includes('difference:Number(row.diff||0)'),'Differenz fehlt im zentralen Abschluss');
 ok(bridge.includes("action:'closing_report_upsert'"),'Finance Bridge kann fertigen Tagesabschluss nicht hochladen');
 ok(index.includes('kc-finance-bridge.js?build=1.1.0'),'Finance Bridge ist im PC-Manager nicht aktiviert');
-ok(index.includes('kc-tagesabschluss-zentrale.js?build=1.0.0'),'Zentraler Tagesabschluss-Sync ist nicht aktiviert');
+ok(index.includes('kc-tagesabschluss-zentrale.js?build=1.1.0'),'Zentraler Tagesabschluss-Sync ist nicht aktiviert');
 ok(!index.includes('kc-finance-uebergaben.js?build=1.0.0'),'Unnötiger 30-Sekunden-Finance-Poller wurde wieder aktiviert');
 ok(index.includes('id="closingCentralSync"'),'Bedienbarer zentraler Prüfschalter fehlt');
 

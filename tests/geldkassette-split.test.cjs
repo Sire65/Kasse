@@ -200,11 +200,26 @@ function pruefe(name,bedingung,zusatz=''){
   const einzelK2=await kasseLiest('KASSE-02',einzelCode);
   pruefe('Einzelübergabe wird von Kasse 2 angenommen',einzelK2.ok===true,einzelK2.fehler||'');
 
-  // --- 4. Abendzählung sperrt das Kassetten-Ziel ---------------------------------------
+  // --- 4. Abendzählung: Kassetten-Ziel = beide Kassen gemeinsam ---------------------------
+  // Bis V0.27.0 war das Ziel hier gesperrt. KC-MB-KASSETTE-NACHZAEHLUNG (29.11.2026): jetzt waehlbar als
+  // gemeinsame Zaehlung beider Kassen (Geld kommt abends gemischt in die Kassette).
   await mb.click('.choice[data-type="count"]');
   await mb.waitForTimeout(150);
-  const gesperrt=await mb.evaluate(()=>document.querySelector('#register option[value="KASSETTE"]').disabled);
-  pruefe('Kassetten-Ziel ist bei der Abendzählung gesperrt',gesperrt);
+  const kassettenOption=await mb.evaluate(()=>{const o=document.querySelector('#register option[value="KASSETTE"]');return {aus:o.disabled,text:o.textContent}});
+  pruefe('Kassetten-Ziel ist bei der Abendzählung wählbar (beide Kassen gemeinsam)',!kassettenOption.aus&&kassettenOption.text==='Geldkassette – beide Kassen gemeinsam',kassettenOption.text);
+  pruefe('Einzelziel bleibt bei der Abendzählung gewählt',await mb.inputValue('#register')==='KASSE-02');
+  await mb.selectOption('#register','KASSETTE');
+  await mb.waitForTimeout(150);
+  pruefe('Bei gemeinsamer Zählung gibt es KEINE Aufteilung',await mb.locator('#kassetteSection').isHidden());
+  await mb.click('#generate');
+  await mb.waitForTimeout(250);
+  const gemeinsamCode=await mb.inputValue('#payload');
+  const gemeinsam=gemeinsamCode.startsWith('KCOUNT1:')?JSON.parse(Buffer.from(gemeinsamCode.slice(8),'base64').toString('utf8')):{};
+  pruefe('Gemeinsame Zählung: registerId KASSETTE, scope combined, beide Kassen',gemeinsam.registerId==='KASSETTE'&&gemeinsam.scope==='combined'&&JSON.stringify(gemeinsam.registers)==='["KASSE-01","KASSE-02"]',JSON.stringify({r:gemeinsam.registerId,s:gemeinsam.scope,k:gemeinsam.registers}));
+  pruefe('Gemeinsame Zählung: kein split, countKind/countedAt/countId vorhanden',gemeinsam.split===undefined&&gemeinsam.registerIds===undefined&&!!gemeinsam.countKind&&!!gemeinsam.countedAt&&!!gemeinsam.countId);
+  pruefe('Anzeige nennt Kassette gemeinsam',(await mb.textContent('#handoverRegister')).startsWith('Kassette gemeinsam'));
+  await mb.selectOption('#register','KASSE-02');
+  await mb.waitForTimeout(150);
 
   await mb.evaluate(()=>document.querySelectorAll('[data-value],[data-roll-value]').forEach(e=>{e.value='0';e.dispatchEvent(new Event('input',{bubbles:true}))}));
   await mb.click('#generate');
