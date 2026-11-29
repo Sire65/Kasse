@@ -13,7 +13,8 @@ ok(app.includes('x.registerId===c.registerId&&closingBusinessDate(x)===tag'),
   'Abendzählung wird nicht strikt nach Kasse + Geschäftstag zugeordnet');
 ok(app.includes('window.KCClosingCore={ingestClosingPayload,ingestCashCountPayload,rows:closingRows'),
   'KCClosingCore API fehlt');
-ok(mgr.includes("ingestClosingPayload?.(abschluss, 'companion-auto')"),
+// KC-KASSE-ABSCHLUSS-QR (29.11.2026): Eintraege eines alten Manager-Dienstes ohne format werden ergaenzt (siehe tests/abschluss-gesamtweg.test.cjs)
+ok(mgr.includes("ingestClosingPayload?.(abschluss.format ? abschluss : { format: 'KC_CASH_CLOSING', ...abschluss }, 'companion-auto')"),
   'Automatisch gemeldete Kassenabschlüsse werden nicht in den ClosingCore übernommen');
 ok(central.includes('correlationId:c.closingId'),'Zentraler Abschluss nutzt closingId nicht als idempotente correlationId');
 ok(central.includes('actualCash:Number(row.actual||0)'),'Ist-Bestand fehlt im zentralen Abschluss');
