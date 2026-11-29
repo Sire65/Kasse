@@ -58,11 +58,36 @@
     const fb=bridge();
     if(!fb){if(manuell)status('Zentraler Sync nicht bereit – Anmeldung oder Finance-Bridge fehlt.','warn');return {ok:false,count:0};}
     const rows=global.KCClosingCore?.rows?.()||[];
-    const fertig=rows.filter(r=>r.count&&r.businessDate&&Number.isFinite(Number(r.actual))&&Number.isFinite(Number(r.diff)));
+    // Number(null) ist 0 und damit "endlich" - ohne die null-Pruefung wuerde eine Zeile OHNE Vergleich (Nur Scheine, Kassette)
+    // als Differenz 0 gemeldet (Regel 11, Fund 29.11.2026).
+    const fertig=rows.filter(r=>!r.kassette&&r.count&&r.businessDate&&r.actual!==null&&r.diff!==null&&Number.isFinite(Number(r.actual))&&Number.isFinite(Number(r.diff)));
+    // KC-MB-KASSETTE-NACHZAEHLUNG: eine gemeinsame Kassetten-Zaehlung wird EINMAL als Kassette gemeldet (Summe der Soll-Betraege,
+    // eine Differenz) - nie als Einzeldifferenz je Kasse. Nur wenn der Vergleich vollstaendig ist (r.kassette.diff gesetzt).
+    const kassetten=rows.filter(r=>r.kassette&&r.kassette.erste&&r.businessDate&&r.kassette.diff!==null&&Number.isFinite(Number(r.kassette.diff)));
+    for(const r of kassetten)fertig.push({kassette:r.kassette,businessDate:r.businessDate});
     if(!fertig.length){if(manuell)status('Noch kein vollständiges Soll/Ist-Paar vorhanden.','');return {ok:true,count:0};}
     let ok=0,fehler=null;
     for(const row of fertig){
       try{
+        if(row.kassette){
+          const k=row.kassette;
+          const resK=await fb.upsertClosingReport({
+            correlationId:`KASSETTE-${row.businessDate}-${k.count.countId||k.count.transferId}`,
+            registerId:'KASSETTE',
+            businessDate:row.businessDate,
+            expectedCash:Number(k.expected||0),
+            actualCash:Number(k.actual||0),
+            difference:Number(k.diff||0),
+            payload:{scope:'combined',registers:k.registers.slice(),closingIds:k.registers.map(id=>k.closings[id]?.closingId||null),
+              expectedByRegister:Object.fromEntries(k.registers.map(id=>[id,Number(k.closings[id]?.expectedCash||0)])),
+              countId:k.count.countId||k.count.transferId||null,countKind:k.count.countKind||null,countedAt:k.count.countedAt||k.count.time||null,
+              countNote:k.count.note||'',countBreakdown:k.count.breakdown||{},countCoinRolls:k.count.coinRolls||{},
+              expectedCash:Number(k.expected||0),actualCash:Number(k.actual||0),difference:Number(k.diff||0)}
+          });
+          if(!resK?.ok)throw new Error(resK?.error||'Zentraler Kassetten-Abschluss wurde nicht bestätigt.');
+          ok++;
+          continue;
+        }
         const c=row.closing;
         const res=await fb.upsertClosingReport({
           correlationId:c.closingId,

@@ -99,7 +99,7 @@
         await markCount(c,row.id);
         localStorage.removeItem(LAST_ERROR_KEY);
         const status=document.getElementById('communicatorCashResult');
-        if(status)status.textContent=`${payload.countKind==='late'?'Nachzählung':'Abendzählung'} automatisch übernommen: ${Number(payload.total).toLocaleString('de-DE',{style:'currency',currency:'EUR'})} · ${payload.registerId} · Abschluss vom ${payload.effectiveDate}. Keine Geldbewegung erzeugt.`;
+        if(status)status.textContent=`${payload.countKind==='late'?'Nachzählung':'Abendzählung'} automatisch übernommen: ${Number(payload.total).toLocaleString('de-DE',{style:'currency',currency:'EUR'})} · ${payload.scope==='combined'?`Kassette gemeinsam (${Array.from(payload.registers||[]).join(' + ')})`:payload.registerId} · Abschluss vom ${payload.effectiveDate}. Keine Geldbewegung erzeugt.`;
       }catch(e){
         localStorage.setItem(LAST_ERROR_KEY,JSON.stringify({at:new Date().toISOString(),id:row?.id||null,error:String(e?.message||e),kind:'cash-count'}));
         console.warn('Money-Butler Cloud-Zählung noch nicht übernommen:',e?.message||e);

@@ -1,0 +1,74 @@
+# Geldkassette gemischt → Nachzählung zu Hause
+
+Feature-ID: **KC-MB-KASSETTE-NACHZAEHLUNG** · Stand 29.11.2026 · Money Butler V0.28.0
+
+## Ablauf am Weihnachtsmarkt (ab 04.12.2026)
+
+1. **Abends an der Kasse:** Tagesabschluss an beiden Kassen mit **„Später zählen“**. An der Kasse wird nichts gezählt
+   oder eingetragen. Der Abschluss (KCLOSE1) liefert den Soll-Betrag je Kasse an den PC-Manager.
+2. **Geld:** Das Geld aus beiden Kassenladen kommt **gemischt** in die Geldkassette. Auf einen Zettel kommt, was abends
+   grob gezählt wurde (nur zur Erinnerung, nicht zum Eintragen).
+3. **Übergabe:** Die Kassette geht abends zum Kassenwart.
+4. **Am nächsten Tag zu Hause (Money Butler):**
+   - Eingabeart **„Abend-/Nachzählung“**
+   - Ziel **„Geldkassette – beide Kassen gemeinsam“**
+   - „Tagesabschluss vom“ = **Markttag** (nicht das heutige Datum; ein Tag in der Zukunft ist gesperrt)
+   - Scheine, Münzen, Rollen zählen oder wiegen → Übergabe erzeugen → **KC Communicator** senden
+5. **PC-Manager:** holt die Zählung automatisch ab (Cloud-Eingang) und zeigt im Tagesabschluss:
+   - je Kasse: „In Kassette gemeinsam gezählt“ – **keine** Einzeldifferenz
+   - eine Zeile **„Kassette gemeinsam (KASSE-01 + KASSE-02)“** mit Soll = Summe beider Soll-Beträge, Ist, Differenz,
+     Status „Kassette gemeinsam · Nachzählung · Stimmt/Differenz“.
+
+## Regeln (Regel 11: UNKNOWN nie als OK)
+
+| Lage | Anzeige | Differenz |
+|---|---|---|
+| Beide Abschlüsse da | Kassette gemeinsam · Nachzählung · Stimmt/Differenz | einmal für beide Kassen |
+| Abschluss einer Kasse fehlt | … · Abschluss fehlt: KASSE-0x – kein Vergleich | keine |
+| Eine Kasse hat am Tag zwei Abschlüsse | … · mehrere Abschlüsse – kein Vergleich | keine |
+| Danach kommt eine neuere Einzelzählung für eine Kasse | Einzelzählung gilt für diese Kasse; die andere: „durch neuere Einzelzählung ersetzt – übrige Kasse einzeln nachzählen“ | nur Einzeldifferenz der neu gezählten Kasse |
+| Kassetten-Zählung mit „Münzen später“ (coinsLater) | Nur Scheine gezählt · Münzen/Rollen offen | keine |
+
+Die neueste Zählung (Einzel- oder Kassetten-Zählung) ersetzt wie bisher ältere Zählungen derselben Kasse und desselben
+Geschäftstags. Die Einzelzählung je Kasse bleibt unverändert möglich.
+
+## Datenformat (KCOUNT1)
+
+Zusätzlich zu den bisherigen Feldern (`countId`, `countKind` late/same-day, `countedAt`, `effectiveDate`, `total`, …):
+
+```json
+{ "registerId": "KASSETTE", "scope": "combined", "registers": ["KASSE-01", "KASSE-02"], "poolName": "Geldkassette" }
+```
+
+`registerId` bleibt gesetzt, damit alle vorhandenen Prüfungen greifen. Die Aufteilung (`scope:"split"`) gibt es weiterhin
+nur beim Anfangsbestand und bei der Nachfüllung.
+
+## Cloud-Weg (geprüft 29.11.2026)
+
+Money Butler → `kc-communicator-bridge.js` (`cash_count_create`, correlation_id = countId) → Edge Function
+`kc-finance-bridge` → Tabelle `public.kc_finance_cash_counts` → PC-Manager `kc-money-butler-cloud-intake.js`
+(`cash_count_list` / `ingestCashCountPayload` / `cash_count_mark`).
+
+- `register_id` ist freier Text ohne Prüfregel; die Edge Function verlangt nur einen nicht leeren Wert → `KASSETTE`
+  wird angenommen. **Keine Änderung an Datenbank oder Edge Function nötig.**
+- Eindeutigkeit über `correlation_id` (UNIQUE) bleibt der Duplikatschutz.
+- Die Tabelle war am 29.11.2026 noch leer – der Weg lief noch nie im Echtbetrieb. Echtprobe vor dem 04.12.2026 nötig.
+
+## Zentraler Tagesabschluss (KC Verwaltung)
+
+`kc-tagesabschluss-zentrale.js` meldet eine vollständige Kassetten-Zählung **einmal** mit `registerId:"KASSETTE"`,
+correlation_id `KASSETTE-<Tag>-<countId>`, Soll = Summe, Ist, Differenz und im Payload `scope:"combined"`, `registers`,
+`closingIds`, `expectedByRegister`. Je Kasse wird dann nichts gemeldet.
+
+**Mitbehobener Fehler:** Zeilen ohne Vergleich (z. B. „Nur Scheine“) wurden bisher als Differenz 0 gemeldet, weil
+`Number(null)` 0 ergibt. Jetzt werden nur Zeilen mit echter Differenz gemeldet.
+
+**Offen:** Ob die KC Verwaltung einen Abschluss mit `register_id = KASSETTE` richtig anzeigt, ist in diesem Repo nicht
+prüfbar.
+
+## Tests
+
+- `tests/money-butler-kassette-nachzaehlung.test.cjs` (neu, 99 Prüfungen: Money Butler live + Schulung, closingRows live
+  + Schulung, zentrale Meldung, Cloud-Abholung)
+- `tests/geldkassette-split.test.cjs` (Browser): Schritt 4 prüft jetzt das wählbare Ziel und das Payload der gemeinsamen
+  Zählung statt der früheren Sperre.

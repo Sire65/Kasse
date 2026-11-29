@@ -10,7 +10,7 @@ const app=read('money-butler/app.js');
 const bridge=read('money-butler/kc-communicator-bridge.js');
 const intake=read('pc-manager/kc-money-butler-cloud-intake.js');
 
-ok(html.includes('V0.27.0'),'Produktiver Money Butler muss V0.27.0 sein');
+ok(html.includes('V0.28.0'),'Produktiver Money Butler muss V0.28.0 sein');
 ok(html.includes('kc-auth.js?build=0.27.0'),'Produktiver Auth-Build nicht aktuell');
 ok(html.indexOf('kc-auth.js?build=0.27.0')<html.indexOf('app.js'),'Auth muss vor app.js geladen werden');
 ok(html.includes('mbAuthActivateToggle'),'Erstzugang fehlt');

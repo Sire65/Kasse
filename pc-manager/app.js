@@ -1753,6 +1753,7 @@ function ingestClosingPayload(payload,source="automatic"){
 function ingestCashCountPayload(payload,source="automatic"){
   const id=payload?.countId||payload?.transferId;
   if(!payload||!id||!payload.registerId||!Number.isFinite(Number(payload.total)))throw new Error("Ungültige Abendzählung.");
+  if(payload.scope==="combined"&&!istKassettenZaehlung(payload))throw new Error("Kassetten-Zählung ohne beteiligte Kassen.");
   const vorhanden=cashCounts.find(x=>(x.countId||x.transferId)===id);
   if(vorhanden)return vorhanden;
   const countRecord={...payload,source,importedAt:new Date().toISOString()};
@@ -1774,11 +1775,37 @@ function processClosingCode(text,source="manual"){
     throw new Error("Für den Kassenabschluss wird KCLOSE1 oder KCOUNT1 benötigt.");
   }
 }
+// KC-MB-KASSETTE-NACHZAEHLUNG (29.11.2026): Am Weihnachtsmarkt kommt das Geld beider Kassenladen abends gemischt in die
+// Geldkassette; der Kassenwart zaehlt sie zu Hause im Money Butler nach (scope:"combined", registerId:"KASSETTE",
+// registers:[...]). Eine solche Zaehlung gehoert zu den Abschluessen ALLER genannten Kassen desselben Geschaeftstags und
+// wird mit der SUMME der Soll-Betraege verglichen. Je Kasse entsteht KEINE Einzeldifferenz (Regel 11) - die Differenz steht
+// einmal fuer die Kassette in row.kassette. Fehlt ein Abschluss, ist er doppelt vorhanden oder wurde die Kassetten-Zaehlung
+// fuer eine Kasse durch eine neuere Einzelzaehlung ersetzt, gibt es KEINEN Vergleich (diff null, Grund sichtbar).
 function closingRows(){
+  const neuesteZuerst=(a,b)=>String(b.time||b.importedAt||"").localeCompare(String(a.time||a.importedAt||""));
+  // Neueste Zaehlung je Kasse und Tag - Einzel- und Kassetten-Zaehlung konkurrieren gleichberechtigt, die neuere ersetzt die aeltere.
+  // Einzelzaehlungen bleiben strikt Kasse + Geschaeftstag zugeordnet (wie bisher).
+  const zaehlungFuer=(c,tag)=>cashCounts.filter(x=>istKassettenZaehlung(x)?(x.registers.includes(c.registerId)&&closingBusinessDate(x)===tag):(x.registerId===c.registerId&&closingBusinessDate(x)===tag)).sort(neuesteZuerst)[0]||null;
   return closings.map(c=>{
     const tag=closingBusinessDate(c);
-    const candidates=cashCounts.filter(x=>x.registerId===c.registerId&&closingBusinessDate(x)===tag);
-    const count=candidates.sort((a,b)=>String(b.time||b.importedAt||"").localeCompare(String(a.time||a.importedAt||"")))[0]||null;
+    const count=zaehlungFuer(c,tag);
+    if(istKassettenZaehlung(count)){
+      const abschluesse={},fehlt=[],mehrdeutig=[],ersetzt=[];
+      for(const kasse of count.registers){
+        const liste=closings.filter(x=>x.registerId===kasse&&closingBusinessDate(x)===tag);
+        if(!liste.length)fehlt.push(kasse);else if(liste.length>1)mehrdeutig.push(kasse);else abschluesse[kasse]=liste[0];
+        if(liste.length&&zaehlungFuer({registerId:kasse},tag)!==count)ersetzt.push(kasse);
+      }
+      const nurScheine=!!count.coinsLater;
+      const vergleichbar=!fehlt.length&&!mehrdeutig.length&&!ersetzt.length;
+      const expected=vergleichbar?+count.registers.reduce((s,k)=>s+Number(abschluesse[k].expectedCash||0),0).toFixed(2):null;
+      const actual=Number(count.total||0);
+      const diff=vergleichbar&&!nurScheine?+(actual-expected).toFixed(2):null;
+      const gruppe=closings.filter(x=>count.registers.includes(x.registerId)&&closingBusinessDate(x)===tag);
+      const erste=gruppe[0],letzte=gruppe[gruppe.length-1];
+      return {closing:c,count,actual:null,diff:null,businessDate:tag,nurScheine,
+        kassette:{count,registers:count.registers.slice(),closings:abschluesse,expected,actual,diff,fehlt,mehrdeutig,ersetzt,nurScheine,erste:erste===c,letzte:letzte===c}};
+    }
     const actual=count?Number(count.total||0):null;
     // KC-KASSE-NUR-SCHEINE (20.11.2026): „Nur Scheine gezählt – Münzen und Rollen später“ → noch KEINE Differenz (sonst sähe es aus, als fehle das
     // Münzgeld); die spätere vollständige Zählung (Money Butler, Nachzählung) ist neuer und ersetzt diese Zeile dann.
@@ -1787,7 +1814,9 @@ function closingRows(){
     return {closing:c,count,actual,diff,businessDate:tag,nurScheine};
   });
 }
-window.KCClosingCore={ingestClosingPayload,ingestCashCountPayload,rows:closingRows,businessDate:closingBusinessDate};
+// Steht bewusst hier (nach closingRows, als Funktionsdeklaration gehoben), damit closingRows samt Hilfsfunktion ein Block bleibt.
+function istKassettenZaehlung(x){return !!(x&&x.scope==="combined"&&Array.isArray(x.registers)&&x.registers.length>1);}
+window.KCClosingCore={ingestClosingPayload,ingestCashCountPayload,rows:closingRows,businessDate:closingBusinessDate,istKassettenZaehlung};
 // 26.11.2026 KC-MANAGER-VERKAEUFE-ABHOLEN (Betreiber: „Ja bau das ein, aber super vorsichtig“): Verkäufe, die über den sicheren
 // Weg (Tablet -> Mini-PC -> Manager-Dienst) schon angekommen sind, automatisch in die Auswertungen übernehmen - genau wie der
 // Datei-Import („Umsätze importieren“): dieselbe Zusammenführung (KCSalesImportCore.merge), doppelte transactionId werden
@@ -1820,10 +1849,23 @@ function uebernehmeAbgeholteVerkaeufe(rows,ab){
   return ergebnis;
 }
 window.KCManagerVerkaeufe={uebernehmen:uebernehmeAbgeholteVerkaeufe,anzahl:()=>sales.length,trinkgeld:()=>managerTips.length,entnahmen:()=>cashWithdrawals.length};
+// KC-MB-KASSETTE-NACHZAEHLUNG: Status einer gemeinsamen Kassetten-Zaehlung - nie "Stimmt", solange kein vollstaendiger Vergleich moeglich ist.
+function kassettenStatus(k){
+  const art=k.count.countKind==="late"?"Nachzählung":"Abendzählung";
+  if(k.fehlt.length)return `Kassette gemeinsam · ${art} · Abschluss fehlt: ${k.fehlt.join(", ")} – kein Vergleich`;
+  if(k.mehrdeutig.length)return `Kassette gemeinsam · ${art} · mehrere Abschlüsse: ${k.mehrdeutig.join(", ")} – kein Vergleich`;
+  if(k.ersetzt.length)return `Kassette gemeinsam · ${art} · durch neuere Einzelzählung ersetzt: ${k.ersetzt.join(", ")} – übrige Kasse einzeln nachzählen`;
+  if(k.nurScheine)return `Kassette gemeinsam · ${art} · Nur Scheine gezählt · Münzen/Rollen offen`;
+  return `Kassette gemeinsam · ${art} · ${k.diff===0?"Stimmt":"Differenz"}`;
+}
+function kassettenZeile(r){
+  const k=r.kassette;
+  return `<tr class="closing-kassette"><td>Kassette gemeinsam (${k.registers.join(" + ")})</td><td>${r.businessDate}</td><td>${k.expected===null?"—":money(k.expected)}</td><td>${(k.nurScheine?"Scheine ":"")+money(k.actual)}</td><td class="${k.diff===null?"":k.diff===0?"diff-ok":"diff-warn"}">${k.diff===null?"—":money(k.diff)}</td><td>—</td><td>${kassettenStatus(k)}</td></tr>`;
+}
 function renderClosings(){
   const rows=closingRows();
-  el("closingBody").innerHTML=rows.map(r=>{const methode=r.count?(r.count.inputMode==="weigh"?"Gewogen":r.count.inputMode==="notes"?"Nur Scheine":"Gezählt"):"",countStatus=!r.count?"Zählung fehlt":r.nurScheine?"Nur Scheine gezählt · Münzen/Rollen offen":`${r.count.countKind==="late"?"Nachzählung · ":""}${methode} · ${r.diff===0?"Stimmt":"Differenz"}`;return `<tr><td>${r.closing.registerName||r.closing.registerId}</td><td>${r.businessDate||String(r.closing.createdAt).slice(0,10)}</td><td>${money(r.closing.expectedCash)}</td><td>${r.actual===null?"—":(r.nurScheine?"Scheine ":"")+money(r.actual)}</td><td class="${r.diff===0?"diff-ok":"diff-warn"}">${r.diff===null?"—":money(r.diff)}</td><td>${Number(r.closing.staffTotal||0)?`${money(r.closing.staffTotal)} (${r.closing.staffCount||0})`:"—"}</td><td>${countStatus}</td></tr>`}).join("");
-  el("closingPairs").innerHTML=rows.filter(r=>!r.count||r.nurScheine).map(r=>`<div class="closing-pair"><strong>${r.closing.registerName||r.closing.registerId}</strong><br>Soll ${money(r.closing.expectedCash)} · ${r.nurScheine?`Scheine ${money(r.actual)} gezählt – Münzen/Rollen noch zählen (Money Butler, Nachzählung)`:"Zählcode fehlt"}</div>`).join("")||"<p>Keine offenen Abschlüsse.</p>";
+  el("closingBody").innerHTML=rows.map(r=>{if(r.kassette){const einzel=`<tr><td>${r.closing.registerName||r.closing.registerId}</td><td>${r.businessDate||String(r.closing.createdAt).slice(0,10)}</td><td>${money(r.closing.expectedCash)}</td><td>—</td><td>—</td><td>${Number(r.closing.staffTotal||0)?`${money(r.closing.staffTotal)} (${r.closing.staffCount||0})`:"—"}</td><td>In Kassette gemeinsam gezählt</td></tr>`;return einzel+(r.kassette.letzte?kassettenZeile(r):"")}const methode=r.count?(r.count.inputMode==="weigh"?"Gewogen":r.count.inputMode==="notes"?"Nur Scheine":"Gezählt"):"",countStatus=!r.count?"Zählung fehlt":r.nurScheine?"Nur Scheine gezählt · Münzen/Rollen offen":`${r.count.countKind==="late"?"Nachzählung · ":""}${methode} · ${r.diff===0?"Stimmt":"Differenz"}`;return `<tr><td>${r.closing.registerName||r.closing.registerId}</td><td>${r.businessDate||String(r.closing.createdAt).slice(0,10)}</td><td>${money(r.closing.expectedCash)}</td><td>${r.actual===null?"—":(r.nurScheine?"Scheine ":"")+money(r.actual)}</td><td class="${r.diff===0?"diff-ok":"diff-warn"}">${r.diff===null?"—":money(r.diff)}</td><td>${Number(r.closing.staffTotal||0)?`${money(r.closing.staffTotal)} (${r.closing.staffCount||0})`:"—"}</td><td>${countStatus}</td></tr>`}).join("");
+  el("closingPairs").innerHTML=rows.filter(r=>!r.kassette&&(!r.count||r.nurScheine)).map(r=>`<div class="closing-pair"><strong>${r.closing.registerName||r.closing.registerId}</strong><br>Soll ${money(r.closing.expectedCash)} · ${r.nurScheine?`Scheine ${money(r.actual)} gezählt – Münzen/Rollen noch zählen (Money Butler, Nachzählung)`:"Zählcode fehlt"}</div>`).concat(rows.filter(r=>r.kassette&&r.kassette.erste&&r.kassette.diff===null).map(r=>`<div class="closing-pair"><strong>Kassette gemeinsam (${r.kassette.registers.join(" + ")}) · ${r.businessDate}</strong><br>${kassettenStatus(r.kassette)}</div>`)).join("")||"<p>Keine offenen Abschlüsse.</p>";
   renderCashMovementsOverview();
 }
 const CASH_REJECT_GRUND={

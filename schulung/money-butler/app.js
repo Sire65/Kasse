@@ -277,6 +277,10 @@ function clearTransferOutput(){
 const KASSETTE_ZIEL=window.KCGeldkassette.ZIEL;
 const KASSETTE_KASSEN=window.KCGeldkassette.KASSEN;
 const istKassette=()=>el("register").value===KASSETTE_ZIEL;
+// KC-MB-KASSETTE-NACHZAEHLUNG (29.11.2026): Am Weihnachtsmarkt kommt das Geld beider Kassenladen abends GEMISCHT in die
+// Geldkassette; der Kassenwart zaehlt sie am naechsten Tag zu Hause nach. Bei der Abend-/Nachzaehlung bedeutet das
+// Kassetten-Ziel deshalb "beide Kassen gemeinsam" - KEINE Aufteilung (die gibt es nur beim Anfangsbestand/Nachfuellen).
+const istKassettenZaehlung=()=>currentType==="count"&&istKassette();
 
 // Alle Sorten, die ueberhaupt in der Kassette liegen (Stueckzahl groesser null).
 function kassetteSorten(){
@@ -300,22 +304,24 @@ const kassette=window.KCGeldkassette.erstelle({
 function zeichneAufteilung(){
   const bereich=el("kassetteSection");
   if(!bereich)return;
-  bereich.hidden=!istKassette();
-  if(istKassette())kassette.zeichnen();
+  const aufteilen=istKassette()&&!istKassettenZaehlung();
+  bereich.hidden=!aufteilen;
+  if(aufteilen)kassette.zeichnen();
+  const zaehlHinweis=el("kassetteZaehlHinweis");
+  if(zaehlHinweis)zaehlHinweis.hidden=true;
 }
 function setDatePurpose(){
   el("effectiveDateLabel").textContent=currentType==="count"?"Tagesabschluss vom *":"Gültig für *";
   updateCountDateHint();
 }
-// Die Abendzaehlung gilt immer genau einer Geldlade - eine gemeinsame Kassette gibt es dabei
-// nicht. Deshalb wird das Kassetten-Ziel dann gesperrt und auf Kasse 1 zurueckgestellt.
+// Bis V0.27.0 war das Kassetten-Ziel bei der Abendzaehlung gesperrt (eine Zaehlung galt immer genau einer Geldlade).
+// KC-MB-KASSETTE-NACHZAEHLUNG: jetzt waehlbar als "beide Kassen gemeinsam" - der PC-Manager vergleicht dann mit der
+// SUMME beider Soll-Betraege. Die Einzelzaehlung je Kasse bleibt unveraendert moeglich.
 function pflegeKassettenAuswahl(){
   const option=[...el("register").options].find(o=>o.value===KASSETTE_ZIEL);
   if(!option)return;
-  const gesperrt=currentType==="count";
-  option.disabled=gesperrt;
-  option.textContent=gesperrt?"Geldkassette – bei der Abendzählung nicht möglich":"Geldkassette – auf beide Laden aufteilen";
-  if(gesperrt&&istKassette())el("register").value="KASSE-01";
+  option.disabled=false;
+  option.textContent=currentType==="count"?"Geldkassette – beide Kassen gemeinsam":"Geldkassette – auf beide Laden aufteilen";
 }
 document.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{document.querySelectorAll(".choice").forEach(x=>x.classList.toggle("active",x===b));currentType=b.dataset.type;setDatePurpose();pflegeKassettenAuswahl();zeichneAufteilung();clearTransferOutput()});
 document.querySelectorAll("[data-value]").forEach(n=>n.oninput=()=>{updateTotal();zeichneAufteilung();clearTransferOutput()});
@@ -478,7 +484,17 @@ el("generate").onclick=()=>{const c=getData(),effectiveDate=el("effectiveDate").
 // nur ihren eigenen Anteil - deshalb bleiben Doppelbuchungsschutz, Abschlussuebersicht und
 // Abendzaehlung an der Kasse unveraendert gueltig.
 letzteTeile=null;
-if(istKassette()){
+const kassettenZaehlung=istKassettenZaehlung();
+if(kassettenZaehlung){
+  // KC-MB-KASSETTE-NACHZAEHLUNG: EINE Zaehlung fuer beide Kassen. registerId bleibt gesetzt (KASSETTE), damit alle
+  // vorhandenen Pruefungen (Communicator, Cloud-Tabelle, PC-Manager) sie annehmen; scope/registers kennzeichnen sie
+  // eindeutig als gemeinsame Zaehlung.
+  payload.registerId=KASSETTE_ZIEL;
+  payload.scope="combined";
+  payload.registers=KASSETTE_KASSEN.slice();
+  payload.poolName="Geldkassette";
+  payload.countLabel=`${istNachzaehlung?"Nachzählung":"Abendzählung"} der Geldkassette (beide Kassen gemeinsam) zum Tagesabschluss vom ${displayBusinessDate(effectiveDate)}`;
+}else if(istKassette()){
   const ergebnis=kassette.anPayload(payload,checksum);
   if(ergebnis.fehler)return alert(ergebnis.fehler);
   letzteTeile=ergebnis.teile;
@@ -491,7 +507,7 @@ const raw=JSON.stringify(payload);payload.checksum=checksum(raw);
 // Fuer die Statistik bekommt er trotzdem eine lesbare Kennung, sonst faellt er aus jedem
 // Kassen-Filter im PC-Manager heraus und waere dort praktisch unsichtbar.
 global.KCBargeldStatistik?.melden?.(payload.scope==="split"?{...payload,registerId:"KASSETTE"}:payload, 'money-butler');
-currentPayload=(currentType==="count"?"KCOUNT1:":"KCASH1:")+btoa(unescape(encodeURIComponent(JSON.stringify(payload))));el("payload").value=currentPayload;el("handoverType").textContent=currentType==="opening"?"Anfangsbestand":currentType==="topup"?"Nachfüllung":(istNachzaehlung?"Nachzählung":"Abendzählung");el("handoverRegister").textContent=istKassette()?`Kassette – Kasse 1 ${money(letzteTeile["KASSE-01"].total)} / Kasse 2 ${money(letzteTeile["KASSE-02"].total)}`:(el("register").selectedOptions[0]?.textContent||el("register").value);el("kassetteHinweis").hidden=!istKassette();el("handoverDate").textContent=displayBusinessDate(effectiveDate);
+currentPayload=(currentType==="count"?"KCOUNT1:":"KCASH1:")+btoa(unescape(encodeURIComponent(JSON.stringify(payload))));el("payload").value=currentPayload;el("handoverType").textContent=currentType==="opening"?"Anfangsbestand":currentType==="topup"?"Nachfüllung":(istNachzaehlung?"Nachzählung":"Abendzählung");el("handoverRegister").textContent=kassettenZaehlung?`Kassette gemeinsam – ${KASSETTE_KASSEN.join(" + ")}`:istKassette()?`Kassette – Kasse 1 ${money(letzteTeile["KASSE-01"].total)} / Kasse 2 ${money(letzteTeile["KASSE-02"].total)}`:(el("register").selectedOptions[0]?.textContent||el("register").value);el("kassetteHinweis").hidden=!istKassette()||kassettenZaehlung;if(el("kassetteZaehlHinweis"))el("kassetteZaehlHinweis").hidden=!kassettenZaehlung;el("handoverDate").textContent=displayBusinessDate(effectiveDate);
   // Der QR-Code hat eine harte Groessengrenze. Faellt sie, darf NICHT still abgebrochen werden -
   // sonst stehen Kurzcode und Protokoll auf altem Stand und niemand merkt es (echter Fund im Test).
   try{drawQR(el("qrCanvas"),currentPayload)}
