@@ -24,7 +24,7 @@ for(const dir of ['money-butler','schulung/money-butler']){
   ok(html.includes('id="kassetteZaehlHinweis"'),dir+': Hinweis zur gemeinsamen Zählung fehlt');
   ok(html.includes('app.js?build=kassette-nachzaehlung-20261129'),dir+': neue Buildkennung wird nicht geladen');
 }
-ok(read('money-butler/index.html').includes('<span>V0.28.1</span>'),'Money Butler Version nicht erhöht (V0.28.1)');
+ok(read('money-butler/index.html').includes('<span>V0.28.2</span>'),'Money Butler Version nicht erhöht (V0.28.2)');
 
 // --- 2. PC-Manager closingRows (live + Schulung): echte Funktion im Sandkasten -----------------------------------------
 function rowsAus(p){

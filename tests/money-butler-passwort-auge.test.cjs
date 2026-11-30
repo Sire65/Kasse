@@ -22,5 +22,5 @@ ok(/event\.preventDefault\(\);\s*hideAllPasswords\(\);/.test(auth),'Passwort wir
 ok(/nicht überein\.';return;\}\s*hideAllPasswords\(\);/.test(auth),'Passwort wird beim Erstzugang nicht wieder verborgen');
 ok(auth.indexOf('setupPasswordEyes();')>auth.indexOf('async function init(){'),'Augen-Schalter wird nicht in init eingerichtet');
 ok(css.includes('.mb-auth-card .mb-pw-eye{')&&css.includes('.mb-auth-card .mb-pw-wrap input'),'Styles fuer Augen-Schalter fehlen');
-ok(html.includes('<span>V0.28.1</span>')&&html.includes('kc-auth.js?build=0.28.1'),'Version/Build nicht erhoeht');
+ok(html.includes('kc-auth.js?build=0.28.1'),'Auth-Build mit Augen-Schalter nicht eingebunden');
 console.log('money-butler-passwort-auge: '+n+' Pruefungen OK');
