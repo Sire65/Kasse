@@ -185,10 +185,50 @@
     const logout=el('mbAuthLogout');if(logout)logout.hidden=true;
     showGate('Bitte mit dem persönlichen KC-Zugang anmelden.',false);
   }
+  // KC-MB-PASSWORT-AUGE: Augen-Schalter zum Ein-/Ausblenden der Passwortfelder im Anmeldefenster.
+  const EYE_OPEN='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+  const EYE_CLOSED='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  function setPasswordVisible(input,button,visible){
+    input.type=visible?'text':'password';
+    button.innerHTML=visible?EYE_CLOSED:EYE_OPEN;
+    button.setAttribute('aria-pressed',visible?'true':'false');
+    const label=visible?'Passwort verbergen':'Passwort anzeigen';
+    button.setAttribute('aria-label',label);
+    button.title=label;
+  }
+  function setupPasswordEyes(){
+    ['mbAuthPassword','mbAuthNewPassword','mbAuthNewPassword2'].forEach(id=>{
+      const input=el(id);
+      if(!input||input.dataset.mbEye==='1')return;
+      input.dataset.mbEye='1';
+      const wrap=document.createElement('span');
+      wrap.className='mb-pw-wrap';
+      input.parentNode.insertBefore(wrap,input);
+      wrap.appendChild(input);
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='mb-pw-eye';
+      button.setAttribute('aria-controls',id);
+      setPasswordVisible(input,button,false);
+      button.addEventListener('click',()=>{
+        setPasswordVisible(input,button,input.type==='password');
+        input.focus({preventScroll:true});
+      });
+      wrap.appendChild(button);
+    });
+  }
+  function hideAllPasswords(){
+    document.querySelectorAll('.mb-pw-wrap').forEach(wrap=>{
+      const input=wrap.querySelector('input'),button=wrap.querySelector('.mb-pw-eye');
+      if(input&&button)setPasswordVisible(input,button,false);
+    });
+  }
   async function init(){
+    setupPasswordEyes();
     const form=el('mbAuthForm');
     form?.addEventListener('submit',async event=>{
       event.preventDefault();
+      hideAllPasswords();
       const button=el('mbAuthSubmit'),message=el('mbAuthMessage');
       button.disabled=true;button.textContent='Anmeldung läuft …';
       try{
@@ -212,6 +252,7 @@
       const p1=String(el('mbAuthNewPassword')?.value||'');
       const p2=String(el('mbAuthNewPassword2')?.value||'');
       if(p1!==p2){message.textContent='Die beiden Passwörter stimmen nicht überein.';return;}
+      hideAllPasswords();
       button.disabled=true;button.textContent='Zugang wird eingerichtet …';
       try{
         const result=await signUp(email,p1,el('mbAuthRemember')?.checked!==false);
