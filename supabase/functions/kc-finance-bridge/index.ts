@@ -217,7 +217,11 @@ Deno.serve(async(req:Request)=>{
   }
 
   if(action==='market_protocol_list'){
-    if(!adminRole(link))return json({error:'FORBIDDEN'},403);
+    // KC-MB-TAGESSTATISTIK (30.11.2026): Kern-Admins wie bisher. Zusätzlich NUR LESEND die Money-Butler-Rollen
+    // admin und manager (Kassenwart) für die Tagesstatistik im Money Butler. Die Vertretung (operator) nicht.
+    // Wer kein Kern-Admin ist, bekommt keine technischen Flussdaten (kicc_program_flow_events).
+    const kernAdmin=adminRole(link);
+    if(!kernAdmin&&!['admin','manager'].includes(String(mbRole||'')))return json({error:'FORBIDDEN'},403);
     const from=safe(body.from,20)||null,to=safe(body.to,20)||null;
     const limit=Math.min(Math.max(Number(body.limit)||1000,1),3000);
     const applyDateRange=(q:any,col:string)=>{
@@ -235,9 +239,9 @@ Deno.serve(async(req:Request)=>{
     let tq=client.from('kc_finance_cash_transfers').select('*').eq('org_id',org).order('created_at',{ascending:true}).limit(limit);
     let cq=client.from('kc_finance_cash_counts').select('*').eq('org_id',org).order('created_at',{ascending:true}).limit(limit);
     let rq=client.from('kc_finance_closing_reports').select('*').eq('org_id',org).order('created_at',{ascending:true}).limit(limit);
-    let fq=client.from('kicc_program_flow_events').select('id,program_id,instance_id,source_id,target_id,flow_type,event_count,byte_count,status,measured_at,received_at,source,trust').order('measured_at',{ascending:true}).limit(limit);
-    tq=applyDateRange(tq,'business_date');cq=applyDateRange(cq,'business_date');rq=applyDateRange(rq,'business_date');fq=applyTimeRange(fq,'measured_at');
-    const [tr,co,re,fl]=await Promise.all([tq,cq,rq,fq]);
+    let fq=kernAdmin?client.from('kicc_program_flow_events').select('id,program_id,instance_id,source_id,target_id,flow_type,event_count,byte_count,status,measured_at,received_at,source,trust').order('measured_at',{ascending:true}).limit(limit):null;
+    tq=applyDateRange(tq,'business_date');cq=applyDateRange(cq,'business_date');rq=applyDateRange(rq,'business_date');if(fq)fq=applyTimeRange(fq,'measured_at');
+    const [tr,co,re,fl]=await Promise.all([tq,cq,rq,fq||Promise.resolve({data:[],error:null})]);
     const err=tr.error||co.error||re.error||fl.error;
     if(err)return json({error:'MARKET_PROTOCOL_READ_FAILED',detail:err.message},500);
     const events:any[]=[];

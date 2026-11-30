@@ -26,11 +26,19 @@ geladen, wenn der Abschnitt aufgeklappt wird.
 Nur die Money-Butler-Rollen **Admin** und **Kassenwart** (`admin`, `manager`). Für die Vertretung (`operator`) und ohne
 Anmeldung bleibt der Abschnitt verborgen.
 
-**Offener Punkt:** Die Edge Function erlaubt `market_protocol_list` derzeit nur Kern-Admins
-(`core_role` admin/superadmin). Ein Kassenwart ohne Kern-Admin-Rolle sieht den Abschnitt, bekommt aber die klare
-Meldung „Ihr Konto ist für das Lesen der Tagesdaten noch nicht freigeschaltet“. Er sieht keine Zahlen. Zum Freischalten
-muss die Edge Function für die Money-Butler-Rolle `manager` lesend geöffnet werden. Dabei gilt die Reihenfolge nach
-Regel 10: Auswirkung, Recovery-Punkt, Autorisierung.
+**Serverfreigabe (30.11.2026, Version 17 von `kc-finance-bridge`):** `market_protocol_list` ist zusätzlich für die
+Money-Butler-Rollen `admin` und `manager` (Kassenwart) **nur lesend** geöffnet. Kern-Admins sehen alles wie bisher. Wer kein
+Kern-Admin ist, bekommt keine technischen Flussdaten (`kicc_program_flow_events`). Diese Tabelle wird für ihn gar nicht erst
+abgefragt. Alle anderen Aktionen bleiben unverändert und nur für Kern-Admins erlaubt. Die Vertretung bleibt gesperrt.
+
+Ablauf nach Regel 10:
+- **Recovery-Punkt:** Der laufende Stand (Version 16) liegt unverändert als eigener Commit in
+  `supabase/functions/kc-finance-bridge/index.ts`. Zurück geht es, indem man diesen Stand wieder veröffentlicht.
+- **Autorisierung:** Betreiber am 30.11.2026 („Ja Freigabe“).
+- **Ausführung:** Version 17 wurde mit `verify_jwt` = an veröffentlicht.
+- **Verifikation:** Der veröffentlichte Quelltext entspricht dem Repo. OPTIONS ergibt 204, ein Aufruf ohne Anmeldung 401.
+  Test `tests/kc-finance-bridge-tagesstatistik.test.cjs`: Der echte Funktionscode läuft mit nachgestellter Datenbank,
+  Rollenmatrix und Flussdaten-Ausschluss werden geprüft. Gegen Version 16 schlägt der Test fehl.
 
 ## Regel 11 (UNKNOWN nie als OK)
 
@@ -54,8 +62,8 @@ Regel 10: Auswirkung, Recovery-Punkt, Autorisierung.
 - [x] Alle `tests/money-butler-*.test.cjs` grün. Die Versionsprüfungen in vier älteren Tests sind auf V0.30.0 bzw.
       „ab V0.29.0“ angepasst.
 - [x] Zero-Cost: keine neue Abhängigkeit, kein neuer Dienst
-- [ ] Echtprobe mit Admin-Konto gegen die Produktivdatenbank
-- [ ] Kassenwart-Freigabe in `kc-finance-bridge` (siehe offener Punkt)
+- [ ] Echtprobe im Money Butler mit Kassenwart- und Admin-Konto gegen die Produktivdatenbank
+- [x] Kassenwart-Freigabe in `kc-finance-bridge` (Version 17, siehe oben)
 
 ## Nebenbefund (nicht behoben)
 
