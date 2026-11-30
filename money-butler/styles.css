@@ -228,3 +228,32 @@ body.entry-mode-weigh [data-money-section="loose"],body.entry-mode-weigh [data-m
 /* KC-MB-PASSWORT-VERGESSEN */
 .mb-auth-card .mb-auth-link{min-height:36px;background:transparent;border:0;box-shadow:none;color:#1d4ed8;text-decoration:underline;font-weight:600;padding:4px 0;justify-self:start;cursor:pointer}
 .mb-auth-card .mb-auth-link:disabled{color:#64748b;text-decoration:none}
+
+/* KC-MB-TAGESSTATISTIK (30.11.2026): Tagesstatistik aus der Datenbank */
+.mbts-status{font-size:.8rem;color:#4a5c70;align-self:center}
+.mbts-tag{border:1px solid #d7e0ea;border-radius:10px;margin:8px 0;background:#fff}
+.mbts-tag summary{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:10px 12px;cursor:pointer}
+.mbts-datum{font-weight:800;color:#173765}
+.mbts-kurz{font-size:.84rem;color:#4a5c70;flex:1 1 200px}
+.mbts-badge{font-size:.78rem;font-weight:800;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.mbts-inhalt{padding:0 12px 10px}
+.mbts-inhalt h4{margin:10px 0 4px;font-size:.9rem;color:#173765}
+.mbts-liste{list-style:none;margin:0;padding:0}
+.mbts-liste li{border-bottom:1px solid #e2e8f0;padding:6px 0}
+.mbts-zeile{display:flex;justify-content:space-between;gap:10px;font-size:.88rem}
+.mbts-zeile strong{white-space:nowrap}
+.mbts-detail{font-size:.8rem;color:#4a5c70;margin-top:2px;overflow-wrap:anywhere}
+.mbts-tabelle{width:100%;border-collapse:collapse;font-size:.86rem}
+.mbts-tabelle th,.mbts-tabelle td{padding:5px 6px;border-bottom:1px solid #e2e8f0;text-align:right;background:#fff;color:#1f2937}
+.mbts-tabelle th:first-child,.mbts-tabelle td:first-child{text-align:left}
+.mbts-tabelle th{font-size:.76rem;color:#4a5c70}
+.mbts-summe td{font-weight:800}
+.mbts-ok{color:#12421d;background:#eaf6ec}
+.mbts-minus{color:#8a1c1c;background:#fdecec}
+.mbts-plus{color:#6b4106;background:#fff4e5}
+.mbts-unbekannt{color:#4a4a4a;background:#eceff3}
+td.mbts-ok,td.mbts-minus,td.mbts-plus,td.mbts-unbekannt{font-weight:800}
+.mbts-leer{color:#5a6b7c;font-size:.86rem;margin:4px 0}
+.mbts-warnung{background:#fff4e5;border-left:5px solid #d98a1f;color:#6b4106;border-radius:8px;padding:8px 10px;font-size:.86rem;margin:4px 0}
+.mbts-hinweis{font-size:.78rem;color:#4a5c70;margin:4px 0}
+.mbts-quelle{font-size:.78rem;color:#4a5c70;background:#edf5ff;border-radius:8px;padding:8px 10px;margin-top:10px}

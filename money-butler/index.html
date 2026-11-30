@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/money-butler-192.png">
 <link rel="apple-touch-icon" href="icons/money-butler-192.png">
-<link rel="stylesheet" href="styles.css?build=0.29.0">
+<link rel="stylesheet" href="styles.css?build=0.30.0">
 <link rel="stylesheet" href="../shared/kc-bargeld-statistik.css">
 <link rel="stylesheet" href="../shared/kc-geldkassette.css">
 </head>
@@ -62,7 +62,7 @@
       <h1>KC Money Butler</h1>
       <p>Wechselgeld vorbereiten – einfach und sicher</p>
     </div>
-    <div class="header-tools"><span>V0.29.0</span><span id="mbAuthUserStatus" class="mb-auth-user-status">Nicht angemeldet</span><button type="button" id="mbAuthLogout" class="mb-auth-logout" hidden>Abmelden</button><button type="button" id="settingsBtn" class="settings-gear" title="Voreinstellungen und Testcenter" aria-label="Voreinstellungen öffnen">⚙</button></div>
+    <div class="header-tools"><span>V0.30.0</span><span id="mbAuthUserStatus" class="mb-auth-user-status">Nicht angemeldet</span><button type="button" id="mbAuthLogout" class="mb-auth-logout" hidden>Abmelden</button><button type="button" id="settingsBtn" class="settings-gear" title="Voreinstellungen und Testcenter" aria-label="Voreinstellungen öffnen">⚙</button></div>
   </header>
 
   <main>
@@ -265,6 +265,25 @@
         <div id="mbStatistik"></div>
       </div>
     </section>
+
+    <!-- KC-MB-TAGESSTATISTIK (30.11.2026): Tagesstatistik aus der Datenbank, alle Geraete zusammen.
+         Nur fuer Kassenwart und Admin (kc-tagesstatistik.js blendet den Abschnitt sonst aus). -->
+    <section class="card money-section" data-money-section="tagesstatistik" data-default-open="false" hidden>
+      <div class="collapse-heading">
+        <h2>6. Tagesstatistik aus der Datenbank</h2>
+        <button type="button" class="section-lock" aria-expanded="false" aria-controls="money-tagesstatistik-body" title="Bereich ausklappen"><span class="lock-icon" aria-hidden="true">🔒</span><span class="lock-label">Ausklappen</span></button>
+      </div>
+      <div class="money-section-body" id="money-tagesstatistik-body" hidden>
+        <p class="hint">Pro Tag: was ausgegeben wurde (Anfangsbestand, Nachfüllung), was gezählt wurde (Abend- und Nachzählung) und der Tagesabschluss mit Soll, Ist und Differenz. Alle Geräte zusammen. Nur für Kassenwart und Admin.</p>
+        <div class="kcbs-filter">
+          <label>Von<input type="date" id="mbTsVon"></label>
+          <label>Bis<input type="date" id="mbTsBis"></label>
+          <button type="button" id="mbTsAktualisieren">Aktualisieren</button>
+          <span id="mbTsStatus" class="mbts-status" role="status"></span>
+        </div>
+        <div id="mbTagesStatistik"></div>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -323,5 +342,6 @@
 <script src="../shared/kc-direkte-leitung.js?build=1.0.0"></script>
 <script src="kc-direkte-leitung-mb.js?build=1.0.0"></script>
 <script src="kc-schrittfolge.js?build=1.0.0"></script>
+<script src="kc-tagesstatistik.js?build=0.30.0"></script>
 </body>
 </html>
