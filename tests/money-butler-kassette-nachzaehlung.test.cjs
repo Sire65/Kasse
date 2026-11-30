@@ -22,7 +22,7 @@ for(const dir of ['money-butler','schulung/money-butler']){
   ok(bridge.includes('correlationId:payload.countId'),dir+': correlation_id/Duplikatschutz fehlt');
   ok(bridge.includes('registerId:payload.registerId'),dir+': registerId (KASSETTE) wird nicht an die Finance-Bridge gegeben');
   ok(html.includes('id="kassetteZaehlHinweis"'),dir+': Hinweis zur gemeinsamen Zählung fehlt');
-  ok(html.includes('app.js?build=kassette-nachzaehlung-20261129'),dir+': neue Buildkennung wird nicht geladen');
+  ok(/app\.js\?build=(kassette-nachzaehlung-20261129|zaehlfelder-leer-20261130)/.test(html),dir+': neue Buildkennung wird nicht geladen'); // ab 30.11.: MB-ZAEHLFELDER-LEER
 }
 ok(read('money-butler/index.html').includes('<span>V0.29.0</span>'),'Money Butler Version nicht erhöht (V0.29.0)');
 

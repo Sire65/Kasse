@@ -83,7 +83,7 @@ el("effectiveDate").addEventListener("input",()=>{
 const MUENZ_FOTOS={2:"assets/muenze_2.webp",1:"assets/muenze_1.webp",.5:"assets/muenze_0.5.webp",.2:"assets/muenze_0.2.webp",.1:"assets/muenze_0.1.webp",.05:"assets/muenze_0.05.webp",.02:"assets/muenze_0.02.webp",.01:"assets/muenze_0.01.webp"}; // wird nach und nach ergänzt, sobald weitere echte Münzbilder vorliegen
 el("denoms").innerHTML=DENOMS.map(v=>{
   if(v>=5){
-    return `<label class="denom" data-schein="${v}"><span class="schein-flaeche schein-foto" style="background-image:url('assets/schein_${v}.jpg')" aria-hidden="true"></span><input type="number" min="0" step="1" value="0" data-value="${v}"></label>`;
+    return `<label class="denom" data-schein="${v}"><span class="schein-flaeche schein-foto" style="background-image:url('assets/schein_${v}.jpg')" aria-hidden="true"></span><input type="number" min="0" step="1" value="" placeholder="0" inputmode="numeric" data-value="${v}"></label>`;
   }
   const label=v>=1?v+" €":Math.round(v*100)+" ct";
   const symbol=MUENZ_FOTOS[v]
@@ -93,7 +93,7 @@ el("denoms").innerHTML=DENOMS.map(v=>{
     <circle cx="26" cy="26" r="16" class="muenze-innen"/>
     <text x="26" y="31" class="muenze-text">${v>=1?v:Math.round(v*100)}</text>
   </svg></span>`;
-  return `<label class="denom" data-muenze="${v}">${symbol}<strong>${label}</strong><input type="number" min="0" step="1" value="0" data-value="${v}"></label>`;
+  return `<label class="denom" data-muenze="${v}">${symbol}<strong>${label}</strong><input type="number" min="0" step="1" value="" placeholder="0" inputmode="numeric" data-value="${v}"></label>`;
 }).join("");
 function weighRows(items,target){
   return items.map(item=>{
@@ -114,7 +114,7 @@ function renderCashMeasureInputs(){
   el("coinRolls").innerHTML=COIN_ROLLS.map(r=>`<label class="coin-roll-row" data-rolle="${r.value}">
     <span class="roll-icon" aria-hidden="true"><svg viewBox="0 0 40 68" width="34" height="58"><rect x="3" y="10" width="34" height="52" rx="7" class="roll-body"/><rect x="3" y="10" width="34" height="11" rx="6" class="roll-cap"/><text x="20" y="42" class="roll-text">${denomLabel(r.value)}</text></svg></span>
     <strong>${denomLabel(r.value)}</strong>
-    <span class="roll-input"><input type="number" min="0" step="1" value="0" inputmode="numeric" data-roll-value="${r.value}" data-roll-coins="${r.coins}" aria-label="Anzahl Rollen ${denomLabel(r.value)}"><small>Rollen</small></span>
+    <span class="roll-input"><input type="number" min="0" step="1" value="" placeholder="0" inputmode="numeric" data-roll-value="${r.value}" data-roll-coins="${r.coins}" aria-label="Anzahl Rollen ${denomLabel(r.value)}"><small>Rollen</small></span>
     <span>${r.coins} Münzen</span>
     <span>${money(r.value*r.coins)}</span>
     <b data-roll-total="${r.value}">${money(0)}</b>
@@ -556,7 +556,7 @@ currentPayload=(currentType==="count"?"KCOUNT1:":"KCASH1:")+btoa(unescape(encode
   }
   zeichneProtokoll(payload,c);
 };
-el("reset").onclick=()=>{document.querySelectorAll("[data-value],[data-roll-value]").forEach(n=>n.value=0);document.querySelectorAll("[data-weigh-grams]").forEach(n=>{n.value="";updateWeighRow(n)});el("effectiveDate").value="";el("note").value="";updateCountDateHint();updateTotal();clearTransferOutput()};
+el("reset").onclick=()=>{document.querySelectorAll("[data-value],[data-roll-value]").forEach(n=>n.value="");document.querySelectorAll("[data-weigh-grams]").forEach(n=>{n.value="";updateWeighRow(n)});el("effectiveDate").value="";el("note").value="";updateCountDateHint();updateTotal();clearTransferOutput()};
 el("print").onclick=()=>{if(!currentPayload)return alert("Zuerst QR-Code erzeugen.");window.print()};
 el("copy").onclick=async()=>{if(!currentPayload)return alert("Zuerst QR-Code erzeugen.");await navigator.clipboard.writeText(currentPayload);alert("Code kopiert.")};
 el("save").onclick=()=>{if(!currentPayload)return alert("Zuerst QR-Code erzeugen.");const blob=new Blob([currentPayload],{type:"text/plain"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`${el("register").value}_${currentType}_${el("effectiveDate").value}.kccash`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),300)};

@@ -40,10 +40,10 @@ function initMoneySections(){
 initMoneySections();
 el("moneyToolTestHint").hidden=!window.KC_RUNTIME_FLAGS?.testPhaseToolGuidance;
 el("effectiveDate").min=localBusinessDate();
-el("denoms").innerHTML=DENOMS.map(v=>`<label class="denom"${v>=5?` data-schein="${v}"`:""}><strong>${v>=1?v+" €":Math.round(v*100)+" ct"}</strong><input type="number" min="0" step="1" value="0" data-value="${v}"></label>`).join("");
+el("denoms").innerHTML=DENOMS.map(v=>`<label class="denom"${v>=5?` data-schein="${v}"`:""}><strong>${v>=1?v+" €":Math.round(v*100)+" ct"}</strong><input type="number" min="0" step="1" value="" placeholder="0" inputmode="numeric" data-value="${v}"></label>`).join("");
 el("coinRolls").innerHTML=COIN_ROLLS.map(r=>`<label class="coin-roll-row" data-rolle="${r.value}">
   <strong>${denomLabel(r.value)}</strong>
-  <span class="roll-input"><input type="number" min="0" step="1" value="0" inputmode="numeric" data-roll-value="${r.value}" data-roll-coins="${r.coins}" aria-label="Anzahl Rollen ${denomLabel(r.value)}"><small>Rollen</small></span>
+  <span class="roll-input"><input type="number" min="0" step="1" value="" placeholder="0" inputmode="numeric" data-roll-value="${r.value}" data-roll-coins="${r.coins}" aria-label="Anzahl Rollen ${denomLabel(r.value)}"><small>Rollen</small></span>
   <span>${r.coins} Münzen</span>
   <span>${money(r.value*r.coins)}</span>
   <b data-roll-total="${r.value}">${money(0)}</b>
@@ -113,7 +113,7 @@ el("generate").onclick=()=>{const c=getData(),effectiveDate=el("effectiveDate").
     }
   }
 };
-el("reset").onclick=()=>{document.querySelectorAll("[data-value],[data-roll-value]").forEach(n=>n.value=0);el("effectiveDate").value="";el("note").value="";updateTotal();clearTransferOutput()};
+el("reset").onclick=()=>{document.querySelectorAll("[data-value],[data-roll-value]").forEach(n=>n.value="");el("effectiveDate").value="";el("note").value="";updateTotal();clearTransferOutput()};
 el("print").onclick=()=>{if(!currentPayload)return alert("Zuerst QR-Code erzeugen.");window.print()};
 el("copy").onclick=async()=>{if(!currentPayload)return alert("Zuerst QR-Code erzeugen.");await navigator.clipboard.writeText(currentPayload);alert("Code kopiert.")};
 el("save").onclick=()=>{if(!currentPayload)return alert("Zuerst QR-Code erzeugen.");const blob=new Blob([currentPayload],{type:"text/plain"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`${el("register").value}_${currentType}_${el("effectiveDate").value}.kccash`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),300)};
