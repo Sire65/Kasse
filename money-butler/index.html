@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/money-butler-192.png">
 <link rel="apple-touch-icon" href="icons/money-butler-192.png">
-<link rel="stylesheet" href="styles.css?build=0.28.1">
+<link rel="stylesheet" href="styles.css?build=0.29.0">
 <link rel="stylesheet" href="../shared/kc-bargeld-statistik.css">
 <link rel="stylesheet" href="../shared/kc-geldkassette.css">
 </head>
@@ -29,6 +29,17 @@
       <span>Auf diesem Gerät angemeldet bleiben</span>
     </label>
     <button id="mbAuthSubmit" type="submit" class="primary">Anmelden</button>
+    <button id="mbAuthForgot" type="button" class="mb-auth-link">Passwort vergessen?</button>
+    <div id="mbAuthRecoveryBox" class="mb-auth-activate" hidden>
+      <p><strong>Neues Passwort:</strong> Bitte zweimal eingeben und speichern. Danach gilt nur noch das neue Passwort.</p>
+      <label>Neues Passwort
+        <input id="mbAuthRecoverPassword" type="password" autocomplete="new-password" minlength="8">
+      </label>
+      <label>Passwort wiederholen
+        <input id="mbAuthRecoverPassword2" type="password" autocomplete="new-password" minlength="8">
+      </label>
+      <button id="mbAuthRecoverSave" type="button" class="primary">Neues Passwort speichern</button>
+    </div>
     <button id="mbAuthActivateToggle" type="button">Erstzugang / Passwort festlegen</button>
     <div id="mbAuthActivateBox" class="mb-auth-activate" hidden>
       <p><strong>Erstzugang:</strong> Die oben eingetragene E-Mail muss bereits einem freigegebenen KC-Mitglied gehören.</p>
@@ -51,7 +62,7 @@
       <h1>KC Money Butler</h1>
       <p>Wechselgeld vorbereiten – einfach und sicher</p>
     </div>
-    <div class="header-tools"><span>V0.28.2</span><span id="mbAuthUserStatus" class="mb-auth-user-status">Nicht angemeldet</span><button type="button" id="mbAuthLogout" class="mb-auth-logout" hidden>Abmelden</button><button type="button" id="settingsBtn" class="settings-gear" title="Voreinstellungen und Testcenter" aria-label="Voreinstellungen öffnen">⚙</button></div>
+    <div class="header-tools"><span>V0.29.0</span><span id="mbAuthUserStatus" class="mb-auth-user-status">Nicht angemeldet</span><button type="button" id="mbAuthLogout" class="mb-auth-logout" hidden>Abmelden</button><button type="button" id="settingsBtn" class="settings-gear" title="Voreinstellungen und Testcenter" aria-label="Voreinstellungen öffnen">⚙</button></div>
   </header>
 
   <main>
@@ -306,7 +317,7 @@
 <script src="../shared/kc-cash-measure-settings.js?build=1.0.0"></script>
 <script src="../shared/kc-uebergabeprotokoll.js"></script>
 <script src="../pc-manager/kc-communication-client.js"></script>
-<script src="kc-auth.js?build=0.28.1"></script>
+<script src="kc-auth.js?build=0.29.0"></script>
 <script src="app.js?build=kassette-nachzaehlung-20261129"></script>
 <script src="kc-communicator-bridge.js?build=kassette-nachzaehlung-20261129"></script>
 <script src="../shared/kc-direkte-leitung.js?build=1.0.0"></script>

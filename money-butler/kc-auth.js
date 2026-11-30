@@ -49,10 +49,28 @@
     other.removeItem(SESSION_KEY);
     target.setItem(SESSION_KEY,JSON.stringify(session));
   }
-  async function authRequest(path,body){
-    const response=await fetch(BASE_URL+path,{method:'POST',headers:jsonHeaders(),body:JSON.stringify(body||{})});
+  // KC-MB-PASSWORT-VERGESSEN: Links aus Mails (Bestaetigung, Passwort vergessen) fuehren zurueck in genau diese App.
+  // Die Adresse muss in Supabase unter Authentication -> URL Configuration -> Redirect URLs eingetragen sein,
+  // sonst leitet Supabase auf die allgemeine Site URL um.
+  const appUrl=()=>location.origin+location.pathname;
+  const AUTH_ERRORS={
+    invalid_credentials:'E-Mail oder Passwort ist falsch.',
+    email_not_confirmed:'Die E-Mail-Adresse ist noch nicht bestätigt. Bitte den Link in der Bestätigungs-E-Mail öffnen.',
+    over_email_send_rate_limit:'Es wurden gerade zu viele E-Mails verschickt. Bitte in etwa einer Stunde erneut versuchen.',
+    over_request_rate_limit:'Zu viele Versuche. Bitte einige Minuten warten.',
+    weak_password:'Das Passwort ist zu schwach. Bitte mindestens 8 Zeichen verwenden.',
+    same_password:'Das neue Passwort muss sich vom bisherigen unterscheiden.',
+    user_already_exists:'Für diese E-Mail gibt es bereits einen Zugang. Bitte anmelden oder „Passwort vergessen?“ nutzen.'
+  };
+  async function authRequest(path,body,options={}){
+    const response=await fetch(BASE_URL+path,{method:options.method||'POST',headers:options.token?{...jsonHeaders(),'Authorization':'Bearer '+options.token}:jsonHeaders(),body:JSON.stringify(body||{})});
     const data=await safeJson(response);
-    if(!response.ok)throw new Error(data?.msg||data?.error_description||data?.error||('Anmeldung fehlgeschlagen (HTTP '+response.status+')'));
+    if(!response.ok){
+      const code=String(data?.error_code||data?.code||'');
+      const err=new Error(AUTH_ERRORS[code]||(response.status===429?AUTH_ERRORS.over_request_rate_limit:'')||data?.msg||data?.error_description||data?.error||('Anmeldung fehlgeschlagen (HTTP '+response.status+')'));
+      err.code=code;
+      throw err;
+    }
     return data;
   }
   async function refresh(session){
@@ -164,7 +182,13 @@
     const pwd=String(password||'');
     if(!mail)throw new Error('Bitte die E-Mail-Adresse eintragen.');
     if(pwd.length<8)throw new Error('Das Passwort muss mindestens 8 Zeichen haben.');
-    const data=await authRequest('/auth/v1/signup',{email:mail,password:pwd});
+    const data=await authRequest('/auth/v1/signup?redirect_to='+encodeURIComponent(appUrl()),{email:mail,password:pwd});
+    // Supabase meldet ein bereits bestehendes Konto absichtlich nicht als Fehler, sondern liefert ein Konto ohne
+    // Identitaeten zurueck. Dann wurde weder ein Passwort gesetzt noch eine Mail verschickt.
+    const signupUser=data?.user||data;
+    if(!data?.access_token&&Array.isArray(signupUser?.identities)&&signupUser.identities.length===0){
+      const err=new Error(AUTH_ERRORS.user_already_exists);err.code='user_already_exists';throw err;
+    }
     if(data?.access_token&&data?.refresh_token){
       const session=normalizeSession(data,remember);
       clearStored();store(session);
@@ -185,6 +209,49 @@
     const logout=el('mbAuthLogout');if(logout)logout.hidden=true;
     showGate('Bitte mit dem persönlichen KC-Zugang anmelden.',false);
   }
+  // --- KC-MB-PASSWORT-VERGESSEN ---------------------------------------------------------------
+  async function requestPasswordReset(email){
+    const mail=String(email||'').trim();
+    if(!mail)throw new Error('Bitte oben die E-Mail-Adresse eintragen.');
+    await authRequest('/auth/v1/recover?redirect_to='+encodeURIComponent(appUrl()),{email:mail});
+  }
+  async function updatePassword(password){
+    const pwd=String(password||'');
+    if(pwd.length<8)throw new Error('Das Passwort muss mindestens 8 Zeichen haben.');
+    const token=await accessToken();
+    if(!token)throw new Error('Der Link ist abgelaufen. Bitte „Passwort vergessen?“ erneut anfordern.');
+    await authRequest('/auth/v1/user',{password:pwd},{method:'PUT',token});
+  }
+  // Supabase haengt nach dem Klick auf einen Mail-Link die Sitzung (oder einen Fehler) als #... an die Adresse.
+  // Wir lesen das einmal aus und entfernen es sofort aus der Adresszeile, damit keine Zugangsdaten dort stehen bleiben.
+  function takeAuthLink(){
+    const hash=String(location.hash||'').replace(/^#/,'');
+    if(!/(^|&)(access_token|error|error_code)=/.test(hash))return null;
+    const params=new URLSearchParams(hash);
+    try{history.replaceState(null,'',location.pathname+location.search)}catch{}
+    if(params.get('error')||params.get('error_code')){
+      const code=params.get('error_code')||params.get('error');
+      return {error:code==='otp_expired'
+        ?'Der Link ist ungültig oder abgelaufen. Jeder Link gilt nur einmal. Bitte bei Bedarf „Passwort vergessen?“ erneut anfordern.'
+        :('Der Link konnte nicht verwendet werden: '+(params.get('error_description')||code))};
+    }
+    const session=normalizeSession({
+      access_token:params.get('access_token'),
+      refresh_token:params.get('refresh_token'),
+      token_type:params.get('token_type'),
+      expires_in:params.get('expires_in'),
+      expires_at:params.get('expires_at')
+    },el('mbAuthRemember')?.checked!==false);
+    if(!session.access_token||!session.refresh_token)return null;
+    return {type:params.get('type')||'',session};
+  }
+  function showRecovery(message){
+    showGate(message,true);
+    const box=el('mbAuthRecoveryBox');
+    if(box)box.hidden=false;
+    el('mbAuthRecoverPassword')?.focus();
+  }
+
   // KC-MB-PASSWORT-AUGE: Augen-Schalter zum Ein-/Ausblenden der Passwortfelder im Anmeldefenster.
   const EYE_OPEN='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
   const EYE_CLOSED='<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M1.5 12S5.5 4.5 12 4.5 22.5 12 22.5 12 18.5 19.5 12 19.5 1.5 12 1.5 12z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
@@ -197,7 +264,7 @@
     button.title=label;
   }
   function setupPasswordEyes(){
-    ['mbAuthPassword','mbAuthNewPassword','mbAuthNewPassword2'].forEach(id=>{
+    ['mbAuthPassword','mbAuthNewPassword','mbAuthNewPassword2','mbAuthRecoverPassword','mbAuthRecoverPassword2'].forEach(id=>{
       const input=el(id);
       if(!input||input.dataset.mbEye==='1')return;
       input.dataset.mbEye='1';
@@ -257,7 +324,7 @@
       try{
         const result=await signUp(email,p1,el('mbAuthRemember')?.checked!==false);
         if(result.confirmationRequired){
-          message.textContent='Bestätigungs-E-Mail wurde gesendet. Bitte den Link öffnen und danach hier mit dem neuen Passwort anmelden.';
+          message.textContent='Bestätigungs-E-Mail wurde gesendet (bitte auch im Spam-Ordner nachsehen). Den Link einmal öffnen und danach hier mit dem neuen Passwort anmelden.';
           el('mbAuthActivateBox').hidden=true;
           el('mbAuthPassword').value='';
         }else{
@@ -268,11 +335,54 @@
         message.textContent=err?.message||String(err);
       }finally{button.disabled=false;button.textContent='Erstzugang einrichten'}
     });
+    el('mbAuthForgot')?.addEventListener('click',async()=>{
+      const message=el('mbAuthMessage'),button=el('mbAuthForgot');
+      button.disabled=true;button.textContent='E-Mail wird angefordert …';
+      try{
+        await requestPasswordReset(el('mbAuthEmail')?.value||'');
+        message.textContent='Falls zu dieser E-Mail ein Zugang besteht, wurde ein Link zum Zurücksetzen verschickt (bitte auch im Spam-Ordner nachsehen). Den Link einmal öffnen und dort das neue Passwort festlegen.';
+      }catch(err){
+        message.textContent=err?.message||String(err);
+      }finally{button.disabled=false;button.textContent='Passwort vergessen?'}
+    });
+    el('mbAuthRecoverSave')?.addEventListener('click',async()=>{
+      const message=el('mbAuthMessage'),button=el('mbAuthRecoverSave');
+      const p1=String(el('mbAuthRecoverPassword')?.value||'');
+      const p2=String(el('mbAuthRecoverPassword2')?.value||'');
+      if(p1!==p2){message.textContent='Die beiden Passwörter stimmen nicht überein.';return;}
+      hideAllPasswords();
+      button.disabled=true;button.textContent='Passwort wird gespeichert …';
+      try{
+        await updatePassword(p1);
+        el('mbAuthRecoverPassword').value='';el('mbAuthRecoverPassword2').value='';
+        el('mbAuthRecoveryBox').hidden=true;
+        message.textContent='Neues Passwort gespeichert.';
+        try{await checkAccess();showApp()}catch(err){showGate(err?.message||String(err),true)}
+      }catch(err){
+        message.textContent=err?.message||String(err);
+      }finally{button.disabled=false;button.textContent='Neues Passwort speichern'}
+    });
     el('mbAuthRetry')?.addEventListener('click',async()=>{
       const message=el('mbAuthMessage');message.textContent='Zugang wird erneut geprüft …';
       try{await checkAccess();showApp()}catch(err){showGate(err?.message||String(err),true)}
     });
     el('mbAuthLogout')?.addEventListener('click',signOut);
+    const link=takeAuthLink();
+    if(link?.error){
+      showGate(link.error,true);
+      readyResolve(null);
+      return;
+    }
+    if(link?.session){
+      clearStored();store(link.session);
+      if(link.type==='recovery'){
+        try{const u=await getUser(link.session.access_token);if(el('mbAuthEmail')&&u?.email)el('mbAuthEmail').value=u.email}catch{}
+        showRecovery('Bitte jetzt das neue Passwort festlegen.');
+        readyResolve(null);
+        return;
+      }
+      if(el('mbAuthMessage'))el('mbAuthMessage').textContent=link.type==='signup'?'E-Mail bestätigt.':'Angemeldet.';
+    }
     const stored=readStored();
     if(!stored){
       showGate('Bitte mit dem persönlichen KC-Zugang anmelden.',false);
@@ -292,6 +402,8 @@
     checkAccess,
     signIn,
     signUp,
+    requestPasswordReset,
+    updatePassword,
     signOut
   };
 
