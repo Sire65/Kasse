@@ -323,15 +323,15 @@ let changed=false;for(const product of PRODUCTS){const patch=patches[product.id]
 {const MERK="kc_artikelinfo_wm2026_v6";if(!localStorage.getItem(MERK)){
  const NEIN=k=>Object.fromEntries(["gluten","crustaceans","eggs","fish","peanuts","soy","milk","nuts","celery","mustard","sesame","sulphites","lupin","molluscs"].filter(x=>!k.includes(x)).map(x=>[x,"not-contained"]));
  const N={
-  schussrum:{set:{status:"approved",shortDescription:"Schuss POTT Echter Übersee-Rum 40 % vol. (2 cl)",ingredients:"Rum",additives:"Keine deklarationspflichtigen Zusatzstoffe ausgewiesen.",contents:"Keine deklarationspflichtigen Zusatzstoffe ausgewiesen.",
-    important:"Alkoholhaltig (40 % vol). Abgabe nicht an Personen unter 18 Jahren.",legacyAllergens:"Keine deklarationspflichtigen Allergene (geprüfte Produktinformation).",manufacturer:"H.H. Pott Nfgr. Vertriebsgesellschaft mbH, 24944 Flensburg",
+  schussrum:{set:{status:"approved",shortDescription:"POTT Echter Übersee-Rum 40 % vol.; Ausschank über festen Spirituosen-Portionierer.",ingredients:"Rum",additives:"Keine deklarationspflichtigen Zusatzstoffe in den geprüften Primär-/Handelsdaten ausgewiesen.",contents:"Keine deklarationspflichtigen Zusatzstoffe in den geprüften Primär-/Handelsdaten ausgewiesen.",
+    important:"Alkoholhaltig (40 % vol).",legacyAllergens:"Keine deklarationspflichtigen Big-14-Allergene laut geprüfter Produktinformation.",manufacturer:"H.H. Pott Nfgr. Vertriebsgesellschaft mbH, 24944 Flensburg",
     approvedAt:"2026-09-11",approvedBy:"Hans / Admin",nutritionBasis:"100ml"},al:NEIN([]),nutr:{energyKj:916,energyKcal:221,fat:0,saturates:0,carbohydrate:0,sugars:0,protein:0,salt:0},
-   quelle:"Nährwerte je 100 ml laut Hersteller (POTT, geprüft 11.09.2026)"},
-  schussamaretto:{set:{status:"approved",shortDescription:"Schuss RAVINI Amaretto, Likör mit Mandelaroma, 21,5 % vol. (2 cl)",ingredients:"Likör mit Mandelaroma (Zutatenliste auf dem Etikett nicht angegeben)",
-    additives:"Keine Zusatzstoffe auf dem Etikett ausgewiesen.",contents:"Keine Zusatzstoffe auf dem Etikett ausgewiesen.",important:"Alkoholhaltig (21,5 % vol). Abgabe nicht an Personen unter 18 Jahren.",
-    legacyAllergens:"Keine deklarationspflichtigen Allergene laut Etikett (Mandelaroma, keine Mandeln als Zutat).",manufacturer:"Abgefüllt von Rola GmbH & Co. KG, 84056 Rottenburg/Laaber; Erzeugnis aus Italien",supplier:"ALDI",
+   quelle:"Supabase (geprüfte Artikelinformation) POTT_RUM_40: Nährwerte je 100 ml laut Hersteller (POTT, geprüft 11.09.2026)",ersetzeQuelle:true},
+  schussamaretto:{set:{status:"approved",shortDescription:"RAVINI Amaretto, Likör mit Mandelaroma, 21,5 % vol., 0,7-l-Flasche",ingredients:"Likör mit Mandelaroma (Zutatenliste auf dem Etikett nicht angegeben)",
+    additives:"Keine Zusatzstoffe auf dem Etikett ausgewiesen.",contents:"Keine Zusatzstoffe auf dem Etikett ausgewiesen.",important:"Alkoholhaltig (21,5 % vol).",
+    legacyAllergens:"Keine deklarationspflichtigen Big-14-Allergene laut Etikett (Likör mit Mandelaroma; keine Allergenkennzeichnung auf dem Etikett).",manufacturer:"Abgefüllt von Rola GmbH & Co. KG, 84056 Rottenburg/Laaber; Erzeugnis aus Italien",supplier:"ALDI",
     approvedAt:"2026-11-27",approvedBy:"Hans / Admin (Etikettfoto)",nutritionBasis:"100g"},al:NEIN([]),nutr:{energyKj:752,energyKcal:180},
-   quelle:"Energie je 100 g laut ALDI SÜD; weitere Nährwerte vom Händler nicht angegeben"},
+   quelle:"Supabase (geprüfte Artikelinformation) RAVINI_AMARETTO_21_5: Etikettfoto 27.11.2026; Energie je 100 g laut ALDI SÜD, weitere Nährwerte vom Händler nicht angegeben",ersetzeQuelle:true},
   feuer:{al:NEIN(["sulphites"]),nutr:{energyKj:505,energyKcal:121,fat:0,saturates:0,carbohydrate:12.7,sugars:12.7,protein:0.1,salt:0.01},set:{nutritionBasis:"100ml"},
    quelle:"Nährwerte je 100 ml berechnet (Richtwert): 0,2 l Glühwein rot (Kaub, Lieferantenangabe) + 3 Würfelzucker (9 g) + 2 cl Rum 54 % (Silverstone, ALDI) ≈ 220 ml; beim Flambieren verbrennt etwas Alkohol"},
   eier:{al:{crustaceans:"not-contained",fish:"not-contained",celery:"not-contained",mustard:"not-contained",lupin:"not-contained",molluscs:"not-contained"},nutr:{energyKj:546,energyKcal:131},set:{nutritionBasis:"100ml"},
@@ -347,7 +347,8 @@ let changed=false;for(const product of PRODUCTS){const patch=patches[product.id]
   const nutrition=(n.onlyIfEmpty&&hatN)?altN:{...altN,...n.nutr};
   // vorhandene „enthalten“/„Spuren“ bleiben immer; nur ungeklärte werden gesetzt
   const al2={...al};for(const [k,v] of Object.entries(n.al||{}))if(al2[k]!=="contained"&&al2[k]!=="traces")al2[k]=v;
-  a.info={...alt,...(n.set||{}),allergens:al2,nutrition,source:[alt.source,n.quelle].filter(Boolean).join("; ")};neu=true}
+  // Rum/Amaretto: Quelle wie das Supabase-Modul sie schreibt – Supabase bleibt die Quelle und darf später aktualisieren
+  a.info={...alt,...(n.set||{}),allergens:al2,nutrition,source:n.ersetzeQuelle?n.quelle:[alt.source,n.quelle].filter(Boolean).join("; ")};neu=true}
  if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
  localStorage.setItem(MERK,"1")}}
 // Aus dem Sortiment genommen (Betreiber 03.09.2026). Eine Kasse, die sie schon gespeichert
