@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>KC Money Butler – Kurzanleitung für den Kassenwart</title>
+<!-- KC-MB-ANLEITUNG (01.12.2026): eine A4-Seite im Club-CD (Weinrot #741521, Kochmütze, Georgia-Überschriften).
+     Bilder aus einer Durchprüfung mit nachgestelltem Server (keine echten Daten). PDF: node docs/money-butler-anleitung/bauen.cjs -->
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { width: 210mm; height: 297mm; font: 8pt/1.27 "Segoe UI", Roboto, Arial, sans-serif; color: #231f1c; background: #fff; }
+  .kopf { background: #741521; color: #fff; padding: 5mm 10mm 4mm; display: flex; align-items: center; gap: 5mm; }
+  .kopf img { height: 15mm; }
+  .kopf h1 { font: 700 19pt/1.1 Georgia, "Times New Roman", serif; margin: 0; }
+  .kopf p { margin: 1.2mm 0 0; font-size: 9.5pt; opacity: .92; }
+  .kopf .rechts { margin-left: auto; text-align: right; font-size: 8pt; opacity: .9; line-height: 1.45; }
+  main { padding: 4mm 10mm 0; }
+  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 2.8mm 5mm; }
+  .schritt { border: .3mm solid #e3d6d0; border-radius: 2.5mm; padding: 2.6mm 3mm 3mm; break-inside: avoid; background: #fffdfb; }
+  .schritt h2 { font: 700 10.5pt/1.2 Georgia, "Times New Roman", serif; color: #741521; margin: 0 0 1.4mm; display: flex; align-items: center; gap: 2mm; }
+  .nr { display: inline-flex; align-items: center; justify-content: center; width: 6mm; height: 6mm; border-radius: 50%; background: #741521; color: #fff; font: 700 9pt/1 Arial, sans-serif; flex: none; }
+  .schritt p { margin: 0 0 1.4mm; }
+  .schritt img { display: block; width: 100%; max-height: 30mm; object-fit: cover; object-position: top left; border: .25mm solid #d9d2cc; border-radius: 1.5mm; margin-top: 1.4mm; }
+  .zwei { display: grid; grid-template-columns: 1.35fr 1fr; gap: 2mm; align-items: start; }
+  b.k { background: #f3e7e4; color: #5a0f19; padding: 0 1mm; border-radius: .8mm; white-space: nowrap; }
+  .gut { color: #166534; font-weight: 700; } .warn { color: #9a1b1b; font-weight: 700; }
+  .breit { grid-column: 1 / -1; } .zwei img { max-height: 40mm; object-fit: contain; object-position: top; } .breit .zwei img { max-height: 9mm; object-fit: contain; object-position: left center; border: 0; }
+  .kasten { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 2.8mm; }
+  .kasten div { border-left: 1.2mm solid #741521; background: #f8f1ef; padding: 2.4mm 3mm; border-radius: 0 2mm 2mm 0; }
+  .kasten div.rot { border-left-color: #b42318; background: #fdf0ee; }
+  .kasten h3 { font: 700 9.5pt/1.2 Georgia, serif; margin: 0 0 1.2mm; color: #741521; }
+  .kasten div.rot h3 { color: #b42318; }
+  .kasten ul { margin: 0; padding-left: 4mm; } .kasten li { margin: .5mm 0; }
+  .fuss { position: absolute; left: 10mm; right: 10mm; top: 288mm; display: flex; justify-content: space-between; font-size: 7pt; color: #776b64; border-top: .3mm solid #741521; padding-top: 1.4mm; }
+</style>
+</head>
+<body>
+<header class="kopf">
+  <img src="bilder/kochmuetze-weiss.png" alt="">
+  <div><h1>Money Butler – so geht’s</h1><p>Wechselgeld übergeben und Kassen zählen · Kurzanleitung für den Kassenwart</p></div>
+  <div class="rechts">Köcheclub Werne<br>Weihnachtsmarkt 2026<br>Money Butler V0.30.0</div>
+</header>
+<main>
+  <div class="raster">
+    <section class="schritt">
+      <h2><span class="nr">1</span>Programm starten &amp; anmelden</h2>
+      <div class="zwei">
+        <div><p><b class="k">KC Money Butler</b> öffnen (Symbol auf dem Startbildschirm bzw. Lesezeichen).</p>
+          <p>Nur wenn das Anmeldefenster kommt: <b>E-Mail</b> und <b>Passwort</b> eingeben, <b class="k">Anmelden</b>. Haken „angemeldet bleiben“ drin lassen – dann entfällt das beim nächsten Mal.</p>
+          <p>Oben rechts muss danach stehen: <b>… · Kassenwart</b>.</p></div>
+        <img src="bilder/1-anmelden.jpg" alt="">
+      </div>
+    </section>
+    <section class="schritt">
+      <h2><span class="nr">2</span>Ziel, Vorgang und Tag wählen</h2>
+      <p><b>Kasse:</b> <b class="k">Geldkassette – auf beide Laden aufteilen</b> ist schon vorgewählt. Nur für eine einzelne Lade <b>Kasse 1</b> oder <b>Kasse 2</b> wählen.</p>
+      <p><b>Vorgang:</b> <b class="k">Anfangsbestand</b> · <b class="k">Nachfüllung</b> · <b class="k">Abend-/Nachzählung</b>. <b>Datum:</b> meist <b class="k">Heute</b> antippen.</p>
+      <img src="bilder/3-ziel.jpg" alt="">
+    </section>
+    <section class="schritt">
+      <h2><span class="nr">3</span>Lose Scheine und Münzen eintragen</h2>
+      <p>Bei jedem Schein und jeder Münze die <b>Stückzahl</b> eintragen (nicht den Betrag!). Leere Felder zählen als 0.</p>
+      <img src="bilder/4-lose.jpg" alt="">
+    </section>
+    <section class="schritt">
+      <h2><span class="nr">4</span>Rollengeld eintragen</h2>
+      <p>Bereich <b>„3. Rollengeld eingeben“</b> mit <b class="k">🔒 Ausklappen</b> öffnen und die Anzahl <b>ganzer Rollen</b> je Sorte eintragen. Angebrochene Rollen zählen als lose Münzen (Schritt 3).</p>
+      <img src="bilder/5-rollen.jpg" alt="">
+    </section>
+    <section class="schritt">
+      <h2><span class="nr">5</span>Übergabe vorbereiten</h2>
+      <p><b class="k">Übergabe vorbereiten</b> drücken. Danach <b>Gesamtbetrag, Ziel und Datum</b> kontrollieren. Bei der Geldkassette wird automatisch auf Kasse 1 und Kasse 2 aufgeteilt.</p>
+      <p>Etwas falsch? Einfach korrigieren und erneut vorbereiten – eine alte Übergabe kann nie versehentlich gesendet werden.</p>
+    </section>
+    <section class="schritt">
+      <h2><span class="nr">6</span>Weg „KC Communicator“ wählen und starten</h2>
+      <div class="zwei">
+        <div><p>Unter <b>„Wie soll die Übergabe übertragen werden?“</b> die Kachel <b class="k">📨 KC Communicator</b> wählen.</p>
+          <p>Im Fenster Betrag und Ziel noch einmal prüfen, dann <b class="k">Start</b>. Die Empfangsbestätigung der Kasse ist bei Geld <b>immer</b> eingeschaltet.</p></div>
+        <img src="bilder/7-start.jpg" alt="">
+      </div>
+    </section>
+    <section class="schritt breit">
+      <h2><span class="nr">7</span>Auf die Meldung achten</h2>
+      <div class="zwei">
+        <div><p><span class="gut">Grün „✓ Gesendet: … €“</span> → fertig. Der PC-Manager übernimmt und gibt das Geld an die Kassen; die Kasse bestätigt den Eingang.</p>
+          <p><span class="warn">„Nicht gesendet: …“</span> (steht klein im Startfenster) → <b>nicht</b> wild nochmal drücken. Bildschirmfoto machen und <b>Hansi</b> schicken. Ersatzweg: <b class="k">▦ QR-Code</b> am PC-Manager scannen.</p></div>
+        <img src="bilder/8-gesendet.jpg" alt="">
+      </div>
+    </section>
+  </div>
+  <div class="kasten">
+    <div><h3>Abend- und Nachzählung</h3><ul>
+      <li>Vorgang <b>Abend-/Nachzählung</b>, Datum = <b>Markttag</b> (zu Hause am nächsten Tag: <b>Gestern</b>).</li>
+      <li>Geldkassette zählt <b>beide Kassen gemeinsam</b> – der PC-Manager vergleicht mit der Summe beider Abschlüsse.</li>
+      <li>Es wird kein Geld bewegt, nur der Ist-Bestand gemeldet. Auch hier: <b>KC Communicator</b> → Start.</li></ul></div>
+    <div class="rot"><h3>Gut zu wissen</h3><ul>
+      <li>Anfangsbestand/Nachfüllung gehen nur für <b>heute oder später</b>, Zählungen nur für <b>heute oder früher</b>.</li>
+      <li>Für dieselbe Übergabe ist <b>kein zweites Senden</b> möglich – neue Übergabe: <b class="k">Zurücksetzen</b>.</li>
+      <li>Abschnitt <b>6. Tagesstatistik</b>: Ausgaben, Zählungen, Soll/Ist/Differenz je Tag – alle Geräte.</li></ul></div>
+  </div>
+</main>
+<footer class="fuss"><span>Köcheclub Werne · KC Money Butler · Kurzanleitung Kassenwart</span><span>Stand 01.12.2026 · Fragen: Hansi</span></footer>
+</body>
+</html>

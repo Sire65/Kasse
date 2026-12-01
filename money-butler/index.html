@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/money-butler-192.png">
 <link rel="apple-touch-icon" href="icons/money-butler-192.png">
-<link rel="stylesheet" href="styles.css?build=0.30.0">
+<link rel="stylesheet" href="styles.css?build=ergebnisfenster-20261201">
 <link rel="stylesheet" href="../shared/kc-bargeld-statistik.css">
 <link rel="stylesheet" href="../shared/kc-geldkassette.css">
 </head>
@@ -174,6 +174,7 @@
     <section class="actions">
       <button id="generate" class="primary">Übergabe vorbereiten</button>
       <button id="reset">Zurücksetzen</button>
+      <button type="button" id="mbDruckZaehlliste" title="Leeres Blatt mit allen Sorten, zum Mitschreiben ohne Gerät">🖨 Leere Zählliste drucken</button>
     </section>
 
     <section class="card result money-section" data-money-section="handover" data-default-open="false">
@@ -207,7 +208,7 @@
           <p class="hint"><strong>KC-Anmeldung aktiv.</strong> Für den Versand wird automatisch die persönliche Money-Butler-Sitzung verwendet.</p>
           <p id="commSendStatus" class="hint">Der PC-Manager ist die zentrale Annahmestelle und gibt die Übergabe anschließend an die Kassen weiter.</p>
         </div>
-        <button id="protokoll" hidden>Übergabeprotokoll</button>
+        <button id="protokoll" hidden>🖨 Übergabebeleg drucken</button>
         <p id="kassetteZaehlHinweis" class="kckass-doppelhinweis" hidden><strong>Geldkassette – beide Kassen gemeinsam.</strong> Eine Zählung für das gemischte Geld beider Kassenladen. Der PC-Manager vergleicht mit der Summe beider Soll-Beträge und zeigt die Differenz einmal für beide Kassen.</p>
         <p id="kassetteHinweis" class="kckass-doppelhinweis" hidden><strong>An BEIDEN Kassen einlesen.</strong> Jede Kasse bucht nur ihren eigenen Anteil – doppelt gezählt wird nichts.</p>
       </div>
@@ -281,6 +282,12 @@
           <button type="button" id="mbTsAktualisieren">Aktualisieren</button>
           <span id="mbTsStatus" class="mbts-status" role="status"></span>
         </div>
+        <!-- KC-MB-AUSDRUCKE: Ausdrucke im Club-CD; im Druckfenster "Als PDF speichern" wählen. -->
+        <div class="kcbs-filter mb-druck-knoepfe">
+          <button type="button" id="mbDruckTagesprotokoll" title="Je Tag eine Seite: Ausgaben, Zählungen, Tagesabschluss">🖨 Tagesprotokoll drucken</button>
+          <button type="button" id="mbDruckMarktabschluss" title="Summe aller Tage, Differenzen, gebrauchtes Wechselgeld">🖨 Markt-Abschluss drucken</button>
+        </div>
+        <p class="hint">Gedruckt wird der gewählte Zeitraum. Für das Protokoll eines einzelnen Tages „Von“ und „Bis“ auf denselben Tag stellen. Als PDF: im Druckfenster „Als PDF speichern“ wählen.</p>
         <div id="mbTagesStatistik"></div>
       </div>
     </section>
@@ -337,11 +344,13 @@
 <script src="../shared/kc-uebergabeprotokoll.js"></script>
 <script src="../pc-manager/kc-communication-client.js"></script>
 <script src="kc-auth.js?build=0.29.0"></script>
-<script src="app.js?build=zaehlfelder-leer-20261130"></script>
-<script src="kc-communicator-bridge.js?build=kassette-nachzaehlung-20261129"></script>
+<script src="app.js?build=ergebnisfenster-20261201"></script>
+<script src="kc-communicator-bridge.js?build=ergebnisfenster-20261201"></script>
 <script src="../shared/kc-direkte-leitung.js?build=1.0.0"></script>
 <script src="kc-direkte-leitung-mb.js?build=1.0.0"></script>
 <script src="kc-schrittfolge.js?build=1.0.0"></script>
-<script src="kc-tagesstatistik.js?build=0.30.0"></script>
+<script src="kc-tagesstatistik.js?build=ausdrucke-20261201"></script>
+<script src="kc-ergebnisfenster.js?build=1.0.0"></script>
+<script src="kc-ausdrucke.js?build=1.0.0"></script>
 </body>
 </html>

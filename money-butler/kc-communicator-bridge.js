@@ -33,8 +33,10 @@
     // Der Inhalt bleibt der KCASH1-/KCOUNT1-Text; der PC-Manager liest die Uebergabe ohnehin aus den Daten, nicht aus dem Dateinamen.
     return `${ziel}_${typ}_${payload.effectiveDate||'datum'}.kccash.txt`;
   }
+  let letzterFehler=null;
   async function ausfuehren(){
     const status=el('commSendStatus');
+    letzterFehler=null;
     try{
       const token=await tokenLesen();
       if(!token)throw new Error('Bitte zuerst im Money Butler anmelden.');
@@ -98,6 +100,8 @@
       status.textContent=`Gesendet: ${Number(payload.total).toLocaleString('de-DE',{style:'currency',currency:'EUR'})} · KC Communicator → PC-Manager. Die Kassen erhalten den Betrag erst nach Weitergabe durch den PC-Manager.`;
       return result;
     }catch(err){
+      // KC-MB-ERGEBNISFENSTER: den echten Fehler (mit code/status) aufheben, damit das Fehlerfenster ihn deuten kann.
+      letzterFehler=err;
       status.textContent='Nicht gesendet: '+(err?.message||String(err));
       return null;
     }
@@ -116,5 +120,5 @@
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);
   else init();
 
-  global.KCMoneyButlerCommunicator={senden,tokenLesen,payloadLesen};
+  global.KCMoneyButlerCommunicator={senden,tokenLesen,payloadLesen,letzterFehler:()=>letzterFehler};
 })(window);
