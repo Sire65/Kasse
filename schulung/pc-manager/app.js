@@ -249,6 +249,12 @@ const managerArtikelGespeichert=!!localStorage.getItem("kcm_articles"),managerGr
   if(neu)a.info={...alt,allergens:al,legacyAllergens:"Enthält Milch, Ei, Senf (Kartoffelcreme), Sulfite (Kartoffeln).",source:[alt.source,"Allergen-Nachtrag 01.12.2026 (Popp-Etikett: Milch, Ei, Senf enthalten)"].filter(Boolean).join("; ")}}
  if(neu)localStorage.setItem("kcm_articles",JSON.stringify(articles));
  localStorage.setItem(MERK,"1")}}
+// 01.12.2026 (Betreiber: „wenn ich das Etikett für den Außer-Haus-Becher ausdrucke, ist der Becher nicht als Foto drauf“, KC-BECHER-FOTO):
+// der Artikel hatte kein Bild – das Etikett der Club-App zeigte „Foto fehlt“. Fehlt das Bild (oder ist es ein nicht druckbares eigenes Foto
+// ohne Datei), bekommt der Becher das Foto vom Betreiber (assets/becher_ausserhaus.jpg, liegt in Kasse und PC-Manager). Bei jedem Start geprüft.
+{let neu=false;for(const a of articles){if(a.id!=="becher"&&!/au(ß|ss)er-?\s*haus-?\s*becher/i.test(String(a.name||"")))continue;
+  if(!a.image||!String(a.image).trim()){a.image="assets/becher_ausserhaus.jpg";neu=true}}
+ if(neu)localStorage.setItem("kcm_articles",JSON.stringify(articles))}
 // 27.11.2026 (Betreiber: „bei Eierlikörpunsch enthält Alkohol eintragen“, KC-ARTIKELINFO-ALKOHOL): EINMALIG je Gerät.
 // Eierlikörpunsch (Wein + Eierlikör) und Feuerzangenbowle (Glühwein rot + Rum 54 %) sind alkoholhaltig. Bei der Feuerzangenbowle
 // fehlte der Hinweis ganz - Etiketten/Kundenliste der Club-App zeigten „kein Alkohol“ (alkohol = /alkohol(?!fre)/ in „Wichtiger Hinweis“).

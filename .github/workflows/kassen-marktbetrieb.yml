@@ -11,7 +11,7 @@ permissions:
 jobs:
   betrieb:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20 # 01.12.2026: der Lauf braucht inzwischen 9–11,5 Min. – bei 12 brach er knapp ab
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
