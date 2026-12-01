@@ -93,6 +93,9 @@ function pruefe(name,bedingung,zusatz=''){
   await mb.waitForTimeout(400);
   pruefe('Nach dem Senden: Wege und „Vorbereiten“ gesperrt (kein Doppelversand)',await dis('[data-handover-method="communicator"]')&&await dis('#generate'),await schritt());
   pruefe('Hinweis zeigt „Gesendet“',/Gesendet/.test(await schritt()),await schritt());
+  // ab 01.12.2026 (KC-MB-ERGEBNISFENSTER): nach dem Senden steht das große Ergebnisfenster davor – erst schließen
+  pruefe('Ergebnisfenster „Erfolgreich gesendet“ erscheint',await mb.isVisible('#mbErgebnisDialog'));
+  await mb.click('#mbErgebnisZu');await mb.waitForTimeout(100);
   await mb.click('#reset');await mb.waitForTimeout(100);
   pruefe('Nach „Zurücksetzen“: wieder bei Schritt 1',/Schritt 1/.test(await schritt())&&await dis('#generate'),await schritt());
   // Zählung: Kurzcode frei, kein Bestätigungszwang

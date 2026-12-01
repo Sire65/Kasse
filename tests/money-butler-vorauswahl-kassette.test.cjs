@@ -15,5 +15,5 @@ const opts=[...sel[1].matchAll(/<option value="([^"]+)"([^>]*)>/g)];
 ok(opts.map(o=>o[1]).join(',')==='KASSE-01,KASSE-02,KASSETTE','Kasse 1, Kasse 2 und Geldkassette muessen waehlbar bleiben');
 ok(opts.filter(o=>/\bselected\b/.test(o[2])).map(o=>o[1]).join(',')==='KASSETTE','Geldkassette muss (allein) vorausgewaehlt sein');
 ok(/pflegeKassettenAuswahl\(\);\s*zeichneAufteilung\(\);/.test(app),'Aufteilung wird beim Start nicht gezeichnet');
-ok(/<span>V0\.(29|30)\.0<\/span>/.test(html),'Version nicht erhoeht'); // ab 30.11.: V0.30.0 (KC-MB-TAGESSTATISTIK)
+ok(/<span>V0\.(29|30|31)\.0<\/span>/.test(html),'Version nicht erhoeht'); // ab 30.11.: V0.30.0 (KC-MB-TAGESSTATISTIK)
 console.log('money-butler-vorauswahl-kassette: '+n+' Pruefungen OK');
