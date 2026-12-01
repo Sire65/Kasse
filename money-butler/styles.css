@@ -257,3 +257,26 @@ td.mbts-ok,td.mbts-minus,td.mbts-plus,td.mbts-unbekannt{font-weight:800}
 .mbts-warnung{background:#fff4e5;border-left:5px solid #d98a1f;color:#6b4106;border-radius:8px;padding:8px 10px;font-size:.86rem;margin:4px 0}
 .mbts-hinweis{font-size:.78rem;color:#4a5c70;margin:4px 0}
 .mbts-quelle{font-size:.78rem;color:#4a5c70;background:#edf5ff;border-radius:8px;padding:8px 10px;margin-top:10px}
+
+/* KC-MB-ERGEBNISFENSTER (01.12.2026): großes Ergebnisfenster nach dem Senden - grün bei Erfolg, rot bei Fehler */
+.mb-ergebnis{width:min(620px,calc(100% - 24px));border:0;border-radius:22px;padding:0;box-shadow:0 24px 60px rgba(15,23,42,.35)}
+.mb-ergebnis::backdrop{background:rgba(15,23,42,.6)}
+.mb-ergebnis-karte{padding:30px 28px 24px;text-align:center}
+.mb-ergebnis-symbol{width:96px;height:96px;margin:0 auto 14px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:900 60px/1 system-ui,sans-serif;color:#fff}
+.mb-ergebnis-ok .mb-ergebnis-karte{background:#ecfdf3;border-top:12px solid #15803d}
+.mb-ergebnis-ok .mb-ergebnis-symbol{background:#15803d}
+.mb-ergebnis-ok .mb-ergebnis-symbol::after{content:"✓"}
+.mb-ergebnis-ok h2{color:#14532d}
+.mb-ergebnis-fehler .mb-ergebnis-karte{background:#fef2f2;border-top:12px solid #b91c1c}
+.mb-ergebnis-fehler .mb-ergebnis-symbol{background:#b91c1c}
+.mb-ergebnis-fehler .mb-ergebnis-symbol::after{content:"!"}
+.mb-ergebnis-fehler h2{color:#7f1d1d}
+.mb-ergebnis h2{margin:0 0 10px;font-size:1.7rem}
+.mb-ergebnis-text{font-size:1.3rem;font-weight:800;line-height:1.35;margin:0 0 10px;color:#1f2937}
+.mb-ergebnis-zusatz{font-size:1rem;color:#475569;margin:0 0 14px}
+.mb-ergebnis-bericht{font-size:1rem;font-weight:700;color:#1f2937;background:#fff;border-radius:10px;padding:10px 12px;margin:0 0 14px}
+.mb-ergebnis-knoepfe{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.mb-ergebnis-knoepfe button{min-height:56px;padding:12px 22px;font-size:1.1rem;border-radius:14px}
+.mb-ergebnis-ok .mb-ergebnis-haupt{background:#15803d;border-color:#15803d;color:#fff;font-weight:800}
+.mb-ergebnis-fehler .mb-ergebnis-haupt{background:#b91c1c;border-color:#b91c1c;color:#fff;font-weight:800}
+.mb-ergebnis-knoepfe button[hidden]{display:none}

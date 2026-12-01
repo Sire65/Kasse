@@ -440,14 +440,25 @@ el("handoverStartButton")?.addEventListener("click",async()=>{
       return;
     }
     if(selectedHandoverMethod==="communicator"){
-      const token=await window.KCMoneyButlerAuth?.getAccessToken?.();
-      if(!token)throw new Error("Bitte zuerst im Money Butler anmelden.");
-      const result=await window.KCMoneyButlerCommunicator?.senden?.();
-      if(!result)throw new Error(el("commSendStatus")?.textContent||"KC Communicator hat die Übergabe nicht bestätigt.");
+      // KC-MB-ERGEBNISFENSTER: Ergebnis groß anzeigen (grün bzw. rot) statt nur einer kleinen Statuszeile.
+      const ergebnisFenster=global.KCMoneyButlerErgebnis;
+      let gesendetePayload=null;try{gesendetePayload=decodeCurrentTransfer().payload}catch{}
+      try{
+        const token=await window.KCMoneyButlerAuth?.getAccessToken?.();
+        if(!token)throw new Error("Bitte zuerst im Money Butler anmelden.");
+        const result=await window.KCMoneyButlerCommunicator?.senden?.();
+        if(!result)throw (window.KCMoneyButlerCommunicator?.letzterFehler?.()||new Error(el("commSendStatus")?.textContent||"KC Communicator hat die Übergabe nicht bestätigt."));
+      }catch(sendeFehler){
+        if(!ergebnisFenster)throw sendeFehler;
+        el("handoverStartDialog").close();
+        ergebnisFenster.fehler(sendeFehler,gesendetePayload);
+        return;
+      }
       status.textContent=wantConfirmation
         ?"Gesendet. Empfangsbestätigung wurde angefordert."
         :"Gesendet. Der PC-Manager erhält die Übergabe über KC Communicator.";
-      setTimeout(()=>el("handoverStartDialog").close(),700);
+      if(ergebnisFenster){el("handoverStartDialog").close();ergebnisFenster.erfolg(gesendetePayload,letzteTeile);}
+      else setTimeout(()=>el("handoverStartDialog").close(),700);
     }
   }catch(err){status.textContent="Nicht gestartet: "+(err?.message||String(err));}
 });

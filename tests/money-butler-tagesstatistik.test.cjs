@@ -11,7 +11,7 @@ const js=read('money-butler/kc-tagesstatistik.js'),html=read('money-butler/index
 
 // --- 1. Einbau ----------------------------------------------------------------------------------------------------------
 ok(html.includes('<span>V0.30.0</span>'),'Version nicht auf V0.30.0 erhöht');
-ok(html.includes('<script src="kc-tagesstatistik.js?build=0.30.0"></script>'),'Modul wird nicht geladen');
+ok(html.includes('<script src="kc-tagesstatistik.js?build=ausdrucke-20261201"></script>'),'Modul wird nicht geladen');
 const posTs=html.indexOf('<script src="kc-tagesstatistik.js');ok(posTs>html.indexOf('<script src="kc-auth.js')&&posTs>html.indexOf('kc-communication-client.js"></script>'),'Modul muss nach Auth und Communication-Client geladen werden');
 ok(/data-money-section="tagesstatistik"[^>]*hidden/.test(html),'Abschnitt muss ohne Anmeldung verborgen sein');
 for(const id of ['mbTsVon','mbTsBis','mbTsAktualisieren','mbTagesStatistik'])ok(html.includes(`id="${id}"`),'Element fehlt: '+id);

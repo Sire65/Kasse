@@ -287,5 +287,5 @@
     else init();
   }
 
-  global.KCMoneyButlerTagesstatistik = {auswerten, stueckelung, stueckelungText, hatZugriff, fehlerText, zeichne, aktualisieren, ROLLEN_MIT_ZUGRIFF};
+  global.KCMoneyButlerTagesstatistik = {auswerten, laden, stueckelung, stueckelungText, hatZugriff, fehlerText, zeichne, aktualisieren, ROLLEN_MIT_ZUGRIFF};
 })(typeof window !== 'undefined' ? window : globalThis);
