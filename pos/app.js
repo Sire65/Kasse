@@ -296,6 +296,27 @@ let changed=false;for(const product of PRODUCTS){const patch=patches[product.id]
   a.info={...alt,allergens:{...al,sulphites:"contained"},additives:Z,contents:Z,source:[alt.source,"Allergen-Nachtrag 25.11.2026 (Betreiber: aus dem Glühwein rot)"].filter(Boolean).join("; ")};
   localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS))}
  localStorage.setItem(MERK,"1")}}
+// 01.12.2026 (Betreiber: „was du hast, trage schon ein, sonst wird die Zeit zu knapp“, KC-ALLERGENE-KARTOFFEL-SULFIT): Fünfter Nachtrag,
+// EINMALIG je Gerät. Handelshof-Rechnung 27.11.2026, Herstellerangaben aus dem Netz (Etiketten folgen):
+//  - gekochte Kartoffeln 30–50 mm, 2 kg (sehr wahrscheinlich Grocholl/Elbtaler): Kartoffeln, Antioxidationsmittel Natriummetabisulfit
+//    -> SULFITE enthalten, geschwefelt - in beiden Kartoffelgerichten (vorher Peka ohne Sulfit angenommen)
+//  - Hellmann's Professional Salatmayo: Ei; Konservierungsstoff Kaliumsorbat, Antioxidationsmittel E385
+//  - Heringsfilets nach Matjes-Art: Fisch; übliche Gastro-Ware mit Konservierungsstoff (Etikett folgt)
+// Vorsichtig: nur Sulfite auf „enthalten“, Zusatzstoffe/Text neu; alle übrigen Allergen-Stufen bleiben, wie sie sind.
+{const MERK="kc_artikelinfo_wm2026_v5";if(!localStorage.getItem(MERK)){const N={
+  hering:{additives:"Mit Konservierungsstoff, mit Antioxidationsmittel, geschwefelt (Mayonnaise: Kaliumsorbat, E385; Heringsfilets: Konservierungsstoff; Kartoffeln: Natriummetabisulfit)",
+   legacyAllergens:"Enthält Fisch, Ei, Milch, Senf, Sulfite (Kartoffeln).",
+   ingredients:"Kartoffeln (Kartoffeln, Antioxidationsmittel: Natriummetabisulfit); Heringsstipp aus Heringsfilet, Sahne, Mayonnaise, Zwiebeln, Gurken, Apfel, Salz, Pfeffer, Zucker"},
+  knirpsecreme:{additives:"Mit Konservierungsstoff (Kaliumsorbat, Natriumbenzoat), mit Antioxidationsmittel, geschwefelt (Kartoffeln: Natriummetabisulfit)",
+   legacyAllergens:"Enthält Milch, Ei, Senf (Kartoffelcreme), Sulfite (Kartoffeln)."}};
+ let neu=false;
+ for(const a of PRODUCTS){const n=N[a.id];if(!n)continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  let zutaten=n.ingredients||String(alt.ingredients||"");if(a.id==="knirpsecreme")zutaten=zutaten.replace(/Garkartoffeln \(Kartoffeln, Wasser, Salz, Festigungsmittel: Calciumchlorid\)/,"Gekochte Kartoffeln (Kartoffeln, Antioxidationsmittel: Natriummetabisulfit)");
+  a.info={...alt,allergens:{...al,sulphites:"contained"},additives:n.additives,contents:n.additives,legacyAllergens:n.legacyAllergens,ingredients:zutaten,
+   source:[alt.source,"Allergen-Nachtrag 01.12.2026 (Handelshof-Rechnung 27.11.: Grocholl-Kartoffeln mit Natriummetabisulfit, Hellmann's Salatmayo; Herstellerangaben, Etiketten folgen)"].filter(Boolean).join("; ")};neu=true}
+ if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
+ localStorage.setItem(MERK,"1")}}
 // Aus dem Sortiment genommen (Betreiber 03.09.2026). Eine Kasse, die sie schon gespeichert
 // hat, behielte sie sonst - der Artikel waere nur auf einem frischen Geraet verschwunden.
 for(const weg of ["knirpse","knirpseher"]){const n=PRODUCTS.findIndex(p=>p.id===weg);if(n>=0){PRODUCTS.splice(n,1);changed=true}}

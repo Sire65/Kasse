@@ -120,3 +120,26 @@ Heringsstipp: Der Betreiber prüft die Etiketten noch (Hering, Mayonnaise, Gurke
 Tests: `allergene-weihnachtsmarkt-2026` um die Feuerzangenbowle erweitert. Sie besteht in allen vier Fassungen, frisch
 und mit altem Stand. Die 4 Info-Fenster-Prüfungen sind wie bisher rot. `tv-allergene-abgleich` 31/31, `fernseher` 56/56,
 `artikelinfo-kette` und `kaub-artikelinfo` OK.
+
+## Fünfter Nachtrag: Kartoffeln geschwefelt, Mayonnaise mit Zusatzstoffen (01.12.2026)
+
+Betreiber schickt die Handelshof-Rechnung vom 27.11.2026 (Heringsfilets nach Matjes-Art 2,5 kg, Hellmann's Salatmayo 10 l,
+Popp Kartoffel-Creme 3 kg, gekochte Kartoffeln 30–50 mm 2 kg) und sagt: „was du hast, trage schon ein, sonst wird die Zeit zu knapp“.
+Herstellerangaben aus dem Netz (Etiketten folgen):
+
+- **Gekochte Kartoffeln 30–50 mm, 2 kg:** sehr wahrscheinlich Grocholl (Elbtaler, Büchen, GTIN 4007951053044): „Kartoffeln,
+  Antioxidationsmittel Natriummetabisulfit“ → **Sulfite enthalten**, geschwefelt. Betrifft beide Kartoffelgerichte (bisher Peka ohne Sulfit).
+- **Hellmann's Professional Salatmayo** (GTIN 8720182850928): Ei; Konservierungsstoff Kaliumsorbat, Antioxidationsmittel E385.
+- **Heringsfilets nach Matjes-Art:** Marke nicht gefunden; Fisch sicher, Konservierungsstoff üblich – Etikett folgt.
+- **Popp Kartoffel-Creme:** passt zum dritten Nachtrag (Milch, Ei, Senf, Kaliumsorbat, Natriumbenzoat).
+
+Neu: Kartoffel mit Hering **C, D, G, J, L, 2, 3** (geschwefelt), Kartoffel mit Kartoffelcreme **C, G, J, L, 2, 3** (geschwefelt).
+Einmaliger Nachtrag je Gerät (`kc_artikelinfo_wm2026_v5` / `kcm_artikelinfo_wm2026_v5`) in Kasse, PC-Manager und beiden
+Schulungsfassungen; nur Sulfite auf „enthalten“, Zusatzstoffe, Allergen- und Zutatentext neu, alle übrigen Stufen bleiben.
+Heringsstipp-Zutaten: Sahne statt saurer Sahne, Zucker, kein Zitronensaft (Betreiber 30.11.). `etiketten/artikel.json` neu erzeugt,
+veröffentlichter Stand in Supabase (`kc_etikett_artikel_stand`) direkt mitgezogen (dazu Amaretto laut Etikett und Alkohol bei der Feuerzangenbowle).
+TV-Präsentation: Preisfolie Speisen Teil 2 und „Lust auf Kartoffeln?“ mit den neuen Kennzeichen und Legende (L Sulfite, 3 Antioxidationsmittel).
+Builds: Kasse `0.31.3.6-r80-sulfit`, PC-Manager `sulfit-20261201`, Schulung `sulfit-20261201-schulung`.
+
+Tests: `allergene-weihnachtsmarkt-2026` um beide Kartoffelgerichte erweitert (PASS in allen Fassungen; die 4 Info-Fenster-Prüfungen
+Grünkohl wie bisher rot), `tv-allergene-abgleich` alles OK, `fernseher` 97/97.
