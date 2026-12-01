@@ -351,6 +351,16 @@ let changed=false;for(const product of PRODUCTS){const patch=patches[product.id]
   a.info={...alt,...(n.set||{}),allergens:al2,nutrition,source:n.ersetzeQuelle?n.quelle:[alt.source,n.quelle].filter(Boolean).join("; ")};neu=true}
  if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
  localStorage.setItem(MERK,"1")}}
+// 01.12.2026 (Fund beim Druck der Kundenpreisliste: aus einem PC-Manager wurde „Kartoffel mit Kartoffelcreme“ mit nur „Milch (Spuren)“
+// veröffentlicht – Ei, Milch, Senf fehlten). Popp-Kartoffelcreme ENTHÄLT laut Etikett Milch (Speisequark, Joghurt), Ei (Eigelb), Senf (Senfsaaten).
+// Siebter Nachtrag, EINMALIG je Gerät: diese drei auf „enthalten“ (nur hochstufen, nie herab), Sulfite (Kartoffeln) bleiben.
+{const MERK="kc_artikelinfo_wm2026_v7";if(!localStorage.getItem(MERK)){let neu=false;
+ for(const a of PRODUCTS){if(a.id!=="knirpsecreme")continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  for(const k of ["eggs","milk","mustard"])if(al[k]!=="contained"){al[k]="contained";neu=true}
+  if(neu)a.info={...alt,allergens:al,legacyAllergens:"Enthält Milch, Ei, Senf (Kartoffelcreme), Sulfite (Kartoffeln).",source:[alt.source,"Allergen-Nachtrag 01.12.2026 (Popp-Etikett: Milch, Ei, Senf enthalten)"].filter(Boolean).join("; ")}}
+ if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
+ localStorage.setItem(MERK,"1")}}
 // Aus dem Sortiment genommen (Betreiber 03.09.2026). Eine Kasse, die sie schon gespeichert
 // hat, behielte sie sonst - der Artikel waere nur auf einem frischen Geraet verschwunden.
 for(const weg of ["knirpse","knirpseher"]){const n=PRODUCTS.findIndex(p=>p.id===weg);if(n>=0){PRODUCTS.splice(n,1);changed=true}}

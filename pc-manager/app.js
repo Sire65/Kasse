@@ -239,6 +239,16 @@ const managerArtikelGespeichert=!!localStorage.getItem("kcm_articles"),managerGr
   a.info={...alt,...(n.set||{}),allergens:al2,nutrition,source:n.ersetzeQuelle?n.quelle:[alt.source,n.quelle].filter(Boolean).join("; ")};neu=true}
  if(neu)localStorage.setItem("kcm_articles",JSON.stringify(articles));
  localStorage.setItem(MERK,"1")}}
+// 01.12.2026 (Fund beim Druck der Kundenpreisliste: aus einem PC-Manager wurde „Kartoffel mit Kartoffelcreme“ mit nur „Milch (Spuren)“
+// veröffentlicht – Ei, Milch, Senf fehlten). Popp-Kartoffelcreme ENTHÄLT laut Etikett Milch (Speisequark, Joghurt), Ei (Eigelb), Senf (Senfsaaten).
+// Siebter Nachtrag, EINMALIG je Gerät: diese drei auf „enthalten“ (nur hochstufen, nie herab), Sulfite (Kartoffeln) bleiben.
+{const MERK="kcm_artikelinfo_wm2026_v7";if(!localStorage.getItem(MERK)){let neu=false;
+ for(const a of articles){if(a.id!=="knirpsecreme")continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  for(const k of ["eggs","milk","mustard"])if(al[k]!=="contained"){al[k]="contained";neu=true}
+  if(neu)a.info={...alt,allergens:al,legacyAllergens:"Enthält Milch, Ei, Senf (Kartoffelcreme), Sulfite (Kartoffeln).",source:[alt.source,"Allergen-Nachtrag 01.12.2026 (Popp-Etikett: Milch, Ei, Senf enthalten)"].filter(Boolean).join("; ")}}
+ if(neu)localStorage.setItem("kcm_articles",JSON.stringify(articles));
+ localStorage.setItem(MERK,"1")}}
 // 27.11.2026 (Betreiber: „bei Eierlikörpunsch enthält Alkohol eintragen“, KC-ARTIKELINFO-ALKOHOL): EINMALIG je Gerät.
 // Eierlikörpunsch (Wein + Eierlikör) und Feuerzangenbowle (Glühwein rot + Rum 54 %) sind alkoholhaltig. Bei der Feuerzangenbowle
 // fehlte der Hinweis ganz - Etiketten/Kundenliste der Club-App zeigten „kein Alkohol“ (alkohol = /alkohol(?!fre)/ in „Wichtiger Hinweis“).
