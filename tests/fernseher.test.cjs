@@ -283,7 +283,7 @@ function nachbauStarter() {
       const kz = (n) => (allePosten.find((x) => x.name === n) || {}).kz;
       p('A2: Preisfolien als Speisekarte: Kennzeichen in Klammern, Legende, Preise mit Komma, keine Tabelle/Allergenkasten',
         tafeln.length === 4 && tafeln.every(Boolean) && preisFolien.every((s) => !s.items.some((i) => i.type === 'table' || i.originalRole === 'allergenHinweis'))
-        && kz('Grünkohl a la Köcheclub mit Mettendchen') === 'A, I, J, 2, 3' && kz('Kartoffeln mit Kartoffelcreme') === 'C, G, J, 2' && kz('Eierlikörpunsch') === 'C, G, L'
+        && kz('Grünkohl a la Köcheclub mit Mettendchen') === 'A, I, J, 2, 3' && kz('Kartoffeln mit Kartoffelcreme') === 'C, G, J, L, 2, 3' && kz('Eierlikörpunsch') === 'C, G, L'
         && allePosten.every((x) => /^\d+,\d\d €$/.test(x.preis)) && !allePosten.some((x) => /Aufpreis außer Haus|Mettwurst/.test(x.name))
         && tafeln[1].legende === 'A Gluten · I Sellerie · J Senf · 2 mit Konservierungsstoff · 3 mit Antioxidationsmittel'
         && a.includes('.kcPlPunkte{'), JSON.stringify(tafeln.map((t) => t && t.posten.length)));
