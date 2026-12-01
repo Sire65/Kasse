@@ -1,5 +1,5 @@
 {
- "stand": "2026-12-01T11:55:59.604Z",
+ "stand": "2026-12-01T13:23:52.575Z",
  "quelle": "Kasse pos/app.js (PRODUCTS)",
  "artikel": [
   {
@@ -209,10 +209,10 @@
    "warengruppeFarbe": "#173765",
    "kategorie": "Getränke",
    "sortierung": 9000,
-   "allergene": "",
-   "allergeneGeprueft": false,
-   "zusatz": null,
-   "alkohol": false,
+   "allergene": "Keine deklarationspflichtigen Allergene (geprüfte Produktinformation).",
+   "allergeneGeprueft": true,
+   "zusatz": "Keine deklarationspflichtigen Zusatzstoffe ausgewiesen.",
+   "alkohol": true,
    "bildAusschnitt": [
     0,
     0,
@@ -236,10 +236,10 @@
    "warengruppeFarbe": "#173765",
    "kategorie": "Getränke",
    "sortierung": 9001,
-   "allergene": "",
-   "allergeneGeprueft": false,
-   "zusatz": null,
-   "alkohol": false,
+   "allergene": "Keine deklarationspflichtigen Allergene laut Etikett (Mandelaroma, keine Mandeln als Zutat).",
+   "allergeneGeprueft": true,
+   "zusatz": "Keine Zusatzstoffe auf dem Etikett ausgewiesen.",
+   "alkohol": true,
    "bildAusschnitt": [
     0,
     0,
