@@ -2,10 +2,11 @@
 -- leeren Zeitpunkt und „\n“ als Text. Ursache: Vorlage money_butler_cash_transfer_v1 enthielt das Zeichenpaar Backslash+n statt Zeilenumbrüchen und
 -- erwartete die Platzhalter date/timestamp, die der Money Butler nie geschickt hat. Neu: Vorlage v2 mit echten Zeilenumbrüchen und den fertigen Texten,
 -- die der Money Butler ab V0.31.0 mitschickt (kc-communicator-bridge.js, mailTexte). v1 bleibt unverändert als Rückweg.
+-- Eingespielt am 01.12.2026 nach dem Live-Gang von V0.31.0 (display_name ist Pflichtspalte – nachgetragen).
 -- Rückweg: update public.kc_communication_event_rules set template_id = 'money_butler_cash_transfer_v1'
 --          where source_program = 'kc-money-butler' and event_key = 'cash_transfer_ready';
-insert into public.kc_communication_templates (id, enabled, channel_variants)
-select 'money_butler_cash_transfer_v2', true, jsonb_build_object('email', jsonb_build_object(
+insert into public.kc_communication_templates (id, display_name, enabled, channel_variants)
+select 'money_butler_cash_transfer_v2', 'Money Butler – Geldübergabe (lesbar, v2)', true, jsonb_build_object('email', jsonb_build_object(
   'subject', 'KC Money Butler – {{vorgangText}} {{betragText}} für {{zielText}}',
   'text', E'KC Money Butler – Geldübergabe\n\n'
        || E'Vorgang:      {{vorgangText}}\n'
