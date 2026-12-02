@@ -16,7 +16,7 @@ const KENNZEICHEN = {
   'Roter Winzerglühwein': 'L, 2, 3', 'Weißer Winzerglühwein': 'L, 2, 3', 'Eierlikörpunsch': 'C, G, L', 'Feuerzangenbowle': 'L, 2, 3',
   'Grünkohl a la Köcheclub': 'A, I, J, 2, 3', 'Grünkohl a la Köcheclub mit Mettendchen': 'A, I, J, 2, 3',
   'Sauerkrauteintopf': 'A, I, 2, 3', 'Sauerkrauteintopf mit Mettendchen': 'A, I, J, 2, 3', 'Mettendchen': 'J, 2, 3',
-  'Kartoffeln mit Kartoffelcreme': 'C, G, J, 2', 'Kartoffeln mit Heringsstipp': 'C, D, G, J',
+  'Kartoffeln mit Kartoffelcreme': 'C, G, J, L, 2, 3', 'Kartoffeln mit Heringsstipp': 'C, D, G, J, L, 2, 3', // 01.12.2026: Kartoffeln geschwefelt (Natriummetabisulfit), Mayo mit E202/E385
 };
 const PFAND = 'Pfand: 2,00 € je Glas · Feuerzangenbowle zusätzlich 2,00 € für die Feuerzange';
 const AUSSER_HAUS = 'Außer Haus: Thermobecher für Speisen zum Mitnehmen 1,00 €';

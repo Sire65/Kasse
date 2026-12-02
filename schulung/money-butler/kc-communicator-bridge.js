@@ -73,7 +73,9 @@
           attachmentIds:[uploaded.id],
           payload
         });
-        status.textContent=`${payload.countKind==='late'?'Nachzählung':'Abendzählung'} gesendet: ${Number(payload.total).toLocaleString('de-DE',{style:'currency',currency:'EUR'})} · Abschluss vom ${payload.effectiveDate} → PC-Manager. Es wird keine neue Geldbewegung erzeugt.`;
+        // KC-MB-KASSETTE-NACHZAEHLUNG: gemeinsame Zaehlung beider Kassen klar benennen (registerId ist dann KASSETTE).
+        const gemeinsam=payload.scope==='combined'?` · Kassette gemeinsam (${Array.from(payload.registers||[]).join(' + ')})`:'';
+        status.textContent=`${payload.countKind==='late'?'Nachzählung':'Abendzählung'} gesendet: ${Number(payload.total).toLocaleString('de-DE',{style:'currency',currency:'EUR'})}${gemeinsam} · Abschluss vom ${payload.effectiveDate} → PC-Manager. Es wird keine neue Geldbewegung erzeugt.`;
         return result;
       }
 

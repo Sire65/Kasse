@@ -91,20 +91,25 @@
   async function pollCounts(c){
     const data=await c._request('kc-finance-bridge',{action:'cash_count_list',statuses:['pending_manager'],limit:100});
     const items=Array.isArray(data?.items)?data.items:[];
+    let neu=0;
     for(const row of items){
       try{
         const payload=decodeCountRow(row);
         if(typeof global.KCClosingCore?.ingestCashCountPayload!=='function')throw new Error('Tagesabschluss ist noch nicht bereit. Zählung bleibt zur Abholung erhalten.');
         global.KCClosingCore.ingestCashCountPayload(payload,'communicator-cloud');
         await markCount(c,row.id);
+        neu++;
         localStorage.removeItem(LAST_ERROR_KEY);
         const status=document.getElementById('communicatorCashResult');
-        if(status)status.textContent=`${payload.countKind==='late'?'Nachzählung':'Abendzählung'} automatisch übernommen: ${Number(payload.total).toLocaleString('de-DE',{style:'currency',currency:'EUR'})} · ${payload.registerId} · Abschluss vom ${payload.effectiveDate}. Keine Geldbewegung erzeugt.`;
+        if(status)status.textContent=`${payload.countKind==='late'?'Nachzählung':'Abendzählung'} automatisch übernommen: ${Number(payload.total).toLocaleString('de-DE',{style:'currency',currency:'EUR'})} · ${payload.scope==='combined'?`Kassette gemeinsam (${Array.from(payload.registers||[]).join(' + ')})`:payload.registerId} · Abschluss vom ${payload.effectiveDate}. Keine Geldbewegung erzeugt.`;
       }catch(e){
         localStorage.setItem(LAST_ERROR_KEY,JSON.stringify({at:new Date().toISOString(),id:row?.id||null,error:String(e?.message||e),kind:'cash-count'}));
         console.warn('Money-Butler Cloud-Zählung noch nicht übernommen:',e?.message||e);
       }
     }
+    // KC-KASSE-ABSCHLUSS-QR (29.11.2026): Ist eine Zählung des Kassenwarts angekommen, gleich das fertige Soll/Ist-Ergebnis zentral
+    // abgleichen – bisher geschah das erst, wenn jemand die Seite „Kassenabschluss“ öffnete oder der PC-Manager neu startete.
+    if(neu)setTimeout(()=>global.KCTagesabschlussZentrale?.sync?.(),0);
   }
   async function poll(){
     if(running)return;

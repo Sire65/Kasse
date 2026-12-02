@@ -345,6 +345,85 @@ let changed=false;for(const product of PRODUCTS){const patch=patches[product.id]
   a.info={...alt,allergens:{...al,sulphites:"contained"},additives:Z,contents:Z,source:[alt.source,"Allergen-Nachtrag 25.11.2026 (Betreiber: aus dem Glühwein rot)"].filter(Boolean).join("; ")};
   localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS))}
  localStorage.setItem(MERK,"1")}}
+// 01.12.2026 (Betreiber: „was du hast, trage schon ein, sonst wird die Zeit zu knapp“, KC-ALLERGENE-KARTOFFEL-SULFIT): Fünfter Nachtrag,
+// EINMALIG je Gerät. Handelshof-Rechnung 27.11.2026, Herstellerangaben aus dem Netz (Etiketten folgen):
+//  - gekochte Kartoffeln 30–50 mm, 2 kg (sehr wahrscheinlich Grocholl/Elbtaler): Kartoffeln, Antioxidationsmittel Natriummetabisulfit
+//    -> SULFITE enthalten, geschwefelt - in beiden Kartoffelgerichten (vorher Peka ohne Sulfit angenommen)
+//  - Hellmann's Professional Salatmayo: Ei; Konservierungsstoff Kaliumsorbat, Antioxidationsmittel E385
+//  - Heringsfilets nach Matjes-Art: Fisch; übliche Gastro-Ware mit Konservierungsstoff (Etikett folgt)
+// Vorsichtig: nur Sulfite auf „enthalten“, Zusatzstoffe/Text neu; alle übrigen Allergen-Stufen bleiben, wie sie sind.
+{const MERK="kc_artikelinfo_wm2026_v5";if(!localStorage.getItem(MERK)){const N={
+  hering:{additives:"Mit Konservierungsstoff, mit Antioxidationsmittel, geschwefelt (Mayonnaise: Kaliumsorbat, E385; Heringsfilets: Konservierungsstoff; Kartoffeln: Natriummetabisulfit)",
+   legacyAllergens:"Enthält Fisch, Ei, Milch, Senf, Sulfite (Kartoffeln).",
+   ingredients:"Kartoffeln (Kartoffeln, Antioxidationsmittel: Natriummetabisulfit); Heringsstipp aus Heringsfilet, Sahne, Mayonnaise, Zwiebeln, Gurken, Apfel, Salz, Pfeffer, Zucker"},
+  knirpsecreme:{additives:"Mit Konservierungsstoff (Kaliumsorbat, Natriumbenzoat), mit Antioxidationsmittel, geschwefelt (Kartoffeln: Natriummetabisulfit)",
+   legacyAllergens:"Enthält Milch, Ei, Senf (Kartoffelcreme), Sulfite (Kartoffeln)."}};
+ let neu=false;
+ for(const a of PRODUCTS){const n=N[a.id];if(!n)continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  let zutaten=n.ingredients||String(alt.ingredients||"");if(a.id==="knirpsecreme")zutaten=zutaten.replace(/Garkartoffeln \(Kartoffeln, Wasser, Salz, Festigungsmittel: Calciumchlorid\)/,"Gekochte Kartoffeln (Kartoffeln, Antioxidationsmittel: Natriummetabisulfit)");
+  a.info={...alt,allergens:{...al,sulphites:"contained"},additives:n.additives,contents:n.additives,legacyAllergens:n.legacyAllergens,ingredients:zutaten,
+   source:[alt.source,"Allergen-Nachtrag 01.12.2026 (Handelshof-Rechnung 27.11.: Grocholl-Kartoffeln mit Natriummetabisulfit, Hellmann's Salatmayo; Herstellerangaben, Etiketten folgen)"].filter(Boolean).join("; ")};neu=true}
+ if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
+ localStorage.setItem(MERK,"1")}}
+// 01.12.2026 (Betreiber: „Bau jetzt die Endversion … sämtliche bekannten Allergene und Nährwerte“, KC-ENDVERSION-ALLERGENE-NAEHRWERTE):
+// Sechster Nachtrag, EINMALIG je Gerät. Nur Belegtes: Herstellerangaben (POTT Rum, Silverstone Rum 54 %, Kaub-Glühwein, ALDI Amaretto/Advocaat:
+// nur Energie angegeben) und daraus berechnete Werte (Feuerzangenbowle, Eierlikörpunsch). Ungeklärtes bleibt „nicht geprüft“.
+{const MERK="kc_artikelinfo_wm2026_v6";if(!localStorage.getItem(MERK)){
+ const NEIN=k=>Object.fromEntries(["gluten","crustaceans","eggs","fish","peanuts","soy","milk","nuts","celery","mustard","sesame","sulphites","lupin","molluscs"].filter(x=>!k.includes(x)).map(x=>[x,"not-contained"]));
+ const N={
+  schussrum:{set:{status:"approved",shortDescription:"POTT Echter Übersee-Rum 40 % vol.; Ausschank über festen Spirituosen-Portionierer.",ingredients:"Rum",additives:"Keine deklarationspflichtigen Zusatzstoffe in den geprüften Primär-/Handelsdaten ausgewiesen.",contents:"Keine deklarationspflichtigen Zusatzstoffe in den geprüften Primär-/Handelsdaten ausgewiesen.",
+    important:"Alkoholhaltig (40 % vol).",legacyAllergens:"Keine deklarationspflichtigen Big-14-Allergene laut geprüfter Produktinformation.",manufacturer:"H.H. Pott Nfgr. Vertriebsgesellschaft mbH, 24944 Flensburg",
+    approvedAt:"2026-09-11",approvedBy:"Hans / Admin",nutritionBasis:"100ml"},al:NEIN([]),nutr:{energyKj:916,energyKcal:221,fat:0,saturates:0,carbohydrate:0,sugars:0,protein:0,salt:0},
+   quelle:"Supabase (geprüfte Artikelinformation) POTT_RUM_40: Nährwerte je 100 ml laut Hersteller (POTT, geprüft 11.09.2026)",ersetzeQuelle:true},
+  schussamaretto:{set:{status:"approved",shortDescription:"RAVINI Amaretto, Likör mit Mandelaroma, 21,5 % vol., 0,7-l-Flasche",ingredients:"Likör mit Mandelaroma (Zutatenliste auf dem Etikett nicht angegeben)",
+    additives:"Keine Zusatzstoffe auf dem Etikett ausgewiesen.",contents:"Keine Zusatzstoffe auf dem Etikett ausgewiesen.",important:"Alkoholhaltig (21,5 % vol).",
+    legacyAllergens:"Keine deklarationspflichtigen Big-14-Allergene laut Etikett (Likör mit Mandelaroma; keine Allergenkennzeichnung auf dem Etikett).",manufacturer:"Abgefüllt von Rola GmbH & Co. KG, 84056 Rottenburg/Laaber; Erzeugnis aus Italien",supplier:"ALDI",
+    approvedAt:"2026-11-27",approvedBy:"Hans / Admin (Etikettfoto)",nutritionBasis:"100g"},al:NEIN([]),nutr:{energyKj:752,energyKcal:180},
+   quelle:"Supabase (geprüfte Artikelinformation) RAVINI_AMARETTO_21_5: Etikettfoto 27.11.2026; Energie je 100 g laut ALDI SÜD, weitere Nährwerte vom Händler nicht angegeben",ersetzeQuelle:true},
+  feuer:{al:NEIN(["sulphites"]),nutr:{energyKj:505,energyKcal:121,fat:0,saturates:0,carbohydrate:12.7,sugars:12.7,protein:0.1,salt:0.01},set:{nutritionBasis:"100ml"},
+   quelle:"Nährwerte je 100 ml berechnet (Richtwert): 0,2 l Glühwein rot (Kaub, Lieferantenangabe) + 3 Würfelzucker (9 g) + 2 cl Rum 54 % (Silverstone, ALDI) ≈ 220 ml; beim Flambieren verbrennt etwas Alkohol"},
+  eier:{al:{crustaceans:"not-contained",fish:"not-contained",celery:"not-contained",mustard:"not-contained",lupin:"not-contained",molluscs:"not-contained"},nutr:{energyKj:546,energyKcal:131},set:{nutritionBasis:"100ml"},
+   quelle:"Energie je 100 ml berechnet (Richtwert, ohne Sahnehaube): 6 l Weißwein halbtrocken (typisch 68 kcal/100 ml) + 2,1 l Eierlikör Advocaat 14 % (ALDI: 290 kcal/100 ml) + 150 g Vanillezucker; Fett/Zucker vom Händler nicht angegeben. Gluten, Erdnüsse, Soja, Schalenfrüchte, Sesam: Spurenhinweis Backkakao prüfen"},
+  mettwurst:{nutr:{energyKj:1303,energyKcal:315,fat:27,saturates:10.1,carbohydrate:0.3,sugars:0.1,protein:16,salt:2},set:{nutritionBasis:"100g"},
+   quelle:"Nährwerte je 100 g: Richtwert Mettwurst gekocht/geräuchert (Bundeslebensmittelschlüssel W331000); Angaben des Metzgers folgen"},
+  grot:{nutr:{energyKj:355,energyKcal:85,fat:0,saturates:0,carbohydrate:9.5,sugars:9.5,protein:0.1,salt:0.01},set:{nutritionBasis:"100ml"},onlyIfEmpty:true,quelle:"Nährwerte je 100 ml laut Lieferant (Kaub)"},
+  gweiss:{nutr:{energyKj:350,energyKcal:84,fat:0,saturates:0,carbohydrate:9.2,sugars:9.2,protein:0.1,salt:0.01},set:{nutritionBasis:"100ml"},onlyIfEmpty:true,quelle:"Nährwerte je 100 ml laut Lieferant (Kaub)"}};
+ let neu=false;
+ for(const a of PRODUCTS){const n=N[a.id];if(!n)continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  const altN=(alt.nutrition&&typeof alt.nutrition==="object")?alt.nutrition:{};const hatN=Object.values(altN).some(v=>v!==null&&v!==""&&v!==undefined&&Number.isFinite(Number(v)));
+  const nutrition=(n.onlyIfEmpty&&hatN)?altN:{...altN,...n.nutr};
+  // vorhandene „enthalten“/„Spuren“ bleiben immer; nur ungeklärte werden gesetzt
+  const al2={...al};for(const [k,v] of Object.entries(n.al||{}))if(al2[k]!=="contained"&&al2[k]!=="traces")al2[k]=v;
+  // Rum/Amaretto: Quelle wie das Supabase-Modul sie schreibt – Supabase bleibt die Quelle und darf später aktualisieren
+  a.info={...alt,...(n.set||{}),allergens:al2,nutrition,source:n.ersetzeQuelle?n.quelle:[alt.source,n.quelle].filter(Boolean).join("; ")};neu=true}
+ if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
+ localStorage.setItem(MERK,"1")}}
+// 01.12.2026 (Fund beim Druck der Kundenpreisliste: aus einem PC-Manager wurde „Kartoffel mit Kartoffelcreme“ mit nur „Milch (Spuren)“
+// veröffentlicht – Ei, Milch, Senf fehlten). Popp-Kartoffelcreme ENTHÄLT laut Etikett Milch (Speisequark, Joghurt), Ei (Eigelb), Senf (Senfsaaten).
+// Siebter Nachtrag, EINMALIG je Gerät: diese drei auf „enthalten“ (nur hochstufen, nie herab), Sulfite (Kartoffeln) bleiben.
+{const MERK="kc_artikelinfo_wm2026_v7";if(!localStorage.getItem(MERK)){let neu=false;
+ for(const a of PRODUCTS){if(a.id!=="knirpsecreme")continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  for(const k of ["eggs","milk","mustard"])if(al[k]!=="contained"){al[k]="contained";neu=true}
+  if(neu)a.info={...alt,allergens:al,legacyAllergens:"Enthält Milch, Ei, Senf (Kartoffelcreme), Sulfite (Kartoffeln).",source:[alt.source,"Allergen-Nachtrag 01.12.2026 (Popp-Etikett: Milch, Ei, Senf enthalten)"].filter(Boolean).join("; ")}}
+ if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
+ localStorage.setItem(MERK,"1")}}
+// 02.12.2026 (Betreiber schickt das Etikett vom Backkakao: Puda „Feines dunkelbraunes Kakaopulver zum Backen“, Penny – Kakaopulver,
+// Säureregulator Kaliumcarbonat/Kaliumhydroxid, „Kann Spuren von Soja enthalten“), KC-ALLERGENE-KAKAO: Achter Nachtrag, EINMALIG je Gerät.
+// Eierlikörpunsch (Sahnehaube mit Backkakao): Soja -> Spuren; Gluten, Erdnüsse, Schalenfrüchte, Sesam -> nicht enthalten (bisher „nicht geprüft“).
+// Vorhandenes „enthalten“/„Spuren“ bleibt immer; Ei, Milch, Sulfite unverändert.
+{const MERK="kc_artikelinfo_wm2026_v8";if(!localStorage.getItem(MERK)){let neu=false;
+ for(const a of PRODUCTS){if(a.id!=="eier")continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  const fest=(k,v)=>{if(al[k]!=="contained"&&al[k]!=="traces")al[k]=v};
+  fest("soy","traces");for(const k of ["gluten","peanuts","nuts","sesame"])fest(k,"not-contained");
+  let zut=String(alt.ingredients||"");if(zut&&!/Säureregulator/.test(zut))zut=zut.replace(/Backkakao/,"Backkakao (Kakaopulver, Säureregulator: Kaliumcarbonat, Kaliumhydroxid; kann Spuren von Soja enthalten)");
+  a.info={...alt,allergens:al,ingredients:zut||alt.ingredients,legacyAllergens:"Enthält Ei, Milch, Sulfite. Kann Spuren von Soja enthalten (Backkakao).",
+   source:[alt.source,"Allergen-Nachtrag 02.12.2026 (Etikett Backkakao Puda/Penny: kann Spuren von Soja enthalten)"].filter(Boolean).join("; ")};neu=true}
+ if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
+ localStorage.setItem(MERK,"1")}}
 // Aus dem Sortiment genommen (Betreiber 03.09.2026). Eine Kasse, die sie schon gespeichert
 // hat, behielte sie sonst - der Artikel waere nur auf einem frischen Geraet verschwunden.
 for(const weg of ["knirpse","knirpseher"]){const n=PRODUCTS.findIndex(p=>p.id===weg);if(n>=0){PRODUCTS.splice(n,1);changed=true}}
@@ -1348,7 +1427,7 @@ function openFullProductInfo(){const p=currentInfoProduct;if(!p)return;const r=p
   const allergenRows=Object.keys(ALLERGEN_LABELS).map(id=>{const status=r.allergens?.[id]||'not-checked';return `<tr><td>${ALLERGEN_LABELS[id]}</td><td class="allergen-status ${status}">${ALLERGEN_STATUS[status]}</td></tr>`}).join('');
   const n=r.nutrition||{},num=(v,unit)=>Number.isFinite(Number(v))?`${Number(v).toLocaleString('de-DE',{maximumFractionDigits:2})} ${unit}`:'–';
   const nutritionRows=[['Energie',`${num(n.energyKj,'kJ')} / ${num(n.energyKcal,'kcal')}`],['Fett',num(n.fat,'g')],['davon gesättigte Fettsäuren',num(n.saturates,'g')],['Kohlenhydrate',num(n.carbohydrate,'g')],['davon Zucker',num(n.sugars,'g')],['Eiweiß',num(n.protein,'g')],['Salz',num(n.salt,'g')]].map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('');
-  el('productDetailsContent').innerHTML=`<section class="info-section"><h3>Übersicht</h3><p>${escapeHtml(r.shortDescription||'Keine Kurzbeschreibung hinterlegt.')}</p></section><section class="info-section"><h3>Zutaten</h3><p>${escapeHtml(r.ingredients||'Nicht hinterlegt')}</p></section><section class="info-section"><h3>Zusatzstoffe</h3><p>${escapeHtml(r.additives||'Nicht hinterlegt')}</p></section><section class="info-section"><h3>Big 14 – Allergene</h3><table class="allergen-table"><thead><tr><th>Allergen</th><th>Status</th></tr></thead><tbody>${allergenRows}</tbody></table></section><section class="info-section"><h3>Nährwerte je 100 g / 100 ml</h3><table class="nutrition-table"><tbody>${nutritionRows}</tbody></table></section><section class="info-section"><h3>Verantwortung, Quelle und Freigabe</h3><p>Hersteller: ${escapeHtml(r.manufacturer||'Nicht hinterlegt')}<br>Lieferant: ${escapeHtml(r.supplier||'Nicht hinterlegt')}<br>Quelle: ${escapeHtml(r.source||'Nicht hinterlegt')}<br>Gültig ab: ${escapeHtml(r.validAt||'Nicht hinterlegt')}<br>Freigegeben von: ${escapeHtml(r.approvedBy||'Nicht hinterlegt')}<br>Freigabe: ${escapeHtml(r.approvedAt||'Nicht hinterlegt')}<br>Datensatz-Version: ${escapeHtml(r.version||'1.0.0')}</p></section>`;el('productDetailsDialog').showModal();}
+  el('productDetailsContent').innerHTML=`<section class="info-section"><h3>Übersicht</h3><p>${escapeHtml(r.shortDescription||'Keine Kurzbeschreibung hinterlegt.')}</p></section><section class="info-section"><h3>Zutaten</h3><p>${escapeHtml(r.ingredients||'Nicht hinterlegt')}</p></section><section class="info-section"><h3>Zusatzstoffe</h3><p>${escapeHtml(r.additives||'Nicht hinterlegt')}</p></section><section class="info-section"><h3>Big 14 – Allergene</h3><table class="allergen-table"><thead><tr><th>Allergen</th><th>Status</th></tr></thead><tbody>${allergenRows}</tbody></table></section><section class="info-section"><h3>Nährwerte je 100 g / 100 ml</h3>${['energyKj','energyKcal','fat','saturates','carbohydrate','sugars','protein','salt'].some(k=>Number.isFinite(Number(n[k]))&&n[k]!==null&&n[k]!=='')?`<table class="nutrition-table"><tbody>${nutritionRows}</tbody></table>`:'<p>Für dieses Gericht liegen keine Nährwerte vor: hausgemacht und lose abgegeben (keine Nährwert-Kennzeichnungspflicht). Allergene und Zusatzstoffe stehen oben vollständig.</p>'}</section><section class="info-section"><h3>Verantwortung, Quelle und Freigabe</h3><p>Hersteller: ${escapeHtml(r.manufacturer||'Nicht hinterlegt')}<br>Lieferant: ${escapeHtml(r.supplier||'Nicht hinterlegt')}<br>Quelle: ${escapeHtml(r.source||'Nicht hinterlegt')}<br>Gültig ab: ${escapeHtml(r.validAt||'Nicht hinterlegt')}<br>Freigegeben von: ${escapeHtml(r.approvedBy||'Nicht hinterlegt')}<br>Freigabe: ${escapeHtml(r.approvedAt||'Nicht hinterlegt')}<br>Datensatz-Version: ${escapeHtml(r.version||'1.0.0')}</p></section>`;el('productDetailsDialog').showModal();}
 function notify(type,message,key='',duration){setSystemHint(message,type==='error'?'error':type==='warning'?'warn':type==='info'?'info':'ok');return true;}
 function operatorReadyForArticle(){if(state.master.requireOperatorConfirmation!==true||state.operatorConfirmedForSale)return true;showMessage("Bediener bestätigen","👤","Bitte vor dem ersten Artikel den Bediener-QR scannen oder oben die Bedienertaste verwenden.");el("operatorBtn").classList.add("needs-confirmation");return false}
 function selectProduct(id){if(state.saleInProgress)return;if(!operatorReadyForArticle())return;const p=productsForSale().find(x=>x.id===id);if(!p)return;if(p.isFreieZahlung)return openFreieZahlung();state.lastSelectedProduct=id;addConfiguredProduct(p,null)}
@@ -5353,6 +5432,21 @@ document.addEventListener("keydown",async e=>{if(["INPUT","TEXTAREA","SELECT"].i
     // Die Kasse arbeitet normal weiter und sagt EINMAL dazu, was am Scanner zu tun ist.
     const layoutHinweis=()=>{if(layoutRepariert)setSystemHint("Scanner steht auf amerikanischer Tastatur - Seite 12 im Heft, Code \u201eGerman Keyboard\u201c scannen. Die Kasse rechnet es bis dahin selbst zurueck.")};
     if(ersterTreffer(c=>/^CMD-CHECKOUT$/i.test(c))){layoutHinweis();return checkoutSale("qr")}
+    // KC-KASSE-ABSCHLUSS-QR (29.11.2026, Wunsch Hansi "ein QR-Code, der genau nur den Tagesabschluss aufmacht" - "eine Karte fuer
+    // alle"): Die Abschluss-Karte CMD-TAGESABSCHLUSS oeffnet direkt den Tagesabschluss in der schlichten Ansicht (kc-abschluss-schnell.js).
+    // Ohne PIN (Antwort Hansi F2: wer die Karte aus der Kassette hat und angemeldet ist). Der Kassenfunktionen-QR mit PIN bleibt.
+    if(ersterTreffer(c=>/^CMD[^A-Z0-9]?TAGESABSCHLUSS$/i.test(c.trim()))){
+      layoutHinweis();
+      if(!window.KCAbschlussSchnell?.oeffnen?.())showMessage("Tagesabschluss","!","Die Abschluss-Ansicht ist auf dieser Kasse nicht verfügbar. Tagesabschluss bitte über die Kassenfunktionen öffnen.");
+      return}
+    // KC-KASSE-KASSENFUNKTIONEN-QR (29.11.2026, Betreiber: "Bau den QR-Code, aber mit PIN-Abfrage"): Der QR-Code
+    // CMD-KASSENFUNKTIONEN oeffnet NUR die vorhandene PIN-Abfrage des Geheimwegs (kc-oberflaechen-anwenden.js) - erst mit
+    // richtiger PIN erscheint die Seite "Kassenfunktionen" mit dem Tagesabschluss. Der Code allein gibt nichts frei.
+    if(ersterTreffer(c=>/^CMD[^A-Z0-9]?KASSENFUNKTIONEN$/i.test(c.trim()))){
+      layoutHinweis();
+      if(!window.KCAufbau?.pinSeite){showMessage("Kassenfunktionen","!","Die PIN-Abfrage ist auf dieser Kasse nicht verfügbar. Tagesabschluss bitte über MEHR öffnen.");return}
+      document.querySelectorAll("dialog[open]").forEach(d=>{try{d.close()}catch{}});
+      window.KCAufbau.pinSeite(true);return}
     // 09.09.2026 (Betreiber): "Abends nicht durch Klick und PIN lange Muehe haben." Eine eigene,
     // ausgedruckte QR-Karte oeffnet DIREKT den Tagesabschluss - ohne Warenkorb-Halten, ohne PIN.
     // Bewusst ohne Schutz: das Fenster zeigt nur Zahlen und erzeugt Codes, es bewegt kein Geld

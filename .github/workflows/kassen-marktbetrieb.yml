@@ -11,7 +11,7 @@ permissions:
 jobs:
   betrieb:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20 # 01.12.2026: der Lauf braucht inzwischen 9–11,5 Min. – bei 12 brach er knapp ab
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,6 +26,8 @@ jobs:
           node tests/feuerzange-ausgabeteil.test.cjs
           node tests/ausgabe-fest.test.cjs
           node tests/aufbau-check-tv.test.cjs
+          node tests/kassenfunktionen-qr.test.cjs
+          node tests/abschluss-qr.test.cjs
           node tests/stechuhr-zahlenfeld.test.cjs
           node tests/stechuhr-zahlenfeld-browser.test.cjs
           node tests/rahmenprogramm-2026.test.cjs

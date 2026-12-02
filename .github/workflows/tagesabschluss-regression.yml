@@ -9,7 +9,10 @@ on:
       - 'money-butler/**'
       - 'pc-manager/**'
       - 'tests/tagesabschluss-system.test.cjs'
+      - 'tests/abschluss-gesamtweg.test.cjs'
+      - 'markt-kasse-suite/backend-source/manager-companion/**'
       - 'tests/kasse-nur-scheine.test.cjs'
+      - 'tests/money-butler-kassette-nachzaehlung.test.cjs'
       - 'shared/kc-closing-count-ui.*'
       - '.github/workflows/tagesabschluss-regression.yml'
   pull_request:
@@ -20,7 +23,10 @@ on:
       - 'money-butler/**'
       - 'pc-manager/**'
       - 'tests/tagesabschluss-system.test.cjs'
+      - 'tests/abschluss-gesamtweg.test.cjs'
+      - 'markt-kasse-suite/backend-source/manager-companion/**'
       - 'tests/kasse-nur-scheine.test.cjs'
+      - 'tests/money-butler-kassette-nachzaehlung.test.cjs'
       - 'shared/kc-closing-count-ui.*'
       - '.github/workflows/tagesabschluss-regression.yml'
   workflow_dispatch:
@@ -45,6 +51,17 @@ jobs:
       - name: Nur Scheine zählen (KC-KASSE-NUR-SCHEINE)
         working-directory: Kasse
         run: node tests/kasse-nur-scheine.test.cjs
+      - name: Kassette gemeinsam nachzaehlen (KC-MB-KASSETTE-NACHZAEHLUNG)
+        working-directory: Kasse
+        run: node tests/money-butler-kassette-nachzaehlung.test.cjs
+
+      - name: Ganzer Weg Kasse → Manager-Dienst → PC-Manager → Money Butler → Datenbank → KC Verwaltung (KC-KASSE-ABSCHLUSS-QR)
+        working-directory: Kasse
+        run: |
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps chromium
+          (cd markt-kasse-suite/backend-source && npm install --no-save --no-package-lock --ignore-scripts)
+          node tests/abschluss-gesamtweg.test.cjs
 
       - name: Money Butler Konsolidierung
         working-directory: Kasse
