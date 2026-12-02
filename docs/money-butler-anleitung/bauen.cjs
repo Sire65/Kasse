@@ -1,8 +1,11 @@
-// Baut die A4-Kurzanleitung als PDF und PNG-Vorschau. Aufruf: node docs/money-butler-anleitung/bauen.cjs
+// Baut eine Anleitung als PDF (+ Vorschau je Seite im Scratch). Aufruf: node docs/money-butler-anleitung/bauen.cjs [anleitung|kassenwart-ablauf]
 const {chromium}=require('playwright'),path=require('path');
-(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:794,height:1123},deviceScaleFactor:2});
+const name=process.argv[2]||'anleitung',ziel={anleitung:'Money-Butler-Kurzanleitung.pdf','kassenwart-ablauf':'Money-Butler-Kassenwart-Ablauf.pdf'}[name];
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:794,height:1123}});
  await p.route('**/*',r=>r.request().url().startsWith('file:')?r.continue():r.abort());
- await p.goto('file://'+path.join(__dirname,'anleitung.html'));await p.waitForTimeout(300);
- const ueber=await p.evaluate(()=>document.querySelector('main').getBoundingClientRect().bottom);console.log('Inhalt endet bei px',Math.round(ueber),'(Fuß bei ~1088)');
- await p.pdf({path:path.join(__dirname,'Money-Butler-Kurzanleitung.pdf'),format:'A4',printBackground:true,preferCSSPageSize:true});
-await b.close();})();
+ await p.goto('file://'+path.join(__dirname,name+'.html'));await p.waitForTimeout(300);
+ const ueber=await p.evaluate(()=>[...document.querySelectorAll('.seite, body')].map(s=>{const m=s.querySelector('main');return m?Math.round(m.getBoundingClientRect().bottom-s.getBoundingClientRect().top):null}));
+ console.log('Inhalt endet je Seite bei px',ueber.filter(x=>x!==null).join(', '),'(Fuß ab ~1070)');
+ await p.pdf({path:path.join(__dirname,ziel),format:'A4',printBackground:true,preferCSSPageSize:true});
+ if(process.env.VORSCHAU)await p.screenshot({path:process.env.VORSCHAU,fullPage:true});
+ await b.close();})();

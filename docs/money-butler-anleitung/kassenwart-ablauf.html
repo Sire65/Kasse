@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Money Butler – Ablauf für den Kassenwart</title>
+<!-- KC-MB-KASSENWART-ABLAUF (02.12.2026, Wunsch Hansi): zwei Seiten im Club-CD für Dieter (Kassenwart).
+     Vorderseite: Wechselgeld bringen (Anfangsbestand/Nachfüllung). Rückseite: Abend, Geldkassette zählen, Tagesabschluss.
+     Ablauf „ein Topf“: eine Geldkassette, aufgeteilt auf 2 Laden; abends alles gemischt zurück, EINE Zählung gegen die Summe aller Tablets.
+     PDF: node docs/money-butler-anleitung/bauen.cjs kassenwart-ablauf -->
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body { font: 8.1pt/1.28 "Segoe UI", Roboto, Arial, sans-serif; color: #231f1c; background: #fff; }
+  .seite { width: 210mm; height: 297mm; position: relative; overflow: hidden; break-after: page; }
+  .seite:last-child { break-after: auto; }
+  .kopf { background: #741521; color: #fff; padding: 5mm 10mm 4mm; display: flex; align-items: center; gap: 5mm; }
+  .kopf img { height: 14mm; }
+  .kopf h1 { font: 700 18pt/1.1 Georgia, "Times New Roman", serif; margin: 0; }
+  .kopf p { margin: 1mm 0 0; font-size: 9.5pt; opacity: .92; }
+  .kopf .rechts { margin-left: auto; text-align: right; font-size: 8pt; opacity: .9; line-height: 1.45; }
+  main { padding: 4mm 10mm 0; }
+  h2.teil { font: 700 12pt/1.2 Georgia, serif; color: #741521; margin: 0 0 2mm; border-bottom: .4mm solid #741521; padding-bottom: 1mm; }
+  .weg { display: flex; align-items: stretch; gap: 1.5mm; margin: 0 0 3.5mm; }
+  .weg div { flex: 1; background: #f8f1ef; border: .3mm solid #e3d6d0; border-radius: 2mm; padding: 1.8mm 2mm; text-align: center; font-size: 7.8pt; }
+  .weg div b { display: block; color: #741521; font-size: 8.6pt; margin-bottom: .6mm; }
+  .weg span { align-self: center; color: #741521; font-weight: 700; font-size: 12pt; }
+  .raster { display: grid; grid-template-columns: 1fr 1fr; gap: 2.8mm 5mm; }
+  .schritt { border: .3mm solid #e3d6d0; border-radius: 2.5mm; padding: 2.4mm 3mm 2.8mm; background: #fffdfb; }
+  .schritt h3 { font: 700 10pt/1.2 Georgia, serif; color: #741521; margin: 0 0 1.2mm; display: flex; align-items: center; gap: 2mm; }
+  .nr { display: inline-flex; align-items: center; justify-content: center; width: 5.6mm; height: 5.6mm; border-radius: 50%; background: #741521; color: #fff; font: 700 8.5pt/1 Arial, sans-serif; flex: none; }
+  .schritt p { margin: 0 0 1.2mm; } .schritt ul { margin: 0; padding-left: 4mm; } .schritt li { margin: .4mm 0; }
+  .schritt img { display: block; width: 100%; max-height: 19mm; object-fit: cover; object-position: top left; border: .25mm solid #d9d2cc; border-radius: 1.5mm; margin-top: 1.2mm; }
+  .breit { grid-column: 1 / -1; }
+  b.k { background: #f3e7e4; color: #5a0f19; padding: 0 1mm; border-radius: .8mm; white-space: nowrap; }
+  .gut { color: #166534; font-weight: 700; } .warn { color: #9a1b1b; font-weight: 700; }
+  .kasten { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin-top: 3mm; }
+  .kasten div { border-left: 1.2mm solid #741521; background: #f8f1ef; padding: 2.2mm 3mm; border-radius: 0 2mm 2mm 0; }
+  .kasten div.rot { border-left-color: #b42318; background: #fdf0ee; }
+  .kasten h4 { font: 700 9.3pt/1.2 Georgia, serif; margin: 0 0 1mm; color: #741521; } .kasten div.rot h4 { color: #b42318; }
+  .kasten ul { margin: 0; padding-left: 4mm; } .kasten li { margin: .4mm 0; }
+  .fuss { position: absolute; left: 10mm; right: 10mm; bottom: 7mm; display: flex; justify-content: space-between; font-size: 7pt; color: #776b64; border-top: .3mm solid #741521; padding-top: 1.4mm; }
+</style>
+</head>
+<body>
+
+<!-- ===================== VORDERSEITE ===================== -->
+<section class="seite">
+<header class="kopf">
+  <img src="bilder/kochmuetze-weiss.png" alt="">
+  <div><h1>Wechselgeld bringen</h1><p>Money Butler · Vorderseite: Anfangsbestand und Nachfüllung</p></div>
+  <div class="rechts">Köcheclub Werne<br>Kassenwart · Weihnachtsmarkt 2026<br>Money Butler V0.31.0</div>
+</header>
+<main>
+  <h2 class="teil">So läuft das Geld – „ein Topf“</h2>
+  <div class="weg">
+    <div><b>Kassenwart</b>füllt die <b style="display:inline">Geldkassette</b> mit Wechselgeld</div><span>→</span>
+    <div><b>Money Butler</b>teilt auf <b style="display:inline">Lade 1</b> und <b style="display:inline">Lade 2</b> auf und meldet es</div><span>→</span>
+    <div><b>Am Stand</b>2–3 Tablets kassieren, das Geld geht in die 2 Laden</div><span>→</span>
+    <div><b>Abends</b>alles gemischt in die Kassette, zum Kassenwart (Rückseite)</div>
+  </div>
+  <div class="raster">
+    <section class="schritt">
+      <h3><span class="nr">1</span>Money Butler öffnen</h3>
+      <p><b class="k">KC Money Butler</b> antippen. Nur wenn das Anmeldefenster kommt: E-Mail und Passwort eingeben, <b class="k">Anmelden</b>. Der Haken „angemeldet bleiben“ bleibt drin.</p>
+      <p>Oben rechts steht dann <b>Dieter · Kassenwart</b>.</p>
+    </section>
+    <section class="schritt">
+      <h3><span class="nr">2</span>Ziel, Vorgang, Tag</h3>
+      <ul><li><b>Kasse:</b> <b class="k">Geldkassette – auf beide Laden aufteilen</b> (ist vorgewählt)</li>
+        <li><b>Vorgang:</b> morgens <b class="k">Anfangsbestand</b>, tagsüber <b class="k">Nachfüllung</b></li>
+        <li><b>Datum:</b> <b class="k">Heute</b> (bzw. <b class="k">Morgen</b>, wenn du am Vorabend packst)</li></ul>
+    </section>
+    <section class="schritt">
+      <h3><span class="nr">3</span>Scheine und Münzen eintragen</h3>
+      <p>Je Sorte die <b>Stückzahl</b> eintragen, nicht den Betrag. Leere Felder zählen als 0.</p>
+      <img src="bilder/4-lose.jpg" alt="">
+    </section>
+    <section class="schritt">
+      <h3><span class="nr">4</span>Rollengeld eintragen</h3>
+      <p><b>„3. Rollengeld“</b> mit <b class="k">🔒 Ausklappen</b> öffnen und die <b>ganzen Rollen</b> je Sorte eintragen. Angebrochene Rollen gehören zu den losen Münzen.</p>
+      <img src="bilder/5-rollen.jpg" alt="">
+    </section>
+    <section class="schritt breit">
+      <h3><span class="nr">5</span>Aufteilung prüfen und die Laden so packen</h3>
+      <p>Unter <b>„3b. Auf die beiden Geldladen aufteilen“</b> schlägt der Money Butler vor, welche Scheine und Münzen in <b>Lade 1</b> und welche in <b>Lade 2</b> kommen. Passt es, so übernehmen. Sonst die Zahlen ändern, z. B. alle 50er in Lade 1.
+        <b>Genau so</b> in die beiden Laden packen. Geht es nicht genau halbe-halbe auf, sagt das Programm, welcher Schein es verhindert. Das ist in Ordnung.</p>
+    </section>
+    <section class="schritt">
+      <h3><span class="nr">6</span>Übergabe vorbereiten</h3>
+      <p><b class="k">Übergabe vorbereiten</b> drücken. Danach <b>Gesamtbetrag</b>, <b>Anteil Lade 1 / Lade 2</b> und <b>Datum</b> kontrollieren. Ist etwas falsch: korrigieren und neu vorbereiten.</p>
+    </section>
+    <section class="schritt">
+      <h3><span class="nr">7</span>Senden: KC Communicator</h3>
+      <p>Kachel <b class="k">📨 KC Communicator</b> wählen, im Fenster noch einmal prüfen, dann <b class="k">Start</b>.</p>
+      <p><span class="gut">Großes grünes Fenster „Erfolgreich gesendet“</span> → fertig.</p>
+      <p><span class="warn">Rotes Fenster</span> → <b class="k">Fehlerbericht an Hansi</b> drücken. Nicht wild nochmal senden.</p>
+    </section>
+    <section class="schritt breit">
+      <h3><span class="nr">8</span>Am Stand: beide Kassen bestätigen</h3>
+      <p>Die Kassette zum Stand bringen und die Laden einsetzen. Auf <b>Kasse 1</b> und <b>Kasse 2</b> erscheint jeweils <b>ihr Anteil</b> zum Bestätigen. Jede Kasse bestätigt nur, was wirklich in ihrer Lade liegt. Ein <b>3. Tablet</b> bekommt kein Wechselgeld: Es kassiert einfach in eine der beiden Laden mit.</p>
+    </section>
+  </div>
+  <div class="kasten">
+    <div><h4>Nachfüllung tagsüber</h4><ul>
+      <li>Genauso wie oben, nur Vorgang <b>Nachfüllung</b>.</li>
+      <li>Kommt nur in eine Lade? Statt Geldkassette einfach <b>Kasse 1</b> oder <b>Kasse 2</b> wählen.</li></ul></div>
+    <div class="rot"><h4>Goldene Regeln</h4><ul>
+      <li>Kein Geld ohne Buchung rein oder raus, auch nicht „kurz wechseln“.</li>
+      <li>Ein Probelauf geht nur in der <b>Schulungsversion</b>. Die echte App bucht echt.</li>
+      <li>Eine Übergabe kann <b>nicht zweimal</b> gesendet werden. Für eine neue: <b class="k">Zurücksetzen</b>.</li></ul></div>
+  </div>
+</main>
+<footer class="fuss"><span>Köcheclub Werne · KC Money Butler · Kassenwart – Vorderseite: Wechselgeld bringen</span><span>Stand 02.12.2026 · Fragen: Hansi</span></footer>
+</section>
+
+<!-- ===================== RÜCKSEITE ===================== -->
+<section class="seite">
+<header class="kopf">
+  <img src="bilder/kochmuetze-weiss.png" alt="">
+  <div><h1>Abends: zählen &amp; abschließen</h1><p>Money Butler · Rückseite: Geldkassette zählen und Tagesabschluss</p></div>
+  <div class="rechts">Köcheclub Werne<br>Kassenwart · Weihnachtsmarkt 2026<br>Money Butler V0.31.0</div>
+</header>
+<main>
+  <h2 class="teil">Am Stand – Feierabend (Standteam)</h2>
+  <div class="weg">
+    <div><b>1 · Jedes Tablet</b><b style="display:inline">Tagesabschluss</b> machen (Kassenfunktionen-PIN)</div><span>→</span>
+    <div><b>2 · Beide Laden</b>komplett in die <b style="display:inline">Geldkassette</b> leeren, nichts herausnehmen</div><span>→</span>
+    <div><b>3 · Kassette</b>abschließen und dem Kassenwart übergeben</div>
+  </div>
+  <p style="margin:0 0 3mm"><b>Warum so?</b> Jedes Tablet weiß, wie viel Bargeld es eingenommen hat (<b>Soll</b>). Das Geld ist gemischt, also wird es <b>einmal gemeinsam</b> gezählt (<b>Ist</b>). Der PC-Manager vergleicht das Ist mit der <b>Summe aller Tablets</b>. Wer in welche Lade kassiert hat, spielt keine Rolle mehr.</p>
+
+  <h2 class="teil">Beim Kassenwart – zählen (am selben Abend oder am nächsten Tag)</h2>
+  <div class="raster">
+    <section class="schritt">
+      <h3><span class="nr">1</span>Vorgang Zählung</h3>
+      <ul><li><b>Vorgang:</b> <b class="k">Abend-/Nachzählung</b></li>
+        <li><b>Kasse:</b> <b class="k">Geldkassette – beide Kassen gemeinsam</b></li>
+        <li><b>Datum = Markttag</b>, nicht der Zähltag: am Abend <b class="k">Heute</b>, am nächsten Morgen <b class="k">Gestern</b>.</li></ul>
+    </section>
+    <section class="schritt">
+      <h3><span class="nr">2</span>Alles zählen</h3>
+      <p>Wie vorne: lose Scheine und Münzen als <b>Stückzahl</b>, volle Rollen unter <b>Rollengeld</b>. Viel Kleingeld? Oben auf <b class="k">⚖ Wiegen</b> umschalten und die Münzen sortenrein wiegen.</p>
+    </section>
+    <section class="schritt">
+      <h3><span class="nr">3</span>Vorbereiten und senden</h3>
+      <p><b class="k">Übergabe vorbereiten</b> → <b class="k">📨 KC Communicator</b> → <b class="k">Start</b>. Bei einer Zählung wird <b>kein Geld bewegt</b>, gemeldet wird nur der Ist-Bestand.</p>
+    </section>
+    <section class="schritt">
+      <h3><span class="nr">4</span>Ergebnis ansehen</h3>
+      <p>Abschnitt <b>6. Tagesstatistik</b> aufklappen: Je Tag stehen dort <b>Soll, Ist und Differenz</b>.</p>
+      <p><span class="gut">± 0,00 € (stimmt)</span> · <span class="warn">„Abschluss fehlt“</span> heißt: ein Tablet hat keinen Tagesabschluss gemacht, bitte am Stand nachholen.</p>
+    </section>
+    <section class="schritt breit">
+      <h3><span class="nr">5</span>Geld trennen: Einnahmen und Wechselgeld für morgen</h3>
+      <p>Nach dem Zählen sind die <b>Einnahmen</b> für Bank bzw. Tresor und das <b>Wechselgeld für den nächsten Tag</b> getrennt. Das Wechselgeld geht am nächsten Tag als <b>neuer Anfangsbestand</b> wieder raus (Vorderseite, Schritte 1 bis 8). So beginnt jeder Tag sauber bei null, und nichts wird zweimal gezählt.</p>
+    </section>
+  </div>
+  <div class="kasten">
+    <div><h4>Wenn etwas nicht stimmt</h4><ul>
+      <li><b>Kleine Differenz:</b> Das kommt vor (Wechselfehler). Sie steht im Tagesprotokoll.</li>
+      <li><b>Große Differenz:</b> Erst prüfen, ob alle Tablets ihren Tagesabschluss gemacht haben und ob eine Nachfüllung gebucht wurde. Dann Hansi Bescheid geben.</li>
+      <li><b>Falsch gezählt:</b> Einfach neu zählen und senden. Die neuere Zählung ersetzt die alte.</li></ul></div>
+    <div class="rot"><h4>Wichtig</h4><ul>
+      <li>Abends <b>nichts</b> aus den Laden nehmen, bevor gezählt ist, auch kein Trinkgeld.</li>
+      <li>Jedes benutzte Tablet braucht einen <b>Tagesabschluss</b>, sonst fehlt sein Soll.</li>
+      <li>Das 3. Tablet zählt im Moment noch nicht automatisch mit, siehe Hinweis von Hansi.</li></ul></div>
+  </div>
+</main>
+<footer class="fuss"><span>Köcheclub Werne · KC Money Butler · Kassenwart – Rückseite: zählen &amp; Tagesabschluss</span><span>Stand 02.12.2026 · Fragen: Hansi</span></footer>
+</section>
+</body>
+</html>
