@@ -1,5 +1,5 @@
 {
- "stand": "2026-12-01T16:33:02.735Z",
+ "stand": "2026-12-02T10:56:13.211Z",
  "quelle": "Kasse pos/app.js (PRODUCTS)",
  "artikel": [
   {
@@ -18,7 +18,7 @@
    "warengruppeFarbe": "#173765",
    "kategorie": "Getränke",
    "sortierung": 1,
-   "allergene": "Eier, Schwefeldioxid / Sulfite, Milch",
+   "allergene": "Eier, Schwefeldioxid / Sulfite, Milch, Soja (Spuren möglich)",
    "allergeneGeprueft": false,
    "zusatz": null,
    "alkohol": true,

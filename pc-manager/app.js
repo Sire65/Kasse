@@ -249,6 +249,20 @@ const managerArtikelGespeichert=!!localStorage.getItem("kcm_articles"),managerGr
   if(neu)a.info={...alt,allergens:al,legacyAllergens:"Enthält Milch, Ei, Senf (Kartoffelcreme), Sulfite (Kartoffeln).",source:[alt.source,"Allergen-Nachtrag 01.12.2026 (Popp-Etikett: Milch, Ei, Senf enthalten)"].filter(Boolean).join("; ")}}
  if(neu)localStorage.setItem("kcm_articles",JSON.stringify(articles));
  localStorage.setItem(MERK,"1")}}
+// 02.12.2026 (Betreiber schickt das Etikett vom Backkakao: Puda „Feines dunkelbraunes Kakaopulver zum Backen“, Penny – Kakaopulver,
+// Säureregulator Kaliumcarbonat/Kaliumhydroxid, „Kann Spuren von Soja enthalten“), KC-ALLERGENE-KAKAO: Achter Nachtrag, EINMALIG je Gerät.
+// Eierlikörpunsch (Sahnehaube mit Backkakao): Soja -> Spuren; Gluten, Erdnüsse, Schalenfrüchte, Sesam -> nicht enthalten (bisher „nicht geprüft“).
+// Vorhandenes „enthalten“/„Spuren“ bleibt immer; Ei, Milch, Sulfite unverändert.
+{const MERK="kcm_artikelinfo_wm2026_v8";if(!localStorage.getItem(MERK)){let neu=false;
+ for(const a of articles){if(a.id!=="eier")continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  const fest=(k,v)=>{if(al[k]!=="contained"&&al[k]!=="traces")al[k]=v};
+  fest("soy","traces");for(const k of ["gluten","peanuts","nuts","sesame"])fest(k,"not-contained");
+  let zut=String(alt.ingredients||"");if(zut&&!/Säureregulator/.test(zut))zut=zut.replace(/Backkakao/,"Backkakao (Kakaopulver, Säureregulator: Kaliumcarbonat, Kaliumhydroxid; kann Spuren von Soja enthalten)");
+  a.info={...alt,allergens:al,ingredients:zut||alt.ingredients,legacyAllergens:"Enthält Ei, Milch, Sulfite. Kann Spuren von Soja enthalten (Backkakao).",
+   source:[alt.source,"Allergen-Nachtrag 02.12.2026 (Etikett Backkakao Puda/Penny: kann Spuren von Soja enthalten)"].filter(Boolean).join("; ")};neu=true}
+ if(neu)localStorage.setItem("kcm_articles",JSON.stringify(articles));
+ localStorage.setItem(MERK,"1")}}
 // 01.12.2026 (Betreiber: „wenn ich das Etikett für den Außer-Haus-Becher ausdrucke, ist der Becher nicht als Foto drauf“, KC-BECHER-FOTO):
 // der Artikel hatte kein Bild – das Etikett der Club-App zeigte „Foto fehlt“. Fehlt das Bild (oder ist es ein nicht druckbares eigenes Foto
 // ohne Datei), bekommt der Becher das Foto vom Betreiber (assets/becher_ausserhaus.jpg, liegt in Kasse und PC-Manager). Bei jedem Start geprüft.
