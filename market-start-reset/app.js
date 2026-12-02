@@ -5,13 +5,24 @@ const POS_KEYS=[
   'kc_transactions_v040','kc_transactions_v030','kc_transactions_v020',
   'kc_training_transactions_v040','kc_cash_withdrawals_v018','kc_closings',
   'kc_discount_audit_v020','kc_tip_records','kc_donation_records','kc_voids_v040',
-  'kc_cash_movements','kc_cash_import_audit','kc_cash_used_transfers','kc_training_next_bon_v018'
+  'kc_cash_movements','kc_cash_import_audit','kc_cash_used_transfers','kc_training_next_bon_v018',
+  // KC-MARKTSTART-MINIPC (02.12.2026): seither dazugekommene Ablagen. Vor allem die Warteschlangen –
+  // blieben sie stehen, würde das Tablet alte Testverkäufe nach dem Leeren des Mini-PCs erneut melden.
+  'kc_sync_offene_buchungen_v1','kc_sync_outbox_v1','kc_sync_ack_v1','kc_sync_conflicts_v1','kc_sync_nachmeldung_luecke_v1',
+  'kc_closings_gemeldet_v1','kc_account_events_v029','kc_account_invoices_v029','kc_bargeld_uebergaben_v1',
+  'kc_uebergabeprotokolle_v1','kc_vouchers_v1','kc_ausverkauft_v1','kc_time_clock_events_v1','kc_time_clock_gemeldet_v1'
 ];
 const MANAGER_KEYS=[
   'kcm_closings','kcm_cashcounts','kcm_sales','kcm_tips','kcm_cash_movements',
   'kcm_cash_audit','kcm_withdrawals','kcm_discount_audit','kcm_practice',
-  'kcm_device_tests','kcm_mock_remote'
+  'kcm_device_tests','kcm_mock_remote',
+  // KC-MARKTSTART-MINIPC: Stempelzeiten, Teilnahmen, versendete Abschlüsse, freigegebene Geldübergaben
+  'kcm_time_clock_events_v1','kcm_event_participation_v1','kcm_versendete_abschluesse_v1','kcm_finance_transfers_freigegeben_v1'
 ];
+// Solange Vorführdaten geladen sind, liegt daneben die Sicherung „vor der Vorführung“. Würde jetzt geleert,
+// holte der Knopf „Vorführdaten entfernen“ später genau diese alten Daten zurück. Deshalb erst entfernen.
+const DEMO_MARKEN=['kc_vorfuehrdaten_aktiv','kcm_vorfuehrdaten_aktiv'];
+const demoAktiv=()=>DEMO_MARKEN.filter(k=>{const v=localStorage.getItem(k);return v!=null&&v!==''&&v!=='0'&&v!=='false'});
 const PROTECTED_KEYS=[
   'kc_products_v050','kc_groups_v050','kc_master_v040',
   'kcm_groups','kcm_articles','kcm_accounts','kcm_settings','kcm_devices',
@@ -73,7 +84,7 @@ async function clearTxStores(){
 function sumKeys(keys){return keys.reduce((s,k)=>s+countValue(k),0)}
 function details(keys){return keys.map(k=>({key:k,count:countValue(k)})).filter(x=>x.count>0)}
 function setStatus(text,kind='info'){const el=$('status');el.className='status '+kind;el.textContent=text}
-function enable(){if($('executeBtn'))$('executeBtn').disabled=!(previewReady&&$('confirmText').value===CONFIRM)}
+function enable(){if($('executeBtn'))$('executeBtn').disabled=!(previewReady&&!demoAktiv().length&&$('confirmText').value===CONFIRM)}
 function saveAudit(entry){
   let rows=[];try{rows=JSON.parse(localStorage.getItem(AUDIT_KEY)||'[]');if(!Array.isArray(rows))rows=[]}catch{}
   rows.push(entry);localStorage.setItem(AUDIT_KEY,JSON.stringify(rows.slice(-20)));
@@ -102,13 +113,14 @@ async function preview(){
     $('previewDetails').innerHTML=rows.length?rows.map(x=>'<div>'+x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</div>').join(''):'Keine lokalen Bewegungslisten im Browser gefunden.';
     previewReady=true;
     const total=lastPreview.posSales+lastPreview.posTraining+posOther+manager;
+    if(demoAktiv().length){setStatus('Vorführdaten sind noch geladen. Zuerst in der Kasse („••• MEHR“ → „Vorführdaten“) bzw. im PC-Manager (Kassenbetrieb → Vorführdaten) entfernen, dann hier erneut prüfen.','error');return}
     setStatus(total?num(total)+' lokale Bewegungs-/Testeinträge sind für die Bereinigung vorgemerkt.':'Keine lokalen Bewegungs-/Testeinträge vorhanden.',total?'warn':'ok');
   }catch(e){
     previewReady=false;setStatus('Prüfung fehlgeschlagen: '+String(e?.message||e),'error');
   }finally{$('previewBtn').disabled=false;enable()}
 }
 async function execute(){
-  if(!previewReady||$('confirmText').value!==CONFIRM)return;
+  if(!previewReady||demoAktiv().length||$('confirmText').value!==CONFIRM)return;
   $('executeBtn').disabled=true;setStatus('Lokale Marktstart-Vorbereitung läuft …','warn');
   try{
     const before=lastPreview;
