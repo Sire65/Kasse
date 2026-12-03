@@ -22,9 +22,9 @@ for(const dir of ['money-butler','schulung/money-butler']){
   ok(bridge.includes('correlationId:payload.countId'),dir+': correlation_id/Duplikatschutz fehlt');
   ok(bridge.includes('registerId:payload.registerId'),dir+': registerId (KASSETTE) wird nicht an die Finance-Bridge gegeben');
   ok(html.includes('id="kassetteZaehlHinweis"'),dir+': Hinweis zur gemeinsamen Zählung fehlt');
-  ok(/app\.js\?build=(kassette-nachzaehlung-20261129|zaehlfelder-leer-20261130|ergebnisfenster-20261201)/.test(html),dir+': neue Buildkennung wird nicht geladen'); // ab 30.11.: MB-ZAEHLFELDER-LEER, ab 01.12.: KC-MB-ERGEBNISFENSTER
+  ok(/app\.js\?build=(kassette-nachzaehlung-20261129|zaehlfelder-leer-20261130|ergebnisfenster-20261201|standardfuellung-20261203)/.test(html),dir+': neue Buildkennung wird nicht geladen'); // ab 30.11.: MB-ZAEHLFELDER-LEER, ab 01.12.: KC-MB-ERGEBNISFENSTER
 }
-ok(/<span>V0\.(29|30|31)\.0<\/span>/.test(read('money-butler/index.html')),'Money Butler Version nicht erhöht (ab V0.29.0)'); // ab 30.11.: KC-MB-TAGESSTATISTIK V0.30.0
+ok(/<span>V0\.(29|30|31|32)\.0<\/span>/.test(read('money-butler/index.html')),'Money Butler Version nicht erhöht (ab V0.29.0)'); // ab 30.11.: KC-MB-TAGESSTATISTIK V0.30.0
 
 // --- 2. PC-Manager closingRows (live + Schulung): echte Funktion im Sandkasten -----------------------------------------
 function rowsAus(p){

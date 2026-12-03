@@ -31,5 +31,5 @@ ok(auth.includes("code==='otp_expired'"),'abgelaufener Link wird nicht erklaert'
 ok(auth.includes('signupUser.identities.length===0'),'bestehendes Konto beim Erstzugang wird nicht erkannt');
 ok(auth.includes('over_email_send_rate_limit:'),'Mail-Limit ohne deutsche Meldung');
 ok(auth.indexOf('const link=takeAuthLink();')<auth.indexOf('const stored=readStored();',auth.indexOf('const link=takeAuthLink();')),'Link muss vor gespeicherter Sitzung ausgewertet werden');
-ok(/<span>V0\.(29|30|31)\.0<\/span>/.test(html)&&html.includes('kc-auth.js?build=0.29.0'),'Version/Build nicht erhoeht'); // ab 30.11.: V0.30.0 (KC-MB-TAGESSTATISTIK)
+ok(/<span>V0\.(29|30|31|32)\.0<\/span>/.test(html)&&html.includes('kc-auth.js?build=0.29.0'),'Version/Build nicht erhoeht'); // ab 30.11.: V0.30.0 (KC-MB-TAGESSTATISTIK)
 console.log('money-butler-passwort-vergessen: '+n+' Pruefungen OK');

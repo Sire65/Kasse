@@ -57,6 +57,7 @@ jobs:
           node --check money-butler/app.js
           node --check money-butler/kc-auth.js
           node --check money-butler/kc-communicator-bridge.js
+          node --check money-butler/kc-standardfuellung.js
           node --check shared/kc-cash-measure-settings.js
           node --check shared/kc-closing-count-ui.js
           node --check pc-manager/kc-money-butler-cloud-intake.js

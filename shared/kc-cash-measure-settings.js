@@ -40,12 +40,21 @@
         version:1,
         coins:Array.isArray(s.coins)?s.coins:clone(DEFAULTS.coins),
         rolls:Array.isArray(s.rolls)?s.rolls:clone(DEFAULTS.rolls),
-        notes:Array.isArray(s.notes)?s.notes:clone(DEFAULTS.notes)
+        notes:Array.isArray(s.notes)?s.notes:clone(DEFAULTS.notes),
+        // KC-MB-STANDARDFUELLUNG (03.12.2026): Standardfuellung fuer den Anfangsbestand reist im selben
+        // Datensatz mit. Ohne diese Zeile wuerde sie beim Lesen verworfen und beim naechsten Speichern geloescht.
+        ...(s.standardFill&&typeof s.standardFill==='object'?{standardFill:s.standardFill}:{})
       };
     }catch{return clone(DEFAULTS)}
   }
   function save(v){localStorage.setItem(KEY,JSON.stringify(v));return read()}
-  function reset(){localStorage.removeItem(KEY);return read()}
+  function reset(){
+    // „Standard wiederherstellen“ betrifft Gewichte und Rollen - die Standardfuellung bleibt erhalten.
+    let fill=null;try{fill=read().standardFill||null}catch{}
+    localStorage.removeItem(KEY);
+    if(fill){const v=read();v.standardFill=fill;localStorage.setItem(KEY,JSON.stringify(v))}
+    return read();
+  }
   function coinWeight(value){return Number(read().coins.find(x=>Number(x.value)===Number(value))?.grams)||0}
   function rollCoins(value){return Number(read().rolls.find(x=>Number(x.value)===Number(value))?.coins)||0}
   function noteWeight(value){const n=read().notes.find(x=>Number(x.value)===Number(value))?.grams;return n==null?null:Number(n)}
