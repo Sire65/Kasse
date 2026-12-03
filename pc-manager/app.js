@@ -448,6 +448,13 @@ let sales=window.KCSalesImportCore?.parseStorage?.(localStorage.getItem("kcm_sal
 Object.defineProperties(window,{settings:{configurable:true,get:()=>settings},groups:{configurable:true,get:()=>groups},articles:{configurable:true,get:()=>articles},registers:{configurable:true,get:()=>registers},devices:{configurable:true,get:()=>devices},managerSecurity:{configurable:true,get:()=>managerSecurity}});
 const MANAGER_SECURITY_KEY="kcm_manager_security_v018";
 let managerSecurity=JSON.parse(localStorage.getItem(MANAGER_SECURITY_KEY)||"null"),managerUnlocked=false;
+// KC-PCM-ANGEMELDET-BLEIBEN (03.12.2026): Am Stand-PC startet morgens alles von selbst (Strom per Zeituhr). Wer
+// „Auf diesem PC angemeldet bleiben“ wählt, muss die Master-PIN dort nicht jeden Morgen eingeben. Gilt nur für
+// genau diese Master-PIN: wird sie neu festgelegt, ist die Merkung ungültig. Schloss-Knopf oben sperrt wieder.
+const MANAGER_REMEMBER_KEY="kcm_manager_angemeldet_bleiben_v1";
+function managerRemembered(){try{const r=JSON.parse(localStorage.getItem(MANAGER_REMEMBER_KEY)||"null");return !!(r&&managerSecurity?.pinHash&&r.pinHash===managerSecurity.pinHash)}catch{return false}}
+function managerRemember(on){try{if(on)localStorage.setItem(MANAGER_REMEMBER_KEY,JSON.stringify({pinHash:managerSecurity.pinHash,owner:managerSecurity.owner||"",seit:new Date().toISOString()}));else localStorage.removeItem(MANAGER_REMEMBER_KEY)}catch{}renderManagerLockButton()}
+function renderManagerLockButton(){const meta=document.querySelector(".header-meta");if(!meta)return;let b=el("managerLockNow");if(!b){b=document.createElement("button");b.type="button";b.id="managerLockNow";b.className="manager-lock-now";b.textContent="🔒";b.title="Manager sperren (angemeldet bleiben aufheben)";b.style.cssText="border:1px solid rgba(255,255,255,.35);background:transparent;color:inherit;border-radius:8px;padding:2px 8px;cursor:pointer;font-size:1rem";b.onclick=()=>{managerRemember(false);managerUnlocked=false;openManagerLock()};meta.appendChild(b)}b.hidden=!managerRemembered()}
 const el=id=>document.getElementById(id),money=n=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(n||0);
 const cleanText=(value,max=500)=>String(value??"").replace(/[<>"'\u0000-\u001f]/g,"").trim().slice(0,max);
 const cleanId=(value,fallback)=>String(value??"").replace(/[^A-Za-z0-9._:-]/g,"-").slice(0,80)||fallback;
@@ -959,7 +966,7 @@ function openManagerLock(){
   const setup=!managerSecurity?.pinHash;document.body.classList.add("manager-locked");
   el("authTitle").textContent=setup?"Manager erstmals absichern":"Manager entsperren";
   el("authHelp").textContent=setup?"Bitte jetzt eine persönliche sechsstellige Master-PIN festlegen. Es gibt keinen werkseitigen Standardcode.":`Verantwortlich: ${managerSecurity.owner||"Masteradmin"}`;
-  el("authOwnerRow").hidden=!setup;el("authConfirmRow").hidden=!setup;el("authConfirm").textContent=setup?"Master-PIN festlegen":"Entsperren";
+  el("authOwnerRow").hidden=!setup;el("authConfirmRow").hidden=!setup;el("authConfirm").textContent=setup?"Master-PIN festlegen":"Entsperren";if(el("authRemember"))el("authRemember").checked=false;
   el("authOwner").value="";el("authCode").value="";el("authConfirmCode").value="";
   if(!el("authDialog").open)el("authDialog").showModal();setTimeout(()=>setup?el("authOwner").focus():el("authCode").focus(),50);
 }
@@ -974,7 +981,7 @@ el("authConfirm").onclick=async event=>{
     const salt=b64(crypto.getRandomValues(new Uint8Array(16))),iterations=250000,pinHash=await deriveManagerPin(pin,salt,iterations);
     managerSecurity={version:1,owner,salt,iterations,pinHash,createdAt:new Date().toISOString()};localStorage.setItem(MANAGER_SECURITY_KEY,JSON.stringify(managerSecurity));
   }else if(await deriveManagerPin(pin,managerSecurity.salt,managerSecurity.iterations)!==managerSecurity.pinHash){return alert("Master-PIN nicht richtig.")}
-  managerUnlocked=true;document.body.classList.remove("manager-locked");el("authDialog").close();const fn=pendingAuth;pendingAuth=null;fn?.();
+  managerUnlocked=true;if(el("authRemember")?.checked)managerRemember(true);document.body.classList.remove("manager-locked");el("authDialog").close();const fn=pendingAuth;pendingAuth=null;fn?.();
 }
 function b64(bytes){return btoa(String.fromCharCode(...bytes))}function unb64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
 async function encryptObject(obj,password){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:250000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt"]);const plain=new TextEncoder().encode(JSON.stringify(obj));const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,plain);return{format:"KC_ENCRYPTED_V1",salt:b64(salt),iv:b64(iv),data:b64(new Uint8Array(cipher))}}
@@ -2064,7 +2071,8 @@ el("saveSuperAdminQr").onclick=()=>{const img=el("superAdminQrImage"),access=set
 el("revokeSuperAdminQr").onclick=()=>requireAuth(()=>{if(!settings.superAdminAccess)return;settings.superAdminAccess={...settings.superAdminAccess,active:false,revokedAt:new Date().toISOString()};localStorage.removeItem(SUPERADMIN_QR_PAYLOAD_KEY);saveAll();queueSync("settings","upsert",{id:"global",...settings});showSuperAdminCredential();el("superAdminQrStatus").textContent="QR-Zugang gesperrt. Die Sperrung jetzt per neuer Konfigurationsdatei an alle Kassen übertragen."});
 window.addEventListener("afterprint",()=>document.body.classList.remove("print-superadmin-qr"));
 showSuperAdminCredential();
-openManagerLock();
+if(managerRemembered()){managerUnlocked=true;document.body.classList.remove("manager-locked")}else openManagerLock();
+renderManagerLockButton();
 
 // V0.20.5: Arbeitsflächenpflege ausschließlich im Manager
 renderManagerWorkspace();renderManagerCategoryOrder();
