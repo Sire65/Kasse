@@ -16,7 +16,7 @@
       return `<div class="closing-measure-row">
         <img src="${x.image||'assets/schein_'+x.value+'.jpg'}" alt="">
         <strong>${euro(x.value)}</strong>
-        <label>${canWeigh?'Gewicht g':'Anzahl'}<input type="number" min="0" step="${canWeigh?'.01':'1'}" inputmode="decimal" data-closing-${canWeigh?'weight':'count'}="note" data-value="${x.value}" data-unit-grams="${x.grams||''}" value="0"></label>
+        <label>${canWeigh?'Gewicht g':'Anzahl'}<input type="number" min="0" step="${canWeigh?'.01':'1'}" inputmode="decimal" data-closing-${canWeigh?'weight':'count'}="note" data-value="${x.value}" data-unit-grams="${x.grams||''}" value="" placeholder="0"></label>
         <b data-closing-line="${kind}-note-${x.value}">${money(0)}</b>
       </div>`;
     }).join('');
@@ -27,7 +27,7 @@
       return `<div class="closing-measure-row coin">
         <img src="${x.image||'assets/muenze_'+x.value+'.webp'}" alt="">
         <strong>${euro(x.value)}</strong>
-        <label>${weigh?'Gewicht g':'Anzahl'}<input type="number" min="0" step="${weigh?'.01':'1'}" inputmode="decimal" data-closing-${weigh?'weight':'count'}="coin" data-value="${x.value}" data-unit-grams="${x.grams||''}" value="0"></label>
+        <label>${weigh?'Gewicht g':'Anzahl'}<input type="number" min="0" step="${weigh?'.01':'1'}" inputmode="decimal" data-closing-${weigh?'weight':'count'}="coin" data-value="${x.value}" data-unit-grams="${x.grams||''}" value="" placeholder="0"></label>
         <b data-closing-line="${kind}-coin-${x.value}">${money(0)}</b>
       </div>`;
     }).join('');
@@ -38,7 +38,7 @@
       return `<div class="closing-measure-row">
         <span class="closing-roll-symbol">▰</span>
         <strong>${euro(x.value)} Rolle</strong>
-        <label>${canWeigh?'Gewicht g':'Rollen'}<input type="number" min="0" step="${canWeigh?'.01':'1'}" inputmode="decimal" data-closing-${canWeigh?'weight':'roll'}="roll" data-value="${x.value}" data-coins="${x.coins}" data-unit-grams="${x.grams||''}" value="0"></label>
+        <label>${canWeigh?'Gewicht g':'Rollen'}<input type="number" min="0" step="${canWeigh?'.01':'1'}" inputmode="decimal" data-closing-${canWeigh?'weight':'roll'}="roll" data-value="${x.value}" data-coins="${x.coins}" data-unit-grams="${x.grams||''}" value="" placeholder="0"></label>
         <b data-closing-line="${kind}-roll-${x.value}">${money(0)}</b>
       </div>`;
     }).join('');

@@ -1,6 +1,8 @@
 # KC Bilderrechner ohne Speicherung (Feature RECHNER-001)
 
-Stand: 29.11.2026 · Rechner-Version 1.0.0 · Status: **DEV / Candidate** – vor dem Markteinsatz bitte Sichtprüfung am Tablet und Rückfrage beim Steuerberater (siehe unten).
+Stand: 03.12.2026 · Rechner-Version 1.0.0 · Status: **DEV / Candidate** – vor dem Markteinsatz bitte Sichtprüfung am Tablet und Rückfrage beim Steuerberater (siehe unten).
+
+**Entscheidung Betreiber (03.12.2026):** In dieser Saison läuft die **Kasse**. Der Bilderrechner bleibt als Reserve im Programm und wird **immer mitgepflegt**: Nach jeder Änderung an `pos/`, `shared/` oder `cores/` `node tools/rechner-bauen.cjs` ausführen und das Ergebnis mit einchecken. Der Workflow `rechner-regression.yml` lässt einen Pull Request sonst rot werden.
 
 ## Warum
 

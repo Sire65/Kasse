@@ -12,6 +12,7 @@ on:
       - 'tests/abschluss-gesamtweg.test.cjs'
       - 'markt-kasse-suite/backend-source/manager-companion/**'
       - 'tests/kasse-nur-scheine.test.cjs'
+      - 'tests/abschluss-zaehlfelder-leer.test.cjs'
       - 'tests/money-butler-kassette-nachzaehlung.test.cjs'
       - 'shared/kc-closing-count-ui.*'
       - '.github/workflows/tagesabschluss-regression.yml'
@@ -26,6 +27,7 @@ on:
       - 'tests/abschluss-gesamtweg.test.cjs'
       - 'markt-kasse-suite/backend-source/manager-companion/**'
       - 'tests/kasse-nur-scheine.test.cjs'
+      - 'tests/abschluss-zaehlfelder-leer.test.cjs'
       - 'tests/money-butler-kassette-nachzaehlung.test.cjs'
       - 'shared/kc-closing-count-ui.*'
       - '.github/workflows/tagesabschluss-regression.yml'
@@ -51,6 +53,9 @@ jobs:
       - name: Nur Scheine zählen (KC-KASSE-NUR-SCHEINE)
         working-directory: Kasse
         run: node tests/kasse-nur-scheine.test.cjs
+      - name: Zaehlfelder leer statt 0 (KASSE-ZAEHLFELDER-LEER)
+        working-directory: Kasse
+        run: node tests/abschluss-zaehlfelder-leer.test.cjs
       - name: Kassette gemeinsam nachzaehlen (KC-MB-KASSETTE-NACHZAEHLUNG)
         working-directory: Kasse
         run: node tests/money-butler-kassette-nachzaehlung.test.cjs
