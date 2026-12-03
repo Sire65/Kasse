@@ -79,15 +79,69 @@ const BACKEND = 'markt-kasse-suite/backend-source';
       `${BACKEND}/kc-sync-manager.sqlite`, `${BACKEND}/kc-sync-manager.sqlite.admin-token.txt`, `${BACKEND}/kc-sync-manager.sqlite.key.pem`, `${BACKEND}/zentral-zugang.json`, 'tests/a.test.cjs', 'supabase/migrations/x.sql', 'pos/.geheim'].some(Regeln.istPaketDatei));
   p('Zeilenenden: CRLF und LF ergeben dieselbe Prüfsumme (.cmd)', sha(Regeln.normiert('A.cmd', Buffer.from('a\r\nb\r\n'))) === sha(Regeln.normiert('A.cmd', Buffer.from('a\nb\n'))));
   p('Andere Dateien bleiben unverändert (Bilder, JS)', Regeln.normiert('x.png', Buffer.from('a\r\n')).toString() === 'a\r\n');
-  const repoListe = JSON.parse(fs.readFileSync(path.join(WURZEL, 'stand-paket.json'), 'utf8'));
-  p('stand-paket.json passt zum Repository (sonst: node tools/stand-paket.js)', repoListe.kennung === require('../tools/stand-paket').erzeuge().kennung, repoListe.version);
-  p('stand-paket.json: Kennung = Fingerabdruck der Dateien', Regeln.kennungVon(repoListe.dateien) === repoListe.kennung);
-  p('stand-paket.json: keine Mitgliederdaten, keine Tests', !Object.keys(repoListe.dateien).some((f) => /kc-mitgliedsdaten|\/tests\//.test(f)));
+  const repoListe = JSON.parse(fs.readFileSync(path.join(WURZEL, 'stand-paket-voll.json'), 'utf8'));
+  const kompListe = JSON.parse(fs.readFileSync(path.join(WURZEL, 'stand-paket.json'), 'utf8'));
+  const SP = require('../tools/stand-paket');
+  p('stand-paket-voll.json passt zum Repository (sonst: node tools/stand-paket.js)', repoListe.kennung === SP.erzeuge().kennung, repoListe.version);
+  p('stand-paket.json (kompatibel) passt zum Repository', kompListe.kennung === SP.erzeugeKompatibel().kennung && kompListe.version === repoListe.version && kompListe.vollKennung === repoListe.kennung);
+  p('stand-paket-voll.json: Kennung = Fingerabdruck der Dateien', Regeln.kennungVon(repoListe.dateien) === repoListe.kennung && Regeln.kennungVon(kompListe.dateien) === kompListe.kennung);
+  p('Beide Listen: keine Mitgliederdaten, keine Tests, keine Paketlisten', ![repoListe, kompListe].some((l) => Object.keys(l.dateien).some((f) => /kc-mitgliedsdaten|\/tests\/|^stand-paket/.test(f))));
   let abgelehnt = 0;
   for (const boese of ['../windows/x.js', 'C:/x.js', '/etc/passwd', 'pc-manager/kc-mitgliedsdaten.js']) {
     try { K.pruefeListe({ format: 'KC_STAND_PAKET_1', version: 'x', dateien: { [boese]: { s: 'a'.repeat(64), g: 1 } } }); } catch (e) { abgelehnt++; }
   }
   p('Paketliste mit unzulässigen Pfaden wird abgelehnt', abgelehnt === 4);
+
+  // ---------- 1b. STARTER-KOMPAT-001: alte Starter (vor RECHNER-001) bleiben updatefähig ----------
+  // tests/altstarter/ = unveränderter Starter-Stand vor RECHNER-001 (so läuft er auf den Kassen-PCs).
+  const Alt = require('./altstarter/kc-paket');
+  let altVoll = '';
+  try { Alt.pruefeListe(repoListe); } catch (e) { altVoll = e.message; }
+  p('Befund 29.11.: alter Starter lehnt die volle Liste ab (rechner/)', /unzulässigen Pfad: rechner\//.test(altVoll), altVoll);
+  let altKomp = 'ok';
+  try { Alt.pruefeListe(kompListe); } catch (e) { altKomp = e.message; }
+  p('Alter Starter nimmt die kompatible stand-paket.json an', altKomp === 'ok', altKomp);
+  p('Kompatible Liste = volle Liste ohne rechner/, sonst identisch',
+    Object.keys(repoListe.dateien).filter((f) => !f.startsWith('rechner/')).every((f) => kompListe.dateien[f] && kompListe.dateien[f].s === repoListe.dateien[f].s)
+    && Object.keys(kompListe.dateien).every((f) => !f.startsWith('rechner/') && repoListe.dateien[f]) && Object.keys(repoListe.dateien).some((f) => f.startsWith('rechner/')));
+  p('Kompatible Liste enthält den neuen Starter (alter Starter erneuert sich damit selbst)', ['starter/kc-paket.js', 'starter/kc-paket-regeln.js', 'starter/kc-starter.js'].every((f) => kompListe.dateien[f] && kompListe.dateien[f].s === repoListe.dateien[f].s));
+  p('Eingefrorene Altstarter-Ordner = Ordner im alten Starter', JSON.stringify([...Regeln.ORDNER_ALTSTARTER]) === JSON.stringify(require('./altstarter/kc-paket-regeln').ORDNER));
+  const unbekannt = K.pruefeListe({ format: 'KC_STAND_PAKET_1', version: 'x', kennung: 'k', dateien: { 'pos/a.js': { s: 'a'.repeat(64), g: 1 }, 'zukunft/neu.js': { s: 'b'.repeat(64), g: 1 } } });
+  p('Neuer Starter: unbekannter, harmloser Ordner wird übersprungen statt die Liste abzulehnen', Object.keys(unbekannt.dateien).join() === 'pos/a.js' && unbekannt.uebersprungen.join() === 'zukunft/neu.js' && unbekannt.kennung === 'k');
+  let gefaehrlich = 0;
+  for (const boese of ['zukunft/../../x.js', 'zukunft\\x.js', 'zukunft/.geheim', 'stand-paket-voll.json', 'zukunft/x.sqlite', 'zukunft//x.js']) {
+    try { K.pruefeListe({ format: 'KC_STAND_PAKET_1', version: 'x', dateien: { [boese]: { s: 'a'.repeat(64), g: 1 } } }); } catch (e) { gefaehrlich++; }
+  }
+  p('Neuer Starter: gefährliche unbekannte Pfade lehnen die Liste weiter ab', gefaehrlich === 6, `${gefaehrlich}/6`);
+
+  // Ablauf am Kassen-PC: alter Starter → kompatible Liste → Starter erneuert → beim nächsten Start volle Liste mit rechner/
+  datenLeeren();
+  const RK = path.join(tmp, 'RK'), qa = path.join(tmp, 'kompat-alt'), qk = path.join(tmp, 'kompat-neu');
+  paketBauen(qa, 'alt-1', { [`${BACKEND}/run-manager-service.js`]: programm('alt-1'), 'pos/a.js': 'A1', 'starter/kc-paket.js': lies(path.join(__dirname, 'altstarter/kc-paket.js')), 'starter/kc-paket-regeln.js': lies(path.join(__dirname, 'altstarter/kc-paket-regeln.js')) });
+  Alt.installiereAus({ quelle: qa, R: RK });
+  const neuDateien = { [`${BACKEND}/run-manager-service.js`]: programm('neu-2'), 'pos/a.js': 'A2', 'rechner/index.html': 'RECHNER',
+    'starter/kc-paket.js': lies(path.join(WURZEL, 'starter/kc-paket.js')), 'starter/kc-paket-regeln.js': lies(path.join(WURZEL, 'starter/kc-paket-regeln.js')) };
+  const vollK = paketBauen(qk, 'neu-2', neuDateien);
+  fs.renameSync(path.join(qk, 'stand-paket.json'), path.join(qk, 'stand-paket-voll.json'));
+  const kompD = {}; for (const [f, d] of Object.entries(vollK.dateien)) if (Regeln.fuerAlteStarter(f)) kompD[f] = d;
+  fs.writeFileSync(path.join(qk, 'stand-paket.json'), JSON.stringify({ ...vollK, kennung: Regeln.kennungVon(kompD), kompatibel: true, dateien: kompD }));
+  const sk = await server(qk);
+  const ek1 = await Alt.aktualisieren({ R: RK, quelle: sk.url });
+  p('Alter Starter: Update mit der kompatiblen Liste klappt (ohne rechner/)', ek1.aktualisiert === true && lies(path.join(RK, 'programm/aktuell/pos/a.js')) === 'A2' && !fs.existsSync(path.join(RK, 'programm/aktuell/rechner')), ek1.hinweis);
+  p('Alter Starter: hat sich dabei durch den neuen ersetzt', lies(path.join(RK, 'starter/kc-paket-regeln.js')) === lies(path.join(WURZEL, 'starter/kc-paket-regeln.js')));
+  delete require.cache[require.resolve(path.join(RK, 'starter/kc-paket.js'))];
+  const KN = require(path.join(RK, 'starter/kc-paket.js'));
+  sk.abrufe.length = 0;
+  const ek2 = await KN.aktualisieren({ R: RK, quelle: sk.url });
+  p('Nächster Start (neuer Starter): volle Liste, nur rechner/ nachgeladen', ek2.aktualisiert === true && lies(path.join(RK, 'programm/aktuell/rechner/index.html')) === 'RECHNER'
+    && JSON.stringify(sk.abrufe.filter((x) => !/^stand-paket/.test(x))) === '["rechner/index.html"]' && sk.abrufe.includes('stand-paket-voll.json'), `${ek2.hinweis} | ${sk.abrufe.join(',')}`);
+  const ek3 = await KN.aktualisieren({ R: RK, quelle: sk.url });
+  p('Danach „aktuell“ - kein Hin und Her zwischen den Listen', ek3.hinweis === 'aktuell', ek3.hinweis);
+  fs.unlinkSync(path.join(qk, 'stand-paket-voll.json'));
+  sk.abrufe.length = 0;
+  const lFern = await K.fernListe(sk.url);
+  p('Neuer Starter ohne volle Liste im Netz (404): nimmt die kompatible', lFern.kennung === Regeln.kennungVon(kompD) && sk.abrufe.join() === 'stand-paket-voll.json,stand-paket.json', sk.abrufe.join(','));
+  sk.http.close();
 
   // ---------- 2. Installation aus der echten ZIP (Repository-Stand, Startdateien mit CRLF) ----------
   const zip = path.join(tmp, 'Kasse-main (1)');   // Klammern im Ordnernamen wie beim Betreiber
@@ -95,7 +149,7 @@ const BACKEND = 'markt-kasse-suite/backend-source';
     const buf = fs.readFileSync(path.join(WURZEL, rel));
     schreib(zip, rel, Regeln.fuerPlatte(rel, Regeln.normiert(rel, buf)));   // wie in der GitHub-ZIP unter Windows
   }
-  fs.copyFileSync(path.join(WURZEL, 'stand-paket.json'), path.join(zip, 'stand-paket.json'));
+  for (const l of ['stand-paket.json', 'stand-paket-voll.json']) fs.copyFileSync(path.join(WURZEL, l), path.join(zip, l));
   schreib(zip, 'schulung/pos/index.html', 'nicht im Paket');
   schreib(zip, 'pc-manager/kc-mitgliedsdaten.js', 'GEHEIM');
   const R1 = path.join(tmp, 'KC-Kasse');
@@ -108,7 +162,7 @@ const BACKEND = 'markt-kasse-suite/backend-source';
   p('Installation: Schulung und Mitglieder-Adressen NICHT kopiert', !fs.existsSync(path.join(R1, 'programm/aktuell/schulung')) && !fs.existsSync(path.join(R1, 'programm/aktuell/pc-manager/kc-mitgliedsdaten.js')));
   const s0 = await server(path.join(tmp, 'leer'));
   fs.mkdirSync(path.join(tmp, 'leer'), { recursive: true });
-  fs.copyFileSync(path.join(WURZEL, 'stand-paket.json'), path.join(tmp, 'leer', 'stand-paket.json'));
+  for (const l of ['stand-paket.json', 'stand-paket-voll.json']) fs.copyFileSync(path.join(WURZEL, l), path.join(tmp, 'leer', l));
   const e0 = await K.aktualisieren({ R: R1, quelle: s0.url });
   p('Nach der Installation: Update-Prüfung sagt „aktuell“, lädt nichts', e0.hinweis === 'aktuell' && s0.abrufe.length === 1, `${e0.hinweis}, ${s0.abrufe.length} Abrufe`);
   s0.http.close();
@@ -146,7 +200,7 @@ const BACKEND = 'markt-kasse-suite/backend-source';
   const v2 = paketBauen(q2, 'v2', { ...basis, [`${BACKEND}/run-manager-service.js`]: programm('v2'), 'pos/b.js': 'B2', 'pos/neu.js': 'N2', 'KC_Manager_Start.cmd': '@echo off\necho v2\n' });
   const s = await server(q2);
   const e1 = await K.aktualisieren({ R: R3, quelle: s.url });
-  const geladen = s.abrufe.filter((x) => x !== 'stand-paket.json').sort();
+  const geladen = s.abrufe.filter((x) => !/^stand-paket(-voll)?\.json$/.test(x)).sort();   // Listen zählen nicht
   p('Update: neue Version eingesetzt', e1.aktualisiert === true && K.lokaleListe(R3).version === 'v2', e1.hinweis);
   p('Update: nur geänderte Dateien geladen', JSON.stringify(geladen) === JSON.stringify(['KC_Manager_Start.cmd', `${BACKEND}/run-manager-service.js`, 'pos/b.js', 'pos/neu.js'].sort()), geladen.join(','));
   p('Update: Inhalte richtig', lies(path.join(R3, 'programm/aktuell/pos/b.js')) === 'B2' && lies(path.join(R3, 'programm/aktuell/pos/a.js')) === 'A1');
@@ -208,7 +262,7 @@ const BACKEND = 'markt-kasse-suite/backend-source';
   p('Rückfall: kaputte Version gemerkt', (st1.defekteVersionen || []).includes('kaputt-2') && st1.letzterRueckfall && st1.letzterRueckfall.version === 'kaputt-2');
   s2.abrufe.length = 0;
   const l2 = await starterLauf(R4, ['start', '--modus', 'stand'], { KC_UPDATE_QUELLE: s2.url });
-  p('Rückfall: kaputte Version wird beim nächsten Start übersprungen', l2.code === 0 && s2.abrufe.length === 1 && K.lokaleListe(R4).version === 'gut-1', s2.abrufe.join(','));
+  p('Rückfall: kaputte Version wird beim nächsten Start übersprungen', l2.code === 0 && s2.abrufe.every((x) => /^stand-paket(-voll)?\.json$/.test(x)) && K.lokaleListe(R4).version === 'gut-1', s2.abrufe.join(','));
   const lauf = K.leseJson(path.join(process.env.KC_DATEN_WURZEL, 'lauf-gut-1.json')) || {};
   p('Programm bekommt Datenpfade aus dem Datenordner (Datenbank, Zentral-Zugang, Fernseher)', lauf.db === path.join(process.env.KC_DATEN_WURZEL, 'manager', 'kc-sync-manager.sqlite')
     && lauf.zz === path.join(process.env.KC_DATEN_WURZEL, 'zentral-zugang.json') && lauf.se === path.join(process.env.KC_DATEN_WURZEL, 'stand-einstellungen.json') && lauf.v === 'gut-1', JSON.stringify(lauf));
