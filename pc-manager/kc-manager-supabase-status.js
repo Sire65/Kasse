@@ -71,17 +71,65 @@
   // Ruft eine Postgres-Funktion über die normale Supabase-REST-Schnittstelle auf (kein
   // zusätzliches supabase-js nötig, passt zum bestehenden Stil des restlichen PC-Managers,
   // der überall mit einfachem fetch() arbeitet statt mit einer zusätzlichen Bibliothek).
-  async function tokenErneuern() {
-    if (!session?.refresh_token) throw new Error('kein_refresh_token');
-    const antwort = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY },
-      body: JSON.stringify({ refresh_token: session.refresh_token }),
-    });
-    const daten = await antwort.json();
-    if (!antwort.ok) throw new Error(daten?.error_description || daten?.msg || 'Erneuerung fehlgeschlagen');
-    session = daten;
+  function sitzungSpeichern(neu) {
+    session = neu;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(session)); } catch (e) { /* Speicher evtl. voll */ }
+  }
+
+  // KC-PCM-AUTO-ANMELDUNG (03.12.2026, Weihnachtsmarkt: Strom geht abends per Zeituhr weg, morgens startet alles
+  // von selbst): Am Stand-PC kann der Manager-Dienst die Anmeldung selbst übernehmen. Die Zugangsdaten liegen nur
+  // im Datenordner dieses PCs (markt-kasse-suite/backend-source/supabase-zugang.js) – nie im Browser, nie auf GitHub.
+  // Zu Hause (ohne Manager-Dienst) antwortet die Stelle nicht – dann bleibt alles wie bisher.
+  async function standLokal(pfad, methode = 'GET', daten) {
+    const a = await fetch(`/kc-kassen-start/${pfad}`, { method: methode, cache: 'no-store',
+      headers: methode === 'POST' ? { 'Content-Type': 'application/json', 'X-KC-Aktion': '1' } : {}, body: methode === 'POST' ? JSON.stringify(daten || {}) : undefined });
+    return { ok: a.ok, status: a.status, daten: await a.json().catch(() => ({})) };
+  }
+  let autoGesperrt = false;  // Supabase hat die gespeicherten Daten abgelehnt -> nicht immer wieder versuchen
+  let autoStatus = null;     // { eingerichtet, email, letzteAnmeldung } vom Manager-Dienst
+  let autoLaeuft = null;
+  async function automatischAnmelden() {
+    if (autoGesperrt) return false;
+    if (autoLaeuft) return autoLaeuft;
+    autoLaeuft = (async () => {
+      try {
+        const a = await standLokal('supabase-auto-anmelden', 'POST', {});
+        if (a.daten?.status) autoStatus = a.daten.status;
+        if (a.ok && a.daten?.sitzung?.access_token) { sitzungSpeichern(a.daten.sitzung); return true; }
+        if (a.status === 401) autoGesperrt = true;
+        return false;
+      } catch (e) { return false; } finally { autoLaeuft = null; }
+    })();
+    return autoLaeuft;
+  }
+  async function autoStatusLaden() {
+    try { const a = await standLokal('supabase-zugang-status'); autoStatus = a.ok ? a.daten : null; } catch (e) { autoStatus = null; }
+    return autoStatus;
+  }
+
+  // Nur EINE Erneuerung gleichzeitig: Supabase gibt bei jeder Erneuerung einen neuen Schlüssel aus und beendet die
+  // Sitzung, wenn derselbe alte Schlüssel zweimal benutzt wird (mehrere Abfragen liefen sonst parallel los).
+  let erneuerungLaeuft = null;
+  async function tokenErneuern() {
+    if (erneuerungLaeuft) return erneuerungLaeuft;
+    erneuerungLaeuft = (async () => {
+      try {
+        if (!session?.refresh_token) throw new Error('kein_refresh_token');
+        const antwort = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY },
+          body: JSON.stringify({ refresh_token: session.refresh_token }),
+        });
+        const daten = await antwort.json().catch(() => ({}));
+        if (!antwort.ok) throw new Error(daten?.error_description || daten?.msg || 'Erneuerung fehlgeschlagen');
+        sitzungSpeichern(daten);
+      } catch (e) {
+        // Sitzung nicht mehr zu retten (z. B. Strom weg mitten in der Erneuerung) -> am Stand-PC neu anmelden lassen.
+        if (await automatischAnmelden()) return;
+        throw e;
+      } finally { erneuerungLaeuft = null; }
+    })();
+    return erneuerungLaeuft;
   }
 
   async function rufeFunktionAuf(name, argumente) {
@@ -210,14 +258,29 @@
     });
     const daten = await antwort.json();
     if (!antwort.ok) throw new Error(daten?.error_description || daten?.msg || 'Anmeldung fehlgeschlagen');
-    session = daten;
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(session)); } catch (e) { /* Speicher evtl. voll */ }
+    sitzungSpeichern(daten);
     return daten;
   }
 
-  function abmelden() {
+  // „Auf diesem PC angemeldet bleiben“: der Manager-Dienst prüft die Daten erst bei Supabase und speichert sie nur
+  // bei Erfolg (im Datenordner des PCs). Gibt false zurück, wenn hier kein Manager-Dienst läuft (z. B. zu Hause).
+  async function anmeldenUndMerken(email, passwort) {
+    let a;
+    try { a = await standLokal('supabase-zugang-einrichten', 'POST', { email, passwort, url: SUPABASE_URL, publishableKey: SUPABASE_ANON_KEY }); }
+    catch (e) { return false; }
+    if (a.status === 503 || a.status === 404 || a.status === 504) return false;
+    if (!a.ok) throw new Error(a.daten?.fehler || `Fehler ${a.status}`);
+    autoStatus = a.daten.status || null; autoGesperrt = false;
+    sitzungSpeichern(a.daten.sitzung);
+    return true;
+  }
+
+  async function abmelden() {
     session = null;
     try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignorieren */ }
+    // Wer sich abmeldet, will nicht sofort wieder automatisch angemeldet werden.
+    try { if (autoStatus?.eingerichtet) { const a = await standLokal('supabase-zugang-entfernen', 'POST', {}); if (a.ok) autoStatus = a.daten; } } catch (e) { /* zu Hause */ }
+    letzterVerbindungsStatus = 'kein-login';
     aktualisiereStatusLed();
   }
 
@@ -258,7 +321,11 @@
   // Leiser Verbindungscheck im Hintergrund - ruft die einfache connection_probe-Funktion auf,
   // schreibt/löscht nichts, dient nur der Ampel.
   async function pruefeVerbindungLeise() {
+    // Morgens ist der 4G-Router evtl. noch nicht online: ohne Sitzung bei jeder Probe erneut automatisch anmelden.
+    if (!accessToken()) await automatischAnmelden();
     if (!accessToken()) { letzterVerbindungsStatus = 'kein-login'; aktualisiereStatusLed(); return; }
+    // Abgelaufene Sitzung (PC war über Nacht aus) gleich erneuern statt erst einen Fehler abzuwarten.
+    if (session?.expires_at && session.expires_at * 1000 < Date.now() + 60000) { try { await tokenErneuern(); } catch (e) { /* Probe meldet es */ } }
     try {
       await rufeFunktionAuf('kc_manager_connection_probe', { p_org_id: ORG_ID, p_project_id: PROJECT_ID });
       letzterVerbindungsStatus = 'ok';
@@ -342,20 +409,34 @@
       loginBereich.innerHTML = `
         <label style="display:block;margin-bottom:6px;">E-Mail<input type="email" id="kcSupabaseEmail" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:6px;"></label>
         <label style="display:block;margin-bottom:6px;">Passwort<input type="password" id="kcSupabasePasswort" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:6px;"></label>
+        <label style="display:flex;gap:8px;align-items:flex-start;margin:4px 0 8px;font-size:.92rem;"><input type="checkbox" id="kcSupabaseMerken" checked style="margin-top:3px;"><span><strong>Auf diesem PC angemeldet bleiben</strong><br><span style="color:#666;">Am Kassen-PC meldet sich der PC-Manager dann nach jedem Einschalten selbst an. Die Zugangsdaten bleiben nur auf diesem PC (nicht im Browser, nicht auf GitHub).</span></span></label>
         <button type="button" id="kcSupabaseLoginBtn" style="width:100%;padding:8px;font-weight:700;border-radius:6px;border:1px solid #1677b8;background:#fff;color:#1677b8;">Anmelden</button>
         <div id="kcSupabaseLoginFehler" style="color:#b91c1c;margin-top:6px;font-size:.9rem;"></div>
       `;
       document.getElementById('kcSupabaseLoginBtn').addEventListener('click', async () => {
         const email = document.getElementById('kcSupabaseEmail').value.trim();
         const passwort = document.getElementById('kcSupabasePasswort').value;
+        const merken = document.getElementById('kcSupabaseMerken').checked;
         const fehlerFeld = document.getElementById('kcSupabaseLoginFehler');
         fehlerFeld.textContent = 'Wird angemeldet …';
-        try { await anmelden(email, passwort); zeigeSupabaseInfo(); }
+        try {
+          const gemerkt = merken ? await anmeldenUndMerken(email, passwort) : false;
+          if (!gemerkt) await anmelden(email, passwort);
+          letzterVerbindungsStatus = 'unbekannt'; pruefeVerbindungLeise();
+          if (merken && !gemerkt) global.KCManagerMessages?.info?.('Angemeldet. Automatisches Anmelden nach dem Einschalten geht nur am Kassen-PC (schwarzes Fenster läuft) – hier bleibt die Sitzung im Browser gespeichert.');
+          zeigeSupabaseInfo();
+        }
         catch (e) { fehlerFeld.textContent = e.message; }
       });
     } else {
-      loginBereich.innerHTML = '<button type="button" id="kcSupabaseLogoutBtn" style="width:100%;padding:8px;font-weight:700;border-radius:6px;border:1px solid #b91c1c;background:#fff;color:#b91c1c;">Abmelden</button>';
-      document.getElementById('kcSupabaseLogoutBtn').addEventListener('click', () => { abmelden(); zeigeSupabaseInfo(); });
+      const auto = autoStatus?.eingerichtet
+        ? `<div style="margin-bottom:8px;padding:8px;border-radius:6px;background:#ecfdf3;color:#166534;font-size:.92rem;">✓ Automatische Anmeldung an diesem PC eingerichtet${autoStatus.email ? ` (${escLabel(autoStatus.email)})` : ''} – nach dem Einschalten ist kein Eintippen nötig.</div>`
+        : '';
+      loginBereich.innerHTML = auto + '<button type="button" id="kcSupabaseLogoutBtn" style="width:100%;padding:8px;font-weight:700;border-radius:6px;border:1px solid #b91c1c;background:#fff;color:#b91c1c;">Abmelden</button>';
+      document.getElementById('kcSupabaseLogoutBtn').addEventListener('click', async () => {
+        if (autoStatus?.eingerichtet && !confirm('Abmelden?\n\nDie automatische Anmeldung an diesem PC wird dabei ebenfalls gelöscht. Danach muss die Anmeldung wieder von Hand erfolgen.')) return;
+        await abmelden(); zeigeSupabaseInfo();
+      });
     }
 
     document.getElementById('kcSupabaseTestBtn').addEventListener('click', async () => {
@@ -391,7 +472,7 @@
   function init() {
     if (!ledGruppeContainer()) { setTimeout(init, 500); return; }
     aktualisiereStatusLed();
-    pruefeVerbindungLeise();
+    autoStatusLaden().finally(() => pruefeVerbindungLeise());
     // 14.10.2026: im Hintergrund nur noch jede 2. Minute prüfen (vorher immer alle 30 s)
     let letzteProbe = Date.now();
     // KC-KASSE-SPARSAM (18.11.2026): steht die direkte Leitung (shared/kc-direkte-leitung.js), ist Supabase
@@ -405,6 +486,7 @@
   }
 
   global.KCSupabase = { rufeFunktionAuf, rufeEdgeFunktionAuf, rufeTabelleAuf, listeTabellen, istAngemeldet: () => !!accessToken(), holeZugriffsToken: () => accessToken(),
+    automatischAnmelden, autoAnmeldungStatus: () => autoStatus,
     // KS-04: öffentliche Projektangaben (kein Geheimnis) - für die Stand-Anmeldung des Mini-PCs
     konfig: { url: SUPABASE_URL, publishableKey: SUPABASE_ANON_KEY } };
 

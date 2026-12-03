@@ -181,7 +181,11 @@ function behandleKassenStart(req, res, urlPath) {
     frageStartprozess({ aktion: 'router-status' }).then((a) => json(res, a.status, a.daten));
     return;
   }
-  if (req.method !== 'POST' || !['gedruckt', 'neuer-schluessel', 'stand-einrichten', 'stand-abmelden', 'router-einrichten', 'router-jetzt', 'router-volumen', 'router-entfernen'].includes(aktion)) { json(res, 404, { fehler: 'unbekannt' }); return; }
+  if (req.method === 'GET' && aktion === 'supabase-zugang-status') {
+    frageStartprozess({ aktion: 'supabase-zugang-status' }).then((a) => json(res, a.status, a.daten));
+    return;
+  }
+  if (req.method !== 'POST' || !['gedruckt', 'neuer-schluessel', 'stand-einrichten', 'stand-abmelden', 'router-einrichten', 'router-jetzt', 'router-volumen', 'router-entfernen', 'supabase-zugang-einrichten', 'supabase-auto-anmelden', 'supabase-zugang-entfernen'].includes(aktion)) { json(res, 404, { fehler: 'unbekannt' }); return; }
   // Schutz gegen fremde Webseiten: eigener Kopf (erzwingt eine CORS-Vorabfrage, die hier nie
   // beantwortet wird) und - falls vorhanden - Herkunft nur vom PC selbst.
   const herkunft = req.headers.origin;
@@ -193,7 +197,7 @@ function behandleKassenStart(req, res, urlPath) {
   req.on('end', () => {
     let daten = {};
     try { daten = JSON.parse(koerper || '{}'); } catch (e) { json(res, 400, { fehler: 'json_ungueltig' }); return; }
-    frageStartprozess({ aktion, id: daten.id, ids: daten.ids, daten: (aktion === 'stand-einrichten' || /^router-/.test(aktion)) ? daten : undefined }).then((a) => json(res, a.status, a.daten));
+    frageStartprozess({ aktion, id: daten.id, ids: daten.ids, daten: (aktion === 'stand-einrichten' || /^router-/.test(aktion) || aktion === 'supabase-zugang-einrichten') ? daten : undefined }).then((a) => json(res, a.status, a.daten));
   });
 }
 
