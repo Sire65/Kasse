@@ -107,6 +107,7 @@ async function starten(o) {
     await tasteDruecken(); return 1;
   }
   try { K.pcManagerVerknuepfung(log); } catch (e) { /* nur Komfort */ }
+  if (o.modus === 'stand') { try { K.feierabendVerknuepfung(R, log); } catch (e) { /* nur Komfort */ } }
   // 2) Update
   let upd = { aktualisiert: false, hinweis: 'Update übersprungen' };
   if (!o.ohneUpdate) {

@@ -237,6 +237,8 @@ class ManagerCompanion {
     if (req.method === 'GET' && url.pathname === '/api/v1/admin/diagnostics') return this._diagnostics(req, res);
     if (req.method === 'POST' && url.pathname === '/api/v1/admin/dead-letter/action') return this._deadLetterAction(req, res, body);
     if (req.method === 'POST' && url.pathname === '/api/v1/live-event') return this._liveEvent(req, res, body);
+    // KC-FEIERABEND: Feierabend-Knopf an der Kasse (über den gekoppelten Kassen-Dienst) - nur angemeldete Kassen.
+    if (req.method === 'POST' && url.pathname === '/api/v1/feierabend') return this._feierabend(req, res, body);
     if (req.method === 'POST' && url.pathname === '/api/v1/cash-transfer/queue') return this._cashTransferQueue(req, res, body);
     if (req.method === 'GET' && url.pathname === '/api/v1/cash-transfer/pending') return this._cashTransferPending(req, res);
     if (req.method === 'POST' && url.pathname === '/api/v1/cash-transfer/ack') return this._cashTransferAck(req, res, body);
@@ -1388,6 +1390,23 @@ class ManagerCompanion {
       .get(kopplung.register_label);
     if (!zeile) { this._json(res, 404, { error: 'no_key_for_register' }); return; }
     this._json(res, 200, { registerId: kopplung.register_label, dataKey: zeile.data_key, ausgabe: zeile.ausgabe || 1 });
+  }
+
+  async _feierabend(req, res, body) {
+    const auth = this._authenticate(req);
+    if (!auth.ok) return this._json(res, 401, { error: auth.error });
+    const fa = this.feierabend;
+    if (!fa) return this._json(res, 503, { error: 'feierabend_nicht_verfuegbar' });
+    const aktion = String(body?.aktion || 'status');
+    const von = `kasse:${String(body?.registerId || auth.row.device_instance_id || 'unbekannt').slice(0, 40)}`;
+    try {
+      if (aktion === 'status') return this._json(res, 200, fa.status());
+      if (aktion === 'pruefen') return this._json(res, 200, await fa.pruefen());
+      if (aktion === 'starten') return this._json(res, 200, await fa.starten({ von }));
+      if (aktion === 'abbrechen') return this._json(res, 200, fa.abbrechen({ von }));
+      if (aktion === 'verschieben') return this._json(res, 200, fa.verschieben({ von, minuten: 60 }));
+      return this._json(res, 400, { error: 'aktion_unbekannt' });
+    } catch (e) { return this._json(res, 500, { error: 'feierabend_fehler', text: e.message }); }
   }
 
   _liveEvent(req, res, body) {
