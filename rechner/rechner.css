@@ -1,0 +1,37 @@
+/* KC Bilderrechner – Kassenvorgaenge ausblenden (Feature RECHNER-001).
+   Knoepfe im festen Raster (Personal, Trinkgeld, Konto, Reklamation, Testmodus) macht
+   rechner-modus.js unsichtbar, damit das Raster nicht verrutscht.
+   Bleibt sichtbar: Artikelbilder, Warenkorb, Bezahlen/Rueckgeld, Rabatt, Pfandrueckgabe,
+   Bediener wechseln, Waehrungsrechner, Stossbetrieb, Servicefreigabe, Stempeluhr, Dienstplan. */
+.kc-rechner #trainingBanner,
+.kc-rechner [data-action="lastbon"],
+.kc-rechner [data-action="xbericht"],
+.kc-rechner [data-action="tip"],
+.kc-rechner [data-action="withdraw"],
+.kc-rechner [data-action="reklamation"],
+.kc-rechner [data-action="vorfuehrung"],
+.kc-rechner [data-action="gutschein"],
+.kc-rechner [data-action="helfer"],
+.kc-rechner [data-action="wertmarke"],
+.kc-rechner [data-action="opening"],
+.kc-rechner [data-action="closing"],
+.kc-rechner [data-action="cashdeposit"],
+.kc-rechner [data-action="training"] {
+  display: none !important;
+}
+
+#kcRechnerKennzeichen {
+  position: fixed;
+  left: 50%;
+  bottom: 4px;
+  transform: translateX(-50%);
+  z-index: 2147482000;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #0f766e;
+  color: #fff;
+  font: 700 12px/1.4 system-ui, sans-serif;
+  letter-spacing: .04em;
+  pointer-events: none;
+  opacity: .92;
+}

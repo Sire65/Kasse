@@ -75,7 +75,9 @@ const ARCHIV_OHNE_VERWEISPRUEFUNG = [path.join('markt-kasse-suite', 'money-butle
 for (const datei of htmlDateien) {
   if (ARCHIV_OHNE_VERWEISPRUEFUNG.some((a) => path.relative(WURZEL, datei).startsWith(a))) continue;
   const txt = fs.readFileSync(datei, 'utf8');
-  const basis = path.dirname(datei);
+  // <base href> beachten (rechner/index.html laedt die Dateien der Kasse aus pos/).
+  const baseHref = (txt.match(/<base\s+href=["']([^"']+)["']/) || [])[1];
+  const basis = baseHref ? path.resolve(path.dirname(datei), baseHref) : path.dirname(datei);
   for (const m of txt.matchAll(/(?:src|href)\s*=\s*["']([^"'#?]+)["']/g)) {
     const ref = m[1];
     if (/^(https?:|data:|mailto:|javascript:|\/\/)/.test(ref)) continue;

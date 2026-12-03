@@ -1,0 +1,17 @@
+{
+  "schema": "KC_PRODUCT_VERSION_MANIFEST_V1",
+  "product": "KC Bilderrechner (ohne Speicherung)",
+  "featureId": "RECHNER-001",
+  "rechnerVersion": "1.0.0",
+  "displayVersion": "Rechner 1.0.0 · Kasse V0.31.3.6 Repair 12 · Bilderversion 3",
+  "basisKasse": {
+    "version": "0.31.3.6.12",
+    "betriebsBuild": "0.31.3.6-r68-allergene-marktbetrieb"
+  },
+  "quellen": {
+    "pos/index.html": "36818e4f892b9c32",
+    "pos/service-worker.js": "df348437037f55ae",
+    "pos/manifest.webmanifest": "767a46d347920e45",
+    "pos/version-manifest.json": "0d0820efe0492125"
+  }
+}

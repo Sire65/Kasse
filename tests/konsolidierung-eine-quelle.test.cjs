@@ -147,11 +147,14 @@ let verweise = 0;
 for (const f of htmlDateien) {
   if (ARCHIV_OHNE_VERWEISPRUEFUNG.some((a) => rel(f).startsWith(a))) continue;
   const s = fs.readFileSync(f, 'utf8');
+  // <base href> beachten (rechner/index.html laedt die Dateien der Kasse aus pos/).
+  const baseHref = (s.match(/<base\s+href="([^"]+)"/) || [])[1];
+  const basisOrdner = baseHref ? path.resolve(path.dirname(f), baseHref) : path.dirname(f);
   for (const m of s.matchAll(/(?:src|href)="([^"#?][^"]*)"/g)) {
     const u = m.group?.(1) ?? m[1];
     if (/^(https?:|\/\/|data:|mailto:|javascript:)/.test(u)) continue;
     verweise++;
-    const ziel = path.resolve(path.dirname(f), u.split('?')[0].split('#')[0]);
+    const ziel = path.resolve(basisOrdner, u.split('?')[0].split('#')[0]);
     if (!fs.existsSync(ziel)) tot.push(`${rel(f)} -> ${u}`);
   }
 }
