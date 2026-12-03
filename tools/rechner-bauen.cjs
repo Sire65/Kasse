@@ -42,6 +42,7 @@ const NICHT_LADEN = Object.freeze([
   'kc-vorfuehrdaten.js',          // legt Vorfuehr-Verkaeufe an
   'kc-verkaufskurve.js',          // Auswertung gespeicherter Verkaeufe
   'kc-sync-cash-transfer.js',     // Bargeldübergaben vom Money Butler
+  'kc-feierabend.js',             // Kassen-PC herunterfahren (gehört nicht in den Rechner)
   'kc-finance-transfer-kasse.js'  // Gelduebergabe mit Bestaetigung
 ]);
 const NICHT_LADEN_CSS = Object.freeze(['kc-verkaufskurve.css']);
