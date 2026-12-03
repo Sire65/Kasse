@@ -54,6 +54,7 @@ jobs:
         working-directory: Kasse
         run: node tests/kasse-nur-scheine.test.cjs
       - name: Zaehlfelder leer statt 0 (KASSE-ZAEHLFELDER-LEER)
+        working-directory: Kasse
         run: node tests/abschluss-zaehlfelder-leer.test.cjs
       - name: Kassette gemeinsam nachzaehlen (KC-MB-KASSETTE-NACHZAEHLUNG)
         working-directory: Kasse
