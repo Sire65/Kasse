@@ -61,6 +61,7 @@ jobs:
           node tests/money-butler-finance-retry.test.cjs
           node tests/money-butler-finance-spaeter.test.cjs
           node tests/money-butler-complete-paths.test.cjs
+          node tests/money-butler-standardfuellung.test.cjs
           node tests/tagesabschluss-system.test.cjs
           node tests/kasse-pruefung-08-10.test.cjs
           node tests/gutschein-teilzahlung.test.cjs

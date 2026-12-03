@@ -110,7 +110,18 @@ function weighRows(items,target){
     </div>`;
   }).join("");
 }
+let renderedCashMeasureSignature="";
 function renderCashMeasureInputs(){
+  // Nur neu zeichnen, wenn sich Rollen/Gewichte wirklich geaendert haben. Sonst wuerde ein Feld, in das gerade
+  // getippt wird, unter den Fingern ersetzt (Einstellungen kommen jederzeit per Direkter Leitung von anderen Geraeten).
+  const signatur=JSON.stringify([COIN_ROLLS,cashMeasureSettings.coins,cashMeasureSettings.notes,cashMeasureSettings.rolls]);
+  if(signatur===renderedCashMeasureSignature&&document.querySelector("[data-roll-value]"))return;
+  renderedCashMeasureSignature=signatur;
+  // KC-MB-STANDARDFUELLUNG (03.12.2026): Beim Neuzeichnen (Zahnrad oeffnen, Einstellungen von einem anderen
+  // Geraet) gingen bis V0.31.0 alle schon eingetragenen Rollen verloren. Eingetragene Rollen bleiben jetzt stehen.
+  const rollenVorher={};
+  document.querySelectorAll("[data-roll-value]").forEach(n=>{if(n.value!=="")rollenVorher[Number(n.dataset.rollValue)]=n.value});
+  const fokusRolle=document.activeElement?.matches?.("[data-roll-value]")?Number(document.activeElement.dataset.rollValue):null;
   el("coinRolls").innerHTML=COIN_ROLLS.map(r=>`<label class="coin-roll-row" data-rolle="${r.value}">
     <span class="roll-icon" aria-hidden="true"><svg viewBox="0 0 40 68" width="34" height="58"><rect x="3" y="10" width="34" height="52" rx="7" class="roll-body"/><rect x="3" y="10" width="34" height="11" rx="6" class="roll-cap"/><text x="20" y="42" class="roll-text">${denomLabel(r.value)}</text></svg></span>
     <strong>${denomLabel(r.value)}</strong>
@@ -122,6 +133,7 @@ function renderCashMeasureInputs(){
   el("coinWeighing").innerHTML=weighRows(cashMeasureSettings.coins,"coin");
   el("noteWeighing").innerHTML=weighRows(cashMeasureSettings.notes,"note");
   el("rollWeighing").innerHTML=weighRows(cashMeasureSettings.rolls,"roll");
+  document.querySelectorAll("[data-roll-value]").forEach(n=>{const v=rollenVorher[Number(n.dataset.rollValue)];if(v!==undefined)n.value=v;if(fokusRolle!==null&&Number(n.dataset.rollValue)===fokusRolle)n.focus()});
   bindMeasureInputs();
 }
 function updateWeighRow(input){
@@ -177,7 +189,8 @@ async function pullCashMeasureSettings(){
     const client=await cashMeasureCloudClient();if(!client)return false;
     const data=await client._request("kc-finance-bridge",{action:"cash_measure_settings_get"});
     if(!data?.settings)return false;
-    CASH_MEASURE.save(data.settings);reloadCashMeasureSettings();renderCashMeasureInputs();updateTotal();
+    CASH_MEASURE.save(data.settings);reloadCashMeasureSettings();renderCashMeasureInputs();updateTotal();try{zeichneAufteilung()}catch{}
+    global.dispatchEvent(new CustomEvent("kc-cash-measure-settings-pulled"));
     return true;
   }catch(e){console.warn("Zentrale Gewichtseinstellungen konnten nicht geladen werden:",e?.message||e);return false}
 }
@@ -482,7 +495,9 @@ el("generate").onclick=()=>{const c=getData(),effectiveDate=el("effectiveDate").
   looseTotal:c.looseTotal,
   rollTotal:c.rollTotal,
   total:c.total,
-  note:el("note").value.trim()
+  note:el("note").value.trim(),
+  // KC-MB-STANDARDFUELLUNG: nur gesetzt, wenn beim Anfangsbestand ein Standard eingesetzt wurde.
+  standardFill:global.KCMoneyButlerStandard?.vermerk?.(currentType,c)
 };
 // Geldkassette: EIN Code fuer beide Kassen, aber mit getrennten Anteilen. Jede Kasse bucht
 // nur ihren eigenen Anteil - deshalb bleiben Doppelbuchungsschutz, Abschlussuebersicht und
