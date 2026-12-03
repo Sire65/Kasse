@@ -218,6 +218,8 @@ function bearbeite(projekt, log, extras = {}) {
     // mit Feuerwerk“): alle Folien zeigen nur das aktuelle Wetter in Werne (Schnee, Regen oder Sonne; bei Wolken/Nebel
     // nichts). Kein Glitzer, keine Sternschnuppen, kein Goldstaub. Nur die Schlussfolie behält Feuerwerk und Lasershow.
     const schluss = folie.id === projekt.slides[projekt.slides.length - 1].id;
+    // 03.12.2026 (Betreiber): die Schlussfolie „Danke und auf Wiedersehen“ nur am letzten Markttag ab 16:00 Uhr
+    if (schluss) folie.kcZeigenAb = SCHLUSSFOLIE_AB;
     // Wetterfolien (Kacheln): Wetter NUR in den Kacheln, nicht über die ganze Folie (Betreiber 18.11.2026 nachmittags)
     const kachelFolie = !!WETTER[folie.name];
     if (!schluss) folie.effectLayer = { ...(folie.effectLayer || {}), weatherAuto: !kachelFolie, type: 'none', type2: 'none', type3: 'none', opacity: 85 };
@@ -369,6 +371,8 @@ function bearbeite(projekt, log, extras = {}) {
 // Wetteraussichten in Durchgang 9 und gleich wieder in 1), ist die Zahl der Durchgänge das kleinste gemeinsame
 // Vielfache aller Takte: Speisen 3, Wetter 2, Mitglieder (Anzahl ÷ ggT(Anzahl, 2)).
 const MITGLIEDER_JE_DURCHGANG = 2;
+// Schlussfolie erst ab diesem Zeitpunkt (Ortszeit Werne), vorher und im Video (?aufnahme=1) ausgeblendet
+const SCHLUSSFOLIE_AB = `${PROGRAMM.DATEN.ZEITRAUM.bis}T16:00`;
 const FOTOS_JE_DURCHGANG = 2;
 
 // Wechselnde Sprüche (Betreiber 25.11.2026: „bei jedem Auftritt ein anderer Spruch, für alle Mitglieder“ – ausdrücklich
@@ -577,6 +581,12 @@ const CODE_ERSETZUNGEN = [
     alt: 'new MutationObserver(()=>setTimeout(mount,0)).observe(stage,{childList:true});update();setInterval(update,1800000);',
     neu: '/* ersetzt durch den Wettereffekt je Folie (weatherAuto) */' },
   { name: 'Laufschrift minimal langsamer', alt: 'const TEMPO=36;', neu: 'const TEMPO=30;' },
+  // 03.12.2026: Folien mit kcZeigenAb (Schlussfolie: 13.12. ab 16:00) erst ab diesem Zeitpunkt in die Durchgänge nehmen.
+  // Die Präsentation stellt die Durchgänge bei jedem Start eines Durchgangs neu zusammen – um 16:00 kommt die Folie
+  // also im nächsten Durchgang dazu. Im Video (?aufnahme=1, läuft an allen Tagen) nie.
+  { name: 'Folien erst ab Zeitpunkt (Schlussfolie 13.12. ab 16:00)', alt: 'if(r.enabled===false)continue;',
+    neu: "if(r.enabled===false)continue;if(slide.kcZeigenAb){const kcJetzt=new Date().toLocaleString('sv-SE',{timeZone:'Europe/Berlin'}).replace(' ','T').slice(0,16);"
+      + "if(/[?&]aufnahme=1(&|$)/.test(location.search)||kcJetzt<slide.kcZeigenAb)continue}" },
   // 03.12.2026 (Betreiber: „auf der letzten Folie ist nicht mehr das Feuerwerk und Lasershow“): Schlussfolie im Dokument
   // markieren (html.kcSchluss) – der Sparmodus des Fernsehers (tv-player/fernseher.html) nimmt sie damit von der Effekt-Sperre aus
   { name: 'Schlussfolie markieren (Feuerwerk trotz Sparmodus)', alt: 'const isLast=index===project.slides.length-1;',
