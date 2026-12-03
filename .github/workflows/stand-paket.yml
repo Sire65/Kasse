@@ -1,6 +1,7 @@
 name: Stand-Paket (Selbst-Update der Kassen-PCs)
 
-# Nach jedem Merge auf main: stand-paket.json neu berechnen (Liste aller Programmdateien mit SHA-256).
+# Nach jedem Merge auf main: stand-paket-voll.json und stand-paket.json (kompatibel für alte Starter, STARTER-KOMPAT-001)
+# neu berechnen (Liste aller Programmdateien mit SHA-256).
 # Die Kassen-PCs (C:\KC-Kasse) laden beim Start diese Liste von GitHub Pages und holen nur geänderte Dateien.
 on:
   push:
@@ -35,13 +36,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if git diff --quiet -- stand-paket.json installation/; then
+          if git diff --quiet -- stand-paket.json stand-paket-voll.json installation/; then
             echo "stand-paket.json ist aktuell."
             exit 0
           fi
           git config user.name "kc-stand-paket"
           git config user.email "kc-stand-paket@users.noreply.github.com"
-          git add stand-paket.json installation/
+          git add stand-paket.json stand-paket-voll.json installation/
           git commit -m "Stand-Paket: Paketliste aktualisiert"
           git push origin HEAD:main
           # Commits mit dem Actions-Token lösen keinen neuen Pages-Lauf aus - deshalb ausdrücklich anstoßen.
