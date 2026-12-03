@@ -7,9 +7,9 @@ const ui=read('shared/kc-closing-count-ui.js'),css=read('shared/kc-closing-count
 for(const p of ['pos/index.html','schulung/pos/index.html']){
   const h=read(p);
   ok(h.includes('data-closing-count-mode="notes">💶 Nur Scheine zählen</button>'),p+': Knopf „💶 Nur Scheine zählen“ fehlt');
-  ok(h.includes('kc-closing-count-ui.js?build=1.1.0'),p+': neue Version der Zähl-Oberfläche wird nicht geladen');
+  ok(h.includes('kc-closing-count-ui.js?build=1.2.0'),p+': neue Version der Zähl-Oberfläche wird nicht geladen');
 }
-for(const p of ['pos/service-worker.js','schulung/pos/service-worker.js'])ok(read(p).includes('kc-closing-count-ui.js?build=1.1.0'),p+': Zwischenspeicher kennt die neue Version nicht');
+for(const p of ['pos/service-worker.js','schulung/pos/service-worker.js'])ok(read(p).includes('kc-closing-count-ui.js?build=1.2.0'),p+': Zwischenspeicher kennt die neue Version nicht');
 ok(read('schulung/shared/kc-closing-count-ui.js')===ui,'Schulungs-Kopie der Zähl-Oberfläche weicht ab');
 ok(/\['defer','notes','count','weigh'\]\.includes\(next\)/.test(ui),'Modus „notes“ fehlt');
 ok(ui.includes('id="closingCoinsLater"')&&ui.includes('Münzen und Rollen werden später gezählt'),'Kästchen „Münzen und Rollen werden später gezählt“ fehlt');

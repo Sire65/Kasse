@@ -11,6 +11,7 @@ const { meldung, erklaere, druckeKasten, SCHRITTE_FENSTER_NEU } = require('./feh
 const { sicherePortFrei, belegtFehler, programmName } = require('./port-freigabe');
 const { StandBruecke } = require('./stand-bruecke');
 const { RouterZaehler } = require('./router-zaehler');
+const { SupabaseZugang } = require('./supabase-zugang');
 const { Fernseher, findeBrowser } = require('./fernseher');
 const fs = require('fs');
 
@@ -210,6 +211,8 @@ async function main() {
   const routerZaehler = new RouterZaehler({ datenOrdner });
   standBruecke.routerZaehler = routerZaehler;
   routerZaehler.start();
+  // KC-PCM-AUTO-ANMELDUNG: Supabase-Anmeldung des PC-Managers ohne Eintippen (Zugangsdaten nur im Datenordner dieses PCs).
+  const supabaseZugang = new SupabaseZugang({ datenOrdner });
   const startWarnungen = []; // Meldungen {titel, ursache, loesung[]}
   if (mgr.liveMonitorFehler) {
     const m = erklaere(livePort.frei ? new Error(mgr.liveMonitorFehler) : belegtFehler(47392, livePort), { was: 'Live-Kanal starten', port: 47392 });
@@ -241,7 +244,7 @@ async function main() {
       if (!nachricht || nachricht.art !== 'kassen-start') return;
       const antworte = (inhalt) => { try { webserverProzess.send({ art: 'kassen-start-antwort', anfrageId: nachricht.anfrageId, ...inhalt }); } catch (e) { /* Webserver weg */ } };
       try {
-        if (!kassenStart && !/^(stand|router)-/.test(nachricht.aktion)) return antworte({ status: 503, daten: { fehler: 'kassen_start_noch_nicht_bereit' } });
+        if (!kassenStart && !/^(stand|router|supabase)-/.test(nachricht.aktion)) return antworte({ status: 503, daten: { fehler: 'kassen_start_noch_nicht_bereit' } });
         if (nachricht.aktion === 'status') return antworte({ status: 200, daten: kassenStart.status() });
         if (nachricht.aktion === 'gedruckt') return antworte({ status: 200, daten: kassenStart.zettelGedruckt(nachricht.ids) });
         if (nachricht.aktion === 'neuer-schluessel') return antworte({ status: 200, daten: await kassenStart.neuerSchluessel(nachricht.id) });
@@ -254,6 +257,15 @@ async function main() {
         if (nachricht.aktion === 'router-einrichten') return antworte({ status: 200, daten: await routerZaehler.einrichten(nachricht.daten || {}) });
         if (nachricht.aktion === 'router-volumen') return antworte({ status: 200, daten: routerZaehler.volumenSetzen((nachricht.daten || {}).volumenGB) });
         if (nachricht.aktion === 'router-entfernen') return antworte({ status: 200, daten: routerZaehler.entfernen() });
+        if (nachricht.aktion === 'supabase-zugang-status') return antworte({ status: 200, daten: supabaseZugang.status() });
+        if (nachricht.aktion === 'supabase-zugang-entfernen') return antworte({ status: 200, daten: supabaseZugang.entfernen() });
+        if (nachricht.aktion === 'supabase-zugang-einrichten' || nachricht.aktion === 'supabase-auto-anmelden') {
+          try {
+            return antworte({ status: 200, daten: nachricht.aktion === 'supabase-auto-anmelden' ? await supabaseZugang.anmelden() : await supabaseZugang.einrichten(nachricht.daten || {}) });
+          } catch (e) {
+            return antworte({ status: e.nichtEingerichtet ? 404 : e.abgelehnt ? 401 : 502, daten: { fehler: e.message, status: supabaseZugang.status() } });
+          }
+        }
         return antworte({ status: 404, daten: { fehler: 'aktion_unbekannt' } });
       } catch (e) {
         return antworte({ status: 400, daten: { fehler: String(e && e.message || e) } });
