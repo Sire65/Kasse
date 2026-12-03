@@ -53,8 +53,11 @@
       }
     }
     for (var i = 0; i < d.styleSheets.length; i++) { try { regeln(d.styleSheets[i].cssRules); } catch (e) { /* fremdes Stylesheet */ } }
-    return (weg.length ? weg.join(',') + '{animation:none!important}' : '')
-      + '.tvFx,.tvFireworkBurst,.tvRocketTrail,.tvWeatherScene b,.tvWeatherScene i,.tvWeatherScene em,.kcKw b,.kcKw i{display:none!important}';
+    // 03.12.2026: Schlussfolie (html.kcSchluss, gesetzt von der Präsentation) ausgenommen – dort Feuerwerk und Lasershow;
+    // sie läuft nur wenige Sekunden je Durchgang, die Mehrlast ist gering.
+    var nichtSchluss = function (sel) { return sel.split(',').map(function (s) { return 'html:not(.kcSchluss) ' + s.trim(); }).join(','); };
+    return (weg.length ? nichtSchluss(weg.join(',')) + '{animation:none!important}' : '')
+      + nichtSchluss('.tvFx,.tvFireworkBurst,.tvRocketTrail,.tvWeatherScene b,.tvWeatherScene i,.tvWeatherScene em,.kcKw b,.kcKw i') + '{display:none!important}';
   }
   // Laufschrift/Ticker: 20 Schritte je Sekunde statt 60 Bilder - gut lesbar, ein Drittel der Bildberechnung.
   // Neue Folien bringen neue Laufschriften mit - darum alle 3 s nachsehen.

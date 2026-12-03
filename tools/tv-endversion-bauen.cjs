@@ -577,6 +577,10 @@ const CODE_ERSETZUNGEN = [
     alt: 'new MutationObserver(()=>setTimeout(mount,0)).observe(stage,{childList:true});update();setInterval(update,1800000);',
     neu: '/* ersetzt durch den Wettereffekt je Folie (weatherAuto) */' },
   { name: 'Laufschrift minimal langsamer', alt: 'const TEMPO=36;', neu: 'const TEMPO=30;' },
+  // 03.12.2026 (Betreiber: „auf der letzten Folie ist nicht mehr das Feuerwerk und Lasershow“): Schlussfolie im Dokument
+  // markieren (html.kcSchluss) – der Sparmodus des Fernsehers (tv-player/fernseher.html) nimmt sie damit von der Effekt-Sperre aus
+  { name: 'Schlussfolie markieren (Feuerwerk trotz Sparmodus)', alt: 'const isLast=index===project.slides.length-1;',
+    neu: "const isLast=index===project.slides.length-1;document.documentElement.classList.toggle('kcSchluss',isLast);" },
   // Wechselnde Sprüche: vor dem Anzeigen eines Durchgangs den Spruch je Mitglied laut Plan (kcSpruchPlan) setzen
   { name: 'Mitglieder: Spruch je Durchgang laut Plan',
     alt: 'function loadCycle(number,atEnd=false){cycle=Math.max(1,number);',
