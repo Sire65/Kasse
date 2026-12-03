@@ -374,6 +374,22 @@ function verknuepfungenEinrichten(R, modus, log = () => {}) {
   return { ok };
 }
 
+// KC-FEIERABEND: Desktop-Knopf „KC Feierabend“ (nur Stand-PC) – fährt den PC vor dem Hauptschalter sauber herunter.
+// Wird bei jedem Start angelegt, falls sie fehlt (auch auf PCs, die schon vorher installiert waren).
+function feierabendVerknuepfung(R, log = () => {}) {
+  if (process.platform !== 'win32') return false;
+  const node = path.join(R, 'runtime', 'node.exe'), knopf = path.join(R, 'starter', 'kc-feierabend-knopf.js');
+  if (!fs.existsSync(node) || !fs.existsSync(knopf)) return false;
+  const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
+  const r = powershell(['$ErrorActionPreference="Stop"', '$sh=New-Object -ComObject WScript.Shell',
+    '$z=Join-Path ([Environment]::GetFolderPath("Desktop")) "KC Feierabend.lnk"',
+    'if (Test-Path -LiteralPath $z) { Write-Output "DA"; exit 0 }',
+    `$f=$sh.CreateShortcut($z); $f.TargetPath=${q(node)}; $f.Arguments=${q('"' + knopf + '"')}; $f.WorkingDirectory=${q(R)}`,
+    "$f.IconLocation='shell32.dll,27'; $f.Description='PC vor dem Hauptschalter sauber herunterfahren'; $f.Save()", 'Write-Output "NEU"'].join('; '));
+  if (/NEU/.test(r.stdout || '')) log('Verknüpfung „KC Feierabend“ auf dem Desktop angelegt (PC vor dem Hauptschalter sauber herunterfahren).');
+  return r.status === 0;
+}
+
 // Desktop-Verknüpfung „KC PC-Manager“ (Internet-Verknüpfung, 25.11.2026): öffnet den PC-Manager immer -
 // auch wenn er beim Start nicht von selbst aufgeht. Wird bei jedem Start angelegt, falls sie fehlt.
 function pcManagerVerknuepfung(log = () => {}) {
@@ -424,6 +440,6 @@ function programmStarten({ R, modus, args = [], node = process.execPath, bereitZ
   return { kind, bereit: versprechen, ende };
 }
 
-module.exports = { pcManagerVerknuepfung, installiereAusNetz, platzPruefen, freieBytes, umbenennen, QUELLE_STANDARD, datenWurzel, pfade, datenDatei, leseJson, schreibeJson, laden, fernListe, lokaleListe, pruefeListe,
+module.exports = { pcManagerVerknuepfung, feierabendVerknuepfung, installiereAusNetz, platzPruefen, freieBytes, umbenennen, QUELLE_STANDARD, datenWurzel, pfade, datenDatei, leseJson, schreibeJson, laden, fernListe, lokaleListe, pruefeListe,
   baueNeu, tausche, zurueckfallen, updateErlaubt, updateRegeln, aktualisieren, installiereAus, alteAnordnungAufraeumen, datenUmziehen,
   verknuepfungenEinrichten, programmStarten, programmUmgebung, normiert, fuerPlatte, heuteIso, starterUndStartdateienErneuern };

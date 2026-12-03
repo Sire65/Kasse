@@ -89,7 +89,7 @@ async function fakeFetch(url, o) {
 
   // ---- Verdrahtung im Manager-Dienst ----
   const dienst = fs.readFileSync(path.join(B, 'run-manager-service.js'), 'utf8');
-  ok(/new SupabaseZugang\(\{ datenOrdner \}\)/.test(dienst) && /\(stand\|router\|supabase\)-/.test(dienst), 'Manager-Dienst: Zugang im Datenordner, Aktionen auch vor dem Kassenstart');
+  ok(/new SupabaseZugang\(\{ datenOrdner \}\)/.test(dienst) && /\(stand\|router\|supabase(\|[a-z]+)*\)-/.test(dienst), 'Manager-Dienst: Zugang im Datenordner, Aktionen auch vor dem Kassenstart');
   ok(/'supabase-auto-anmelden'/.test(dienst) && /'supabase-zugang-einrichten'/.test(dienst) && /'supabase-zugang-entfernen'/.test(dienst), 'Manager-Dienst: alle Aktionen verdrahtet');
   ok(!fs.readFileSync(path.join(B, 'supabase-zugang.js'), 'utf8').match(/this\.log\([^)]*passwort/), 'Protokoll schreibt nie das Passwort');
 

@@ -12,6 +12,7 @@ const { sicherePortFrei, belegtFehler, programmName } = require('./port-freigabe
 const { StandBruecke } = require('./stand-bruecke');
 const { RouterZaehler } = require('./router-zaehler');
 const { SupabaseZugang } = require('./supabase-zugang');
+const { Feierabend } = require('./feierabend');
 const { Fernseher, findeBrowser } = require('./fernseher');
 const fs = require('fs');
 
@@ -213,6 +214,10 @@ async function main() {
   routerZaehler.start();
   // KC-PCM-AUTO-ANMELDUNG: Supabase-Anmeldung des PC-Managers ohne Eintippen (Zugangsdaten nur im Datenordner dieses PCs).
   const supabaseZugang = new SupabaseZugang({ datenOrdner });
+  // KC-FEIERABEND: sauber herunterfahren, bevor der Hauptschalter umgelegt wird (Knopf + Sicherheitsnetz per Uhrzeit).
+  const feierabend = new Feierabend({ datenOrdner, standBruecke,
+    kassen: () => (kassenStart ? kassenStart.kassen.map((k) => ({ id: k.id, name: k.name, port: k.port })) : []) });
+  mgr.feierabend = feierabend; // für den Feierabend-Knopf an den Tablets (manager-companion: /api/v1/feierabend)
   const startWarnungen = []; // Meldungen {titel, ursache, loesung[]}
   if (mgr.liveMonitorFehler) {
     const m = erklaere(livePort.frei ? new Error(mgr.liveMonitorFehler) : belegtFehler(47392, livePort), { was: 'Live-Kanal starten', port: 47392 });
@@ -244,7 +249,7 @@ async function main() {
       if (!nachricht || nachricht.art !== 'kassen-start') return;
       const antworte = (inhalt) => { try { webserverProzess.send({ art: 'kassen-start-antwort', anfrageId: nachricht.anfrageId, ...inhalt }); } catch (e) { /* Webserver weg */ } };
       try {
-        if (!kassenStart && !/^(stand|router|supabase)-/.test(nachricht.aktion)) return antworte({ status: 503, daten: { fehler: 'kassen_start_noch_nicht_bereit' } });
+        if (!kassenStart && !/^(stand|router|supabase|feierabend)-/.test(nachricht.aktion)) return antworte({ status: 503, daten: { fehler: 'kassen_start_noch_nicht_bereit' } });
         if (nachricht.aktion === 'status') return antworte({ status: 200, daten: kassenStart.status() });
         if (nachricht.aktion === 'gedruckt') return antworte({ status: 200, daten: kassenStart.zettelGedruckt(nachricht.ids) });
         if (nachricht.aktion === 'neuer-schluessel') return antworte({ status: 200, daten: await kassenStart.neuerSchluessel(nachricht.id) });
@@ -257,6 +262,17 @@ async function main() {
         if (nachricht.aktion === 'router-einrichten') return antworte({ status: 200, daten: await routerZaehler.einrichten(nachricht.daten || {}) });
         if (nachricht.aktion === 'router-volumen') return antworte({ status: 200, daten: routerZaehler.volumenSetzen((nachricht.daten || {}).volumenGB) });
         if (nachricht.aktion === 'router-entfernen') return antworte({ status: 200, daten: routerZaehler.entfernen() });
+        if (/^feierabend-/.test(nachricht.aktion)) {
+          const d = nachricht.daten || {}, von = d.von === 'desktop' ? 'desktop' : 'pc-manager';
+          try {
+            if (nachricht.aktion === 'feierabend-status') return antworte({ status: 200, daten: { ...feierabend.status(), protokoll: feierabend.protokoll(10) } });
+            if (nachricht.aktion === 'feierabend-pruefen') return antworte({ status: 200, daten: await feierabend.pruefen() });
+            if (nachricht.aktion === 'feierabend-starten') return antworte({ status: 200, daten: await feierabend.starten({ von }) });
+            if (nachricht.aktion === 'feierabend-abbrechen') return antworte({ status: 200, daten: feierabend.abbrechen({ von }) });
+            if (nachricht.aktion === 'feierabend-verschieben') return antworte({ status: 200, daten: feierabend.verschieben({ von, minuten: d.minuten }) });
+            if (nachricht.aktion === 'feierabend-einstellungen') return antworte({ status: 200, daten: feierabend.einstellungenSetzen({ sicherheitsnetz: d.sicherheitsnetz, uhrzeit: d.uhrzeit }) });
+          } catch (e) { return antworte({ status: 400, daten: { fehler: e.message } }); }
+        }
         if (nachricht.aktion === 'supabase-zugang-status') return antworte({ status: 200, daten: supabaseZugang.status() });
         if (nachricht.aktion === 'supabase-zugang-entfernen') return antworte({ status: 200, daten: supabaseZugang.entfernen() });
         if (nachricht.aktion === 'supabase-zugang-einrichten' || nachricht.aktion === 'supabase-auto-anmelden') {
@@ -328,6 +344,9 @@ async function main() {
     if (fernseher.einstellungen.aktiv) console.log(`Fernseher-Präsentation: ${fernseher.url}`);
 
     standBruecke.start();
+    feierabend.start();
+    const fa = feierabend.status();
+    console.log(fa.sicherheitsnetz.aktiv ? `Feierabend: Sicherheitsnetz aktiv – der PC fährt spätestens um ${fa.einstellungen.uhrzeit} Uhr selbst herunter (vorher Warnung).` : 'Feierabend: Sicherheitsnetz aus.');
     const sb = standBruecke.status();
     console.log(sb.eingerichtet
       ? `Verbindung nach Hause (Supabase): eingerichtet für Stand „${sb.standName}“ – Buchungen gehen laufend nach Hause.`
@@ -337,6 +356,7 @@ async function main() {
     const alleMeldungen = () => {
       const liste = [...startWarnungen, ...(kassenStart ? kassenStart.meldungen : [])];
       const sbm = standBruecke.status().meldung; if (sbm) liste.push(sbm);
+      for (const m of feierabend.meldungen()) liste.push(m);
       const gesehen = new Set();
       return liste.filter((m) => { const k = m.schluessel || m.titel; if (gesehen.has(k)) return false; gesehen.add(k); return true; });
     };
@@ -382,6 +402,7 @@ async function main() {
     await telemetry.send().catch(()=>{});
     telemetry.stop();
     try { standBruecke.stop(); } catch {}
+    try { feierabend.stop(); } catch {}
     try { fernseher?.stop(); } catch {}
     try { await kassenStart?.stop(); } catch {}
     try { mgr.server?.close(); } catch {}

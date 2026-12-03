@@ -4,7 +4,7 @@
 
 ## Warum
 
-Am Stand geht abends per Zeituhr der Strom weg, morgens startet alles von selbst. Kassen und
+Am Stand geht abends per Zeituhr der Strom weg, morgens startet alles von selbst. (Abends vorher sauber herunterfahren: siehe [FEIERABEND_STAND_PC.md](FEIERABEND_STAND_PC.md).) Kassen und
 Fernseher liefen schon ohne Zutun, aber im PC-Manager musste jemand
 
 1. die **Master-PIN** eingeben und
