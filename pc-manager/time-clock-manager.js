@@ -1,6 +1,6 @@
 (function (global) {
   'use strict';
-  const VERSION = '0.5.0', CONFIG_KEY = 'kcm_time_clock_config_v1', PEOPLE_KEY = 'kcm_time_clock_people_v1', EVENTS_KEY = 'kcm_time_clock_events_v1';
+  const VERSION = '0.5.1', CONFIG_KEY = 'kcm_time_clock_config_v1', PEOPLE_KEY = 'kcm_time_clock_people_v1', EVENTS_KEY = 'kcm_time_clock_events_v1';
   // Teil B der Dienstzeiten: die Kassen melden ihre Buchungen laufend an den Manager-Dienst
   // (Loopback 47392, /zeiterfassung/melden). Bisher landeten sie dort in der Datenbank und
   // BLIEBEN LIEGEN - diese Seite kannte nur den Weg ueber eine von Hand ausgetauschte Datei.
@@ -58,7 +58,9 @@
   const TEILNAHME_FEST = {
     'WM-2026': {
       'KC-0004': {status: 'nein', note: 'Für diesen Weihnachtsmarkt nicht verfügbar'},
-      'KC-0013': {status: 'nein', note: 'Für diesen Weihnachtsmarkt nicht verfügbar'},
+      // 03.12.2026: gemeint war Lillifee. Sie stand bis heute zentral faelschlich unter KC-0013 (Nummern
+      // KC-0013..0017 waren vertauscht, zentral korrigiert) - richtig ist KC-0015. KC-0013 ist Yoda und im Dienst.
+      'KC-0015': {status: 'nein', note: 'Für diesen Weihnachtsmarkt nicht verfügbar'},
     },
   };
   const festVon = (person) => TEILNAHME_FEST[veranstaltung().replace(/^KC-/i, '').toUpperCase()]?.[schluessel(person)] || null;
