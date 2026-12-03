@@ -33,7 +33,10 @@ async function pin(pg,z){for(const t of z)await pg.click(`#kcPinEbene button[dat
     await pg.route(u=>!/^http:\/\/127\.0\.0\.1:8794\//.test(u.href),r=>r.abort());
     await pg.goto(`http://127.0.0.1:8794/${seite}/index.html`);await pg.waitForTimeout(3500);
     const start=pg.getByText('KASSE STARTEN',{exact:true});if(await start.count())await start.first().click();
-    for(let i=0;i<20&&!(await pg.locator('#kcPinLockOverlay').count());i++)await pg.waitForTimeout(300);
+    // 03.12.2026: auf dem GitHub-Rechner kam die PIN-Sperre der Schulungskasse manchmal erst nach 6 s - dann lag sie
+    // spaeter ueber den Kassenfunktionen. Bis zu 20 s warten, erscheint sie nicht (PIN-Sperre aus), geht es ohne weiter.
+    // Erst tippen, wenn das Eingabefeld frei ist (readonly faellt 80 ms nach dem Oeffnen weg und leert das Feld dabei).
+    await pg.waitForSelector('#kcPinLockOverlay #kcPinInput:not([readonly])',{state:'attached',timeout:20000}).catch(()=>{});
     if(await pg.locator('#kcPinLockOverlay').count()){for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');await pg.waitForTimeout(1500);}
     await pg.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));
 
