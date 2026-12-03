@@ -1,7 +1,7 @@
 /* TV-Präsentation Weihnachtsmarkt 2026: Allergen-/Zusatzstoff-Kennzeichen gegen die Kasse abgleichen (25.11.2026).
  * Quelle der Wahrheit: etiketten/artikel.json (Export aus pos/app.js). Gezählt werden nur enthaltene Allergene
  * (nicht „Spuren möglich“ – die stehen am Aushang) und kennzeichnungspflichtige Zusatzstoffe (1 Farbstoff,
- * 2 Konservierungsstoff, 3 Antioxidationsmittel). Geprüft: Preisfolien-Kennzeichen (tools/tv-preisfolien.cjs),
+ * 2 Konservierungsstoff, 3 Antioxidationsmittel, 4 Geschmacksverstärker). Geprüft: Preisfolien-Kennzeichen (tools/tv-preisfolien.cjs),
  * Speisenfolien „Lust auf …?“ und die gebaute Präsentation. */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -20,8 +20,8 @@ function soll(artikel) {
     for (const [re, k] of BUCHSTABE) if (re.test(teil)) out.add(k);
   }
   const z = String(artikel.zusatz || '');
-  if (!/^Ohne /.test(z)) { if (/Farbstoff/.test(z)) out.add('1'); if (/Konservierungsstoff/.test(z)) out.add('2'); if (/Antioxidationsmittel/.test(z)) out.add('3'); }
-  const ord = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', '1', '2', '3'];
+  if (!/^Ohne /.test(z)) { if (/Farbstoff/.test(z)) out.add('1'); if (/Konservierungsstoff/.test(z)) out.add('2'); if (/Antioxidationsmittel/.test(z)) out.add('3'); if (/Geschmacksverst/.test(z)) out.add('4'); }
+  const ord = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', '1', '2', '3', '4'];
   return [...out].sort((a, b) => ord.indexOf(a) - ord.indexOf(b)).join(', ');
 }
 const KASSE = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(W, 'etiketten', 'artikel.json'), 'utf8')).artikel.map((a) => [a.id, a]));
