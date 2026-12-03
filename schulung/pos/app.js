@@ -424,6 +424,26 @@ let changed=false;for(const product of PRODUCTS){const patch=patches[product.id]
    source:[alt.source,"Allergen-Nachtrag 02.12.2026 (Etikett Backkakao Puda/Penny: kann Spuren von Soja enthalten)"].filter(Boolean).join("; ")};neu=true}
  if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
  localStorage.setItem(MERK,"1")}}
+// 03.12.2026 (Betreiber schickt die Zutatenliste des Metzgers: „Westfälische Mettwurst“ – Schweinefleisch, Rindfleisch, Nitritpökelsalz
+// (Konservierungsstoff Natriumnitrit E 250), SENFKÖRNER, Glucosesirup, Dextrose, Gewürze, Geschmacksverstärker Mononatriumglutamat (E 621),
+// Antioxidationsmittel Natriumascorbat (E 301), Ascorbinsäure (E 300), Säuerungsmittel Citronensäure, natürliches Aroma; „Allergene: SENF“;
+// mit Buchenholzspänen geräuchert), KC-ALLERGENE-METTWURST: Neunter Nachtrag, EINMALIG je Gerät.
+//  - Mettendchen: alle 14 Allergene laut Etikett – nur Senf enthalten (Sellerie-Spuren fallen weg, nicht auf dem Etikett); Zusatzstoffe neu
+//    mit Geschmacksverstärker (Kennzeichen 4).
+//  - Grünkohl/Sauerkraut mit Mettendchen: Zusatzstoffe um den Geschmacksverstärker ergänzt; ihre Allergene bleiben (Sellerie u. a. aus dem Eintopf).
+{const MERK="kc_artikelinfo_wm2026_v9";if(!localStorage.getItem(MERK)){let neu=false;
+ const ZM="Konservierungsstoff (Natriumnitrit, Nitritpökelsalz), Geschmacksverstärker (Mononatriumglutamat), Antioxidationsmittel (Natriumascorbat, Ascorbinsäure); geräuchert (laut Zutatenliste des Metzgers)";
+ const ZE="Konservierungsstoff, Antioxidationsmittel, Geschmacksverstärker (Mettendchen laut Metzger: Natriumnitrit, Natriumascorbat, Mononatriumglutamat; Kassler/Bauchspeck: übliche Angabe)";
+ const ALLE=["gluten","crustaceans","eggs","fish","peanuts","soy","milk","nuts","celery","mustard","sesame","sulphites","lupin","molluscs"];
+ for(const a of PRODUCTS){if(!["mettwurst","gruenkohlmett","sauerkrautmett"].includes(a.id))continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  if(a.id==="mettwurst"){const al=Object.fromEntries(ALLE.map(k=>[k,k==="mustard"?"contained":"not-contained"]));
+   a.info={...alt,allergens:al,additives:ZM,contents:ZM,legacyAllergens:"Enthält Senf (laut Metzger).",
+    ingredients:"Schweinefleisch, Rindfleisch, Nitritpökelsalz (Konservierungsstoff: Natriumnitrit), Senfkörner, Glucosesirup, Dextrose, Gewürze, Geschmacksverstärker: Mononatriumglutamat, Antioxidationsmittel: Natriumascorbat, Ascorbinsäure, Säuerungsmittel: Citronensäure, natürliches Aroma; mit Buchenholzspänen geräuchert",
+    source:[alt.source,"Zutatenliste Metzger 03.12.2026 (Westfälische Mettwurst)"].filter(Boolean).join("; ")}}
+  else a.info={...alt,additives:ZE,contents:ZE,source:[alt.source,"Zusatzstoffe Mettendchen laut Metzger 03.12.2026"].filter(Boolean).join("; ")};
+  neu=true}
+ if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
+ localStorage.setItem(MERK,"1")}}
 // Aus dem Sortiment genommen (Betreiber 03.09.2026). Eine Kasse, die sie schon gespeichert
 // hat, behielte sie sonst - der Artikel waere nur auf einem frischen Geraet verschwunden.
 for(const weg of ["knirpse","knirpseher"]){const n=PRODUCTS.findIndex(p=>p.id===weg);if(n>=0){PRODUCTS.splice(n,1);changed=true}}

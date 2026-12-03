@@ -34,6 +34,7 @@ const ALLE = ['gluten', 'crustaceans', 'eggs', 'fish', 'peanuts', 'soy', 'milk',
       pr(`${name}: Eierlikörpunsch Energie 546 kJ / 131 kcal, Ei/Milch/Sulfite bleiben enthalten`, d.eier.n.energyKcal === 131 && d.eier.al.eggs === 'contained' && d.eier.al.milk === 'contained' && d.eier.al.sulphites === 'contained' && d.eier.al.fish === 'not-contained');
       pr(`${name}: Eierlikörpunsch alle 14 Allergene geklärt, Soja Spuren (Backkakao)`, geklaert('eier') && d.eier.al.soy === 'traces' && ['gluten', 'peanuts', 'nuts', 'sesame'].every((k) => d.eier.al[k] === 'not-contained'), JSON.stringify(d.eier.al));
       pr(`${name}: Mettendchen Richtwerte 315 kcal, Senf bleibt enthalten`, d.mettwurst.n.energyKcal === 315 && d.mettwurst.al.mustard === 'contained');
+      pr(`${name}: Mettendchen alle 14 Allergene geklärt (Metzger: nur Senf)`, geklaert('mettwurst') && d.mettwurst.al.celery === 'not-contained');
       pr(`${name}: Glühwein rot/weiß mit Lieferantenwerten`, d.grot.n.energyKcal === 85 && d.gweiss.n.energyKcal === 84);
       pr(`${name}: Kartoffelcreme Ei, Milch, Senf, Sulfite enthalten`, ['eggs', 'milk', 'mustard', 'sulphites'].every((k) => d.knirpsecreme.al[k] === 'contained'));
       pr(`${name}: Kartoffel mit Hering ohne Nährwerte, Sulfite enthalten`, !Object.keys(d.hering.n).some((k) => d.hering.n[k] !== null && d.hering.n[k] !== '') && d.hering.al.sulphites === 'contained');

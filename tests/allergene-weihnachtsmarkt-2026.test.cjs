@@ -47,7 +47,9 @@ const pruefe = (n, a) => {
   const fz = g('feuer');
   if (a.some((x) => x.id === 'feuer')) pr(`${n}: Feuerzangenbowle: Sulfite enthalten, Zusatzstoffe wie Glühwein rot (Kaliumsorbat)`, fz.allergens?.sulphites === 'contained'
     && /Konservierungsstoff/.test(fz.additives || '') && /Antioxidationsmittel/.test(fz.additives || '') && /Kaliumsorbat/.test(fz.additives || ''), (fz.additives || '').slice(0, 90));
-  pr(`${n}: Mettendchen Senf enthalten, Sellerie Spuren`, m.mustard === 'contained' && m.celery === 'traces', JSON.stringify(m));
+  // 03.12.2026 (neunter Nachtrag, Zutatenliste Metzger): nur Senf, Sellerie nicht enthalten; Geschmacksverstärker
+  pr(`${n}: Mettendchen Senf enthalten, Sellerie nicht (Metzger)`, m.mustard === 'contained' && m.celery === 'not-contained', JSON.stringify(m));
+  pr(`${n}: Mettendchen mit Geschmacksverstärker`, /Geschmacksverstärker/.test(g('mettwurst').additives || ''));
   pr(`${n}: Mettendchen mit Konservierungsstoff und Antioxidationsmittel`, /Konservierungsstoff/.test(g('mettwurst').additives || '') && /Antioxidationsmittel/.test(g('mettwurst').additives || ''));
 };
 (async () => {
