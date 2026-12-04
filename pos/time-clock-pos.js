@@ -48,7 +48,8 @@
   // dort stimmt die gerundete Zeit fast immer, und jeder Knopf mehr macht das Fenster langsamer.
   const GEH_GRUENDE = ['Krank geworden', 'Fr\u00fcher entlassen', 'Eigener Wunsch', 'L\u00e4nger geblieben', 'Abbau', 'Notfall'];
   const testAccess = global.KC_RUNTIME_FLAGS?.candidateTestAccess === true;
-  const registerId = () => document.getElementById('registerName')?.textContent?.trim() || 'KASSE-01';
+  // KASSE-EINE-KENNUNG: dieselbe Kennung wie Verkaeufe und Lebenszeichen (Kopplungs-Zettel), nicht der Kopfzeilen-Name
+  const registerId = () => global.KCSyncConnection?.kasseId?.() || document.getElementById('registerName')?.textContent?.trim() || 'KASSE-01';
   const save = () => localStorage.setItem(EVENTS_KEY, JSON.stringify(events));
   const el = id => document.getElementById(id);
   const uhr = d => new Date(d).toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});

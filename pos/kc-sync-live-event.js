@@ -257,6 +257,10 @@
   // auch als data-register-id an den LED-Gruppen hinterlegt ist. Beide passten nie zusammen,
   // der Herzschlag lief dadurch ins Leere.
   function registerIdFromHeader() {
+    // KASSE-EINE-KENNUNG: zuerst die Kennung vom Kopplungs-Zettel. app.js wird nachgeladen - beim ersten
+    // Lebenszeichen gibt es "state" oft noch nicht, dann stand hier der Kopfzeilen-Text "Kasse 1".
+    const kennung = global.KCSyncConnection?.kasseId?.();
+    if (kennung) return kennung;
     if (typeof state !== 'undefined' && state?.master?.registerId) return state.master.registerId;
     return document.getElementById('registerName')?.textContent?.trim() || null; // Rückfallweg, falls state (noch) nicht verfügbar ist
   }

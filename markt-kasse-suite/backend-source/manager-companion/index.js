@@ -1439,6 +1439,15 @@ class ManagerCompanion {
       receivedAt: new Date().toISOString(),
       payload: body.payload || {},
     };
+    // KASSE-EINE-KENNUNG (04.12.2026): massgeblich ist die Kasse der Kopplung (wer sich angemeldet hat), nicht
+    // der Name, den die Seite mitschickt. Aeltere Kassen-Staende schickten bei Kommen/Gehen den Kopfzeilen-Namen
+    // ("Kasse 1" - ab Werk auf JEDEM Tablet) -> eigenes Phantom-Geraet mit Fehlalarm "Verbindung verloren"
+    // 30 s spaeter. Der mitgeschickte Wert bleibt zur Fehlersuche als registerIdGemeldet erhalten.
+    const kennung = auth.row.register_label || null;
+    if (kennung && ereignis.payload && typeof ereignis.payload === 'object' && !Array.isArray(ereignis.payload) && ereignis.payload.registerId !== kennung) {
+      const gemeldet = ereignis.payload.registerId;
+      ereignis.payload = { ...ereignis.payload, registerId: kennung, ...(gemeldet ? { registerIdGemeldet: String(gemeldet).slice(0, 40) } : {}) };
+    }
     this.broadcastLiveEvent(ereignis);
     this._json(res, 200, { received: true });
     // Grundlage für die Verbindungsüberwachung (siehe _pruefeVerbindungen()) - JEDES
