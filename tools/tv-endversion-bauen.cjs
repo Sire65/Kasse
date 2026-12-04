@@ -221,6 +221,9 @@ function bearbeite(projekt, log, extras = {}) {
     // Wetterfolien (Kacheln): Wetter NUR in den Kacheln, nicht über die ganze Folie (Betreiber 18.11.2026 nachmittags)
     const kachelFolie = !!WETTER[folie.name];
     if (!schluss) folie.effectLayer = { ...(folie.effectLayer || {}), weatherAuto: !kachelFolie, type: 'none', type2: 'none', type3: 'none', opacity: 85 };
+    // 04.12.2026 (Betreiber: „Die Wiedersehen-Folie darf nur am letzten Abend erscheinen – 13.12.2026 ab 17:00 Uhr“):
+    // Regel „lastEvening“ – die Präsentation nimmt sie nur in den Durchgang, wenn kcLetzterAbend() zutrifft (CODE_ERSETZUNGEN).
+    if (schluss) folie.rotation = { ...(folie.rotation || {}), rule: 'lastEvening', lastEveningPrepared: true };
 
     // Begrüßung besser lesbar (Betreiber 18.11.2026): Text fett, etwas größer, auf einer halbdurchsichtigen dunklen Tafel
     if (folie.id === projekt.slides[0].id) {
@@ -547,8 +550,18 @@ const AUFNAHME = '<style>.kcAufnahmeWetter{color:#ffd76a!important;font-weight:7
   + 'el.textContent="⚠ Wetterdaten vom "+stand+" – im Video nicht ganz aktuell · Daten: "+(window.KC_AUFNAHME_QUELLE||"Open-Meteo.com");el.classList.add("kcAufnahmeWetter")})}'
   + 'new MutationObserver(setzen).observe(stage,{childList:true});setzen()})();</script>';
 
+// Letzter Abend des Weihnachtsmarkts 2026 (Betreiber 04.12.2026): Schlussfolie „Danke und auf Wiedersehen“ mit Feuerwerk
+// und Lasershow nur an diesem Tag ab dieser Uhrzeit (deutsche Zeit). Zum Ausprobieren weiter: ?finale=1.
+const LETZTER_ABEND = '2026-12-13';
+const LETZTER_ABEND_AB_STUNDE = 17;
 // Kein Umfrage-Ende mehr: Schlussfolie läuft weiter, kein „Fertig – zur Umfrage“-Knopf.
 const CODE_ERSETZUNGEN = [
+  // in cycleQueue selbst (kein eigener Funktionsname): die Auswahl bleibt in sich geschlossen – tests/fernseher.test.cjs
+  // schneidet cycleQueue heraus und prüft damit alle Durchgänge
+  { name: 'Schlussfolie nur am letzten Abend (Datum und Uhrzeit, deutsche Zeit)',
+    alt: "lastEvening=params.get('finale')==='1'||localStorage.getItem('fs3.lastEvening')==='true';",
+    neu: "lastEvening=params.get('finale')==='1'||localStorage.getItem('fs3.lastEvening')==='true'"
+      + `||(t=>t.slice(0,10)==='${LETZTER_ABEND}'&&Number(t.slice(11,13))>=${LETZTER_ABEND_AB_STUNDE})(new Date().toLocaleString('sv-SE',{timeZone:'Europe/Berlin'}));` },
   { name: 'Schlussfolie hält nicht mehr an', alt: 'if(isLast&&playing)tvTogglePause();', neu: '' },
   { name: 'kein Umfrage-Knopf', alt: "bigDone.onclick=()=>{location.href='https://sire65.github.io/WM-Pr-sentation/abstimmung.html?seen=A'}", neu: "bigDone.remove()" },
   { name: 'Versionshinweis', alt: '>Rathaus · Build 2026-09-22 19:29</div>', neu: `>${VERSION}</div>` },
