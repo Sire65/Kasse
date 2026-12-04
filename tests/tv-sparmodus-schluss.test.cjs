@@ -15,6 +15,8 @@ let f = 0; const pr = (n, b, z = '') => { console.log(`${b ? '  OK  ' : 'FEHLER'
     const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 720 } });
     await c.route('**/*', (r) => (r.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? r.continue() : r.abort()));
     const p = await c.newPage(); const js = []; p.on('pageerror', (e) => js.push(e.message));
+    // 04.12.2026: Die Schlussfolie erscheint nur am letzten Abend (13.12.2026 ab 17:00) - Uhr auf 17:30 stellen
+    await p.clock.install({ time: new Date('2026-12-13T16:30:00Z') });
     await p.goto(`http://127.0.0.1:${PORT}/tv-player/fernseher.html?spar=1&eingebaut=version-a`); await p.waitForTimeout(4000);
     const rahmen = () => p.frames().find((x) => /weihnachtsmarkt-2026-version-a\.html/.test(x.url()));
     const fr = rahmen();
