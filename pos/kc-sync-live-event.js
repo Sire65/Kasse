@@ -25,6 +25,47 @@
     setTimeout(() => { global.KCSyncStatusLeds?.poll({ silent: true }); }, 900);
   }
 
+  // ---- Akkustand (KASSE-AKKU-LIVE, 04.12.2026) ----------------------------------------------
+  // Anlass: am 04.12. ging Kasse 1 um 17:43 aus, vermutlich war der Akku leer. Darum meldet jedes
+  // Lebenszeichen den Akkustand mit (Prozent und ob das Tablet laedt) - der Mini-PC fuehrt ihn in
+  // /kassen-verbindungen, die Club-App zeigt ihn in "Kassen live".
+  // Quelle ist die Batterie-Schnittstelle des Browsers (navigator.getBattery). Wo der Browser sie
+  // nicht anbietet (z. B. Safari auf dem iPad) oder sie verweigert, wird ehrlich "unbekannt"
+  // gemeldet - niemals ein angenommener guter Wert (KICC-Regel 11: UNKNOWN nie als OK).
+  const akku = { bekannt: false, stand: null, laedt: null, gemessenUm: null, grund: 'noch_nicht_gemessen' };
+  function akkuLesen(b) {
+    const stufe = Number(b?.level);
+    if (!Number.isFinite(stufe) || stufe < 0 || stufe > 1 || typeof b.charging !== 'boolean') {
+      akku.bekannt = false; akku.stand = null; akku.laedt = null; akku.grund = 'wert_ungueltig';
+      return;
+    }
+    akku.bekannt = true; akku.stand = Math.round(stufe * 100); akku.laedt = b.charging;
+    akku.gemessenUm = new Date().toISOString(); akku.grund = null;
+  }
+  function akkuBeobachten() {
+    try {
+      // Chrome gibt die Schnittstelle nur auf sicheren Seiten (https/localhost) heraus - die Tablets oeffnen die
+      // Kasse aber ueber http://<Mini-PC>. Safari (iPad) kennt sie gar nicht. Beides getrennt melden, damit man
+      // in der Club-App sieht, warum der Wert fehlt.
+      if (typeof navigator === 'undefined' || typeof navigator.getBattery !== 'function') {
+        akku.grund = global.isSecureContext === false ? 'keine_sichere_seite' : 'nicht_unterstuetzt';
+        return;
+      }
+      navigator.getBattery().then((b) => {
+        akkuLesen(b);
+        const neu = () => akkuLesen(b);
+        b.addEventListener?.('levelchange', neu);
+        b.addEventListener?.('chargingchange', neu);
+      }).catch(() => { akku.grund = 'nicht_verfuegbar'; });
+    } catch (e) { akku.grund = 'nicht_verfuegbar'; }
+  }
+  function akkuMeldung() {
+    return akku.bekannt
+      ? { stand: akku.stand, laedt: akku.laedt, gemessenUm: akku.gemessenUm }
+      : { stand: null, laedt: null, unbekannt: true, grund: akku.grund || 'unbekannt' };
+  }
+  akkuBeobachten();
+
   // ---- Lebenszeichen ---------------------------------------------------------------------
   // BEFUND aus dem Betrieb: der Manager erfuhr nur dann von einer Kasse, wenn diese ein
   // Ereignis meldete - also praktisch erst nach dem ersten Verkauf. Bis dahin stand dort
@@ -48,6 +89,7 @@
           catch (e) { return null; }
         })(),
         offenSeit: startZeit,
+        akku: akkuMeldung(),
       });
     } catch (e) { /* wie alle Live-Ereignisse: Fehler sind hinnehmbar */ }
   }
@@ -67,7 +109,7 @@
     } catch (e) { /* dito - niemals eine Ausnahme nach außen durchreichen */ }
   }
 
-  global.KCSyncLiveEvent = { send: sendLiveEvent };
+  global.KCSyncLiveEvent = { send: sendLiveEvent, akku: akkuMeldung };
 
   // Zuverlässige Aufzeichnung über den echten KC-Sync-Kanal (Outbox, Wiederholung,
   // Duplikatschutz - alles bereits im Companion vorhanden). Anders als sendLiveEvent() oben
@@ -215,6 +257,10 @@
   // auch als data-register-id an den LED-Gruppen hinterlegt ist. Beide passten nie zusammen,
   // der Herzschlag lief dadurch ins Leere.
   function registerIdFromHeader() {
+    // KASSE-EINE-KENNUNG: zuerst die Kennung vom Kopplungs-Zettel. app.js wird nachgeladen - beim ersten
+    // Lebenszeichen gibt es "state" oft noch nicht, dann stand hier der Kopfzeilen-Text "Kasse 1".
+    const kennung = global.KCSyncConnection?.kasseId?.();
+    if (kennung) return kennung;
     if (typeof state !== 'undefined' && state?.master?.registerId) return state.master.registerId;
     return document.getElementById('registerName')?.textContent?.trim() || null; // Rückfallweg, falls state (noch) nicht verfügbar ist
   }
@@ -229,7 +275,7 @@
   }
   function heartbeat() {
     const registerId = registerIdFromHeader();
-    if (registerId) sendLiveEvent('heartbeat', { registerId, geraeteart: erkenneGeraeteart(), operator: (typeof state !== 'undefined' ? state?.master?.operatorName : null) || null });
+    if (registerId) sendLiveEvent('heartbeat', { registerId, geraeteart: erkenneGeraeteart(), operator: (typeof state !== 'undefined' ? state?.master?.operatorName : null) || null, akku: akkuMeldung() });
   }
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => { heartbeat(); setInterval(heartbeat, 15000); });
