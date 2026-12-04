@@ -1795,13 +1795,34 @@ class ManagerCompanion {
     if (!auth.ok) return this._json(res, 401, { error: auth.error });
     const label = String(auth.row.register_label || '').trim().toLowerCase();
     if (!label) return this._json(res, 200, { pending: null });
-    const row = this.db.prepare(
-      'SELECT transfer_id, payload FROM cash_transfer_queue WHERE register_label = ? AND delivered = 0 ORDER BY created_at ASC LIMIT 1'
-    ).get(label);
-    if (!row) return this._json(res, 200, { pending: null });
-    let payload;
-    try { payload = JSON.parse(row.payload); } catch { return this._json(res, 200, { pending: null }); }
-    this._json(res, 200, { pending: { transferId: row.transfer_id, payload } });
+    this._json(res, 200, this._naechsteUebergabe('cash_transfer_queue', label));
+  }
+
+  // KC-GELD-WARTESCHLANGE (04.12.2026, erster Markttag): Die Kasse bekam immer nur die ÄLTESTE offene
+  // Übergabe. Probe-Übergaben vom 20.11.–01.12. waren in der Cloud zurückgezogen, standen hier aber noch
+  // offen; die Kasse lehnt fremde Geschäftstage still ab – und die Übergabe von heute kam nie an die Reihe.
+  // Jetzt: nur Übergaben für HEUTE ausliefern (Datum wie die Kasse: Ortszeit dieses PCs). Andere Tage bleiben
+  // unverändert liegen (nichts wird gelöscht oder als zugestellt markiert) – eine für morgen vorbereitete
+  // Übergabe kommt also morgen dran. Pakete ohne Datum (ältere Form) gehen wie bisher raus.
+  static _heute(d = new Date()) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  _naechsteUebergabe(tabelle, label, jetzt = new Date()) {
+    if (tabelle !== 'cash_transfer_queue' && tabelle !== 'finance_bridge_transfers') throw new Error('tabelle_unbekannt');
+    const zeilen = this.db.prepare(
+      `SELECT transfer_id, payload FROM ${tabelle} WHERE register_label = ? AND delivered = 0 ORDER BY created_at ASC`
+    ).all(label);
+    const heute = ManagerCompanion._heute(jetzt);
+    let uebersprungen = 0;
+    for (const zeile of zeilen) {
+      let payload;
+      try { payload = JSON.parse(zeile.payload); } catch { uebersprungen++; continue; }
+      const tag = String(payload?.businessDate || payload?.effectiveDate || '');
+      if (/^\d{4}-\d{2}-\d{2}$/.test(tag) && tag !== heute) { uebersprungen++; continue; }
+      return { pending: { transferId: zeile.transfer_id, payload }, uebersprungen };
+    }
+    return { pending: null, uebersprungen };
   }
 
   // Die Kasse bestätigt, dass sie die Übergabe wirklich übernommen hat - erst danach gilt sie
@@ -1851,13 +1872,7 @@ class ManagerCompanion {
     if (!auth.ok) return this._json(res, 401, { error: auth.error });
     const label = String(auth.row.register_label || '').trim().toLowerCase();
     if (!label) return this._json(res, 200, { pending: null });
-    const row = this.db.prepare(
-      'SELECT transfer_id, payload FROM finance_bridge_transfers WHERE register_label = ? AND delivered = 0 ORDER BY created_at ASC LIMIT 1'
-    ).get(label);
-    if (!row) return this._json(res, 200, { pending: null });
-    let payload;
-    try { payload = JSON.parse(row.payload); } catch { return this._json(res, 200, { pending: null }); }
-    this._json(res, 200, { pending: { transferId: row.transfer_id, payload } });
+    this._json(res, 200, this._naechsteUebergabe('finance_bridge_transfers', label));
   }
 
   // Die Kasse bestaetigt hier ausdruecklich "Uebernehmen" angetippt UND den Betrag lokal
