@@ -49,11 +49,16 @@ function bildschirmeWindowsAsync() {
 // Monitor geschoben, und dort blieb sie): Ein dauerhaft geöffnetes PowerShell liefert alle 20 s die Bildschirme UND
 // die Lage des Fernseh-Fensters. Steht das Fenster nicht auf dem Fernseher, wird es zurückgeholt. Dauerhaft statt
 // je Prüfung neu gestartet: spart auf dem Celeron spürbar Rechenzeit. Klappt das nicht, gilt der alte Weg (nur Bildschirme).
+// 04.12.2026 (Befund Stand: nach rund 3–3,5 Stunden zeigt der Fernseher „Kein Signal“ – der Mini-PC hatte das Bild
+// abgeschaltet; eine Präsentation zählt für Windows nicht als Bedienung): Läuft die Präsentation, meldet dieselbe
+// Prüfung alle 20 s Windows „Bildschirm und PC werden gebraucht“ (SetThreadExecutionState: ES_SYSTEM_REQUIRED |
+// ES_DISPLAY_REQUIRED, ohne Dauer-Flag). Das setzt die Zeitgeber für Bildschirm-Aus und Standby zurück – unabhängig
+// von den Energieeinstellungen, ohne Adminrechte, ohne Zusatzprozess. Ist die Präsentation zu, gilt wieder Windows.
 const PS_INIT = [
   "$ProgressPreference = 'SilentlyContinue'",
   'Add-Type -AssemblyName System.Windows.Forms',
-  "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class KcFen { [StructLayout(LayoutKind.Sequential)] public struct R { public int L; public int T; public int Ri; public int B; } [DllImport(\"user32.dll\")] public static extern bool GetWindowRect(IntPtr h, out R r); }'",
-  "function KcPruefe([int]$kid) { $s = @([System.Windows.Forms.Screen]::AllScreens | ForEach-Object { [pscustomobject]@{ name=$_.DeviceName; x=$_.Bounds.X; y=$_.Bounds.Y; breite=$_.Bounds.Width; hoehe=$_.Bounds.Height; haupt=$_.Primary } }); $f = $null; $p = $null; if ($kid -gt 0) { $p = Get-Process -Id $kid -ErrorAction SilentlyContinue }; if (-not $p -or $p.MainWindowHandle -eq 0) { $p = Get-Process msedge,chrome -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like '*KC Fernseher*' } | Select-Object -First 1 }; if ($p -and $p.MainWindowHandle -ne 0) { $r = New-Object KcFen+R; [void][KcFen]::GetWindowRect($p.MainWindowHandle, [ref]$r); $f = [pscustomobject]@{ l=$r.L; t=$r.T; r=$r.Ri; b=$r.B } }; Write-Output ('KCJSON' + (ConvertTo-Json -Compress -Depth 4 ([pscustomobject]@{ schirme=$s; fenster=$f }))) }",
+  "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class KcFen { [StructLayout(LayoutKind.Sequential)] public struct R { public int L; public int T; public int Ri; public int B; } [DllImport(\"user32.dll\")] public static extern bool GetWindowRect(IntPtr h, out R r); [DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint f); }'",
+  "function KcPruefe([int]$kid) { if ($kid -gt 0) { [void][KcFen]::SetThreadExecutionState(3) }; $s = @([System.Windows.Forms.Screen]::AllScreens | ForEach-Object { [pscustomobject]@{ name=$_.DeviceName; x=$_.Bounds.X; y=$_.Bounds.Y; breite=$_.Bounds.Width; hoehe=$_.Bounds.Height; haupt=$_.Primary } }); $f = $null; $p = $null; if ($kid -gt 0) { $p = Get-Process -Id $kid -ErrorAction SilentlyContinue }; if (-not $p -or $p.MainWindowHandle -eq 0) { $p = Get-Process msedge,chrome -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like '*KC Fernseher*' } | Select-Object -First 1 }; if ($p -and $p.MainWindowHandle -ne 0) { $r = New-Object KcFen+R; [void][KcFen]::GetWindowRect($p.MainWindowHandle, [ref]$r); $f = [pscustomobject]@{ l=$r.L; t=$r.T; r=$r.Ri; b=$r.B } }; Write-Output ('KCJSON' + (ConvertTo-Json -Compress -Depth 4 ([pscustomobject]@{ schirme=$s; fenster=$f }))) }",
   '',
 ].join('\r\n');
 

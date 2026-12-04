@@ -114,6 +114,9 @@ function nachbauStarter() {
     const r1 = await ps.frage(4711); const r2 = await ps.frage(0);
     p('A: Dauer-PowerShell: einmal gestartet, je Prüfung nur eine Zeile, Antwort mit Bildschirmen und Fensterlage', r1 && r1.fenster.l === 1 && r1.schirme[0].name === 'D1' && r2 && geschrieben[0] === PS_INIT + '\r\n' && geschrieben.filter((x) => /^KcPruefe/.test(x)).length === 2 && geschrieben[1] === 'KcPruefe 4711\r\n');
     p('A: Dauer-PowerShell: Fensterlage per Windows-Funktion, Fenster über Prozess oder Titel „KC Fernseher“', /GetWindowRect/.test(PS_INIT) && /MainWindowTitle -like '\*KC Fernseher\*'/.test(PS_INIT));
+    p('A: Dauer-PowerShell hält Bildschirm und PC wach, solange die Präsentation läuft (kein „Kein Signal“ nach Stunden)', /SetThreadExecutionState\(uint f\)/.test(PS_INIT) && /if \(\$kid -gt 0\) \{ \[void\]\[KcFen\]::SetThreadExecutionState\(3\) \}/.test(PS_INIT));
+    { const html = fs.readFileSync(path.join(__dirname, '..', 'tv-player', 'fernseher.html'), 'utf8');
+      p('A: fernseher.html erneuert die Bildschirm-Wachsperre bei Freigabe und jede Minute', /addEventListener\('release'/.test(html) && /setInterval\(wachHalten, 60000\)/.test(html)); }
     ps.stop();
   }
   {
