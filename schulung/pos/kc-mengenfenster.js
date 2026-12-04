@@ -1,4 +1,4 @@
-// KC Kasse – Mengenfenster neben den Kacheln.                                                        Build 1.7.0
+// KC Kasse – Mengenfenster neben den Kacheln.                                                        Build 1.8.0
 // 28.11.2026 (Betreiber: „wenn ich z. B. Kachel Eierpunsch anklicke, soll daneben ein großes Eingabefeld über dem Warenkorb
 // aufgehen mit Buttons für die Menge, dass ich sofort 3 wählen kann. Wähle ich in der Zeit schon einen anderen Artikel, muss das
 // Mengenfenster schon für den nächsten offen sein – das soll nicht irritieren, sondern die Bedienung einfacher und schneller
@@ -33,6 +33,10 @@
 // 1.7.0 (Betreiber 28.11.2026: „Anzahl der Artikel im Warenkorb im neuen Fenster anzeigen“ → Vorschlag B: „zeige am besten die
 // ganze Zeile aus dem Warenkorb mit Pos., Gesamt, Pfand – nur etwas größer“): Zeile „🛒 Pos.: 3 | Ges.: 6 | Pfand 6 | % 0“ über
 // dem Zeitbalken, gerechnet wie die Zeile unter dem Warenkorb (Pfand = Stück der Artikel mit Pfand, % = Zeilen mit Rabatt).
+// 1.8.0 (Betreiber 04.12.2026: „Kunde möchte den Glühwein doch nicht – wo könnte der rote Mülleimer sein? Mit Minus auf 0?“ →
+// „Ja, so bauen“): Bei Menge 1 wird aus „−“ ein roter Mülleimer „RAUS“. Er nimmt den Artikel über denselben Weg heraus wie „−“ in der
+// Bon-Zeile (Menge 0 → Zeile weg, ohne Rückfrage, „Rückgängig“ wie bisher). Danach zeigt das Fenster den Artikel davor (letzte
+// Bon-Zeile); ist der Bon leer, geht es zu. Schutz gegen Doppeltipp: RAUS greift erst 0,7 s nach dem letzten „−“.
 // Zu: Tür 🚪, 25 s ohne Antippen, Bon leer/kassiert, Artikel aus dem Bon gelöscht. GESAMT/BAR/KONTO bleiben immer frei.
 (function (global) {
   'use strict';
@@ -40,7 +44,8 @@
   const LAGER = 'kc_mengenfenster_v1', ZU_NACH_MS = 25000;
   const doc = global.document;
   let offen = null;          // { key, id, basis, getippt }
-  let zuTimer = null, lageTimer = null;
+  let zuTimer = null, lageTimer = null, letztesMinus = 0;
+  const MINUS_TEXT = '−', RAUS_HTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h1.6v-8H10zm2.4 0v8H14v-8h-1.6z"/></svg>RAUS';
 
   const an = () => { try { return localStorage.getItem(LAGER) !== '0'; } catch (e) { return true; } };
   const S = () => (typeof state !== 'undefined' ? state : null); // eslint-disable-line no-undef
@@ -87,6 +92,8 @@
 #kcMenge .km-bon b{font-size:22px;font-weight:900}
 #kcMenge .km-bon i{font-style:normal;color:#94a3b8}
 #kcMenge .km-bon .km-bon-ges b{color:#15803d}
+#kcMenge .km-pm.km-raus{background:#dc2626;border-color:#7f1d1d;color:#fff;font:900 17px system-ui;flex-direction:column;gap:1px}
+#kcMenge .km-pm.km-raus svg{width:24px;height:24px;display:block;pointer-events:none}
 /* 28.11.2026 (Betreiber: „Laufbalken im neuen Fenster etwas höher und rot, damit er mehr auffällt“) */
 #kcMenge .km-zeit{height:10px;border-radius:5px;background:#fee2e2;overflow:hidden;flex:none}
 #kcMenge .km-zeit i{display:block;height:100%;background:#dc2626;width:100%;border-radius:5px}
@@ -166,7 +173,12 @@
       : `${eu(preis)} je Stück${(x.deposits || []).length ? ' (inkl. Pfand)' : ''} · Menge antippen`;
     const zu1 = gesperrt(x);
     w.querySelectorAll('[data-km-zahl],[data-km="minus"],[data-km="plus"]').forEach((b) => { b.disabled = zu1; });
-    if (!zu1) w.querySelector('[data-km="minus"]').disabled = Number(x.qty) <= 1;
+    const mk = w.querySelector('[data-km="minus"]'), raus = !zu1 && Number(x.qty) <= 1;
+    if (mk.classList.contains('km-raus') !== raus) {
+      mk.classList.toggle('km-raus', raus);
+      mk.innerHTML = raus ? RAUS_HTML : MINUS_TEXT;
+      mk.setAttribute('aria-label', raus ? 'Artikel aus dem Bon nehmen' : 'eins weniger');
+    }
     const produkt = (typeof PRODUCTS !== 'undefined' ? PRODUCTS : []).find((p) => p.id === x.id); // eslint-disable-line no-undef
     w.querySelector('[data-km="variante"]').hidden = !(produkt && produkt.optionGroup);
     w.querySelector('[data-km="info"]').hidden = !produkt;
@@ -225,7 +237,11 @@
       // Erster Tipp ersetzt die automatisch gebuchte 1 (bzw. das +1 bei einem schon vorhandenen Artikel), jeder weitere zählt dazu.
       mengeSetzen(offen.getippt ? Number(x.qty) + z : offen.basis + z);
       offen.getippt = true; offen.gewaehlt = z;
+    } else if (b.dataset.km === 'minus' && b.classList.contains('km-raus')) {
+      if (Date.now() - letztesMinus < 700) return;   // Doppeltipp auf „−“ soll nicht gleich löschen
+      rausNehmen(x); return;
     } else if (b.dataset.km === 'minus' || b.dataset.km === 'plus') {
+      if (b.dataset.km === 'minus') letztesMinus = Date.now();
       mengeSetzen(Number(x.qty) + (b.dataset.km === 'plus' ? 1 : -1)); offen.getippt = true;
       const neu = Number(zeile()?.qty) || 0; offen.gewaehlt = neu >= 1 && neu <= 6 ? neu : 0;   // − / +: markiert die Menge, solange es 1–6 ist
     }
@@ -233,6 +249,21 @@
     else if (b.dataset.km === 'info') { if (typeof global.openProductInfo === 'function') global.openProductInfo(x.id); }
     else if (b.dataset.km === 'variante') { if (typeof global.openProductVariants === 'function') global.openProductVariants(x.id); }
     zeichnen(); zeitNeu();
+  }
+
+  // Artikel heraus: derselbe Weg wie „−“ in der Bon-Zeile (Menge 0 → Zeile weg, Rückgängig-Speicher, Rabatt-Bereinigung).
+  function rausNehmen(x) {
+    const s = S(); if (!s) return;
+    const i = s.cart.indexOf(x); if (i < 0) { zu(); return; }
+    const knopf = doc.querySelector(`#cartList .cart-row[data-cart-index="${i}"] button[data-a="minus"]`);
+    if (knopf && !knopf.disabled) knopf.click();
+    else { mengeSetzen(1); return; }
+    const rest = s.cart.filter((y) => y && Number(y.qty) > 0);
+    if (!rest.length || s.cart.includes(x)) { if (!rest.length) zu(); else zeichnen(); return; }
+    const vorher = rest[rest.length - 1];   // der Artikel davor (zuletzt in den Bon gekommen)
+    const w = fenster(); offen = { key: vorher.key, basis: 0, getippt: false, gewaehlt: 0 };
+    w.hidden = false; lage(); zeichnen(); zeitNeu();
+    w.classList.remove('km-neu'); void w.offsetWidth; w.classList.add('km-neu');
   }
 
   // Einhängen: jeder Artikel, der über Kachel, Scan oder Variante in den Bon kommt, läuft über addConfiguredProduct.
