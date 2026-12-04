@@ -147,6 +147,21 @@ async function bisAlle(seiten, pfad, bedingung, sekunden = 60) {
     const vb = await holen(`http://127.0.0.1:${LIVE}/kassen-verbindungen`);
     const namen = ((vb.json && vb.json.kassen) || []).map((k) => k.kasse).sort().join(',');
     p('Manager kennt alle drei Kassen als gekoppelt', namen === 'KASSE-01,KASSE-02,KASSE-03', namen);
+    // KASSE-AKKU-LIVE: jede Kasse traegt einen Akku-Eintrag - entweder ein geprueft bekannter Wert oder ausdruecklich "unbekannt"
+    const akkuOk = (a) => !!a && (a.unbekannt === true ? a.stand === null && a.laedt === null && typeof a.grund === 'string'
+      : Number.isInteger(a.stand) && a.stand >= 0 && a.stand <= 100 && typeof a.laedt === 'boolean');
+    p('Akku: jede Kasse hat einen Akku-Eintrag (bekannt oder ausdrücklich unbekannt)', ((vb.json && vb.json.kassen) || []).every((k) => akkuOk(k.akku)),
+      JSON.stringify(((vb.json && vb.json.kassen) || []).map((k) => [k.kasse, k.akku && (k.akku.unbekannt ? k.akku.grund : k.akku.stand + '%')])));
+    // Lebenszeichen mit niedrigem Akku vom Tablet KASSE-03 -> kommt beim Mini-PC an (die Seite meldet sich alle 15 s selbst, darum bis zu 3 Versuche)
+    let akku3 = null;
+    for (let i = 0; i < 3 && !(akku3 && akku3.stand === 7); i++) {
+      await tablet(tablets[2], '/kc-sync-live-event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'heartbeat', payload: { registerId: 'KASSE-03', akku: { stand: 7, laedt: false } } }) });
+      for (let j = 0; j < 10 && !(akku3 && akku3.stand === 7); j++) {
+        await warte(300);
+        akku3 = ((((await holen(`http://127.0.0.1:${LIVE}/kassen-verbindungen`)).json || {}).kassen || []).find((k) => k.kasse === 'KASSE-03') || {}).akku || null;
+      }
+    }
+    p('Akku: Lebenszeichen „7 %, lädt nicht“ von KASSE-03 steht in /kassen-verbindungen', !!akku3 && akku3.stand === 7 && akku3.laedt === false && typeof akku3.gemeldetUm === 'string', JSON.stringify(akku3));
 
     // 7. Gerät verloren (Admin-Center) -> Tablet sofort ausgesperrt
     const altToken = status.kassen[1].token;

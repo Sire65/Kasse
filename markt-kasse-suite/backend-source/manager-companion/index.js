@@ -29,6 +29,21 @@ function isCompatibleVersion(requested) {
 const SERVICE_TYPE = 'kcsync';
 const ROTATION_GRACE_MS = 10 * 60 * 1000; // Übergangsfrist nach einer Rotation
 
+// KASSE-AKKU-LIVE (04.12.2026): Akku-Angabe aus dem Lebenszeichen einer Kasse pruefen. Nur ein
+// Prozentwert 0..100 mit eindeutigem "laedt ja/nein" gilt als bekannt; alles andere wird
+// "unbekannt" (KICC-Regel 11: unbekannt nie als ok). gemeldetUm ist die Uhr des Mini-PCs.
+const AKKU_GRUENDE = new Set(['nicht_unterstuetzt', 'keine_sichere_seite', 'nicht_verfuegbar', 'noch_nicht_gemessen', 'wert_ungueltig', 'unbekannt']);
+function normalisiereAkku(akku, gemeldetUm) {
+  const um = typeof gemeldetUm === 'string' ? gemeldetUm : new Date().toISOString();
+  if (!akku || typeof akku !== 'object') return { stand: null, laedt: null, unbekannt: true, grund: 'kasse_meldet_nicht', gemeldetUm: um };
+  const stand = akku.stand;
+  if (typeof stand === 'number' && Number.isFinite(stand) && stand >= 0 && stand <= 100 && typeof akku.laedt === 'boolean' && !akku.unbekannt) {
+    return { stand: Math.round(stand), laedt: akku.laedt, gemeldetUm: um };
+  }
+  const grund = AKKU_GRUENDE.has(akku.grund) ? akku.grund : 'unbekannt';
+  return { stand: null, laedt: null, unbekannt: true, grund, gemeldetUm: um };
+}
+
 function newId(prefix) { return `${prefix}_${crypto.randomBytes(8).toString('hex')}`; }
 // Befund N-05: 64 Bit sind für online prüfbare, langfristige Bearer-Geheimnisse zu knapp
 // bemessen - mindestens 128, hier 256 Bit für ausreichenden Abstand.
@@ -683,6 +698,8 @@ class ManagerCompanion {
               gekoppeltSeit: z.issued_at,
               zuletztGemeldet: zuletzt,
               zuletztGemeldetVorSek: alterSek,
+              // KASSE-AKKU-LIVE: Akkustand aus dem letzten Lebenszeichen (gemeldetUm = Uhr des Mini-PCs)
+              akku: this._akkuFuer(z.credential_id),
               // "verbunden" heisst hier: gekoppelt. Ob gerade Daten fliessen, sagt zuletztGemeldet.
               zustand: alterSek === null ? 'gekoppelt_ohne_meldung'
                      : alterSek < 90 ? 'aktiv'
@@ -1435,6 +1452,9 @@ class ManagerCompanion {
         `).run(ereignis.payload.articleId, ereignis.payload.soldOut ? 1 : 0, ereignis.receivedAt, ereignis.payload.registerId || null);
       } catch (e) { /* nachrangig, Live-Anzeige/Kassenbedienung nie beeinträchtigen */ }
     }
+    // KASSE-AKKU-LIVE (04.12.2026): Akkustand aus dem Lebenszeichen je Kopplung merken (nur im
+    // Speicher - das naechste Lebenszeichen kommt nach 15-30 s). /kassen-verbindungen gibt ihn aus.
+    if (ereignis.type === 'heartbeat') this._merkeAkku(auth.row.credential_id, ereignis.payload.akku, ereignis.receivedAt);
     if (ereignis.type === 'heartbeat' && typeof ereignis.payload.letzteBekannteLagMs === 'number') {
       try {
         this.db.prepare('INSERT INTO connection_quality_log (register_id, lag_ms, recorded_at) VALUES (?, ?, ?)')
@@ -1447,6 +1467,19 @@ class ManagerCompanion {
           .run(ereignis.type, ereignis.payload.registerId || null, JSON.stringify(ereignis.payload), ereignis.receivedAt);
       } catch (e) { /* Verlaufsspeicherung ist nachrangig - niemals die Live-Anzeige oder Kassenbedienung dadurch beeinträchtigen */ }
     }
+  }
+
+  // Akkustand einer Kasse (KASSE-AKKU-LIVE). Nur geprueft uebernehmen; alles andere ist "unbekannt",
+  // nie ein angenommener guter Wert. Aeltere Kassen ohne Akku-Feld: grund 'kasse_meldet_nicht'.
+  _merkeAkku(credentialId, akku, empfangenUm) {
+    if (!credentialId) return;
+    if (!this._kassenAkku) this._kassenAkku = new Map();
+    this._kassenAkku.set(credentialId, normalisiereAkku(akku, empfangenUm));
+  }
+
+  _akkuFuer(credentialId) {
+    const a = this._kassenAkku?.get(credentialId);
+    return a ? { ...a } : { stand: null, laedt: null, unbekannt: true, grund: 'keine_meldung', gemeldetUm: null };
   }
 
   // Serverseitige Verbindungsüberwachung (User-Wunsch: "Verbindung verloren/wiederhergestellt"
@@ -2144,4 +2177,4 @@ class ManagerCompanion {
   }
 }
 
-module.exports = { ManagerCompanion };
+module.exports = { ManagerCompanion, normalisiereAkku };
