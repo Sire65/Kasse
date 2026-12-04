@@ -129,9 +129,20 @@
       .catch(function () { if (!herkunft) eingebauteZeigen(); });
   }
 
+  // Bildschirm wach halten. 04.12.2026: Edge kann die Sperre still wieder freigeben (Fenster kurz verdeckt,
+  // Fernseher kurz aus); bisher wurde sie dann nie neu angefordert. Jetzt: bei Freigabe und jede Minute erneuern.
   var wach = null;
-  function wachHalten() { try { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').then(function (w) { wach = w; }).catch(function () {}); } catch (e) { /* */ } }
+  function wachHalten() {
+    try {
+      if (!navigator.wakeLock || document.visibilityState !== 'visible' || (wach && !wach.released)) return;
+      navigator.wakeLock.request('screen').then(function (w) {
+        wach = w;
+        try { w.addEventListener('release', function () { if (wach === w) wach = null; setTimeout(wachHalten, 1000); }); } catch (e) { /* */ }
+      }).catch(function () {});
+    } catch (e) { /* */ }
+  }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') wachHalten(); });
+  setInterval(wachHalten, 60000);
 
   window.KCFernsehAnzeige = { herkunft: function () { return herkunft; }, pruefen: pruefen, rahmen: function () { return rahmen[aktiv]; } };
   pruefen(); wachHalten();
