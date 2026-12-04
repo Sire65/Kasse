@@ -18,7 +18,7 @@ for(const d of ['pc-manager','schulung/pc-manager']){
   pruefe(d+': Karte „Kassenfunktionen-QR“ vorhanden',read(d+'/index.html').includes('id="kassenfunktionenCommandQr"')&&read(d+'/app.js').includes('const KASSENFUNKTIONEN_COMMAND="CMD-KASSENFUNKTIONEN";'));
   pruefe(d+': Bezahl-QR-Druck druckt die neue Karte nicht mit',read(d+'/styles.css').includes('body.print-checkout-qr .command-qr-card:not(#kassenfunktionenQrCard)'));
 }
-for(const d of ['pos','schulung/pos'])pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r84-mettwurst')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r84-mettwurst'));
+for(const d of ['pos','schulung/pos'])pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r85-akku-kennung')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r85-akku-kennung'));
 
 async function scanne(pg,code){await pg.evaluate(()=>document.activeElement&&document.activeElement.blur&&document.activeElement.blur());await pg.keyboard.type(code,{delay:5});await pg.keyboard.press('Enter');await pg.waitForTimeout(500);}
 const sichtbar=(pg,sel)=>pg.evaluate(s=>{const n=document.querySelector(s);return !!(n&&!n.hidden&&n.getClientRects().length)},sel);
