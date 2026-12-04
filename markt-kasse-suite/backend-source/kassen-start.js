@@ -121,7 +121,8 @@ function waehleLanAdresse({ fest = null, zettelAdresse = null, netze } = {}) {
   let m = null;
   if (!beste) m = meldung('adresse-keine', 'Keine WLAN-/Netzwerkadresse gefunden – Tablets können nicht verbinden',
     'Der PC ist mit keinem Netzwerk verbunden (WLAN aus, Router aus oder Kabel ab).',
-    ['PC mit dem Stand-WLAN verbinden (oder per Kabel mit dem Router) und prüfen, dass der Router läuft.', 'Dann das Fenster schließen und neu starten.']);
+    ['Morgens nach dem Einschalten: 2–3 Minuten warten, bis der Router online ist – der PC prüft alle 15 s von selbst neu, diese Meldung verschwindet dann.',
+      'Bleibt sie länger: PC mit dem Stand-WLAN verbinden (oder per Kabel mit dem Router) und prüfen, dass der Router läuft.']);
   else if (zettelAdresse) m = meldung('adresse-geaendert',
     `PC-ADRESSE HAT SICH GEÄNDERT: die gedruckten QR-Zettel zeigen auf ${zettelAdresse}, der PC hat jetzt ${beste.adresse}`,
     'Der Router hat dem PC nach dem Einschalten eine andere Adresse gegeben. Die Tablets finden den PC so nicht.',
@@ -254,11 +255,8 @@ class TabletKassenStart {
       }
     }
 
-    const zettelAdressen = [...new Set(this.kassen.map((k) => k.zettel && k.zettel.adresse).filter(Boolean))];
-    const wahl = waehleLanAdresse({ fest: konfig.pcAdresse, zettelAdresse: zettelAdressen[0] || null, netze: this.netze });
-    this.adressWahl = wahl;
-    this.lanAdresse = wahl.adresse;
-    if (wahl.meldung) this._melde(wahl.meldung);
+    this._festeAdresse = konfig.pcAdresse || null;
+    this._waehleAdresse();
 
     for (const k of this.kassen) {
       if (!k.token) continue; // Datenbank der Kasse nicht lesbar - Meldung steht schon da
@@ -276,7 +274,36 @@ class TabletKassenStart {
     this._schreibeVerbindungsdatei();
     this._sperrWaechter = setInterval(() => { this._pruefeSperren().catch((e) => this._melde(erklaere(e, { was: 'Prüfung „Gerät verloren“' }), { drucken: true })); }, 5000);
     if (this._sperrWaechter.unref) this._sperrWaechter.unref();
+    // KC-NETZ-SPAETER-DA (03.12.2026): Morgens kommt der Strom per Zeituhr – der PC ist oft schneller hochgefahren als der
+    // 4G-Router mit seinem WLAN. Statt einer festen Wartezeit beim Start: Solange die Adresse nicht passt, alle 15 s neu
+    // prüfen. Die Kassen-Dienste lauschen ohnehin auf allen Netzwerkkarten (0.0.0.0) und sind erreichbar, sobald das WLAN steht.
+    this._netzWaechter = setInterval(() => { try { this._pruefeAdresseErneut(); } catch (e) { /* nächster Versuch */ } }, this.netzTaktMs || 15000);
+    if (this._netzWaechter.unref) this._netzWaechter.unref();
     return this.status();
+  }
+
+  _waehleAdresse() {
+    const zettelAdressen = [...new Set(this.kassen.map((k) => k.zettel && k.zettel.adresse).filter(Boolean))];
+    const netze = typeof this.netze === 'function' ? this.netze() : this.netze;
+    const wahl = waehleLanAdresse({ fest: this._festeAdresse, zettelAdresse: zettelAdressen[0] || null, netze });
+    for (const sl of ['adresse-fest', 'adresse-keine', 'adresse-geaendert']) this._entferne(sl);
+    this.adressWahl = wahl;
+    this.lanAdresse = wahl.adresse;
+    if (wahl.meldung) this._melde(wahl.meldung);
+    return wahl;
+  }
+
+  // Nur solange etwas nicht stimmt (keine Adresse, feste Adresse fehlt, Zettel-Adresse noch nicht da) – läuft alles,
+  // wird nichts mehr umgestellt.
+  _pruefeAdresseErneut() {
+    if (!this.aktiv || !this.adressWahl || !this.adressWahl.meldung) return false;
+    const vorher = this.lanAdresse, vorherMeldung = this.adressWahl.meldung.schluessel;
+    const wahl = this._waehleAdresse();
+    if (wahl.adresse === vorher && (wahl.meldung && wahl.meldung.schluessel) === vorherMeldung) return false;
+    this._pruefeZettel();
+    this._schreibeVerbindungsdatei();
+    if (!wahl.meldung) this.log(`[Kassen-Start] Netzwerk jetzt da: Tablets erreichen den PC unter ${wahl.adresse} (${wahl.grund}).`);
+    return true;
   }
 
   _meldeGesperrte() {
@@ -583,6 +610,7 @@ class TabletKassenStart {
   async stop() {
     this._stoppen = true;
     if (this._sperrWaechter) clearInterval(this._sperrWaechter);
+    if (this._netzWaechter) clearInterval(this._netzWaechter);
     for (const k of this.kassen) if (k._neuversuch) clearTimeout(k._neuversuch);
     await Promise.all(this.kassen.map((k) => this._stoppeDienst(k)));
   }

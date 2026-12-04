@@ -283,9 +283,9 @@ function nachbauStarter() {
       const kz = (n) => (allePosten.find((x) => x.name === n) || {}).kz;
       p('A2: Preisfolien als Speisekarte: Kennzeichen in Klammern, Legende, Preise mit Komma, keine Tabelle/Allergenkasten',
         tafeln.length === 4 && tafeln.every(Boolean) && preisFolien.every((s) => !s.items.some((i) => i.type === 'table' || i.originalRole === 'allergenHinweis'))
-        && kz('Grünkohl a la Köcheclub mit Mettendchen') === 'A, I, J, 2, 3' && kz('Kartoffeln mit Kartoffelcreme') === 'C, G, J, 2' && kz('Eierlikörpunsch') === 'C, G, L'
+        && kz('Grünkohl a la Köcheclub mit Mettendchen') === 'A, I, J, 2, 3, 4' && kz('Kartoffeln mit Kartoffelcreme') === 'C, G, J, L, 2, 3' && kz('Eierlikörpunsch') === 'C, G, L'
         && allePosten.every((x) => /^\d+,\d\d €$/.test(x.preis)) && !allePosten.some((x) => /Aufpreis außer Haus|Mettwurst/.test(x.name))
-        && tafeln[1].legende === 'A Gluten · I Sellerie · J Senf · 2 mit Konservierungsstoff · 3 mit Antioxidationsmittel'
+        && tafeln[1].legende === 'A Gluten · I Sellerie · J Senf · 2 mit Konservierungsstoff · 3 mit Antioxidationsmittel · 4 mit Geschmacksverstärker' // 03.12.2026: Mettendchen laut Metzger (4)
         && a.includes('.kcPlPunkte{'), JSON.stringify(tafeln.map((t) => t && t.posten.length)));
       const laufschriften = projekt.slides.map((s) => s.items.find((i) => i.type === 'ticker')).filter(Boolean).map((i) => i.text);
       p('A2: Laufschrift langsamer, Themenblöcke mit Abstand, Preise je Gruppe und Allergen-Hinweis', a.includes('const TEMPO=30;') && a.includes('kcTickerPause') && laufschriften.some((t) => t.startsWith('Preise alkoholfreie Getränke:')) && laufschriften.some((t) => t.includes('wenden Sie sich gerne an die Standbesetzung')) && new Set(laufschriften).size > 5);

@@ -704,6 +704,19 @@ class DeviceCompanion {
         res.end(JSON.stringify({ nummer: naechste?.code || null, qr: naechste?.qr || null, vorrat: rest }));
         return;
       }
+      // KC-FEIERABEND: Feierabend-Knopf der Kasse -> Manager-Dienst auf dem Kassen-PC (gekoppelter, verschlüsselter Kanal).
+      if (req.method === 'POST' && req.url.split('?')[0] === '/kc-sync-feierabend') {
+        let koerper = '';
+        req.on('data', (c) => { koerper += c; if (koerper.length > 1024) req.destroy(); });
+        req.on('end', async () => {
+          let daten = {};
+          try { daten = JSON.parse(koerper || '{}'); } catch (e) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'payload_invalid' })); return; }
+          const ergebnis = await this._feierabendAnManager(String(daten.aktion || 'status'), daten.registerId || null);
+          res.writeHead(ergebnis.ok ? 200 : 502, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(ergebnis));
+        });
+        return;
+      }
       if (req.method === 'GET' && req.url.split('?')[0] === '/kc-sync-pending-command') {
         const befehl = this._wartenderBefehl || null;
         this._wartenderBefehl = null;
@@ -768,7 +781,8 @@ class DeviceCompanion {
           if (prev && prev.sessionId !== sessionId && (Date.now() - prev.lastSeenAt) < 8000) conflict = true;
           this._activeSession = { sessionId, lastSeenAt: Date.now() };
         }
-        const body = JSON.stringify({ connection: this.connectionStatus(), activity: this.activityStatus(), multiDeviceConflict: conflict });
+        // KC-FEIERABEND: Zahl der noch nicht beim Manager angekommenen Ereignisse (für „Alles übertragen?“ vor dem Herunterfahren).
+        const body = JSON.stringify({ connection: this.connectionStatus(), activity: this.activityStatus(), multiDeviceConflict: conflict, pending: this.pendingCount() });
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(body);
         return;
@@ -918,6 +932,19 @@ class DeviceCompanion {
   // Anders als der Live-Event-Kanal wird ein Fehlschlag hier ehrlich als "nichts gefunden"
   // behandelt (kein stiller Fehler), damit die Kassenoberfläche weiß, dass sie es später
   // nochmal versuchen soll, statt fälschlich "keine Übergabe vorhanden" anzunehmen.
+  async _feierabendAnManager(aktion, registerId) {
+    if (!['status', 'pruefen', 'starten', 'abbrechen', 'verschieben'].includes(aktion)) return { ok: false, reason: 'aktion_unbekannt' };
+    const pinned = this.pinned;
+    if (!pinned.credentialId) return { ok: false, reason: 'not_paired' };
+    const target = this.knownManagerHost || (await this.discoverPinnedManager());
+    if (!target) return { ok: false, reason: 'unreachable' };
+    try {
+      const daten = await this._request(target, 'POST', '/api/v1/feierabend', { aktion, registerId },
+        { 'X-KC-Credential': pinned.credentialId }, pinned.fingerprint);
+      return { ok: true, daten };
+    } catch (e) { return { ok: false, reason: 'request_failed', text: String(e && e.message || e).slice(0, 200) }; }
+  }
+
   async _fetchPendingCashTransfer() {
     const pinned = this.pinned;
     if (!pinned.credentialId) return { ok: false, reason: 'not_paired' };

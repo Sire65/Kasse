@@ -20,7 +20,7 @@
       <h1>KC Money Butler</h1>
       <p>Wechselgeld vorbereiten – einfach und sicher</p>
     </div>
-    <div class="header-tools"><span>V0.25.0</span><button type="button" id="settingsBtn" class="settings-gear" title="Voreinstellungen und Testcenter" aria-label="Voreinstellungen öffnen">⚙</button></div>
+    <div class="header-tools"><span>V0.25.1</span><button type="button" id="settingsBtn" class="settings-gear" title="Voreinstellungen und Testcenter" aria-label="Voreinstellungen öffnen">⚙</button></div>
   </header>
 
   <main>
@@ -169,6 +169,7 @@
           <p id="commSendStatus" class="hint">Der PC-Manager ist die zentrale Annahmestelle und gibt die Übergabe anschließend an die Kassen weiter.</p>
         </div>
         <button id="protokoll" hidden>Übergabeprotokoll</button>
+        <p id="kassetteZaehlHinweis" class="kckass-doppelhinweis" hidden><strong>Geldkassette – beide Kassen gemeinsam.</strong> Eine Zählung für das gemischte Geld beider Kassenladen. Der PC-Manager vergleicht mit der Summe beider Soll-Beträge und zeigt die Differenz einmal für beide Kassen.</p>
         <p id="kassetteHinweis" class="kckass-doppelhinweis" hidden><strong>An BEIDEN Kassen einlesen.</strong> Jede Kasse bucht nur ihren eigenen Anteil – doppelt gezählt wird nichts.</p>
       </div>
     </section>
@@ -279,8 +280,8 @@
 <script src="../shared/kc-cash-measure-settings.js?build=1.0.0"></script>
 <script src="../shared/kc-uebergabeprotokoll.js"></script>
 <script src="../pc-manager/kc-communication-client.js"></script>
-<script src="app.js?build=integration-20261031"></script>
-<script src="kc-communicator-bridge.js?build=integration-20261031"></script>
+<script src="app.js?build=zaehlfelder-leer-20261130"></script>
+<script src="kc-communicator-bridge.js?build=kassette-nachzaehlung-20261129"></script>
 <script src="kc-schrittfolge.js?build=1.0.0"></script>
 </body>
 </html>

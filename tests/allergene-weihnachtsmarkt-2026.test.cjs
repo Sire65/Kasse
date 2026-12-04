@@ -32,7 +32,12 @@ const pruefe = (n, a) => {
   pr(`${n}: Grünkohl Gluten, Senf, Sellerie enthalten, Schmelzflocken`, gk.allergens?.gluten === 'contained' && gk.allergens?.mustard === 'contained' && gk.allergens?.celery === 'contained' && /Schmelzflocken/.test(gk.ingredients || ''), JSON.stringify(gk.allergens).slice(0, 120));
   if (gm) pr(`${n}: Grünkohl + Mettwurst Gluten und Senf enthalten`, gm.gluten === 'contained' && gm.mustard === 'contained' && gm.celery === 'contained');
   pr(`${n}: Heringsstip Fisch, Ei, Milch, Senf`, h.fish === 'contained' && h.eggs === 'contained' && h.milk === 'contained' && h.mustard === 'contained', JSON.stringify(h));
-  pr(`${n}: Heringsstipp-Rezept (Mayonnaise, saure Sahne) und Sulfite als Spur`, h.sulphites === 'traces' && h.gluten === 'not-contained' && /Mayonnaise/.test(g('hering').ingredients || ''));
+  // 01.12.2026 (fünfter Nachtrag, KC-ALLERGENE-KARTOFFEL-SULFIT): Kartoffeln (Grocholl) mit Natriummetabisulfit -> Sulfite ENTHALTEN, geschwefelt;
+  // Mayonnaise (Hellmann's) mit Konservierungsstoff und Antioxidationsmittel; Sahne statt saurer Sahne (Betreiber 30.11.)
+  pr(`${n}: Heringsstipp-Rezept (Mayonnaise, Sahne), Sulfite enthalten, Zusatzstoffe`, h.sulphites === 'contained' && h.gluten === 'not-contained' && /Mayonnaise/.test(g('hering').ingredients || '')
+    && /Konservierungsstoff/.test(g('hering').additives || '') && /Antioxidationsmittel/.test(g('hering').additives || '') && /geschwefelt/.test(g('hering').additives || ''), (g('hering').additives || '').slice(0, 90));
+  if (a.some((x) => x.id === 'knirpsecreme')) pr(`${n}: Kartoffelcreme: Sulfite aus den Kartoffeln, geschwefelt, Kartoffeln mit Natriummetabisulfit`, g('knirpsecreme').allergens?.sulphites === 'contained'
+    && /geschwefelt/.test(g('knirpsecreme').additives || '') && /Natriummetabisulfit/.test(g('knirpsecreme').ingredients || '') && !/Calciumchlorid/.test(g('knirpsecreme').ingredients || ''), (g('knirpsecreme').ingredients || '').slice(0, 90));
   const sk = g('sauerkraut');
   if (a.some((x) => x.id === 'sauerkraut')) pr(`${n}: Sauerkraut mit Gluten und Sellerie (Gemüsefond), Kassler im Rezept, Zusatzstoffe`, sk.allergens?.gluten === 'contained' && sk.allergens?.celery === 'contained' && sk.allergens?.mustard === 'traces' && /Kassler/.test(sk.ingredients || '') && /Konservierungsstoff/.test(sk.additives || ''));
   // 18.11.2026: Etikett Kartoffelcreme (FEINKOST Popp) – Milch, Ei, Senf ENTHALTEN, Konservierungsstoffe
@@ -42,7 +47,9 @@ const pruefe = (n, a) => {
   const fz = g('feuer');
   if (a.some((x) => x.id === 'feuer')) pr(`${n}: Feuerzangenbowle: Sulfite enthalten, Zusatzstoffe wie Glühwein rot (Kaliumsorbat)`, fz.allergens?.sulphites === 'contained'
     && /Konservierungsstoff/.test(fz.additives || '') && /Antioxidationsmittel/.test(fz.additives || '') && /Kaliumsorbat/.test(fz.additives || ''), (fz.additives || '').slice(0, 90));
-  pr(`${n}: Mettendchen Senf enthalten, Sellerie Spuren`, m.mustard === 'contained' && m.celery === 'traces', JSON.stringify(m));
+  // 03.12.2026 (neunter Nachtrag, Zutatenliste Metzger): nur Senf, Sellerie nicht enthalten; Geschmacksverstärker
+  pr(`${n}: Mettendchen Senf enthalten, Sellerie nicht (Metzger)`, m.mustard === 'contained' && m.celery === 'not-contained', JSON.stringify(m));
+  pr(`${n}: Mettendchen mit Geschmacksverstärker`, /Geschmacksverstärker/.test(g('mettwurst').additives || ''));
   pr(`${n}: Mettendchen mit Konservierungsstoff und Antioxidationsmittel`, /Konservierungsstoff/.test(g('mettwurst').additives || '') && /Antioxidationsmittel/.test(g('mettwurst').additives || ''));
 };
 (async () => {

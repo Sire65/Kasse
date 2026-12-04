@@ -187,7 +187,7 @@ body.entry-mode-weigh [data-money-section="loose"],body.entry-mode-weigh [data-m
 .mb-auth-card h2{margin:0;font-size:26px}
 .mb-auth-card p{margin:0;color:#475569}
 .mb-auth-card label{display:grid;gap:7px;font-weight:700}
-.mb-auth-card input[type="email"],.mb-auth-card input[type="password"]{
+.mb-auth-card input[type="email"],.mb-auth-card input[type="password"],.mb-auth-card .mb-pw-wrap input{
   width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:12px;
   padding:12px 14px;font:inherit;background:#fff;color:#111827
 }
@@ -211,3 +211,72 @@ body.entry-mode-weigh [data-money-section="loose"],body.entry-mode-weigh [data-m
 }
 .mb-auth-activate[hidden]{display:none}
 .mb-auth-activate p{font-size:13px;line-height:1.45;color:#475569}
+
+/* KC-MB-PASSWORT-AUGE */
+.mb-auth-card .mb-pw-wrap{position:relative;display:block}
+.mb-auth-card .mb-pw-wrap input{padding-right:54px}
+.mb-auth-card .mb-pw-eye{
+  position:absolute;top:50%;right:4px;transform:translateY(-50%);
+  width:44px;height:44px;min-height:44px;padding:0;margin:0;
+  display:flex;align-items:center;justify-content:center;
+  border:0;border-radius:10px;background:transparent;color:#475569;cursor:pointer;box-shadow:none
+}
+.mb-auth-card .mb-pw-eye:hover{background:#f1f5f9;color:#111827}
+.mb-auth-card .mb-pw-eye:focus-visible{outline:2px solid #2563eb;outline-offset:1px}
+.mb-auth-card .mb-pw-eye[aria-pressed="true"]{color:#111827}
+
+/* KC-MB-PASSWORT-VERGESSEN */
+.mb-auth-card .mb-auth-link{min-height:36px;background:transparent;border:0;box-shadow:none;color:#1d4ed8;text-decoration:underline;font-weight:600;padding:4px 0;justify-self:start;cursor:pointer}
+.mb-auth-card .mb-auth-link:disabled{color:#64748b;text-decoration:none}
+
+/* KC-MB-TAGESSTATISTIK (30.11.2026): Tagesstatistik aus der Datenbank */
+.mbts-status{font-size:.8rem;color:#4a5c70;align-self:center}
+.mbts-tag{border:1px solid #d7e0ea;border-radius:10px;margin:8px 0;background:#fff}
+.mbts-tag summary{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:10px 12px;cursor:pointer}
+.mbts-datum{font-weight:800;color:#173765}
+.mbts-kurz{font-size:.84rem;color:#4a5c70;flex:1 1 200px}
+.mbts-badge{font-size:.78rem;font-weight:800;border-radius:999px;padding:3px 9px;white-space:nowrap}
+.mbts-inhalt{padding:0 12px 10px}
+.mbts-inhalt h4{margin:10px 0 4px;font-size:.9rem;color:#173765}
+.mbts-liste{list-style:none;margin:0;padding:0}
+.mbts-liste li{border-bottom:1px solid #e2e8f0;padding:6px 0}
+.mbts-zeile{display:flex;justify-content:space-between;gap:10px;font-size:.88rem}
+.mbts-zeile strong{white-space:nowrap}
+.mbts-detail{font-size:.8rem;color:#4a5c70;margin-top:2px;overflow-wrap:anywhere}
+.mbts-tabelle{width:100%;border-collapse:collapse;font-size:.86rem}
+.mbts-tabelle th,.mbts-tabelle td{padding:5px 6px;border-bottom:1px solid #e2e8f0;text-align:right;background:#fff;color:#1f2937}
+.mbts-tabelle th:first-child,.mbts-tabelle td:first-child{text-align:left}
+.mbts-tabelle th{font-size:.76rem;color:#4a5c70}
+.mbts-summe td{font-weight:800}
+.mbts-ok{color:#12421d;background:#eaf6ec}
+.mbts-minus{color:#8a1c1c;background:#fdecec}
+.mbts-plus{color:#6b4106;background:#fff4e5}
+.mbts-unbekannt{color:#4a4a4a;background:#eceff3}
+td.mbts-ok,td.mbts-minus,td.mbts-plus,td.mbts-unbekannt{font-weight:800}
+.mbts-leer{color:#5a6b7c;font-size:.86rem;margin:4px 0}
+.mbts-warnung{background:#fff4e5;border-left:5px solid #d98a1f;color:#6b4106;border-radius:8px;padding:8px 10px;font-size:.86rem;margin:4px 0}
+.mbts-hinweis{font-size:.78rem;color:#4a5c70;margin:4px 0}
+.mbts-quelle{font-size:.78rem;color:#4a5c70;background:#edf5ff;border-radius:8px;padding:8px 10px;margin-top:10px}
+
+/* KC-MB-ERGEBNISFENSTER (01.12.2026): großes Ergebnisfenster nach dem Senden - grün bei Erfolg, rot bei Fehler */
+.mb-ergebnis{width:min(620px,calc(100% - 24px));border:0;border-radius:22px;padding:0;box-shadow:0 24px 60px rgba(15,23,42,.35)}
+.mb-ergebnis::backdrop{background:rgba(15,23,42,.6)}
+.mb-ergebnis-karte{padding:30px 28px 24px;text-align:center}
+.mb-ergebnis-symbol{width:96px;height:96px;margin:0 auto 14px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:900 60px/1 system-ui,sans-serif;color:#fff}
+.mb-ergebnis-ok .mb-ergebnis-karte{background:#ecfdf3;border-top:12px solid #15803d}
+.mb-ergebnis-ok .mb-ergebnis-symbol{background:#15803d}
+.mb-ergebnis-ok .mb-ergebnis-symbol::after{content:"✓"}
+.mb-ergebnis-ok h2{color:#14532d}
+.mb-ergebnis-fehler .mb-ergebnis-karte{background:#fef2f2;border-top:12px solid #b91c1c}
+.mb-ergebnis-fehler .mb-ergebnis-symbol{background:#b91c1c}
+.mb-ergebnis-fehler .mb-ergebnis-symbol::after{content:"!"}
+.mb-ergebnis-fehler h2{color:#7f1d1d}
+.mb-ergebnis h2{margin:0 0 10px;font-size:1.7rem}
+.mb-ergebnis-text{font-size:1.3rem;font-weight:800;line-height:1.35;margin:0 0 10px;color:#1f2937}
+.mb-ergebnis-zusatz{font-size:1rem;color:#475569;margin:0 0 14px}
+.mb-ergebnis-bericht{font-size:1rem;font-weight:700;color:#1f2937;background:#fff;border-radius:10px;padding:10px 12px;margin:0 0 14px}
+.mb-ergebnis-knoepfe{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.mb-ergebnis-knoepfe button{min-height:56px;padding:12px 22px;font-size:1.1rem;border-radius:14px}
+.mb-ergebnis-ok .mb-ergebnis-haupt{background:#15803d;border-color:#15803d;color:#fff;font-weight:800}
+.mb-ergebnis-fehler .mb-ergebnis-haupt{background:#b91c1c;border-color:#b91c1c;color:#fff;font-weight:800}
+.mb-ergebnis-knoepfe button[hidden]{display:none}

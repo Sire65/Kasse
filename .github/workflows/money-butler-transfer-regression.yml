@@ -48,11 +48,16 @@ jobs:
         run: node tests/money-butler-manager-integration.test.cjs
       - name: Late count and coin weighing
         run: node tests/money-butler-late-count-weighing.test.cjs
+      - name: Kassette gemeinsam nachzaehlen (KC-MB-KASSETTE-NACHZAEHLUNG)
+        run: node tests/money-butler-kassette-nachzaehlung.test.cjs
+      - name: Zaehlfelder leer statt 0 (MB-ZAEHLFELDER-LEER)
+        run: node tests/money-butler-zaehlfelder-leer.test.cjs
       - name: Money Butler syntax
         run: |
           node --check money-butler/app.js
           node --check money-butler/kc-auth.js
           node --check money-butler/kc-communicator-bridge.js
+          node --check money-butler/kc-standardfuellung.js
           node --check shared/kc-cash-measure-settings.js
           node --check shared/kc-closing-count-ui.js
           node --check pc-manager/kc-money-butler-cloud-intake.js

@@ -237,6 +237,8 @@ class ManagerCompanion {
     if (req.method === 'GET' && url.pathname === '/api/v1/admin/diagnostics') return this._diagnostics(req, res);
     if (req.method === 'POST' && url.pathname === '/api/v1/admin/dead-letter/action') return this._deadLetterAction(req, res, body);
     if (req.method === 'POST' && url.pathname === '/api/v1/live-event') return this._liveEvent(req, res, body);
+    // KC-FEIERABEND: Feierabend-Knopf an der Kasse (über den gekoppelten Kassen-Dienst) - nur angemeldete Kassen.
+    if (req.method === 'POST' && url.pathname === '/api/v1/feierabend') return this._feierabend(req, res, body);
     if (req.method === 'POST' && url.pathname === '/api/v1/cash-transfer/queue') return this._cashTransferQueue(req, res, body);
     if (req.method === 'GET' && url.pathname === '/api/v1/cash-transfer/pending') return this._cashTransferPending(req, res);
     if (req.method === 'POST' && url.pathname === '/api/v1/cash-transfer/ack') return this._cashTransferAck(req, res, body);
@@ -1130,11 +1132,16 @@ class ManagerCompanion {
         const zeilen = this.db.prepare(`
           SELECT closing_id, register_id, register_name, created_at, period_start, period_end, status,
                  cash_in, cash_sales, cash_tips, cash_out, expected_cash, staff_total, staff_count,
-                 transaction_count, note, received_at, account_sales, total_sales, account_breakdown, cash_count_json
+                 transaction_count, note, received_at, account_sales, total_sales, account_breakdown, cash_count_json, payload
           FROM closings ORDER BY created_at DESC LIMIT 500
         `).all();
         res.writeHead(200, { 'Content-Type': 'application/json' });
+        // KC-KASSE-ABSCHLUSS-QR (29.11.2026, Durchlauf „ganzer Weg“): Die Liste enthielt nur einzelne Spalten – ohne
+        // format:"KC_CASH_CLOSING" und ohne Geschäftstag. Der PC-Manager nimmt aber nur Abschlüsse mit dieser Kennung an
+        // (ingestClosingPayload) und verwarf darum jeden gemeldeten Abschluss still. Jetzt kommt der vollständige, unverändert
+        // gespeicherte Abschluss der Kasse mit (Spalte payload); die Spalten darunter bleiben wie bisher maßgeblich.
         res.end(JSON.stringify({ abschluesse: zeilen.map((z) => ({
+          ...(() => { try { const g = JSON.parse(z.payload || '{}'); return g && typeof g === 'object' ? g : {}; } catch (e) { return {}; } })(),
           closingId: z.closing_id, registerId: z.register_id, registerName: z.register_name,
           createdAt: z.created_at, periodStart: z.period_start, periodEnd: z.period_end, status: z.status,
           cashIn: z.cash_in, cashSales: z.cash_sales, cashTips: z.cash_tips, cashOut: z.cash_out,
@@ -1142,7 +1149,6 @@ class ManagerCompanion {
           transactionCount: z.transaction_count, note: z.note, receivedAt: z.received_at,
           accountSales: z.account_sales, totalSales: z.total_sales,
           accountBreakdown: (() => { try { return JSON.parse(z.account_breakdown || '[]'); } catch (e) { return []; } })(),
-          cashCount: (() => { try { return z.cash_count_json ? JSON.parse(z.cash_count_json) : null; } catch (e) { return null; } })(),
           cashCount: (() => { try { return z.cash_count_json ? JSON.parse(z.cash_count_json) : null; } catch (e) { return null; } })(),
         })) }));
         return;
@@ -1384,6 +1390,23 @@ class ManagerCompanion {
       .get(kopplung.register_label);
     if (!zeile) { this._json(res, 404, { error: 'no_key_for_register' }); return; }
     this._json(res, 200, { registerId: kopplung.register_label, dataKey: zeile.data_key, ausgabe: zeile.ausgabe || 1 });
+  }
+
+  async _feierabend(req, res, body) {
+    const auth = this._authenticate(req);
+    if (!auth.ok) return this._json(res, 401, { error: auth.error });
+    const fa = this.feierabend;
+    if (!fa) return this._json(res, 503, { error: 'feierabend_nicht_verfuegbar' });
+    const aktion = String(body?.aktion || 'status');
+    const von = `kasse:${String(body?.registerId || auth.row.device_instance_id || 'unbekannt').slice(0, 40)}`;
+    try {
+      if (aktion === 'status') return this._json(res, 200, fa.status());
+      if (aktion === 'pruefen') return this._json(res, 200, await fa.pruefen());
+      if (aktion === 'starten') return this._json(res, 200, await fa.starten({ von }));
+      if (aktion === 'abbrechen') return this._json(res, 200, fa.abbrechen({ von }));
+      if (aktion === 'verschieben') return this._json(res, 200, fa.verschieben({ von, minuten: 60 }));
+      return this._json(res, 400, { error: 'aktion_unbekannt' });
+    } catch (e) { return this._json(res, 500, { error: 'feierabend_fehler', text: e.message }); }
   }
 
   _liveEvent(req, res, body) {

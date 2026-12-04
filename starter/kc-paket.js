@@ -17,7 +17,7 @@ const https = require('https');
 const http = require('http');
 const os = require('os');
 const { spawn, spawnSync } = require('child_process');
-const { istPaketDatei, WURZEL_DATEIEN, normiert, fuerPlatte, kennungVon, hatFrontMatter } = require('./kc-paket-regeln');
+const { istPaketDatei, pfadHarmlos, LISTE_KOMPATIBEL, LISTE_VOLL, WURZEL_DATEIEN, normiert, fuerPlatte, kennungVon, hatFrontMatter } = require('./kc-paket-regeln');
 
 const QUELLE_STANDARD = 'https://sire65.github.io/Kasse/';
 const MANAGER_DB = 'kc-sync-manager.sqlite';
@@ -73,13 +73,24 @@ function laden(url, { zeitlimitMs = 30000, umleitungen = 5 } = {}) {
 
 // ---------- Paketliste ----------
 function lokaleListe(R) { return leseJson(path.join(pfade(R).aktuell, 'stand-paket.json')); }
-function pruefeListe(liste) {
+// STARTER-KOMPAT-001: Gefährliche Pfade (.., absolut, Laufwerk, gesperrte Dateien) lehnen die Liste weiter ab.
+// Unbekannte, aber harmlose Pfade (z. B. ein Ordner, den erst ein neuerer Starter kennt) werden übersprungen und in
+// liste.uebersprungen vermerkt - so bleibt ein Starter nie wieder an einer neuen Programmversion hängen.
+function pruefeListe(liste, { log = () => {} } = {}) {
   if (!liste || liste.format !== 'KC_STAND_PAKET_1' || !liste.version || !liste.dateien || typeof liste.dateien !== 'object') throw new Error('Paketliste ist ungültig.');
+  const dateien = {}, uebersprungen = [];
   for (const rel of Object.keys(liste.dateien)) {
-    if (rel.includes('..') || path.isAbsolute(rel) || /^[a-z]:/i.test(rel) || !istPaketDatei(rel)) throw new Error(`Paketliste enthält unzulässigen Pfad: ${rel}`);
+    if (rel.includes('..') || path.isAbsolute(rel) || /^[a-z]:/i.test(rel)) throw new Error(`Paketliste enthält unzulässigen Pfad: ${rel}`);
+    if (!istPaketDatei(rel)) {
+      if (!pfadHarmlos(rel)) throw new Error(`Paketliste enthält unzulässigen Pfad: ${rel}`);
+      uebersprungen.push(rel); continue;
+    }
     if (!/^[0-9a-f]{64}$/.test(String(liste.dateien[rel].s))) throw new Error(`Paketliste: Prüfsumme fehlt für ${rel}`);
+    dateien[rel] = liste.dateien[rel];
   }
-  return liste;
+  if (!uebersprungen.length) return liste;
+  log(`Paketliste: ${uebersprungen.length} Datei(en) in unbekannten Ordnern übersprungen (z. B. ${uebersprungen[0]}).`);
+  return { ...liste, dateien, uebersprungen };
 }
 // 24.11.2026 (Befund Mini-PC: „Kein Internet“ beim Start, Sekunden später stand die Verbindung nach Hause):
 // direkt nach dem Hochfahren ist das Netz oft noch nicht bereit. Darum bis zu 4 Versuche (20 s Zeitlimit,
@@ -88,8 +99,14 @@ async function fernListe(quelle = QUELLE_STANDARD, { versuche = Number(process.e
   let letzter;
   for (let i = 1; i <= versuche; i++) {
     try {
-      const buf = await laden(`${quelle}stand-paket.json?t=${Date.now()}`, { zeitlimitMs: 20000 });
-      return pruefeListe(JSON.parse(buf.toString('utf8')));
+      // STARTER-KOMPAT-001: zuerst die vollständige Liste; gibt es sie (noch) nicht, die kompatible.
+      let buf;
+      try { buf = await laden(`${quelle}${LISTE_VOLL}?t=${Date.now()}`, { zeitlimitMs: 20000 }); }
+      catch (e) {
+        if (!/HTTP 404/.test(String(e && e.message))) throw e;
+        buf = await laden(`${quelle}${LISTE_KOMPATIBEL}?t=${Date.now()}`, { zeitlimitMs: 20000 });
+      }
+      return pruefeListe(JSON.parse(buf.toString('utf8')), { log });
     } catch (e) {
       letzter = e;
       if (/ungültig|unzulässig|Prüfsumme|JSON/i.test(String(e && e.message))) throw e;   // Netz ok, Liste kaputt - nicht wiederholen
@@ -271,7 +288,7 @@ function installiereAus({ quelle, R, log = () => {} }) {
   if (!fs.existsSync(path.join(quelle, 'markt-kasse-suite', 'backend-source', 'run-manager-service.js'))) {
     throw new Error(`Im Ordner ${quelle} liegt kein vollständiges KC-Programm (markt-kasse-suite fehlt). Bitte die ZIP vollständig entpacken.`);
   }
-  const quellListe = leseJson(path.join(quelle, 'stand-paket.json'), null);
+  const quellListe = leseJson(path.join(quelle, LISTE_VOLL), null) || leseJson(path.join(quelle, LISTE_KOMPATIBEL), null);
   const dateien = wandere(quelle);
   loeschen(P.neu); fs.mkdirSync(P.neu, { recursive: true });
   const liste = { format: 'KC_STAND_PAKET_1', version: (quellListe && quellListe.version) || `zip-${heuteIso()}`, kennung: null, erstellt: new Date().toISOString(), dateien: {} };
@@ -374,6 +391,22 @@ function verknuepfungenEinrichten(R, modus, log = () => {}) {
   return { ok };
 }
 
+// KC-FEIERABEND: Desktop-Knopf „KC Feierabend“ (nur Stand-PC) – fährt den PC vor dem Hauptschalter sauber herunter.
+// Wird bei jedem Start angelegt, falls sie fehlt (auch auf PCs, die schon vorher installiert waren).
+function feierabendVerknuepfung(R, log = () => {}) {
+  if (process.platform !== 'win32') return false;
+  const node = path.join(R, 'runtime', 'node.exe'), knopf = path.join(R, 'starter', 'kc-feierabend-knopf.js');
+  if (!fs.existsSync(node) || !fs.existsSync(knopf)) return false;
+  const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
+  const r = powershell(['$ErrorActionPreference="Stop"', '$sh=New-Object -ComObject WScript.Shell',
+    '$z=Join-Path ([Environment]::GetFolderPath("Desktop")) "KC Feierabend.lnk"',
+    'if (Test-Path -LiteralPath $z) { Write-Output "DA"; exit 0 }',
+    `$f=$sh.CreateShortcut($z); $f.TargetPath=${q(node)}; $f.Arguments=${q('"' + knopf + '"')}; $f.WorkingDirectory=${q(R)}`,
+    "$f.IconLocation='shell32.dll,27'; $f.Description='PC vor dem Hauptschalter sauber herunterfahren'; $f.Save()", 'Write-Output "NEU"'].join('; '));
+  if (/NEU/.test(r.stdout || '')) log('Verknüpfung „KC Feierabend“ auf dem Desktop angelegt (PC vor dem Hauptschalter sauber herunterfahren).');
+  return r.status === 0;
+}
+
 // Desktop-Verknüpfung „KC PC-Manager“ (Internet-Verknüpfung, 25.11.2026): öffnet den PC-Manager immer -
 // auch wenn er beim Start nicht von selbst aufgeht. Wird bei jedem Start angelegt, falls sie fehlt.
 function pcManagerVerknuepfung(log = () => {}) {
@@ -424,6 +457,6 @@ function programmStarten({ R, modus, args = [], node = process.execPath, bereitZ
   return { kind, bereit: versprechen, ende };
 }
 
-module.exports = { pcManagerVerknuepfung, installiereAusNetz, platzPruefen, freieBytes, umbenennen, QUELLE_STANDARD, datenWurzel, pfade, datenDatei, leseJson, schreibeJson, laden, fernListe, lokaleListe, pruefeListe,
+module.exports = { pcManagerVerknuepfung, feierabendVerknuepfung, installiereAusNetz, platzPruefen, freieBytes, umbenennen, QUELLE_STANDARD, datenWurzel, pfade, datenDatei, leseJson, schreibeJson, laden, fernListe, lokaleListe, pruefeListe,
   baueNeu, tausche, zurueckfallen, updateErlaubt, updateRegeln, aktualisieren, installiereAus, alteAnordnungAufraeumen, datenUmziehen,
   verknuepfungenEinrichten, programmStarten, programmUmgebung, normiert, fuerPlatte, heuteIso, starterUndStartdateienErneuern };
