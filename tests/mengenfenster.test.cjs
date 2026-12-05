@@ -39,6 +39,9 @@ async function seite(b, basis, ort, groesse) {
   await s.evaluate(() => { KCMengenfenster.zu(); }); await s.tap(`#productGrid .product-tile[data-id="${ids.a}"]`); await s.waitForTimeout(150);
   await s.tap('#kcMenge [data-km="minus"]'); await s.waitForTimeout(150);
   p(`${tag}: Fenster neu geöffnet, Menge 1`, await menge(ids.a) === 1 && await markiert() === '1');
+  p(`${tag}: bei Menge 1 ist „−“ der rote Mülleimer RAUS`, await s.evaluate(() => { const b = document.querySelector('#kcMenge [data-km="minus"]'); return b.classList.contains('km-raus') && !b.disabled && /RAUS/.test(b.textContent); }));
+  await s.waitForTimeout(800); await s.tap('#kcMenge [data-km="minus"]'); await s.waitForTimeout(200);
+  p(`${tag}: RAUS → Artikel aus dem Bon, Fenster zu`, await s.evaluate(() => !state.cart.length && document.getElementById('kcMenge').hidden));
   await s.evaluate(() => { state.cart = []; renderCart(); KCMengenfenster.zu(); });
   await s.tap(`#productGrid .product-tile[data-id="${ids.a}"]`); await s.waitForTimeout(200);
   await s.tap('#kcMenge [data-km-zahl="3"]'); await s.waitForTimeout(150);
