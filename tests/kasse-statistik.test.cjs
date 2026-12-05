@@ -140,6 +140,13 @@ function kasseLaufen() {
       const os = require('os');
       const { StandBruecke } = require(path.join(WURZEL, 'markt-kasse-suite/backend-source/stand-bruecke.js'));
       const db = openManagerDb(':memory:');
+      // Eigene Uhr fuer diesen Abschnitt: auf einem schnellen Rechner liefen beide Meldungen sonst in derselben
+      // Millisekunde - dann gibt es beim zweiten Mal nichts Neues, Supabase wird gar nicht gerufen und der
+      // simulierte Fehler kommt nie an (main 05.12.2026, 14:30). Vor jedem Fehlerfall: 1 s weiter + neues Lebenszeichen.
+      const echteUhr = Date.now;
+      let uhr = echteUhr();
+      Date.now = () => uhr;
+      const weiter = () => { uhr += 1000; st.ereignis('heartbeat', 'KASSE-01', { antwortMs: 160 }, uhr); };
       const st = new KassenStatistik(db);
       const jetzt = Date.now();
       st.ereignis('heartbeat', 'KASSE-01', { antwortMs: 150 }, jetzt - 60000);
@@ -159,12 +166,15 @@ function kasseLaufen() {
       p('Bruecke: hoechstens alle 5 Minuten', aufrufe.length === 1);
       b._statistikZuletzt = 0;
       const vorher = merk.statistikBis;
+      weiter();
       fehler = Object.assign(new Error('offline'), { status: 503 });
       await b._statistikMelden(z, merk);
       p('Bruecke: Netz weg -> Merker bleibt, naechste Runde versucht es wieder', merk.statistikBis === vorher && b._statistikZuletzt === 0);
+      weiter();
       fehler = Object.assign(new Error('fehlt'), { status: 404 });
       await b._statistikMelden(z, merk);
       p('Bruecke: Funktion fehlt in Supabase -> kein Dauerversuch', b._statistikZuletzt > Date.now());
+      Date.now = echteUhr;
       fs.rmSync(ordner, { recursive: true, force: true });
       db.close();
     }
