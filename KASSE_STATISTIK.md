@@ -91,6 +91,21 @@ Browsertest: `tests/kasse-statistik-browser.test.cjs`, nur gegen einen abgefange
 **Einspielen:** nach Feierabend, zusammen mit Stufe 1 (der Endpunkt kommt mit Stufe 1). Wegen der Marktsperre im PC-Manager
 „⬆️ Update für heute freigeben“ antippen.
 
+## Stufe 4b: PC-Manager zu Hause (Fernmodus)
+
+Fund Hansi (05.12.2026, PC-Manager zu Hause): Reiter „📈 Statistik“ ohne Werte. Zu Hause gibt es keinen Mini-PC-Dienst, der
+Fernmodus lehnte `GET /kassen-statistik` mit „nur am Stand“ ab.
+
+- Supabase-Funktion `kc_stand_statistik(p_stand, p_seit, p_limit)` (Migration `20261205_kc_kassen_statistik_lesen.sql`):
+  liest die schon hochgeladenen Tabellen `kc_kassen_statistik_fenster`/`_tag` in **derselben Form wie der Mini-PC-Dienst**
+  (camelCase, `seit`/`bis`/`vollstaendig`, Seitengrenze nie mitten in einem Zeitstempel). Nur angemeldete Admins der
+  Organisation des Stands (`kc_stand__admin_org`, wie `kc_stand_spiegel`), nur lesen, kein anon, im Prüfregister.
+  Kein zusätzlicher Spiegel – die Daten liegen ohnehin in Supabase.
+- `pc-manager/kc-fernmodus.js` (Build 1.0.3): `GET /kassen-statistik` → `kc_stand_statistik`, dazu `fernmodus.sekundenSeitMeldung`.
+- `shared/kc-kassen-statistik.js` (Build 1.0.1): zeigt „vom Stand über Supabase“. Meldet sich der Stand länger als 15 Min.
+  nicht (oder unbekannt), sind die Werte **veraltet** – auch wenn der Abruf selbst frisch ist (Regel 11).
+- Test: `tests/kasse-statistik-fernmodus.test.cjs`. Werte gibt es erst, wenn der Mini-PC am Stand die Stufen 1–2 installiert hat.
+
 ## Nächste Stufen
 
 3. (erledigt, siehe oben) Club-App-Reiter „📈 Statistik“ in Kassen live (selbst gezeichnetes SVG)
