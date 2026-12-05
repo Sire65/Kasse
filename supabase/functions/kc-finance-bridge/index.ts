@@ -78,6 +78,19 @@ Deno.serve(async(req:Request)=>{
   if(action==='cash_transfer_mark'){
     if(!adminRole(link))return json({error:'FORBIDDEN'},403);
     const id=safe(body.id,80),status=safe(body.status,40);
+    // KC-FINANCE-UEBERGABE-ERLEDIGT (05.12.2026): Der PC-Manager hakt eine offene Uebergabe von einem VORTAG als
+    // erledigt ab (z. B. per QR an der Kasse gebucht). Kein Loeschen: der Eintrag bleibt fuer Tagesstatistik und
+    // Nachweis, mit Zeitpunkt und Person. Nur offene Eintraege (nicht von der Kasse bestaetigt), nie heutige.
+    if(id&&status==='manager_closed'){
+      const heute=new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Berlin'});
+      const {data,error}=await client.from('kc_finance_cash_transfers')
+        .update({status,manager_closed_at:new Date().toISOString(),manager_closed_by:String(a.user.id)})
+        .eq('id',id).eq('org_id',org).in('status',['pending_manager','manager_received']).lt('business_date',heute)
+        .select('*').maybeSingle();
+      if(error)return json({error:'TRANSFER_CLOSE_FAILED',detail:error.message},500);
+      if(!data)return json({error:'TRANSFER_NOT_CLOSABLE'},409);
+      return json({ok:true,transfer:data});
+    }
     if(!id||!['manager_received','handed_to_register'].includes(status))return json({error:'INVALID_STATUS'},400);
     const patch:any={status};
     if(status==='manager_received')patch.manager_received_at=new Date().toISOString();
