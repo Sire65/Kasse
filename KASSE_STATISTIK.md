@@ -103,3 +103,29 @@ Aufbewahrung greift also nicht. Nicht stillschweigend eingeschaltet, Entscheidun
 Die Statistik-Fenster sind davon nicht betroffen, sie räumen sich selbst nach 90 Tagen auf.
 
 Test: `tests/kasse-statistik.test.cjs` und `tests/kasse-statistik-browser.test.cjs` (im Ablauf kassen-marktbetrieb.yml).
+
+## Nachtrag Stufe 4: zu Hause im Fernmodus (05.12.2026)
+
+**Fund Hansi:** Zu Hause läuft der PC-Manager im Fernmodus (`pc-manager/kc-fernmodus.js`). `/kassen-statistik` wurde dort weder
+gespiegelt noch umgelenkt, also zeigte der Reiter „📈 Statistik“ nie Werte.
+
+**Festlegung Hansi: Weg (b), Lese-RPC.** Kein Spiegel, kein Mini-PC-Update. Die Werte liegen ohnehin in Supabase (Stufe 2).
+
+- Migration `supabase/migrations/20261205_kc_kassen_statistik_fernmodus.sql`: RPC `kc_stand_statistik(p_stand, p_seit, p_limit)`.
+  Zugriff wie `kc_stand_spiegel`/`kc_stand_ereignisse`: nur angemeldete Admins des eigenen Vereins (`kc_stand__admin_org`), nur der
+  eigene Stand, nur `authenticated` (kein anon). Das Stand-Geheimnis bleibt auf dem Mini-PC. Im Prüfregister
+  `kc_security_reviewed_exceptions` (`security_definer_authenticated_execute`). Tabellenrechte unverändert (nur service_role).
+- Antwort im selben Format wie `GET /kassen-statistik` am Mini-PC (camelCase, `seit`/`bis`, `vollstaendig`, höchstens 5000 Zeilen,
+  nie mitten in einem Hochlade-Zeitstempel abgeschnitten), dazu `sekundenAlt` (Alter des letzten Hochladens) und
+  `sekundenSeitMeldung` (letzte Meldung des Stands). Zwei Indizes auf `(stand_id, geaendert_am)`.
+- `kc-fernmodus.js` (Build 1.0.3): `GET /kassen-statistik` → `kc_stand_statistik`; die Antwort trägt
+  `fernmodus.{sekundenAlt, sekundenSeitMeldung, standName}`. Fehlt die Migration oder ist Supabase nicht erreichbar: 503 mit Hinweis,
+  nie eine leere Statistik.
+- `shared/kc-kassen-statistik.js` (Build 1.0.1, Zeichenblock unverändert): Kopfzeile zu Hause „🏠 Zu Hause: 5-Minuten-Werte vom Stand
+  „…“ über Supabase · zuletzt hochgeladen vor … · abgerufen …“. **Veraltet** markiert, wenn das letzte Hochladen älter als 15 Min.
+  ist oder unbekannt („der Stand hat noch keine Statistik hochgeladen“). Meldet sich der Stand länger als 2 Min. nicht, steht das dabei.
+  Hinweis: Die Brücke lädt nur hoch, wenn es Neues gibt. Sind abends alle Kassen aus, steht nach 15 Min. „veraltet“. Das ist gewollt
+  (Regel 11, lieber zu vorsichtig).
+
+**Einspielen:** nur die Migration in Supabase und der PC-Manager zu Hause. Kasse und Mini-PC bleiben unverändert, also auch keine
+Freigabe trotz Marktsperre nötig.

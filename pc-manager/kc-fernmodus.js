@@ -19,6 +19,9 @@
 // Am Stand (KC_Manager_Start.cmd) ist der Fernmodus nie aktiv.
 // Unten rechts steht immer, woher die Daten kommen und wie alt sie sind (nie „grün“, wenn
 // der Stand sich nicht meldet).
+// KASSE-STATISTIK (05.12.2026, Festlegung Hansi Weg b): GET /kassen-statistik (Reiter „📈 Statistik“ im Live-Monitor) wird
+// nicht gespiegelt, sondern über die Lese-RPC kc_stand_statistik aus den Tabellen gelesen, die die Stand-Brücke ohnehin
+// befüllt (gleiches Format wie am Mini-PC, seit/bis/vollstaendig). Dazu fernmodus.sekundenAlt = Alter des letzten Hochladens.
 (function (global) {
   'use strict';
   if (global.KCFernmodus) return;
@@ -30,6 +33,7 @@
     '/verbindungsqualitaet', '/kassen/startprotokoll', '/live-event-log'];
   const AUFTRAG = ['/master-data/push', '/dienstplan/push', '/sold-out-status/setzen', '/remote-command/queue', '/kassen/kopplung-widerrufen',
     '/api/v1/cash-transfer/queue', '/api/v1/finance-transfer/queue', '/bargeld/uebergabe', '/bargeld/protokoll', '/update/freigeben'];
+  const STATISTIK = '/kassen-statistik';
   const VERALTET_SEK = 120;
   const SPIEGEL_PUFFER_MS = 25000;            // Spiegel erneuert der Stand höchstens alle 30 s
   const SOCKET_TAKT_MS = 10000, SOCKET_TAKT_VERBORGEN_MS = 60000, SOCKET_TAKT_MAX_MS = 120000;
@@ -163,6 +167,27 @@
     return jsonAntwort(200, inhalt);
   }
 
+  // ---------- lesen: Kassen-Statistik (eigene Lese-RPC, kein Spiegel) ----------
+  // Fehler kommen als 503 mit Hinweis zurück (nie als leere Statistik, Regel 11) - die Ansicht zeigt den Hinweis.
+  async function statistikLesen(query) {
+    const stand = gewaehlterStand();
+    const q = new URLSearchParams(query || '');
+    const limit = Math.min(5000, Math.max(1, parseInt(q.get('limit'), 10) || 5000));
+    let r;
+    try { r = await rpc('kc_stand_statistik', { p_stand: stand.standId, p_seit: q.get('seit') || null, p_limit: limit }); }
+    catch (e) {
+      letzterFehler = e.message; zeichneBanner();
+      const fehlt = /could not find the function|schema cache|kc_stand_statistik/i.test(e.message || '');
+      return jsonAntwort(503, { error: fehlt ? 'statistik_fehlt_in_supabase' : 'statistik_nicht_lesbar',
+        hinweis: fehlt ? 'Statistik zu Hause noch nicht eingerichtet (Supabase-Migration kc_stand_statistik fehlt)' : `Statistik aus Supabase nicht lesbar (${e.message})` });
+    }
+    if (!r || typeof r !== 'object') return jsonAntwort(503, { error: 'statistik_nicht_lesbar', hinweis: 'Statistik aus Supabase nicht lesbar (leere Antwort)' });
+    const { sekundenAlt = null, sekundenSeitMeldung = null, zuletztHochgeladen = null, zuletztGemeldet, ...rest } = r;
+    standInfo = { ...(standInfo || {}), sekundenSeitMeldung, name: stand.name };
+    zeichneBanner();
+    return jsonAntwort(200, { ...rest, fernmodus: { sekundenAlt, sekundenSeitMeldung, zuletztHochgeladen, standName: stand.name || null } });
+  }
+
   // ---------- senden: Auftrag ----------
   async function auftragSenden(pfad, koerper) {
     let daten = {};
@@ -221,6 +246,7 @@
     if (!gewaehlterStand()) return jsonAntwort(503, { error: 'fernmodus_kein_stand', hinweis: 'Unten rechts den Stand auswählen.' });
     try {
       if (methode === 'OPTIONS') return new Response(null, { status: 204 });
+      if (methode === 'GET' && pfad === STATISTIK) return await statistikLesen(query);
       if ((methode === 'GET' || methode === 'HEAD') && SPIEGEL.includes(pfad)) return await spiegelLesen(pfad, query);
       if (methode === 'POST' && AUFTRAG.includes(pfad)) return await auftragSenden(pfad, optionen && optionen.body);
       return jsonAntwort(503, { error: 'nur_am_stand', hinweis: 'Diese Funktion gibt es nur direkt am Stand-PC.' });
