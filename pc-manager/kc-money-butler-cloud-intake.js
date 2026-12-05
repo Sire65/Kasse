@@ -49,6 +49,9 @@
   const FREIGEGEBEN_KEY='kcm_finance_transfers_freigegeben_v1';
   function freigegebene(){try{return JSON.parse(localStorage.getItem(FREIGEGEBEN_KEY)||'{}')||{};}catch{return {};}}
   function istFreigegeben(id){return !!freigegebene()[id];}
+  function istVergangen(payload,heute=(typeof localBusinessDate==='function'?localBusinessDate():null)){
+    return !!(heute&&isBusinessDate(payload?.effectiveDate)&&payload.effectiveDate<heute);
+  }
   function merkeFreigegeben(id){const k=freigegebene();k[id]=new Date().toISOString();try{localStorage.setItem(FREIGEGEBEN_KEY,JSON.stringify(k));}catch{}}
   // Die Kasse prueft die Pruefsumme ueber die Feldreihenfolge, in der das Paket bei ihr ankommt. Aus Supabase
   // kommt es umsortiert (jsonb) - der PC-Manager hat es oben geprueft (Betrag Spalte = Datensatz) und versiegelt
@@ -126,6 +129,10 @@
         try{
           const payload=decodeRow(row);
           if(row.status==='pending_manager')await mark(c,row.id,'manager_received');
+          // KC-FINANCE-WARTESCHLANGE-TAG (05.12.2026): Die Kasse nimmt nur Geld fuer heute an. Uebergaben
+          // fuer vergangene Tage nicht mehr an die Kassen schicken - sonst schickte jeder PC-Manager, der den
+          // Merker "schon weitergegeben" nicht hat (anderer PC), alle alten Uebergaben erneut an den Stand.
+          if(istVergangen(payload))continue;
           if(payload.confirmationRequested===true){
             // 20.11.2026 (Betreiber: "soll in der Praxis allein laufen, ohne im PC-Manager zu bestaetigen"):
             // automatisch an die Zielkasse geben - genau wie der Knopf "An Kasse freigeben" (gleiche
@@ -161,5 +168,5 @@
   setInterval(()=>{if((global.KCDirekteLeitungManager?.steht?.()||global.document?.hidden)&&Date.now()-letzterPoll<60000)return;pollGezaehlt();},POLL_MS);
   global.document?.addEventListener?.('visibilitychange',()=>{if(!global.document.hidden&&Date.now()-letzterPoll>POLL_MS)pollGezaehlt();});
   setTimeout(pollGezaehlt,5000);
-  global.KCMoneyButlerCloudIntake={poll:pollGezaehlt};
+  global.KCMoneyButlerCloudIntake={poll:pollGezaehlt,istVergangen};
 })(window);
