@@ -116,7 +116,8 @@
       } else {
         // Verbunden bleibt verbunden. Dass gerade keine Kasse sendet, ist eine Angabe ueber den
         // VERKEHR, nicht ueber die Verbindung - am Tablet friert iOS die Seite im Hintergrund ein.
-        text = entry ? 'Verbunden · zurzeit keine Meldungen' : 'Verbunden · noch keine Meldung';
+        text = entry?.standbySeit ? `Verbunden · Bildschirm aus (Standby seit ${new Date(entry.standbySeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })})`
+          : entry ? 'Verbunden · zurzeit keine Meldungen' : 'Verbunden · noch keine Meldung';
         farbe = '#166534';
       }
       return `<div style="padding:6px 10px;font-weight:700;">${escLabel(r.name || r.id)}: <span style="color:${farbe};">${text}</span></div>`;
@@ -158,6 +159,7 @@
       const entry = perRegister.get(registerId) || {};
       entry.lastSeenAt = Date.now();
       if (evt.type !== 'heartbeat') entry.lastActivityAt = Date.now();
+      entry.standbySeit = evt.type === 'screen_off' ? Date.now() : null; // KASSE-STANDBY: jede andere Meldung heisst "wieder wach"
       if (evt.payload?.geraeteart) entry.geraeteart = evt.payload.geraeteart;
       if (evt.payload?.operator) entry.operator = evt.payload.operator;
       perRegister.set(registerId, entry);
@@ -310,7 +312,7 @@
       <div class="kc-live-status-list" id="kcLiveStatusList" style="margin-bottom:14px;"></div>
       <div class="kc-live-monitor-toolbar">
         <label>Kasse<select id="kcLiveFilterRegister"><option value="">Alle Kassen</option></select></label>
-        <label>Art<select id="kcLiveFilterType"><option value="">Alle</option><option value="sale">Verkauf</option><option value="staff">Kommen/Gehen</option><option value="connection_lost">Verbindung verloren</option><option value="connection_regained">Verbindung wiederhergestellt</option><option value="sold_out_changed">Ausverkauft-Änderung</option></select></label>
+        <label>Art<select id="kcLiveFilterType"><option value="">Alle</option><option value="sale">Verkauf</option><option value="staff">Kommen/Gehen</option><option value="connection_lost">Verbindung verloren</option><option value="connection_regained">Verbindung wiederhergestellt</option><option value="screen_off">Bildschirm aus (Standby)</option><option value="screen_on">Bildschirm wieder an</option><option value="sold_out_changed">Ausverkauft-Änderung</option></select></label>
         <label>Bediener/Person<input id="kcLiveFilterOperator" type="text" placeholder="Name"></label>
         <label>Betrag von<input id="kcLiveFilterAmountMin" type="number" step="0.01"></label>
         <label>Betrag bis<input id="kcLiveFilterAmountMax" type="number" step="0.01"></label>
@@ -458,6 +460,9 @@
     if (evt.type === 'connection_lost' || evt.type === 'connection_regained') {
       const verloren = evt.type === 'connection_lost';
       return `<div class="kc-live-row ${verloren ? 'kc-live-row-storno' : 'kc-live-row-staff'}"><time>${time}</time><span>${escLabel(registerLabel)}</span><span></span><span>${verloren ? '🔴 Verbindung verloren' : '🟢 Verbindung wiederhergestellt'}</span><span></span></div>`;
+    }
+    if (evt.type === 'screen_off' || evt.type === 'screen_on') { // KASSE-STANDBY: Bildschirm des Tablets aus/an - kein Verbindungsabbruch
+      return `<div class="kc-live-row kc-live-row-staff"><time>${time}</time><span>${escLabel(registerLabel)}</span><span></span><span>${evt.type === 'screen_off' ? '🌙 Bildschirm aus (Standby)' : '☀️ Bildschirm wieder an'}</span><span></span></div>`;
     }
     if (evt.type === 'sold_out_changed') {
       let artikelName = p.articleId;

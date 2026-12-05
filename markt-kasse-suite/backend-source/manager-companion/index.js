@@ -1469,7 +1469,11 @@ class ManagerCompanion {
     this._json(res, 200, { received: true });
     // Grundlage für die Verbindungsüberwachung (siehe _pruefeVerbindungen()) - JEDES
     // Live-Ereignis zählt als Lebenszeichen dieser Kasse, nicht nur der Herzschlag.
-    if (ereignis.payload.registerId) this._markKasseGesehen(ereignis.payload.registerId);
+    // KASSE-STANDBY (05.12.2026): "screen_off" = Bildschirm des Tablets ist aus, die Kasse schweigt ab jetzt mit Absicht.
+    if (ereignis.payload.registerId) {
+      if (ereignis.type === 'screen_off') this._kasseImStandby(ereignis.payload.registerId);
+      else this._markKasseGesehen(ereignis.payload.registerId);
+    }
     if (ereignis.type === 'sold_out_changed' && ereignis.payload.articleId) {
       try {
         this.db.prepare(`
@@ -1518,8 +1522,24 @@ class ManagerCompanion {
     this._kassenLetzteAktivitaet.set(registerId, Date.now());
     if (!this._kassenAlsVerbundenMarkiert.has(registerId)) {
       this._kassenAlsVerbundenMarkiert.add(registerId);
-      this._protokolliereVerbindungsEreignis('connection_regained', registerId);
+      // KASSE-STANDBY: kam die Kasse aus dem Standby zurueck, war die Verbindung nie weg - "Bildschirm wieder an"
+      const ausStandby = !!this._kassenImStandby?.delete(registerId);
+      this._protokolliereVerbindungsEreignis(ausStandby ? 'screen_on' : 'connection_regained', registerId);
     }
+  }
+
+  // KASSE-STANDBY (05.12.2026, Fund Hansi am Weihnachtsmarkt: 5x "Verbindung verloren" an einem Vormittag, die Buchungen
+  // liefen aber): der Bildschirm des Tablets ging aus, Android hielt den Browser an, die Lebenszeichen blieben aus und
+  // _pruefeVerbindungen() meldete nach 30 s einen Abbruch. Jetzt meldet die Kasse sich vorher ab ("screen_off"). Sie gilt
+  // dann als "im Standby": kein "Verbindung verloren", beim naechsten Lebenszeichen "Bildschirm wieder an". Das
+  // screen_off-Ereignis selbst landet wie jedes Ereignis im Protokoll (live_event_log) und geht ueber die Stand-Bruecke hoch.
+  _kasseImStandby(registerId) {
+    if (!this._kassenLetzteAktivitaet) this._kassenLetzteAktivitaet = new Map();
+    if (!this._kassenAlsVerbundenMarkiert) this._kassenAlsVerbundenMarkiert = new Set();
+    if (!this._kassenImStandby) this._kassenImStandby = new Set();
+    this._kassenLetzteAktivitaet.set(registerId, Date.now());
+    this._kassenAlsVerbundenMarkiert.delete(registerId); // nicht mehr ueberwacht -> _pruefeVerbindungen() meldet keinen Abbruch
+    this._kassenImStandby.add(registerId);
   }
 
   _protokolliereVerbindungsEreignis(type, registerId) {

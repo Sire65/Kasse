@@ -77,6 +77,7 @@
   // Lebenszeichen ist als eigene Art gekennzeichnet, damit es im Live-Monitor nicht die
   // echten Verkaeufe ueberdeckt - es dient nur der Verbindungsanzeige.
   function sendeLebenszeichen() {
+    if (global.document?.hidden) return; // KASSE-STANDBY: bei dunklem Bildschirm meldet sich die Kasse ab (screen_off), siehe unten
     try {
       sendLiveEvent('heartbeat', {
         registerId: global.KCSyncConnection?.config?.registerId || null,
@@ -274,9 +275,25 @@
     return 'Unbekanntes Gerät';
   }
   function heartbeat() {
+    if (document.hidden) return; // KASSE-STANDBY: siehe bildschirmGeaendert()
     const registerId = registerIdFromHeader();
     if (registerId) sendLiveEvent('heartbeat', { registerId, geraeteart: erkenneGeraeteart(), operator: (typeof state !== 'undefined' ? state?.master?.operatorName : null) || null, akku: akkuMeldung() });
   }
+  // KASSE-STANDBY (05.12.2026, Fund Hansi am Weihnachtsmarkt: „Warum geht zwischendurch die Verbindung immer verloren?“):
+  // Geht der Bildschirm des Tablets aus (Bildschirm-Timeout), haelt Android den Browser an - es kommen keine Lebenszeichen
+  // mehr, und der Mini-PC trug nach 30 s „Verbindung verloren“ ein, obwohl nur der Bildschirm dunkel war (5x an einem
+  // Vormittag). Darum meldet die Kasse sich beim Dunkelwerden ausdruecklich ab („screen_off“, keepalive - die Anfrage
+  // geht auch noch raus, waehrend die Seite angehalten wird) und schweigt danach bewusst, auch wenn der Browser noch ein
+  // gedrosseltes Lebenszeichen ausloesen wuerde. Wird der Bildschirm wieder hell, geht sofort ein Lebenszeichen raus;
+  // der Mini-PC traegt dann „Bildschirm wieder an“ ein. Ein echter Netzausfall bei hellem Bildschirm bleibt
+  // „Verbindung verloren“. Buchungen sind davon unberuehrt (eigene Warteschlange, recordReliable).
+  function bildschirmGeaendert() {
+    if (document.hidden) {
+      const registerId = registerIdFromHeader();
+      if (registerId) sendLiveEvent('screen_off', { registerId, geraeteart: erkenneGeraeteart(), akku: akkuMeldung() });
+    } else heartbeat();
+  }
+  document.addEventListener('visibilitychange', bildschirmGeaendert);
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => { heartbeat(); setInterval(heartbeat, 15000); });
   } else {
