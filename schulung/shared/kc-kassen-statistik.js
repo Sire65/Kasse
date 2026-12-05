@@ -1,7 +1,7 @@
 // Kassen-Statistik im PC-Manager (KASSE-STATISTIK Stufe 4, 05.12.2026).
 //
 // ZWECK: dieselbe Ansicht wie der Reiter „📈 Statistik“ in „Kassen live“ der Club-App, aber am Stand auf dem
-// Mini-PC und OHNE Internet. Quelle ist der Manager-Dienst (Loopback 47392, GET /kassen-statistik?seit=).
+// Mini-PC und OHNE Internet (zu Hause über den Fernmodus aus Supabase). Quelle ist der Manager-Dienst (Loopback 47392, GET /kassen-statistik?seit=).
 //
 // EINE Darstellung (AGENTS Regel 3): Der Zeichenblock unten ist eine unveränderte Kopie aus kc-clubapp
 // teile/kassenlive.js (Club-App 4.14.0, main fc8018d). Festlegung Hansi 05.12.2026: Kopie mit Gleichheitstest
@@ -13,6 +13,9 @@
 // des Club-Servers (sek_verbunden, fenster_start …). Statt die Zeichenfunktionen umzuschreiben, setzt genau
 // EINE Stelle (ausDienst) die Namen um.
 //
+// Zu Hause (Fernmodus, Build 1.0.1): pc-manager/kc-fernmodus.js lenkt denselben Abruf auf die Lese-RPC kc_stand_statistik um.
+// Die Antwort trägt dann fernmodus.{sekundenAlt, sekundenSeitMeldung}: Kopfzeile nennt „vom Stand über Supabase“ und das Alter
+// des letzten Hochladens; älter als 15 Min. oder unbekannt -> „veraltet“ (nie still als aktuell).
 // Unbekannt ist nie OK (Regel 11): Antwortet der Dienst nicht, steht „Mini-PC-Dienst nicht erreichbar“ da;
 // ältere Werte bleiben sichtbar, aber als veraltet markiert. Nur technische Werte – keine Bons, Beträge,
 // Artikel oder Namen. Verkaufsmarken (Striche in der Tagesleiste) gibt es lokal bewusst nicht.
@@ -179,7 +182,8 @@ function kstTageHtml(tage, sw) {
   }
 
   // Zustand: alles, was der Dienst geliefert hat, nach Schlüssel. Danach nur noch Neues (?seit=<bis>).
-  const Z = { fenster: new Map(), tage: new Map(), bis: null, geholt: 0, abgefragtUm: null, erreichbar: null, fehler: '', laedt: false, tag: '' };
+  // fern: null am Stand; zu Hause { sekundenAlt, sekundenSeitMeldung, standName } der letzten Antwort (Fernmodus).
+  const Z = { fenster: new Map(), tage: new Map(), bis: null, geholt: 0, abgefragtUm: null, erreichbar: null, fehler: '', laedt: false, tag: '', fern: null };
 
   // Liest den Dienst; blättert, solange er „nicht vollständig“ meldet. holen ist austauschbar (Test).
   async function laden(holen = global.fetch.bind(global)) {
@@ -189,8 +193,13 @@ function kstTageHtml(tage, sw) {
       for (let seite = 0; seite < SEITEN_MAX; seite++) {
         const antwort = await holen(`${DIENST}/kassen-statistik?limit=5000${Z.bis ? `&seit=${encodeURIComponent(Z.bis)}` : ''}`,
           { cache: 'no-store', signal: global.AbortSignal?.timeout ? AbortSignal.timeout(8000) : undefined });
-        if (!antwort.ok) throw new Error(antwort.status === 503 ? 'Datenbank des Mini-PC-Dienstes nicht bereit' : `Antwort ${antwort.status}`);
+        if (!antwort.ok) {
+          // Der Fernmodus meldet zu Hause einen eigenen Hinweis (z. B. Migration fehlt) - der steht dann statt des Mini-PC-Textes da.
+          let hinweis = ''; try { hinweis = String(((await antwort.json()) || {}).hinweis || ''); } catch (e) { hinweis = ''; }
+          throw Object.assign(new Error(antwort.status === 503 ? 'Datenbank des Mini-PC-Dienstes nicht bereit' : `Antwort ${antwort.status}`), { hinweis });
+        }
         const d = await antwort.json();
+        Z.fern = d.fernmodus && typeof d.fernmodus === 'object' ? { ...d.fernmodus } : null;
         for (const f of d.fenster || []) Z.fenster.set(`${f.kasse}|${f.start}`, ausDienst(f));
         for (const t of d.tage || []) Z.tage.set(`${t.kasse}|${t.tag}`, ausDienst(t));
         Z.abgefragtUm = d.abgefragtUm || new Date().toISOString();
@@ -200,9 +209,18 @@ function kstTageHtml(tage, sw) {
       }
       Z.erreichbar = true; Z.fehler = ''; Z.geholt = Date.now();
     } catch (e) {
-      Z.erreichbar = false; Z.fehler = 'Mini-PC-Dienst nicht erreichbar';
+      Z.erreichbar = false; Z.fehler = (e && e.hinweis) || 'Mini-PC-Dienst nicht erreichbar';
     } finally { Z.laedt = false; }
     return Z;
+  }
+
+  // Zu Hause: wie alt sind die Werte? Alter beim Abruf + Zeit seit dem Abruf. null = unbekannt (nie „aktuell“).
+  const alterText = (sek) => (sek < 60 ? `${sek} s` : kstDauer(sek));
+  function fernAlter() {
+    if (!Z.fern) return null;
+    const seitAbruf = Math.max(0, Math.floor((Date.now() - Z.geholt) / 1000));
+    const n = (v) => (typeof v === 'number' && Number.isFinite(v) ? v + seitAbruf : null);
+    return { hochgeladen: n(Z.fern.sekundenAlt), meldung: n(Z.fern.sekundenSeitMeldung) };
   }
 
   const tagPlus = (tag, n) => { const [y, m, d] = tag.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
@@ -227,10 +245,20 @@ function kstTageHtml(tage, sw) {
     if (Z.erreichbar === null && !Z.geholt) return tagWahl + '<p class="ks-hinweis">⏳ Statistik wird vom Mini-PC-Dienst geladen …</p>';
     if (!Z.geholt) return tagWahl + `<p class="ks-hinweis ks-warn" data-ksfehlt="1">⚠️ <b>${esc(Z.fehler || 'Mini-PC-Dienst nicht erreichbar')}</b> – es liegen keine Werte vor. Das heißt nicht, dass die Kassen in Ordnung sind.</p>`;
     const sw = d.schwellen;
-    const alt = Z.erreichbar === false || (Date.now() - Z.geholt) / 60000 > ALT_MIN;
+    const fa = fernAlter();
+    const fernAlt = !!fa && (fa.hochgeladen === null || fa.hochgeladen > ALT_MIN * 60);
+    const alt = Z.erreichbar === false || (Date.now() - Z.geholt) / 60000 > ALT_MIN || fernAlt;
     const kassen = [...new Set(d.fenster.map((f) => f.kasse))].filter(Boolean).sort();
     const summen = kstSumme(d.fenster), a = kstAchse(d.fenster, d.buchungen);
-    const kopf = `<p class="ks-hinweis${alt ? ' ks-warn' : ''}"><small>${Z.erreichbar === false ? `⚠️ <b>${esc(Z.fehler)}</b> · ` : ''}5-Minuten-Werte vom Mini-PC-Dienst · Stand ${esc(klUhr(new Date(Z.geholt).toISOString()).slice(0, 5))}${alt ? ' · ⚠️ <b data-ksalt="1">veraltet</b>' : ''} · nur Technik, keine Beträge</small></p>`;
+    const fehlerTeil = Z.erreichbar === false ? `⚠️ <b>${esc(Z.fehler)}</b> · ` : '';
+    const veraltetTeil = alt ? ' · ⚠️ <b data-ksalt="1">veraltet</b>' : '';
+    const kopf = !fa
+      ? `<p class="ks-hinweis${alt ? ' ks-warn' : ''}"><small>${fehlerTeil}5-Minuten-Werte vom Mini-PC-Dienst · Stand ${esc(klUhr(new Date(Z.geholt).toISOString()).slice(0, 5))}${veraltetTeil} · nur Technik, keine Beträge</small></p>`
+      : `<p class="ks-hinweis${alt ? ' ks-warn' : ''}" data-ksfern="1"><small>${fehlerTeil}🏠 Zu Hause: 5-Minuten-Werte vom Stand${Z.fern.standName ? ` „${esc(Z.fern.standName)}“` : ''} über Supabase · `
+        + (fa.hochgeladen === null ? '<b>der Stand hat noch keine Statistik hochgeladen</b>' : `zuletzt hochgeladen vor <b data-kshochgeladen="${fa.hochgeladen}">${esc(alterText(fa.hochgeladen))}</b>`)
+        + ` · abgerufen ${esc(klUhr(new Date(Z.geholt).toISOString()).slice(0, 5))}${veraltetTeil}`
+        + (fa.meldung === null ? ' · Stand hat sich noch nie gemeldet' : fa.meldung > 120 ? ` · Stand meldet sich seit ${esc(alterText(fa.meldung))} nicht` : '')
+        + ' · nur Technik, keine Beträge</small></p>';
     const legende = `<p class="ks-leg"><span><i style="background:${KST_FARBE.verbunden}"></i>verbunden</span><span><i style="background:${KST_FARBE.standby}"></i>🌙 Standby (Bildschirm aus)</span><span><i style="background:${KST_FARBE.weg}"></i>🔴 Verbindung weg</span><span><i class="ks-leer"></i>keine Daten</span></p>`;
     // Am breiten PC-Bildschirm stehen die Kassen nebeneinander (ks-raster), sonst würden die für das Handy gezeichneten
     // Diagramme auf volle Breite gestreckt und die Schrift riesig. Die Diagramme selbst bleiben die der Club-App.
@@ -248,7 +276,7 @@ function kstTageHtml(tage, sw) {
   }
 
   global.KCKassenStatistik = {
-    version: '1.0.0', DIENST, SCHWELLEN, ausDienst, laden, html, tagesDaten, tagPlus, berlinTag, zustand: Z,
+    version: '1.0.1', DIENST, SCHWELLEN, ausDienst, laden, html, tagesDaten, tagPlus, berlinTag, zustand: Z,
     // für den Gleichheitstest
     kst: { kstSumme, kstAchse, kstLeisteSvg, kstAntwortSvg, kstAkkuSvg, kstBalkenHtml, kstTabelleHtml, kstTageHtml, kstVerfuegbar, kstAntwortStufe, kstMs, kstDauer },
   };
