@@ -91,6 +91,7 @@
         })(),
         offenSeit: startZeit,
         akku: akkuMeldung(),
+        antwortMs: nimmAntwortMs(), // KASSE-STATISTIK: Antwortzeit des vorigen Lebenszeichens (null = nicht gemessen)
       });
     } catch (e) { /* wie alle Live-Ereignisse: Fehler sind hinnehmbar */ }
   }
@@ -98,15 +99,31 @@
   setTimeout(sendeLebenszeichen, 3000);      // gleich nach dem Start, damit man nicht 30s wartet
   setInterval(sendeLebenszeichen, 30000);
 
+  // ---- Antwortzeit (KASSE-STATISTIK Stufe 1, 05.12.2026) ----------------------------------
+  // Der Browser kann keine WLAN-Staerke oder Datenrate lesen, wohl aber messen, wie lange der Mini-PC fuer die
+  // Antwort auf ein Lebenszeichen braucht. Gemessen wird nur, ohne zu warten (die Kasse bleibt "fire and forget");
+  // der Wert reist im NAECHSTEN Lebenszeichen mit (antwortMs) und wird genau einmal gemeldet. Ging der Bildschirm
+  // waehrend der Anfrage aus, wird nicht gemessen - die Zeit waere die Pause des Browsers, nicht die Leitung.
+  let letzteAntwortMs = null;
+  let bildschirmWechsel = 0;
+  const uhrMs = () => (global.performance && typeof global.performance.now === 'function' ? global.performance.now() : Date.now());
+  function nimmAntwortMs() { const ms = letzteAntwortMs; letzteAntwortMs = null; return ms; }
+
   function sendLiveEvent(type, payload) {
     try {
       markRealActivity();
-      fetch(LIVE_EVENT_URL, {
+      const messen = type === 'heartbeat';
+      const start = messen ? uhrMs() : 0;
+      const wechselVorher = bildschirmWechsel;
+      const anfrage = fetch(LIVE_EVENT_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type, payload }),
         keepalive: true, // Anfrage darf auch überleben, falls die Seite direkt danach etwas anderes tut
-      }).catch(() => { /* KC Sync nicht eingerichtet/nicht erreichbar - bewusst kein Fehler für die Kasse */ });
+      });
+      (messen && anfrage && typeof anfrage.then === 'function' ? anfrage.then((r) => {
+        if (r && r.ok && wechselVorher === bildschirmWechsel && !global.document?.hidden) letzteAntwortMs = Math.max(0, Math.round(uhrMs() - start));
+      }) : anfrage).catch(() => { /* KC Sync nicht eingerichtet/nicht erreichbar - bewusst kein Fehler für die Kasse */ });
     } catch (e) { /* dito - niemals eine Ausnahme nach außen durchreichen */ }
   }
 
@@ -277,7 +294,7 @@
   function heartbeat() {
     if (document.hidden) return; // KASSE-STANDBY: siehe bildschirmGeaendert()
     const registerId = registerIdFromHeader();
-    if (registerId) sendLiveEvent('heartbeat', { registerId, geraeteart: erkenneGeraeteart(), operator: (typeof state !== 'undefined' ? state?.master?.operatorName : null) || null, akku: akkuMeldung() });
+    if (registerId) sendLiveEvent('heartbeat', { registerId, geraeteart: erkenneGeraeteart(), operator: (typeof state !== 'undefined' ? state?.master?.operatorName : null) || null, akku: akkuMeldung(), antwortMs: nimmAntwortMs() });
   }
   // KASSE-STANDBY (05.12.2026, Fund Hansi am Weihnachtsmarkt: „Warum geht zwischendurch die Verbindung immer verloren?“):
   // Geht der Bildschirm des Tablets aus (Bildschirm-Timeout), haelt Android den Browser an - es kommen keine Lebenszeichen
@@ -288,6 +305,7 @@
   // der Mini-PC traegt dann „Bildschirm wieder an“ ein. Ein echter Netzausfall bei hellem Bildschirm bleibt
   // „Verbindung verloren“. Buchungen sind davon unberuehrt (eigene Warteschlange, recordReliable).
   function bildschirmGeaendert() {
+    bildschirmWechsel++; // KASSE-STATISTIK: laufende Antwortzeit-Messung verwerfen
     if (document.hidden) {
       const registerId = registerIdFromHeader();
       if (registerId) sendLiveEvent('screen_off', { registerId, geraeteart: erkenneGeraeteart(), akku: akkuMeldung() });

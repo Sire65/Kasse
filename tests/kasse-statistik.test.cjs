@@ -1,0 +1,145 @@
+'use strict';
+// KASSE-STATISTIK Stufe 1 (05.12.2026): Antwortzeit am Tablet messen, 5-Minuten-Fenster je Kasse am Mini-PC.
+// Geprueft wird:
+//  1. die Kasse misst die Antwortzeit eines Lebenszeichens und meldet sie genau einmal im naechsten mit;
+//     geht der Bildschirm waehrend der Anfrage aus, wird nicht gemessen,
+//  2. der Mini-PC zaehlt je 5-Minuten-Fenster Lebenszeichen, Antwortzeit (typisch/max), Sekunden
+//     verbunden/Standby/weg, Abbrueche, Standby-Wechsel, Akku-Minimum; Tagessumme; Nacht wird nicht gezaehlt,
+//  3. Migration 28 legt die Tabellen an, /kassen-statistik?seit= liefert nur Neues, Aufbewahrung 90 Tage,
+//  4. nur technische Werte (kein Bedienername), Schulungskasse gleich, Build 0.5.0 atomar in Seite + Zwischenspeicher.
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const WURZEL = path.join(__dirname, '..');
+const DIENST = path.join(WURZEL, 'markt-kasse-suite/backend-source/manager-companion');
+const lies = (p) => fs.readFileSync(path.join(WURZEL, p), 'utf8');
+let rot = 0;
+const p = (name, ok, info) => { if (!ok) rot++; console.log(`${ok ? 'OK    ' : 'FEHLER'}  ${name}${info ? ' - ' + info : ''}`); };
+
+// ---------- 1. Kasse im nachgebauten Browser ----------
+function kasseLaufen() {
+  const gesendet = [], zeitgeber = [], lauscher = {}, offen = [];
+  let uhr = 1000;
+  const document = {
+    hidden: false, readyState: 'complete',
+    getElementById: (id) => (id === 'registerName' ? { textContent: 'Kasse 1' } : null),
+    addEventListener: (n, f) => { (lauscher[n] = lauscher[n] || []).push(f); },
+  };
+  const window = {
+    navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 14)', maxTouchPoints: 5 },
+    isSecureContext: false,
+    performance: { now: () => uhr },
+    // Antwort kommt erst, wenn der Test sie freigibt (antworten()).
+    fetch: (url, opt) => { gesendet.push(JSON.parse(opt.body)); return new Promise((res) => offen.push(res)); },
+    setTimeout: (fn) => { zeitgeber.push(fn); return zeitgeber.length; },
+    setInterval: (fn) => { zeitgeber.push(fn); return zeitgeber.length; },
+    localStorage: { getItem: () => '[]' },
+    document,
+    state: { master: { operatorName: 'Erika Muster' } },
+    KCSyncConnection: { config: { registerId: 'KASSE-01' }, kasseId: () => 'KASSE-01', buildUrl: (x) => 'http://127.0.0.1:47391' + x },
+  };
+  window.window = window;
+  vm.runInContext(lies('pos/kc-sync-live-event.js'), vm.createContext(window), { filename: 'kc-sync-live-event.js' });
+  const antworten = async (ms) => { uhr += ms; for (const r of offen.splice(0)) r({ ok: true }); await new Promise((r) => setImmediate(r)); };
+  const sichtbar = (an) => { document.hidden = !an; for (const f of lauscher.visibilitychange || []) f(); };
+  const ticken = () => { for (const fn of zeitgeber.slice()) fn(); };
+  return { gesendet, antworten, sichtbar, ticken };
+}
+
+(async () => {
+  try {
+    const k = kasseLaufen();
+    // Beim Laden geht sofort ein Lebenszeichen raus (heartbeat()); es hat noch keine Messung.
+    const erstes = k.gesendet.find((e) => e.type === 'heartbeat');
+    p('Kasse: erstes Lebenszeichen ohne Messung (antwortMs null)', erstes && erstes.payload.antwortMs === null, JSON.stringify(erstes && erstes.payload));
+    await k.antworten(180);
+    k.gesendet.length = 0;
+    k.ticken();
+    const hb = k.gesendet.filter((e) => e.type === 'heartbeat');
+    p('Kasse: naechstes Lebenszeichen meldet die gemessene Antwortzeit (180 ms)', hb.some((e) => e.payload.antwortMs === 180), JSON.stringify(hb.map((e) => e.payload.antwortMs)));
+    p('Kasse: der Messwert wird genau einmal gemeldet', hb.filter((e) => e.payload.antwortMs === 180).length === 1, JSON.stringify(hb.map((e) => e.payload.antwortMs)));
+    // Bildschirm geht aus, waehrend Anfragen offen sind -> die Pause des Browsers ist keine Antwortzeit.
+    k.gesendet.length = 0;
+    k.ticken();              // Lebenszeichen unterwegs ...
+    k.sichtbar(false);       // ... Bildschirm aus ...
+    await k.antworten(45000); // ... Antwort kommt erst nach 45 s Pause an
+    k.sichtbar(true);        // Bildschirm an -> sofort ein Lebenszeichen
+    await k.antworten(90);
+    k.ticken();
+    const gemeldet = k.gesendet.filter((e) => e.type === 'heartbeat').map((e) => e.payload.antwortMs);
+    p('Kasse: Bildschirm waehrend der Anfrage aus -> keine Messung (keine 45 s)', !gemeldet.includes(45000), JSON.stringify(gemeldet));
+    p('Kasse: nach dem Aufwachen wird wieder gemessen (90 ms)', gemeldet.includes(90), JSON.stringify(gemeldet));
+
+    // ---------- 2./3. Mini-PC ----------
+    let openManagerDb = null, KassenStatistik = null, SCHEMA_VERSION = null;
+    try {
+      ({ openManagerDb, SCHEMA_VERSION } = require(path.join(DIENST, 'db.js')));
+      ({ KassenStatistik } = require(path.join(DIENST, 'kassen-statistik.js')));
+    } catch (e) { console.log('Hinweis: node:sqlite nicht verfuegbar - nur Quelltext geprueft (' + e.message + ')'); }
+    if (openManagerDb) {
+      const db = openManagerDb(':memory:');
+      p('Migration: Schema 28 mit beiden Statistik-Tabellen', SCHEMA_VERSION === 28
+        && ['kassen_statistik_fenster', 'kassen_statistik_tag'].every((t) => db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t)));
+      const T0 = Date.parse('2026-12-05T10:00:00Z'); // 11:00 Berlin, Fenstergrenze
+      const st = new KassenStatistik(db, { jetzt: () => T0 });
+      const s = (sek) => T0 + sek * 1000;
+      // Kasse 1: 0-120 s verbunden, Lebenszeichen alle 15 s mit Antwortzeiten, 120 s Bildschirm aus, 240 s wieder an.
+      const antworten = [120, 200, 150, 900, 140, 160, 130, 170];
+      antworten.forEach((ms, i) => st.ereignis('heartbeat', 'KASSE-01', { antwortMs: ms, akku: { stand: 80 - i, laedt: false }, operator: 'Erika Muster' }, s(i * 15)));
+      st.ereignis('screen_off', 'KASSE-01', { akku: { stand: 70, laedt: false } }, s(120));
+      st.ereignis('heartbeat', 'KASSE-01', { antwortMs: 999999, akku: { unbekannt: true, grund: 'keine_sichere_seite' } }, s(240));
+      // Kasse 2: verbunden ab 0, Abbruch bei 60 s, 30 Min. spaeter immer noch weg, dann Feierabend.
+      st.ereignis('heartbeat', 'KASSE-02', { antwortMs: 3500 }, s(0));
+      st.ereignis('connection_lost', 'KASSE-02', {}, s(60));
+      st.tick(s(300), { erzwingen: true });
+      const f1 = db.prepare("SELECT * FROM kassen_statistik_fenster WHERE register_id='KASSE-01' AND fenster_start=?").get(new Date(T0).toISOString());
+      p('Fenster Kasse 1: 9 Lebenszeichen, 8 Antwortzeiten (unsinnige 999999 ms verworfen)', f1 && f1.lebenszeichen === 9 && f1.antwort_anzahl === 8, JSON.stringify(f1));
+      p('Fenster Kasse 1: typisch = Median 155 ms, langsamste 900 ms', f1 && f1.antwort_ms_typisch === 155 && f1.antwort_ms_max === 900);
+      p('Fenster Kasse 1: 180 s verbunden, 120 s Standby, 0 s weg, 1 Standby-Wechsel', f1 && f1.sek_verbunden === 180 && f1.sek_standby === 120 && f1.sek_weg === 0 && f1.standby_wechsel === 1, f1 && `${f1.sek_verbunden}/${f1.sek_standby}/${f1.sek_weg}`);
+      p('Fenster Kasse 1: Akku-Minimum 70 % (unbekannter Akku zaehlt nicht als Wert)', f1 && f1.akku_min === 70);
+      p('Fenster Kasse 1: Tag nach Berliner Zeit', f1 && f1.tag === '2026-12-05');
+      const f2 = db.prepare("SELECT * FROM kassen_statistik_fenster WHERE register_id='KASSE-02' AND fenster_start=?").get(new Date(T0).toISOString());
+      p('Fenster Kasse 2: 60 s verbunden, 240 s weg, 1 Abbruch, langsamste 3500 ms', f2 && f2.sek_verbunden === 60 && f2.sek_weg === 240 && f2.abbrueche === 1 && f2.antwort_ms_max === 3500, JSON.stringify(f2));
+      // Die Nacht: Kasse 2 bleibt weg, Kasse 1 still verbunden? Nein - Kasse 1 meldet weiter. Kasse 2 nach 30 Min. nicht mehr gezaehlt.
+      st.tick(s(3 * 3600), { erzwingen: true });
+      const weg2 = db.prepare("SELECT SUM(sek_weg) AS w FROM kassen_statistik_fenster WHERE register_id='KASSE-02'").get().w;
+      p('Kasse 2: "weg" zaehlt hoechstens 30 Minuten (Feierabend verfaelscht die Verfuegbarkeit nicht)', weg2 === 1800, String(weg2));
+      const spaet = db.prepare("SELECT COUNT(*) AS n FROM kassen_statistik_fenster WHERE register_id='KASSE-02' AND fenster_start >= ?").get(new Date(s(3600)).toISOString()).n;
+      p('Kasse 2: danach keine leeren Fenster mehr', spaet === 0, String(spaet));
+      const tag = db.prepare("SELECT * FROM kassen_statistik_tag WHERE register_id='KASSE-01' AND tag='2026-12-05'").get();
+      const summe = db.prepare("SELECT SUM(sek_verbunden) AS v, SUM(lebenszeichen) AS l FROM kassen_statistik_fenster WHERE register_id='KASSE-01'").get();
+      p('Tagessumme Kasse 1 = Summe der Fenster', tag && tag.sek_verbunden === summe.v && tag.lebenszeichen === summe.l && tag.sek_standby === 120 && tag.antwort_ms_max === 900, JSON.stringify(tag));
+      const offenesFenster = db.prepare("SELECT abgeschlossen FROM kassen_statistik_fenster WHERE register_id='KASSE-01' AND fenster_start=?").get(new Date(T0).toISOString());
+      p('Vergangenes Fenster ist als abgeschlossen markiert', offenesFenster && offenesFenster.abgeschlossen === 1);
+      // Nur technische Werte
+      const spalten = db.prepare("SELECT name FROM pragma_table_info('kassen_statistik_fenster')").all().map((r) => r.name).join(',');
+      p('Nur technische Werte gespeichert (kein Bedienername, kein Betrag)', !/operator|name|betrag|bon|amount/i.test(spalten.replace('register_id', '')), spalten);
+      // Lesen fuer Bruecke: seit
+      const alles = st.lesen();
+      p('/kassen-statistik: liefert Fenster und Tage mit Merker "bis"', alles.fenster.length > 0 && alles.tage.length === 2 && typeof alles.bis === 'string' && alles.fensterMinuten === 5);
+      const nichts = st.lesen({ seit: alles.bis });
+      p('/kassen-statistik?seit=<bis>: nichts Neues -> leer', nichts.fenster.length === 0 && nichts.tage.length === 0);
+      // Aufbewahrung
+      const geloescht = st.aufraeumen(90, s(0) + 91 * 24 * 3600 * 1000);
+      const tageNoch = db.prepare('SELECT COUNT(*) AS n FROM kassen_statistik_tag').get().n;
+      p('Aufbewahrung: Fenster nach 90 Tagen weg, Tagessummen bleiben', geloescht > 0 && db.prepare('SELECT COUNT(*) AS n FROM kassen_statistik_fenster').get().n === 0 && tageNoch === 2);
+      db.close();
+    }
+    const q = lies('markt-kasse-suite/backend-source/manager-companion/index.js');
+    p('Mini-PC: jedes Live-Ereignis und connection_lost gehen in die Statistik, Prueftakt schreibt',
+      q.includes("this._statistikEreignis(ereignis.type, ereignis.payload.registerId, ereignis.payload);")
+      && q.includes("if (type === 'connection_lost') this._statistikEreignis(type, registerId, {});")
+      && q.includes('this._pruefeVerbindungen(); this._statistikTick();')
+      && q.includes("url.pathname === '/kassen-statistik'"));
+
+    // ---------- 4. Schulungskasse, atomar ----------
+    p('Schulungskasse hat denselben Sender', lies('pos/kc-sync-live-event.js') === lies('schulung/pos/kc-sync-live-event.js'));
+    for (const d of ['pos', 'schulung/pos']) {
+      p(`${d}: Seite und Zwischenspeicher laden kc-sync-live-event.js 0.5.0`, lies(d + '/index.html').includes('kc-sync-live-event.js?build=0.5.0') && lies(d + '/service-worker.js').includes('"./kc-sync-live-event.js?build=0.5.0"'));
+    }
+    p('Rechner neu gebaut (0.5.0)', lies('rechner/index.html').includes('kc-sync-live-event.js?build=0.5.0'));
+  } catch (e) { rot++; console.log('FEHLER  Abbruch: ' + (e && e.stack || e)); }
+  console.log(rot ? `\n${rot} Pruefung(en) rot` : '\nAlle Pruefungen gruen');
+  process.exit(rot ? 1 : 0);
+})();

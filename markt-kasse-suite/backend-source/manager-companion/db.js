@@ -9,7 +9,7 @@
 'use strict';
 const { DatabaseSync } = require('node:sqlite');
 
-const SCHEMA_VERSION = 27;
+const SCHEMA_VERSION = 28;
 
 function hasColumn(db, table, column) {
   return db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
@@ -609,5 +609,54 @@ MIGRATIONS.push((db) => {
    if (!hasColumn(db, 'dienstplan', 'event_id')) db.exec("ALTER TABLE dienstplan ADD COLUMN event_id TEXT");
    if (!hasColumn(db, 'dienstplan', 'source_updated_at')) db.exec("ALTER TABLE dienstplan ADD COLUMN source_updated_at TEXT");
  });
+
+// Version 28 (05.12.2026, KASSE-STATISTIK Stufe 1): technische Verbindungsstatistik je Kasse.
+// 5-Minuten-Fenster (90 Tage, siehe pruneOperationalData) und Tagessummen (ganze Saison). Nur technische
+// Werte - keine Bons, Betraege oder Namen. Befuellt von kassen-statistik.js. geaendert_um ist der Merker
+// fuer die Stand-Bruecke, die nur neue/geaenderte Zeilen hochlaedt.
+MIGRATIONS.push((db) => {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS kassen_statistik_fenster (
+      register_id TEXT NOT NULL,
+      fenster_start TEXT NOT NULL,
+      tag TEXT NOT NULL,
+      lebenszeichen INTEGER NOT NULL DEFAULT 0,
+      antwort_ms_typisch INTEGER,
+      antwort_ms_max INTEGER,
+      antwort_anzahl INTEGER NOT NULL DEFAULT 0,
+      sek_verbunden INTEGER NOT NULL DEFAULT 0,
+      sek_standby INTEGER NOT NULL DEFAULT 0,
+      sek_weg INTEGER NOT NULL DEFAULT 0,
+      abbrueche INTEGER NOT NULL DEFAULT 0,
+      standby_wechsel INTEGER NOT NULL DEFAULT 0,
+      akku_min INTEGER,
+      abgeschlossen INTEGER NOT NULL DEFAULT 0,
+      geaendert_um TEXT NOT NULL,
+      PRIMARY KEY (register_id, fenster_start)
+    );
+    CREATE INDEX IF NOT EXISTS idx_kassen_statistik_fenster_geaendert ON kassen_statistik_fenster (geaendert_um);
+    CREATE INDEX IF NOT EXISTS idx_kassen_statistik_fenster_tag ON kassen_statistik_fenster (register_id, tag);
+    CREATE TABLE IF NOT EXISTS kassen_statistik_tag (
+      register_id TEXT NOT NULL,
+      tag TEXT NOT NULL,
+      fenster INTEGER NOT NULL DEFAULT 0,
+      lebenszeichen INTEGER NOT NULL DEFAULT 0,
+      antwort_ms_typisch INTEGER,
+      antwort_ms_max INTEGER,
+      antwort_anzahl INTEGER NOT NULL DEFAULT 0,
+      sek_verbunden INTEGER NOT NULL DEFAULT 0,
+      sek_standby INTEGER NOT NULL DEFAULT 0,
+      sek_weg INTEGER NOT NULL DEFAULT 0,
+      abbrueche INTEGER NOT NULL DEFAULT 0,
+      standby_wechsel INTEGER NOT NULL DEFAULT 0,
+      akku_min INTEGER,
+      erstes_fenster TEXT,
+      letztes_fenster TEXT,
+      geaendert_um TEXT NOT NULL,
+      PRIMARY KEY (register_id, tag)
+    );
+    CREATE INDEX IF NOT EXISTS idx_kassen_statistik_tag_geaendert ON kassen_statistik_tag (geaendert_um);
+  `);
+});
 
 module.exports = { openManagerDb, SCHEMA_VERSION };
