@@ -3,7 +3,7 @@
 <head>
   <!-- ERZEUGT von tools/rechner-bauen.cjs aus pos/index.html – NICHT von Hand aendern. Feature RECHNER-001 -->
   <base href="../pos/">
-  <script src="../rechner/rechner-speichersperre.js?build=e4afb38bc3"></script>
+  <script src="../rechner/rechner-speichersperre.js?build=ecd7c0dd46"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07111f">
@@ -21,7 +21,6 @@
   <link rel="stylesheet" href="kc-dienstplan-kasse.css?build=0.3.0">
   <link rel="stylesheet" href="kc-legacy-fallback.css?build=1.0.1">
   <link rel="stylesheet" href="kc-oberflaechen-anwenden.css?build=0.9.26">
-
   <!-- 30.09.2026: MUSS als erstes Skript laden - ergaenzt in alten Browsern (Samsung-Tablet) fehlende JS-Funktionen. -->
   <script src="kc-altbrowser.js?build=1.1.0"></script>
   <script defer src="../cores/notification-core/notification-core.js"></script>
@@ -46,7 +45,7 @@
 <link rel="stylesheet" href="kc-abschluss-erinnerung.css?build=1.0.0">
 <style>#haendlerAusweisStatus{display:block;white-space:normal;color:#075f40;font-weight:700;font-size:13px;padding:3px 8px;text-align:right}#haendlerAusweisStatus[hidden]{display:none}body.haendler-rabatt-aktiv.kc-bon-leer .kc-bereich.bon .cart-discount-button{pointer-events:auto!important;background:#f4b634!important;color:#172338!important}</style>
 <style>body.sale-in-progress #app{pointer-events:none;cursor:progress}</style>
-  <link rel="stylesheet" href="../rechner/rechner.css?build=714b4b4d37">
+  <link rel="stylesheet" href="../rechner/rechner.css?build=4fa4a3bb93">
 </head>
 <body class="public-beta">
 <div id="app" class="app-shell">
@@ -1551,9 +1550,7 @@
 <script src="kc-spiegel-modus.js?build=1.0.0"></script>
 <script src="kc-ausverkauft.js?build=1.0.2"></script>
 <script src="kc-ameisenrahmen.js?build=1.1.0"></script>
-
-
-<script src="../rechner/rechner-umsatzspeicher.js?build=0ae5f346ed"></script>
+<script src="../rechner/rechner-umsatzspeicher.js?build=e5c078420d"></script>
 <script src="../shared/kc-artikelnummern-core.js?build=1.0.2"></script>
 <script src="../shared/kc-tastaturlayout.js?build=1.0.0"></script>
 <script>
@@ -1570,13 +1567,12 @@
     document.body.appendChild(s);
   }
   window.KCMasterDataSync.bereit.finally(() => {
-    ladeNacheinander(['images-v3.js?build=4-alt', 'app.js?build=0.31.3.6-r86-abschlusserinnerung', 'kc-abschluss-schnell.js?build=1.0.0', '../shared/kc-happyhour.js?build=0.1.0', 'kc-happyhour-pos.js?build=0.1.0', 'kc-meldeweg.js?build=0.1.0', '../shared/kc-security-card.js?build=0.1.0', 'kc-security-card-pos.js?build=0.1.1', 'kc-zahl-zoom.js?build=0.2.0', 'kc-ansicht-umschalter.js?build=0.1.0', 'kc-startup-check.js?build=0.2.0', 'kc-pin-lock.js?build=0.2.0', 'kc-layout-neu.js?build=0.1.1', 'kc-bedienung-farbig.js?build=0.1.3', '../shared/kc-oberflaechen-format.js?build=0.1.0', 'kc-oberflaechen-pos.js?build=0.1.0', 'kc-oberflaechen-anwenden.js?build=0.9.19', 'kc-abschluss-erinnerung.js?build=1.0.0', 'kc-kopfzeile.js?build=0.3.0', 'kc-schulung.js?build=0.1.1', 'kc-schulungsvideos.js?build=0.3.1', 'kc-schulungsvideos-inhalt.js?build=0.3.2', '../rechner/rechner-modus.js?build=56f5393576']);
+    ladeNacheinander(['images-v3.js?build=4-alt', 'app.js?build=0.31.3.6-r86-abschlusserinnerung', 'kc-abschluss-schnell.js?build=1.0.0', '../shared/kc-happyhour.js?build=0.1.0', 'kc-happyhour-pos.js?build=0.1.0', 'kc-meldeweg.js?build=0.1.0', '../shared/kc-security-card.js?build=0.1.0', 'kc-security-card-pos.js?build=0.1.1', 'kc-zahl-zoom.js?build=0.2.0', 'kc-ansicht-umschalter.js?build=0.1.0', 'kc-startup-check.js?build=0.2.0', 'kc-pin-lock.js?build=0.2.0', 'kc-layout-neu.js?build=0.1.1', 'kc-bedienung-farbig.js?build=0.1.3', '../shared/kc-oberflaechen-format.js?build=0.1.0', 'kc-oberflaechen-pos.js?build=0.1.0', 'kc-oberflaechen-anwenden.js?build=0.9.19', 'kc-abschluss-erinnerung.js?build=1.0.0', 'kc-kopfzeile.js?build=0.3.0', 'kc-schulung.js?build=0.1.1', 'kc-schulungsvideos.js?build=0.3.1', 'kc-schulungsvideos-inhalt.js?build=0.3.2', '../rechner/rechner-modus.js?build=88f74e8bf5']);
   });
 </script>
 <script src="pos-ui-profile-consumer.js?build=0.1.0"></script>
 <script src="event-program-display.js?build=0.4.0"></script>
 <script src="time-clock-pos.js?build=stempel-v5"></script>
-
 <script src="kc-sync-status-leds.js?build=0.2.0"></script>
 <script src="kc-sync-live-event.js?build=0.3.0"></script>
 <script src="kc-team-praesenz.js?build=0.1.1"></script>
@@ -1642,7 +1638,6 @@
 </dialog>
 <script src="kc-stand-meldungen.js?build=1.1.0" defer></script>
 <!-- KC-FEIERABEND: Knopf „Feierabend“ im MEHR-Menü – Kassen-PC vor dem Hauptschalter sauber herunterfahren -->
-
 <script src="kc-programm-version.js?build=1.0.0" defer></script>
 <script src="kc-scanner-status.js?build=1.2.0" defer></script>
 <script src="kc-bildschirm-reinigen.js?build=1.1.0" defer></script>
