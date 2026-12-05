@@ -57,9 +57,14 @@ Brücke es erst nach einer Stunde wieder, sonst passiert nichts.
 
 **Reihenfolge beim Einspielen:** erst die Migration in Supabase, dann Mini-PC, dann Club-App.
 
+## Stufe 3: Club-App (4.14.0, Repo kc-clubapp)
+
+Reiter „📈 Statistik“ in Kassen live, Server-Aktion `kassen_statistik`: Überblick-Tabelle, Tagesleiste, Antwortzeit-Kurve,
+„weg“ gegen „dunkel“, Akku-Kurve, Markttage im Vergleich (selbst gezeichnetes SVG).
+
 ## Nächste Stufen
 
-3. Club-App-Reiter „📈 Statistik“ in Kassen live (selbst gezeichnetes SVG)
+3. (erledigt, siehe oben) Club-App-Reiter „📈 Statistik“ in Kassen live (selbst gezeichnetes SVG)
 4. Dieselbe Ansicht im PC-Manager (offline am Stand)
 
 ## Befund nebenbei
