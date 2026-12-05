@@ -12,6 +12,9 @@
 //    - Kauft der Kunde noch etwas dazu: Fenster antippen → weg, Zeit beginnt neu.
 //    - Einstellung: PC-Manager → Einstellungen → „Erinnerung … nach … Sekunden“ (master.abschlussErinnerungSek,
 //      Standard 30, 0 = aus).
+//    - Am Stand schnell umschalten (05.12.2026, Wunsch Hansi): MENÜ → „⏰ Erinnerung: AN/AUS“ und
+//      „⏱ Erinnerung nach: 30 s“ (tippen = 15/20/30/45/60/90 s). Gilt für DIESE Kasse (localStorage) und hat
+//      Vorrang vor dem PC-Manager-Wert. Solange am Stand nichts umgestellt wurde, gilt der PC-Manager-Wert.
 // 2) „Ein Mitglied mit Sehproblemen hat heute echte Verkäufe auf Trainingsmodus gemacht.“
 //    Im Trainingsmodus pulsiert der ganze Einkaufswagen orange, groß „TRAINING“ quer darüber, oben ein dunkles Band
 //    „TRAINING – KEIN ECHTER VERKAUF“, die Zahlknöpfe bekommen einen gestrichelten Rahmen. Gilt auch bei leerem Bon.
@@ -22,6 +25,8 @@
   'use strict';
   const doc = global.document;
   const STANDARD_SEK = 30;
+  const LAGER_AN = 'kc-abschluss-erinnerung-an', LAGER_SEK = 'kc-abschluss-erinnerung-sek';
+  const STUFEN = [15, 20, 30, 45, 60, 90];
   let letzterTipp = Date.now();
   let alarmAn = false;
   let alarm, uhr, trainingEbene;
@@ -40,10 +45,25 @@
     node.style.left = r.left + 'px'; node.style.top = r.top + 'px';
     node.style.width = r.width + 'px'; node.style.height = r.height + 'px';
   }
-  function sekunden() {
+  function lies(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function schreib(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) { /* ohne Speicher weiter */ } }
+  function masterSek() {
     const s = st(); const v = Number(s && s.master && s.master.abschlussErinnerungSek);
     return Number.isFinite(v) && v >= 0 ? v : STANDARD_SEK;
   }
+  // Eingestellte Zeit (auch wenn gerade AUS) – Kasse vor PC-Manager
+  function zeitWert() {
+    const lokal = Number(lies(LAGER_SEK));
+    if (Number.isFinite(lokal) && lokal > 0) return lokal;
+    const m = masterSek(); return m > 0 ? m : STANDARD_SEK;
+  }
+  function istAn() {
+    const a = lies(LAGER_AN);
+    if (a === '0') return false;
+    if (a === '1') return true;
+    return masterSek() > 0;
+  }
+  function sekunden() { return istAn() ? zeitWert() : 0; }
   function pause() {
     const s = st();
     if (!s || s.saleInProgress) return true;
@@ -73,6 +93,45 @@
     trainingEbene.id = 'kcTrainingEbene'; trainingEbene.hidden = true; trainingEbene.setAttribute('aria-hidden', 'true');
     trainingEbene.innerHTML = '<div class="kc-te-band">🎓 TRAINING – KEIN ECHTER VERKAUF</div><div class="kc-te-wz">TRAINING</div>';
     doc.body.appendChild(trainingEbene);
+  }
+
+  // Zwei Knöpfe im MENÜ („Weitere Funktionen“), gleich neben dem Mengenfenster-Schalter
+  function knopf(id, titel, wenn) {
+    const grid = doc.querySelector('.more-grid'); if (!grid) return null;
+    let k = doc.getElementById(id);
+    if (!k) {
+      k = doc.createElement('button'); k.type = 'button'; k.id = id; k.className = 'kc-ansicht-schalter';
+      k.title = titel;
+      k.innerHTML = '<span class="kc-ansicht-punkt" aria-hidden="true"></span><span class="kc-ansicht-text"></span>';
+      const vor = grid.querySelector('button[value="close"]');
+      grid.insertBefore(k, vor || null);
+      k.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); wenn(); beschriften(); });
+    }
+    return k;
+  }
+  function hinweis(t) { if (typeof global.setSystemHint === 'function') global.setSystemHint(t, 'info'); }
+  function schalter() {
+    const a = knopf('kcErinnerungSchalter', 'Erinnerung „Verkauf abschließen“ ein- oder ausschalten', () => {
+      schreib(LAGER_AN, istAn() ? '0' : '1');
+      letzterTipp = Date.now(); if (!istAn()) alarmAus();
+      hinweis(istAn() ? 'Erinnerung eingeschaltet (' + zeitWert() + ' s)' : 'Erinnerung ausgeschaltet');
+    });
+    const b = knopf('kcErinnerungZeit', 'Nach wie vielen Sekunden erinnert wird – tippen zum Umschalten', () => {
+      const jetzt = zeitWert();
+      const naechste = STUFEN.find((x) => x > jetzt) || STUFEN[0];
+      schreib(LAGER_SEK, naechste); schreib(LAGER_AN, '1');
+      letzterTipp = Date.now(); alarmAus();
+      hinweis('Erinnerung nach ' + naechste + ' Sekunden');
+    });
+    beschriften();
+    return !!(a && b);
+  }
+  function beschriften() {
+    const an = istAn();
+    const a = doc.getElementById('kcErinnerungSchalter');
+    if (a) { a.classList.toggle('an', an); a.setAttribute('aria-pressed', String(an)); a.querySelector('.kc-ansicht-text').textContent = an ? '⏰ Erinnerung: AN' : '⏰ Erinnerung: AUS'; }
+    const b = doc.getElementById('kcErinnerungZeit');
+    if (b) { b.classList.toggle('an', an); b.classList.toggle('kc-er-aus', !an); b.querySelector('.kc-ansicht-text').textContent = '⏱ Erinnerung nach: ' + zeitWert() + ' s'; }
   }
 
   function ton() {
@@ -139,7 +198,10 @@
     doc.addEventListener('pointerdown', tipp, true);
     doc.addEventListener('keydown', tipp, true);
     setInterval(() => { try { takt(); } catch (e) { console.warn('Abschluss-Erinnerung', e); } }, 250);
+    let n = 0; const versuch = () => { if (schalter() || ++n > 60) return; setTimeout(versuch, 500); }; versuch();
+    const more = doc.getElementById('moreDialog');
+    if (more && global.MutationObserver) new MutationObserver(beschriften).observe(more, { attributes: true, attributeFilter: ['open'] });
   }
-  global.KCAbschlussErinnerung = { pruefen: takt, alarmAus };
+  global.KCAbschlussErinnerung = { pruefen: takt, alarmAus, sekunden, istAn, version: '1.1.0' };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
 })(window);
