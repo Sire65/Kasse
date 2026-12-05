@@ -1,0 +1,31 @@
+/* Kassen-Statistik im Live-Monitor (KASSE-STATISTIK Stufe 4). Gleiche Gestaltung wie der Reiter „📈 Statistik“ der
+   Club-App (dort im Stilblock von kstHtml), Flächen in den Farben des PC-Managers. Zustandsfarben kommen aus dem
+   gemeinsamen Modul (KST_FARBE), hier nicht doppelt. */
+.kc-kst-reiter { display: flex; gap: 6px; margin: 0 0 12px; }
+.kc-kst-reiter button { border: 1px solid #cbd2d8; background: #eef1f4; border-radius: 8px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
+.kc-kst-reiter button.active { background: #173765; color: #fff; border-color: #173765; }
+.kc-kst-live[hidden], .kc-kst[hidden] { display: none; }
+.kc-kst { max-width: 1100px; }
+.kc-kst .ks-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 0 8px; }
+.kc-kst .ks-raster .ks-zeile { max-width: 540px; }
+.kc-kst .ks-svg { width: 100%; height: auto; display: block; color: var(--text, #172033); }
+.kc-kst .ks-zeile { padding: 4px 6px; margin: 0 0 4px; border-radius: 10px; background: #fff; border: 1px solid var(--line, #d3d9df); }
+.kc-kst .ks-h { margin: 16px 0 6px; }
+.kc-kst .ks-hinweis { margin: 4px 0 6px; color: var(--muted, #667085); }
+.kc-kst .ks-warn { color: #7a1b17; background: #fdeceb; border: 1px solid #e8b4b1; border-radius: 8px; padding: 6px 10px; }
+.kc-kst .ks-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 4px; font-size: .85rem; }
+.kc-kst .ks-leg i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+.kc-kst .ks-leer { outline: 1px dashed currentColor; }
+.kc-kst .ks-tab { overflow-x: auto; background: #fff; border: 1px solid var(--line, #d3d9df); border-radius: 10px; }
+.kc-kst .ks-tab table { border-collapse: collapse; font-size: .85rem; width: 100%; }
+.kc-kst .ks-tab th, .kc-kst .ks-tab td { padding: 4px 6px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line, #d3d9df); }
+.kc-kst .ks-neu td { border-top: 2px solid #bfc8d1; }
+.kc-kst .ks-mini, .kc-kst .ks-bk { display: inline-block; width: 60px; height: 8px; border-radius: 4px; background: #d8dee4; vertical-align: middle; overflow: hidden; }
+.kc-kst .ks-mini span, .kc-kst .ks-bk span { display: block; height: 100%; border-radius: 4px; }
+.kc-kst .ks-bk { width: 120px; }
+.kc-kst .ks-balken { display: grid; gap: 6px; }
+.kc-kst .ks-balken > div { display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; border-radius: 10px; background: #fff; border: 1px solid var(--line, #d3d9df); }
+.kc-kst .ks-bz { display: flex; gap: 6px; align-items: center; }
+.kc-kst .ks-tagwahl { display: flex; gap: 6px; align-items: center; margin: 0 0 6px; }
+.kc-kst .kc-kst-knopf { border: 1px solid #c6cdd5; border-radius: 7px; padding: 6px 10px; background: linear-gradient(#fff, #e8ebee); font-weight: 800; cursor: pointer; }
+.kc-kst .kc-kst-knopf:disabled { opacity: .45; cursor: default; }

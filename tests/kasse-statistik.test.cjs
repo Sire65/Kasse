@@ -6,7 +6,9 @@
 //  2. der Mini-PC zaehlt je 5-Minuten-Fenster Lebenszeichen, Antwortzeit (typisch/max), Sekunden
 //     verbunden/Standby/weg, Abbrueche, Standby-Wechsel, Akku-Minimum; Tagessumme; Nacht wird nicht gezaehlt,
 //  3. Migration 28 legt die Tabellen an, /kassen-statistik?seit= liefert nur Neues, Aufbewahrung 90 Tage,
-//  4. nur technische Werte (kein Bedienername), Schulungskasse gleich, Build 0.5.0 atomar in Seite + Zwischenspeicher.
+//  4. nur technische Werte (kein Bedienername), Schulungskasse gleich, Build 0.5.0 atomar in Seite + Zwischenspeicher,
+//  6. Stufe 4: PC-Manager zeigt dieselbe Ansicht wie die Club-App (Gleichheitstest gegen die festgehaltene Kopie),
+//     "Mini-PC-Dienst nicht erreichbar" statt OK, veraltete Werte markiert, Schulungs-Manager gleich.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -173,6 +175,118 @@ function kasseLaufen() {
     p('Migration: Melden prueft zuerst das Stand-Geheimnis, raeumt 90 Tage auf, steht im Pruefregister',
       /v := public\.kc_stand__pruefe\(p_stand, p_geheimnis\)/.test(sql) && /interval '90 days'/.test(sql) && /security_definer_anon_execute/.test(sql));
     p('Migration: nur technische Spalten', !/(betrag|bon|operator|name|artikel)\b/i.test(sql.replace(/--.*$/gm, '').replace(/object_name|name text|v\.name|\(name,|v\(name/g, '')));
+
+    // ---------- 6. Stufe 4: PC-Manager, gleiche Darstellung wie die Club-App ----------
+    {
+      const modulText = lies('shared/kc-kassen-statistik.js');
+      const kopie = lies('tests/fixtures/clubapp-kassenlive-kst.js').split('\n').slice(4).join('\n');
+      const block = modulText.split('// ==== KOPIE-ANFANG')[1]?.split('\n').slice(1).join('\n').split('// ==== KOPIE-ENDE ====')[0];
+      p('Stufe 4: Zeichenblock im Modul ist Zeichen fuer Zeichen die Club-App-Kopie (fc8018d)', !!block && block.replace(/[ \n]+$/, '') === kopie.replace(/\n+$/, ''), block ? `${block.length}/${kopie.length} Zeichen` : 'Markierung fehlt');
+      // Gegen die echte Club-App, wenn sie daneben liegt (KC_CLUBAPP=Pfad oder ../kc-clubapp): weicht 4.15.0 ab, wird es hier rot.
+      const club = [process.env.KC_CLUBAPP, path.join(WURZEL, '..', 'kc-clubapp'), path.join(WURZEL, '..', 'sire65', 'kc-clubapp')].filter(Boolean)
+        .map((d) => path.join(d, 'teile/kassenlive.js')).find((f) => fs.existsSync(f));
+      if (club) {
+        const echt = fs.readFileSync(club, 'utf8');
+        const kstBlock = kopie.split('\n').slice(5).join('\n');
+        p('Stufe 4: Club-App (daneben ausgecheckt) hat denselben Zeichenblock', echt.includes(kstBlock), club);
+      } else console.log('Hinweis: kc-clubapp nicht daneben ausgecheckt - Vergleich mit der festgehaltenen Kopie genuegt');
+      p('Stufe 4: Schulungs-Manager hat dieselben Dateien', modulText === lies('schulung/shared/kc-kassen-statistik.js')
+        && lies('pc-manager/kc-kassen-statistik-manager.js') === lies('schulung/pc-manager/kc-kassen-statistik-manager.js')
+        && lies('pc-manager/kc-kassen-statistik.css') === lies('schulung/pc-manager/kc-kassen-statistik.css'));
+      for (const d of ['pc-manager', 'schulung/pc-manager']) {
+        const h = lies(d + '/index.html');
+        const iLive = h.indexOf('<script src="kc-live-monitor.js"></script>'), iMod = h.indexOf('../shared/kc-kassen-statistik.js?build=1.0.0'), iMgr = h.indexOf('kc-kassen-statistik-manager.js?build=1.0.0');
+        p(`${d}: laedt Modul und Reiter 1.0.0 nach dem Live-Monitor, Stil dazu`, iLive > 0 && iMod > iLive && iMgr > iMod && h.includes('kc-kassen-statistik.css?build=1.0.0'));
+      }
+      p('Stufe 4: kc-live-monitor.js unveraendert (Reiter kommt von aussen)', !/kassen-statistik|KCKassenStatistik/.test(lies('pc-manager/kc-live-monitor.js')));
+
+      // Modul im nachgebauten Browser, Dienst als Fake (nie der echte)
+      const fensterDienst = (kasse, start, x = {}) => ({ kasse, start, tag: '2026-12-05', lebenszeichen: 20, antwortTypischMs: 150, antwortMaxMs: 900, antwortAnzahl: 18,
+        sekVerbunden: 240, sekStandby: 60, sekWeg: 0, abbrueche: 0, standbyWechsel: 1, akkuMin: 64, abgeschlossen: 1, geaendertUm: start, ...x });
+      const T = Date.parse('2026-12-05T15:00:00Z');
+      const iso = (min) => new Date(T + min * 60000).toISOString();
+      const seite1 = [fensterDienst('KASSE-01', iso(0)), fensterDienst('KASSE-01', iso(5), { antwortTypischMs: 1400, antwortMaxMs: 4200, akkuMin: null }),
+        fensterDienst('KASSE-02', iso(0), { sekVerbunden: 60, sekWeg: 240, abbrueche: 1, antwortTypischMs: null, antwortMaxMs: null, antwortAnzahl: 0 })];
+      const seite2 = [fensterDienst('KASSE-02', iso(5), { sekVerbunden: 300, sekStandby: 0, standbyWechsel: 0 })];
+      const tageDienst = [{ kasse: 'KASSE-01', tag: '2026-12-04', fenster: 100, lebenszeichen: 2000, antwortTypischMs: 160, antwortMaxMs: 2500, antwortAnzahl: 1900,
+        sekVerbunden: 27000, sekStandby: 2400, sekWeg: 600, abbrueche: 3, standbyWechsel: 12, akkuMin: 22, erstesFenster: iso(-1440), letztesFenster: iso(-900), geaendertUm: iso(-900) }];
+      const abrufe = [];
+      let modus = 'ok';
+      const holen = async (url) => {
+        abrufe.push(url);
+        if (modus === 'weg') throw new TypeError('Failed to fetch');
+        const seit = new URL(url).searchParams.get('seit');
+        const d = !seit ? { fenster: seite1, tage: tageDienst, bis: iso(0), vollstaendig: false }
+          : seit === iso(0) ? { fenster: seite2, tage: [], bis: iso(5), vollstaendig: true } : { fenster: [], tage: [], bis: seit, vollstaendig: true };
+        return { ok: true, status: 200, json: async () => ({ abgefragtUm: iso(7), fensterMinuten: 5, ...d }) };
+      };
+      const fenster = { AbortSignal, URL, Intl, Date, Math, Number, String, Object, Array, Map, Set, JSON, encodeURIComponent, fetch: holen };
+      fenster.window = fenster;
+      // Uhr auf den Markttag stellen, damit "heute" der 05.12. ist
+      const echteJetzt = Date.now;
+      Date.now = () => T + 8 * 60000;
+      try {
+        vm.runInContext(modulText, vm.createContext(fenster), { filename: 'kc-kassen-statistik.js' });
+        const S = fenster.KCKassenStatistik;
+        const leer = S.html('');
+        p('Stufe 4: vor dem ersten Abruf "wird geladen", kein OK', /wird vom Mini-PC-Dienst geladen/.test(leer) && !/✅/.test(leer));
+        modus = 'weg';
+        await S.laden(holen);
+        const fehlt = S.html('');
+        p('Stufe 4: Dienst laeuft nicht -> "Mini-PC-Dienst nicht erreichbar", nie OK (Regel 11)', /Mini-PC-Dienst nicht erreichbar/.test(fehlt) && !/✅|<svg/.test(fehlt), fehlt.replace(/<[^>]+>/g, ' ').slice(0, 160));
+        modus = 'ok';
+        await S.laden(holen);
+        p('Stufe 4: blaettert, bis der Dienst "vollstaendig" meldet (seit=<bis>)', abrufe.length === 3 && /seit=/.test(abrufe[2]) && S.zustand.fenster.size === 4 && S.zustand.bis === iso(5), abrufe.join(' | '));
+        await S.laden(holen);
+        p('Stufe 4: danach nur Neues (seit=<bis>)', decodeURIComponent(abrufe[3]).includes('seit=' + iso(5)) && S.zustand.fenster.size === 4);
+        const a = S.ausDienst(seite1[1]);
+        p('Stufe 4: ausDienst setzt camelCase in die Spalten der Club-App um, unbekannter Akku bleibt null', a.fenster_start === iso(5) && a.sek_verbunden === 240 && a.antwort_ms_typisch === 1400 && a.antwort_ms_max === 4200 && a.akku_min === null && a.standby_wechsel === 1);
+        const s2 = S.ausDienst(seite1[2]);
+        p('Stufe 4: fehlende Antwortzeit bleibt null (keine 0 ms)', s2.antwort_ms_typisch === null && s2.antwort_ms_max === null);
+        const t = S.ausDienst(tageDienst[0]);
+        p('Stufe 4: Tagessumme mit fenster/erstes_fenster/letztes_fenster', t.fenster === 100 && t.erstes_fenster === iso(-1440) && t.letztes_fenster === iso(-900) && t.fenster_start === undefined);
+
+        // Gleiche Bilder: Club-App-Kopie mit Club-Server-Spalten (snake_case, so wie Supabase sie liefert) gegen das Modul
+        const club = { Intl, Date, Math, Number, String, Object, Array };
+        vm.runInContext(lies('tests/fixtures/clubapp-kassenlive-kst.js') + '\n;this.k={kstSumme,kstAchse,kstLeisteSvg,kstAntwortSvg,kstAkkuSvg,kstBalkenHtml,kstTabelleHtml,kstTageHtml};', vm.createContext(club));
+        const snake = (z) => ({ kasse: z.kasse, fenster_start: z.start, lebenszeichen: z.lebenszeichen, antwort_ms_typisch: z.antwortTypischMs, antwort_ms_max: z.antwortMaxMs,
+          antwort_anzahl: z.antwortAnzahl, sek_verbunden: z.sekVerbunden, sek_standby: z.sekStandby, sek_weg: z.sekWeg, abbrueche: z.abbrueche, standby_wechsel: z.standbyWechsel, akku_min: z.akkuMin });
+        const snakeTag = (z) => ({ kasse: z.kasse, tag: z.tag, sek_verbunden: z.sekVerbunden, sek_standby: z.sekStandby, sek_weg: z.sekWeg, abbrueche: z.abbrueche, standby_wechsel: z.standbyWechsel,
+          antwort_ms_typisch: z.antwortTypischMs, antwort_ms_max: z.antwortMaxMs, akku_min: z.akkuMin });
+        const alleDienst = [...seite1, ...seite2];
+        const C = club.k, M = S.kst, sw = S.SCHWELLEN;
+        const fc = alleDienst.map(snake), fm = alleDienst.map(S.ausDienst);
+        const ac = C.kstAchse(fc, {}), am = M.kstAchse(fm, {});
+        const nurK = (l, k) => l.filter((f) => f.kasse === k);
+        const vergleiche = [
+          ['Tabelle', C.kstTabelleHtml(C.kstSumme(fc), sw), M.kstTabelleHtml(M.kstSumme(fm), sw)],
+          ['Balken weg/dunkel', C.kstBalkenHtml(C.kstSumme(fc)), M.kstBalkenHtml(M.kstSumme(fm))],
+          ['Markttage', C.kstTageHtml(tageDienst.map(snakeTag), sw), M.kstTageHtml(tageDienst.map(S.ausDienst), sw)],
+          ...['KASSE-01', 'KASSE-02'].flatMap((k) => [
+            [`Tagesleiste ${k}`, C.kstLeisteSvg(nurK(fc, k), [], ac), M.kstLeisteSvg(nurK(fm, k), [], am)],
+            [`Antwortzeit ${k}`, C.kstAntwortSvg(nurK(fc, k), ac, sw), M.kstAntwortSvg(nurK(fm, k), am, sw)],
+            [`Akku ${k}`, C.kstAkkuSvg(nurK(fc, k), ac), M.kstAkkuSvg(nurK(fm, k), am)]]),
+        ];
+        for (const [n, c, m] of vergleiche) p(`Stufe 4: ${n} gleich wie in der Club-App`, c === m && c.length > 50, c === m ? '' : `Club ${c.length} / PC ${m.length}`);
+
+        const voll = S.html('2026-12-05');
+        p('Stufe 4: Ansicht zeigt Ueberblick, Tagesleiste, Antwortzeit, Akku und Markttage je Kasse', ['Überblick 05.12.2026', 'Tagesleiste', 'Antwortzeit', 'Akku', 'Markttage im Vergleich', 'Kasse 1', 'Kasse 2'].every((x) => voll.includes(x))
+          && (voll.match(/<svg/g) || []).length === 6);
+        p('Stufe 4: Antwortzeit gelb ab 1 s, rot ab 3 s (4,2 s rot markiert)', voll.includes('#dc3c3d" fill-opacity=".9"') && voll.includes('⚠️ ab 1 s, ❌ ab 3 s'));
+        p('Stufe 4: unbekannter Akku steht als Luecke da, nicht als Wert', !/Akku 0 %/.test(voll));
+        p('Stufe 4: nur Technik - keine Betraege, keine Buchungsstriche', !/€|EUR|Strich oben = Buchung|y1="2" y2="10"/.test(voll), (voll.match(/.{20}(€|EUR).{20}/) || [''])[0]);
+        p('Stufe 4: Kopfzeile nennt die Quelle, nicht veraltet', /vom Mini-PC-Dienst · Stand/.test(voll) && !/data-ksalt/.test(voll));
+        p('Stufe 4: anderer Tag ohne Fenster -> "keine Werte", Markttage bleiben', /keine Werte vom Mini-PC/.test(S.html('2026-12-03')) && /04\.12\.2026/.test(S.html('2026-12-03')));
+        modus = 'weg';
+        await S.laden(holen);
+        const alt = S.html('2026-12-05');
+        p('Stufe 4: Dienst faellt aus -> alte Werte bleiben sichtbar, als "veraltet" und "nicht erreichbar" markiert', /data-ksalt/.test(alt) && /Mini-PC-Dienst nicht erreichbar/.test(alt) && /<svg/.test(alt));
+        modus = 'ok';
+        await S.laden(holen);
+        Date.now = () => T + 30 * 60000;
+        p('Stufe 4: letzter Abruf aelter als 15 Min. -> "veraltet"', /data-ksalt/.test(S.html('2026-12-05')));
+      } finally { Date.now = echteJetzt; }
+    }
 
     // ---------- 4. Schulungskasse, atomar ----------
     p('Schulungskasse hat denselben Sender', lies('pos/kc-sync-live-event.js') === lies('schulung/pos/kc-sync-live-event.js'));
