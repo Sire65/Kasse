@@ -182,19 +182,35 @@ class KassenStatistik {
   }
 
   // Fuer die Stand-Bruecke (Stufe 2) und den PC-Manager (Stufe 4): nur was seit `seit` geaendert wurde.
+  // Alle Zeilen eines Schreibvorgangs haben denselben geaendert_um. Darum wird an einer Seitengrenze nie mitten in
+  // einem Zeitstempel abgeschnitten, und "bis" bleibt bei einer vollen Liste auf deren letztem Zeitstempel.
+  // Doppelt gelieferte Zeilen schaden nicht (der Empfaenger ueberschreibt je Kasse + Fenster/Tag).
   lesen({ seit = null, limit = 2000 } = {}) {
     const lim = Math.min(5000, Math.max(1, Number(limit) || 2000));
     const ab = typeof seit === 'string' && seit ? seit : '';
-    const fenster = this.db.prepare(`SELECT register_id AS kasse, fenster_start AS start, tag, lebenszeichen, antwort_ms_typisch AS antwortTypischMs,
+    const F = `SELECT register_id AS kasse, fenster_start AS start, tag, lebenszeichen, antwort_ms_typisch AS antwortTypischMs,
         antwort_ms_max AS antwortMaxMs, antwort_anzahl AS antwortAnzahl, sek_verbunden AS sekVerbunden, sek_standby AS sekStandby, sek_weg AS sekWeg,
-        abbrueche, standby_wechsel AS standbyWechsel, akku_min AS akkuMin, abgeschlossen, geaendert_um AS geaendertUm
-      FROM kassen_statistik_fenster WHERE geaendert_um > ? ORDER BY geaendert_um, register_id, fenster_start LIMIT ?`).all(ab, lim);
-    const tage = this.db.prepare(`SELECT register_id AS kasse, tag, fenster, lebenszeichen, antwort_ms_typisch AS antwortTypischMs, antwort_ms_max AS antwortMaxMs,
+        abbrueche, standby_wechsel AS standbyWechsel, akku_min AS akkuMin, abgeschlossen, geaendert_um AS geaendertUm FROM kassen_statistik_fenster`;
+    const T = `SELECT register_id AS kasse, tag, fenster, lebenszeichen, antwort_ms_typisch AS antwortTypischMs, antwort_ms_max AS antwortMaxMs,
         antwort_anzahl AS antwortAnzahl, sek_verbunden AS sekVerbunden, sek_standby AS sekStandby, sek_weg AS sekWeg, abbrueche,
         standby_wechsel AS standbyWechsel, akku_min AS akkuMin, erstes_fenster AS erstesFenster, letztes_fenster AS letztesFenster, geaendert_um AS geaendertUm
-      FROM kassen_statistik_tag WHERE geaendert_um > ? ORDER BY geaendert_um, register_id, tag LIMIT ?`).all(ab, lim);
-    const bis = [...fenster, ...tage].reduce((m, z) => (m === null || z.geaendertUm > m ? z.geaendertUm : m), ab || null);
-    return { fensterMinuten: FENSTER_MS / 60000, fenster, tage, bis, vollstaendig: fenster.length < lim && tage.length < lim };
+      FROM kassen_statistik_tag`;
+    const holen = (sql, ordnung, schluessel) => {
+      const l = this.db.prepare(`${sql} WHERE geaendert_um > ? ORDER BY geaendert_um, ${ordnung} LIMIT ?`).all(ab, lim);
+      const voll = l.length >= lim;
+      if (voll) {
+        const letzter = l[l.length - 1].geaendertUm, da = new Set(l.map(schluessel));
+        for (const z of this.db.prepare(`${sql} WHERE geaendert_um = ? ORDER BY ${ordnung}`).all(letzter)) if (!da.has(schluessel(z))) l.push(z);
+      }
+      return { l, voll, letzter: l.length ? l[l.length - 1].geaendertUm : null };
+    };
+    const f = holen(F, 'register_id, fenster_start', (z) => `${z.kasse}|${z.start}`);
+    const t = holen(T, 'register_id, tag', (z) => `${z.kasse}|${z.tag}`);
+    let bis = ab || null;
+    for (const z of [...f.l, ...t.l]) if (bis === null || z.geaendertUm > bis) bis = z.geaendertUm;
+    if (f.voll && f.letzter < bis) bis = f.letzter;
+    if (t.voll && t.letzter < bis) bis = t.letzter;
+    return { fensterMinuten: FENSTER_MS / 60000, fenster: f.l, tage: t.l, bis, vollstaendig: !f.voll && !t.voll };
   }
 
   aufraeumen(tage = AUFBEWAHRUNG_FENSTER_TAGE, zeitMs = this.jetzt()) {

@@ -133,6 +133,47 @@ function kasseLaufen() {
       && q.includes('this._pruefeVerbindungen(); this._statistikTick();')
       && q.includes("url.pathname === '/kassen-statistik'"));
 
+    // ---------- 5. Stufe 2: Stand-Bruecke laedt nur Neues hoch, Supabase-Migration ----------
+    if (openManagerDb) {
+      const os = require('os');
+      const { StandBruecke } = require(path.join(WURZEL, 'markt-kasse-suite/backend-source/stand-bruecke.js'));
+      const db = openManagerDb(':memory:');
+      const st = new KassenStatistik(db);
+      const jetzt = Date.now();
+      st.ereignis('heartbeat', 'KASSE-01', { antwortMs: 150 }, jetzt - 60000);
+      st.tick(jetzt, { erzwingen: true });
+      const aufrufe = [];
+      let fehler = null;
+      const b = Object.create(StandBruecke.prototype);
+      const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'kc-statistik-'));
+      Object.assign(b, { manager: { _statistik: () => st }, merkDatei: path.join(ordner, 'merk.json'), log: () => {},
+        _rpc: async (z, name, args) => { if (fehler) throw fehler; aufrufe.push({ name, args }); return { fenster: args.p_fenster.length, tage: args.p_tage.length }; } });
+      const z = { standId: 'S1', geheimnis: 'G' }, merk = { standId: 'S1', gesendetBis: 0, erledigt: {} };
+      await b._statistikMelden(z, merk);
+      p('Bruecke: meldet Fenster und Tage mit Stand-Geheimnis', aufrufe.length === 1 && aufrufe[0].name === 'kc_stand_statistik_melden' && aufrufe[0].args.p_geheimnis === 'G'
+        && aufrufe[0].args.p_fenster.some((f) => f.kasse === 'KASSE-01' && f.antwortMaxMs === 150) && aufrufe[0].args.p_tage.length === 1);
+      p('Bruecke: Merker statistikBis in der Merkstelle gesichert', typeof merk.statistikBis === 'string' && JSON.parse(fs.readFileSync(b.merkDatei, 'utf8')).statistikBis === merk.statistikBis);
+      await b._statistikMelden(z, merk);
+      p('Bruecke: hoechstens alle 5 Minuten', aufrufe.length === 1);
+      b._statistikZuletzt = 0;
+      const vorher = merk.statistikBis;
+      fehler = Object.assign(new Error('offline'), { status: 503 });
+      await b._statistikMelden(z, merk);
+      p('Bruecke: Netz weg -> Merker bleibt, naechste Runde versucht es wieder', merk.statistikBis === vorher && b._statistikZuletzt === 0);
+      fehler = Object.assign(new Error('fehlt'), { status: 404 });
+      await b._statistikMelden(z, merk);
+      p('Bruecke: Funktion fehlt in Supabase -> kein Dauerversuch', b._statistikZuletzt > Date.now());
+      fs.rmSync(ordner, { recursive: true, force: true });
+      db.close();
+    }
+    const sql = lies('supabase/migrations/20261205_kc_kassen_statistik.sql');
+    p('Migration: RLS an, keine Rechte fuer anon/authenticated auf den Tabellen, nur service_role',
+      (sql.match(/enable row level security/g) || []).length === 2 && /revoke all on public\.kc_kassen_statistik_fenster, public\.kc_kassen_statistik_tag from public, anon, authenticated/.test(sql)
+      && !/grant select[^;]*kc_kassen_statistik_(fenster|tag)[^;]*to (anon|authenticated)/.test(sql));
+    p('Migration: Melden prueft zuerst das Stand-Geheimnis, raeumt 90 Tage auf, steht im Pruefregister',
+      /v := public\.kc_stand__pruefe\(p_stand, p_geheimnis\)/.test(sql) && /interval '90 days'/.test(sql) && /security_definer_anon_execute/.test(sql));
+    p('Migration: nur technische Spalten', !/(betrag|bon|operator|name|artikel)\b/i.test(sql.replace(/--.*$/gm, '').replace(/object_name|name text|v\.name|\(name,|v\(name/g, '')));
+
     // ---------- 4. Schulungskasse, atomar ----------
     p('Schulungskasse hat denselben Sender', lies('pos/kc-sync-live-event.js') === lies('schulung/pos/kc-sync-live-event.js'));
     for (const d of ['pos', 'schulung/pos']) {

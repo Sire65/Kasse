@@ -368,6 +368,7 @@ class StandBruecke {
     for (const id of ids.slice(0, Math.max(0, ids.length - 300))) delete merk.erledigt[id];
     schreibeAtomar(this.merkDatei, JSON.stringify(merk));
     await this._kassenQrMelden(z);
+    await this._statistikMelden(z, merk);
     this.zustand.letzterErfolg = new Date().toISOString();
     return { ok: true, mehr: zeilen.length === 300 || ausgefuehrt > 0 };
   }
@@ -392,6 +393,32 @@ class StandBruecke {
     } catch (e) {
       // Fehlt die Funktion (Migration noch nicht eingespielt), nicht jede Minute erneut versuchen.
       if (e && e.status === 404) this._kassenQrStand = fingerabdruck;
+    }
+  }
+
+  // KASSE-STATISTIK Stufe 2 (05.12.2026): 5-Minuten-Fenster und Tagessummen der Kassen fuer den Reiter „📈 Statistik“
+  // in Kassen live. Alle 5 Minuten, nur was seit dem letzten erfolgreichen Hochladen neu ist (Merker statistikBis in der
+  // Merkstelle - nach einem Neustart oder Netzausfall wird nachgereicht). Nur technische Werte. Kassieren haengt nie davon ab.
+  async _statistikMelden(z, merk) {
+    if (Date.now() - (this._statistikZuletzt || 0) < FUENF_MINUTEN) return;
+    let st = null;
+    try { st = this.manager && typeof this.manager._statistik === 'function' ? this.manager._statistik() : null; } catch (e) { st = null; }
+    if (!st) return;
+    this._statistikZuletzt = Date.now();
+    try {
+      st.tick(Date.now(), { erzwingen: true }); // das laufende Fenster mitnehmen
+      for (let runde = 0; runde < 5; runde++) {
+        const d = st.lesen({ seit: merk.statistikBis || null, limit: 1000 });
+        if (!d.fenster.length && !d.tage.length) break;
+        await this._rpc(z, 'kc_stand_statistik_melden', { p_stand: z.standId, p_geheimnis: z.geheimnis, p_fenster: d.fenster, p_tage: d.tage });
+        merk.statistikBis = d.bis;
+        schreibeAtomar(this.merkDatei, JSON.stringify(merk));
+        if (d.vollstaendig) break;
+      }
+    } catch (e) {
+      // Fehlt die Funktion (Migration noch nicht eingespielt): erst nach einer Stunde wieder versuchen. Sonst naechste Runde.
+      if (e && e.status === 404) this._statistikZuletzt = Date.now() + 55 * 60 * 1000;
+      else this._statistikZuletzt = 0;
     }
   }
 }

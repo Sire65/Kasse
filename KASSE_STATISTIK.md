@@ -47,9 +47,18 @@ Mit `seit=<bis>` der letzten Abfrage kommt nur Neues: für die Stand-Brücke (St
 - Akku-Kurve: ja, wo das Tablet den Akku meldet
 - Antwortzeit „zäh“: gelb ab 1 s, rot ab 3 s (Hilfslinien 200 ms / 1 s)
 
+## Stufe 2: Hochladen (Stand-Brücke)
+
+`stand-bruecke.js` `_statistikMelden()`: alle 5 Minuten, nur Neues seit dem Merker `statistikBis` (Merkstelle, übersteht
+Neustart und Netzausfall). Supabase: `supabase/migrations/20261205_kc_kassen_statistik.sql`. Die Tabellen
+`kc_kassen_statistik_fenster` (90 Tage) und `kc_kassen_statistik_tag` (Saison), Schreiben nur über
+`kc_stand_statistik_melden` mit Stand-Geheimnis. Lesen nur der Club-Server (service_role). Fehlt die Migration, versucht die
+Brücke es erst nach einer Stunde wieder, sonst passiert nichts.
+
+**Reihenfolge beim Einspielen:** erst die Migration in Supabase, dann Mini-PC, dann Club-App.
+
 ## Nächste Stufen
 
-2. Stand-Brücke lädt nur neue Fenster hoch, Server-Aktion `kassen_statistik` (Club-App)
 3. Club-App-Reiter „📈 Statistik“ in Kassen live (selbst gezeichnetes SVG)
 4. Dieselbe Ansicht im PC-Manager (offline am Stand)
 
