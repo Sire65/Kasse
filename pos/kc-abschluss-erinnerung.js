@@ -110,11 +110,15 @@
     // --- 1) Abschluss-Erinnerung ---
     const grenze = sekunden();
     const offen = Array.isArray(s.cart) && s.cart.length > 0;
-    if (!offen || grenze <= 0) { alarmAus(); uhr.hidden = true; letzterTipp = Date.now(); return; }
-    if (pause()) { letzterTipp = Date.now(); if (!alarmAn) { uhr.hidden = true; return; } }
+    // Der Zeitbalken hat einen FESTEN Platz (nur unsichtbar, solange nichts läuft): sonst rutscht beim ersten Artikel
+    // der Warenkorb – und das Mengenfenster darüber – ein Stück (Prüfung mengenfenster „wechselt an Ort und Stelle“).
+    if (grenze <= 0) { alarmAus(); uhr.hidden = true; letzterTipp = Date.now(); return; }
+    if (uhrEinhaengen()) uhr.hidden = false;
+    if (!offen) { alarmAus(); uhr.classList.add('kc-au-leer'); letzterTipp = Date.now(); return; }
+    if (pause()) { letzterTipp = Date.now(); if (!alarmAn) { uhr.classList.add('kc-au-leer'); return; } }
     const rest = Math.max(0, grenze - (Date.now() - letzterTipp) / 1000);
-    if (uhrEinhaengen()) {
-      uhr.hidden = false;
+    if (uhr.parentNode) {
+      uhr.classList.remove('kc-au-leer');
       uhr.classList.toggle('kc-au-knapp', rest <= Math.min(10, grenze / 3));
       uhr.classList.toggle('kc-au-null', alarmAn);
       uhr.querySelector('i').style.width = (alarmAn ? 0 : (rest / grenze) * 100) + '%';
