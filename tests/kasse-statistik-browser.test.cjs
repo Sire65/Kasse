@@ -1,6 +1,7 @@
 // KASSE-STATISTIK Stufe 4 im Browser: Reiter „📈 Statistik“ im Live-Monitor des PC-Managers (und Schulungs-Managers).
 // Der Mini-PC-Dienst (127.0.0.1:47392) wird durch einen Test-Dienst ersetzt (abgefangene Anfragen) - nie der echte.
-// Aufruf: node tests/kasse-statistik-browser.test.cjs   (Bildschirmfoto: BILD=/pfad/bild.png)
+// Aufruf: node tests/kasse-statistik-browser.test.cjs   (Bildschirmfoto: BILD=/pfad/bild.png, zu Hause: BILD_ZUHAUSE=/pfad/bild.png)
+// Zu Hause (Fernmodus): Supabase wird durch eine Test-RPC im Browser ersetzt, Anfragen an *.supabase.co werden abgebrochen.
 'use strict';
 const pw = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const W = path.join(__dirname, '..');
@@ -94,11 +95,66 @@ async function pruefen(b, ordner, bild) {
   await ctx2.close();
 }
 
+// Nachtrag Stufe 4: PC-Manager ZU HAUSE (Fernmodus). Der Mini-PC-Dienst ist nicht da, Supabase wird im Browser durch eine
+// Test-RPC ersetzt (Anfragen an *.supabase.co werden abgebrochen) - nie der echte Server.
+async function pruefenZuhause(b, bild) {
+  const n = 'PC-Manager zu Hause';
+  const d = testDienst();
+  // Supabase liefert Zeitstempel als +00:00 und den Tag als Datum - genau so testen
+  const fenster = d.antwort('http://x/?').fenster.map((f) => ({ ...f, start: f.start.replace('.000Z', '+00:00') }));
+  const tage = d.antwort('http://x/?').tage;
+  const ctx = await b.newContext({ viewport: { width: 1360, height: 900 }, deviceScaleFactor: bild ? 2 : 1 }); const m = await ctx.newPage(); const js = []; m.on('pageerror', (e) => js.push(e.message));
+  m.on('dialog', (x) => x.dismiss());
+  const dienstAbrufe = [];
+  await ctx.route((u) => u.hostname === '127.0.0.1' && u.port === '47392', (route) => { dienstAbrufe.push(route.request().url()); return route.abort('connectionrefused'); });
+  await ctx.route((u) => /supabase\.(co|in)$/.test(u.hostname), (route) => route.abort('blockedbyclient'));
+  await ctx.route((u) => u.pathname === '/kc-kassen-start/modus', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ modus: 'zuhause' }) }));
+  await ctx.addInitScript(({ fenster, tage }) => {
+    localStorage.setItem('kc_fernmodus_stand_v1', JSON.stringify({ standId: 'S1', name: 'Weihnachtsmarkt' }));
+    window.__rpc = []; window.__statAlt = 180;
+    const falsch = async (name, args) => {
+      window.__rpc.push([name, args]);
+      if (name === 'kc_stand_statistik') {
+        const neu = !args.p_seit;
+        return { abgefragtUm: new Date().toISOString(), fensterMinuten: 5, fenster: neu ? fenster : [], tage: neu ? tage : [], bis: neu ? fenster[fenster.length - 1].start : args.p_seit,
+          vollstaendig: true, zuletztHochgeladen: 'x', sekundenAlt: window.__statAlt, zuletztGemeldet: 'y', sekundenSeitMeldung: 20 };
+      }
+      if (name === 'kc_stand_ereignisse') return { letzteId: 0, ereignisse: [], sekundenSeitMeldung: 20 };
+      if (name === 'kc_stand_liste') return [{ standId: 'S1', name: 'Weihnachtsmarkt', sekundenSeitMeldung: 20 }];
+      if (name === 'kc_stand_spiegel') return { vorhanden: false };
+      throw new Error('Test: keine Antwort für ' + name);
+    };
+    let echt = null;
+    const stub = new Proxy({}, { get: (_, k) => (k === 'istAngemeldet' ? () => true : k === 'rufeFunktionAuf' ? falsch : (echt && typeof echt[k] === 'function' ? echt[k].bind(echt) : echt && echt[k])) });
+    Object.defineProperty(window, 'KCSupabase', { configurable: true, get: () => (echt ? stub : undefined), set: (v) => { echt = v; } });
+  }, { fenster, tage });
+  await m.goto(`http://127.0.0.1:${PORT}/Kasse/pc-manager/index.html`); await m.waitForTimeout(3500);
+  await m.evaluate(() => { window.managerUnlocked = true; document.body.classList.remove('manager-locked'); document.querySelectorAll('dialog[open]').forEach((x) => x.close()); document.getElementById('kcKasseninfoOverlay')?.remove(); });
+  pr(`${n}: Fernmodus aktiv`, await m.evaluate(() => window.KCFernmodus && window.KCFernmodus.modus()) === 'fern');
+  await m.evaluate(() => document.querySelector('[data-view="live-monitor"]').click()); await m.waitForTimeout(400);
+  await m.click('[data-kstreiter="statistik"]'); await m.waitForTimeout(1500);
+  const an = await m.evaluate(() => { const z = document.getElementById('kcKassenStatistik'); return { text: z.innerText, svg: z.querySelectorAll('svg').length, rpc: window.__rpc.filter(([x]) => x === 'kc_stand_statistik') }; });
+  pr(`${n}: Statistik kommt über die Lese-RPC kc_stand_statistik für den gewählten Stand`, an.rpc.length >= 1 && an.rpc[0][1].p_stand === 'S1' && an.rpc[0][1].p_seit === null && an.rpc[0][1].p_limit === 5000, JSON.stringify(an.rpc[0]));
+  pr(`${n}: kein Abruf beim (nicht vorhandenen) Mini-PC-Dienst`, !dienstAbrufe.some((u) => u.includes('/kassen-statistik')), dienstAbrufe.join(' '));
+  pr(`${n}: dieselben Kurven wie am Stand (Überblick, Tagesleiste, Antwortzeit, Akku, Markttage, 6 SVG)`,
+    ['Überblick', 'Tagesleiste', 'Antwortzeit', 'Akku', 'Markttage im Vergleich', 'Kasse 1', 'Kasse 2', '28.11.2026'].every((x) => an.text.includes(x)) && an.svg === 6, `${an.svg} SVG`);
+  pr(`${n}: Kopfzeile nennt Stand, Supabase und das Alter, nicht veraltet`, /Zu Hause: 5-Minuten-Werte vom Stand „Weihnachtsmarkt“ über Supabase/.test(an.text) && /zuletzt hochgeladen vor 3 Min\./.test(an.text) && !/veraltet/.test(an.text), an.text.slice(0, 200));
+  if (bild) { await m.evaluate(() => { const c = document.querySelector('.content'); if (c) { c.scrollTo(0, 0); c.style.overflow = 'visible'; c.style.height = 'auto'; } }); await (await m.$('#kcKassenStatistik')).screenshot({ path: bild }); }
+  await m.evaluate(() => { window.__statAlt = 1800; });
+  await m.click('[data-ksneu]'); await m.waitForTimeout(1200);
+  const alt = await m.evaluate(() => { const z = document.getElementById('kcKassenStatistik'); return { text: z.innerText, svg: z.querySelectorAll('svg').length, seit: window.__rpc.filter(([x]) => x === 'kc_stand_statistik').pop()[1].p_seit }; });
+  pr(`${n}: danach nur Neues (seit=<bis>)`, typeof alt.seit === 'string' && alt.seit.endsWith('+00:00'), String(alt.seit));
+  pr(`${n}: Hochladen 30 Min. her -> „veraltet“, Werte bleiben sichtbar`, /zuletzt hochgeladen vor 30 Min\./.test(alt.text) && /veraltet/.test(alt.text) && alt.svg === 6, alt.text.slice(0, 200));
+  pr(`${n}: keine JS-Fehler`, !ohneLaerm(js).length, js.join('|').slice(0, 200));
+  await ctx.close();
+}
+
 (async () => {
   await new Promise((r) => s.listen(PORT, r)); const b = await pw.chromium.launch();
   try {
     await pruefen(b, 'pc-manager', process.env.BILD || '');
     await pruefen(b, 'schulung/pc-manager', '');
+    await pruefenZuhause(b, process.env.BILD_ZUHAUSE || '');
   } finally { await b.close(); s.close(); }
   console.log(f ? `\n${f} FEHLER` : '\nKassen-Statistik im Browser: alles bestanden'); process.exit(f ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

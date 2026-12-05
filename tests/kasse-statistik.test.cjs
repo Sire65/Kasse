@@ -9,6 +9,7 @@
 //  4. nur technische Werte (kein Bedienername), Schulungskasse gleich, Build 0.5.0 atomar in Seite + Zwischenspeicher,
 //  6. Stufe 4: PC-Manager zeigt dieselbe Ansicht wie die Club-App (Gleichheitstest gegen die festgehaltene Kopie),
 //     "Mini-PC-Dienst nicht erreichbar" statt OK, veraltete Werte markiert, Schulungs-Manager gleich.
+//  7. Nachtrag Stufe 4: zu Hause (Fernmodus) liest der Reiter ueber die Lese-RPC kc_stand_statistik; Alter sichtbar, veraltet markiert.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -205,8 +206,8 @@ function kasseLaufen() {
         && lies('pc-manager/kc-kassen-statistik.css') === lies('schulung/pc-manager/kc-kassen-statistik.css'));
       for (const d of ['pc-manager', 'schulung/pc-manager']) {
         const h = lies(d + '/index.html');
-        const iLive = h.indexOf('<script src="kc-live-monitor.js"></script>'), iMod = h.indexOf('../shared/kc-kassen-statistik.js?build=1.0.0'), iMgr = h.indexOf('kc-kassen-statistik-manager.js?build=1.0.0');
-        p(`${d}: laedt Modul und Reiter 1.0.0 nach dem Live-Monitor, Stil dazu`, iLive > 0 && iMod > iLive && iMgr > iMod && h.includes('kc-kassen-statistik.css?build=1.0.0'));
+        const iLive = h.indexOf('<script src="kc-live-monitor.js"></script>'), iMod = h.indexOf('../shared/kc-kassen-statistik.js?build=1.0.1'), iMgr = h.indexOf('kc-kassen-statistik-manager.js?build=1.0.0');
+        p(`${d}: laedt Modul 1.0.1 und Reiter 1.0.0 nach dem Live-Monitor, Stil dazu`, iLive > 0 && iMod > iLive && iMgr > iMod && h.includes('kc-kassen-statistik.css?build=1.0.0'));
       }
       p('Stufe 4: kc-live-monitor.js unveraendert (Reiter kommt von aussen)', !/kassen-statistik|KCKassenStatistik/.test(lies('pc-manager/kc-live-monitor.js')));
 
@@ -296,6 +297,119 @@ function kasseLaufen() {
         Date.now = () => T + 30 * 60000;
         p('Stufe 4: letzter Abruf aelter als 15 Min. -> "veraltet"', /data-ksalt/.test(S.html('2026-12-05')));
       } finally { Date.now = echteJetzt; }
+    }
+
+    // ---------- 7. Nachtrag Stufe 4: zu Hause im Fernmodus (Festlegung Hansi 05.12.2026: Weg b, Lese-RPC) ----------
+    {
+      const sqlF = lies('supabase/migrations/20261205_kc_kassen_statistik_fernmodus.sql');
+      const ohneKommentar = sqlF.replace(/--.*$/gm, '');
+      p('Fernmodus-Migration: Lesen nur angemeldete Admins des eigenen Vereins (wie kc_stand_spiegel), nicht ueber das Stand-Geheimnis',
+        /v_org text := public\.kc_stand__admin_org\(\)/.test(sqlF) && /raise exception 'nur_fuer_admins'/.test(sqlF)
+        && /from public\.kc_stand where id = p_stand and org_id = v_org/.test(sqlF) && !/kc_stand__pruefe|p_geheimnis/.test(ohneKommentar));
+      p('Fernmodus-Migration: nur authenticated, kein anon; security definer mit leerem search_path',
+        /revoke all on function public\.kc_stand_statistik\(uuid, timestamptz, integer\) from public, anon;/.test(sqlF)
+        && /grant execute on function public\.kc_stand_statistik\(uuid, timestamptz, integer\) to authenticated;/.test(sqlF)
+        && !/to [^;]*anon/.test(ohneKommentar.replace(/from public, anon/g, '')) && /security definer set search_path = ''/.test(sqlF));
+      p('Fernmodus-Migration: im Pruefregister, Rueckweg beschrieben, Tabellen-Rechte unveraendert',
+        /'kc_stand_statistik', 'security_definer_authenticated_execute'/.test(sqlF) && /-- Rückweg:[\s\S]*drop function if exists public\.kc_stand_statistik/.test(sqlF)
+        && !/grant [^;]*on (table )?public\.kc_kassen_statistik_(fenster|tag)/.test(ohneKommentar));
+      p('Fernmodus-Migration: Seitengrenze nie mitten in einem Zeitstempel, hoechstens 5000 Zeilen, Alter des Hochladens',
+        /offset v_lim - 1 limit 1/.test(sqlF) && /f\.geaendert_am <= v_fgrenze/.test(sqlF) && /least\(greatest\(coalesce\(p_limit, 5000\), 1\), 5000\)/.test(sqlF)
+        && /'sekundenAlt'/.test(sqlF) && /'vollstaendig', v_fgrenze is null and v_tgrenze is null/.test(sqlF));
+      p('Fernmodus-Migration: liefert dieselben camelCase-Felder wie der Mini-PC-Dienst, nur Technik',
+        ['kasse', 'start', 'tag', 'lebenszeichen', 'antwortTypischMs', 'antwortMaxMs', 'antwortAnzahl', 'sekVerbunden', 'sekStandby', 'sekWeg', 'abbrueche', 'standbyWechsel', 'akkuMin', 'abgeschlossen', 'geaendertUm', 'erstesFenster', 'letztesFenster']
+          .every((x) => sqlF.includes(`'${x}'`)) && !/(betrag|bon|operator|artikel|payload)\b/i.test(sqlF.split('as $$')[1].split('end $$;')[0].replace(/--.*$/gm, '')));
+
+      // Fernmodus im nachgebauten Browser: /kassen-statistik geht an die Lese-RPC, nicht an den Spiegel
+      const fernSrc = lies('pc-manager/kc-fernmodus.js');
+      const aufrufe = [];
+      let rpcModus = 'ok';
+      const fctx = {
+        console, JSON, Math, Date, Promise, Map, URLSearchParams, Error, TypeError, Response, AbortSignal,
+        localStorage: { getItem: () => JSON.stringify({ standId: 'S1', name: 'Weihnachtsmarkt' }), setItem() {} },
+        document: { body: null, hidden: false, addEventListener() {}, removeEventListener() {}, getElementById: () => null },
+        setTimeout: (f, ms) => (ms >= 10000 ? 0 : setTimeout(f, 0)), clearTimeout,
+      };
+      fctx.window = fctx;
+      fctx.fetch = async (url) => (String(url).includes('/kc-kassen-start/modus') ? new Response(JSON.stringify({ modus: 'zuhause' })) : new Response('{}'));
+      fctx.WebSocket = function () {};
+      fctx.KCSupabase = {
+        istAngemeldet: () => true,
+        rufeFunktionAuf: async (name, args) => {
+          aufrufe.push([name, args]);
+          if (name === 'kc_stand_liste') return [{ standId: 'S1', name: 'Weihnachtsmarkt', sekundenSeitMeldung: 1 }];
+          if (name !== 'kc_stand_statistik') throw new Error('unerwartet ' + name);
+          if (rpcModus === 'fehlt') throw new Error('Could not find the function public.kc_stand_statistik(p_limit, p_seit, p_stand) in the schema cache');
+          if (rpcModus === 'netz') throw new Error('Failed to fetch');
+          return { abgefragtUm: 'x', fensterMinuten: 5, fenster: [{ kasse: 'KASSE-01', start: '2026-12-05T10:00:00+00:00', tag: '2026-12-05', sekVerbunden: 300 }], tage: [],
+            bis: '2026-12-05T10:01:00.5+00:00', vollstaendig: true, zuletztHochgeladen: '2026-12-05T10:01:00.5+00:00', sekundenAlt: 240, zuletztGemeldet: 'y', sekundenSeitMeldung: 20 };
+        },
+      };
+      vm.createContext(fctx);
+      vm.runInContext(fernSrc, fctx);
+      await fctx.KCFernmodus.bestimmeModus();
+      aufrufe.length = 0;
+      const ant = await fctx.fetch('http://127.0.0.1:47392/kassen-statistik?limit=5000&seit=2026-12-05T09%3A00%3A00Z');
+      const daten = await ant.json();
+      p('Fernmodus: /kassen-statistik -> Lese-RPC kc_stand_statistik mit Stand, seit und limit (kein Spiegel)',
+        ant.status === 200 && aufrufe.length === 1 && aufrufe[0][0] === 'kc_stand_statistik' && aufrufe[0][1].p_stand === 'S1'
+        && aufrufe[0][1].p_seit === '2026-12-05T09:00:00Z' && aufrufe[0][1].p_limit === 5000, JSON.stringify(aufrufe));
+      p('Fernmodus: Antwort im Format des Mini-PC-Dienstes plus fernmodus.sekundenAlt (Alter des Hochladens)',
+        daten.fenster.length === 1 && daten.bis === '2026-12-05T10:01:00.5+00:00' && daten.vollstaendig === true
+        && daten.fernmodus.sekundenAlt === 240 && daten.fernmodus.sekundenSeitMeldung === 20 && daten.sekundenAlt === undefined, JSON.stringify(daten.fernmodus));
+      await fctx.fetch('http://127.0.0.1:47392/kassen-statistik?limit=99999');
+      p('Fernmodus: ohne seit -> p_seit null, limit hoechstens 5000', aufrufe[1][1].p_seit === null && aufrufe[1][1].p_limit === 5000);
+      rpcModus = 'fehlt';
+      const fehlt = await fctx.fetch('http://127.0.0.1:47392/kassen-statistik?limit=5000');
+      const fehltD = await fehlt.json();
+      p('Fernmodus: Migration fehlt -> 503 mit klarem Hinweis, keine leere Statistik', fehlt.status === 503 && fehltD.error === 'statistik_fehlt_in_supabase' && /Migration/.test(fehltD.hinweis) && !fehltD.fenster);
+      rpcModus = 'netz';
+      const netz = await fctx.fetch('http://127.0.0.1:47392/kassen-statistik?limit=5000');
+      p('Fernmodus: Supabase nicht erreichbar -> 503 mit Hinweis', netz.status === 503 && /nicht lesbar/.test((await netz.json()).hinweis));
+      p('Fernmodus: Spiegel-Liste unveraendert (Statistik wird nicht gespiegelt)', !/'\/kassen-statistik'\]/.test(fernSrc.match(/const SPIEGEL = \[[\s\S]*?\];/)[0])
+        && !lies('markt-kasse-suite/backend-source/stand-bruecke.js').includes("['/kassen-statistik'"));
+
+      // Darstellung zu Hause: Quelle und Alter sichtbar, veraltet markiert
+      const T = Date.parse('2026-12-05T15:00:00Z');
+      const echteJetzt = Date.now;
+      Date.now = () => T;
+      try {
+        let antwort = null;
+        const holen = async () => antwort();
+        const fz = { AbortSignal, URL, Intl, Date, Math, Number, String, Object, Array, Map, Set, JSON, encodeURIComponent, fetch: holen };
+        fz.window = fz;
+        vm.runInContext(lies('shared/kc-kassen-statistik.js'), vm.createContext(fz), { filename: 'kc-kassen-statistik.js' });
+        const S = fz.KCKassenStatistik;
+        const fen = { kasse: 'KASSE-01', start: '2026-12-05T14:50:00+00:00', tag: '2026-12-05', lebenszeichen: 20, antwortTypischMs: 150, antwortMaxMs: 400, antwortAnzahl: 18,
+          sekVerbunden: 300, sekStandby: 0, sekWeg: 0, abbrueche: 0, standbyWechsel: 0, akkuMin: 80, abgeschlossen: 1, geaendertUm: '2026-12-05T14:56:00+00:00' };
+        const mit = (fern, extra = {}) => async () => ({ ok: true, status: 200, json: async () => ({ abgefragtUm: 'x', fensterMinuten: 5, fenster: [fen], tage: [], bis: 'b', vollstaendig: true, fernmodus: fern, ...extra }) });
+        antwort = mit({ sekundenAlt: 240, sekundenSeitMeldung: 20, standName: 'Weihnachtsmarkt' });
+        await S.laden(holen);
+        const frisch = S.html('2026-12-05');
+        p('Zu Hause: Kopfzeile nennt Stand + Supabase und das Alter (vor 4 Min.), nicht veraltet',
+          /data-ksfern/.test(frisch) && /vom Stand „Weihnachtsmarkt“ über Supabase/.test(frisch) && /zuletzt hochgeladen vor <b data-kshochgeladen="240">4 Min\.<\/b>/.test(frisch) && !/data-ksalt/.test(frisch), frisch.match(/<p class="ks-hinweis[^]*?<\/p>/)[0].replace(/<[^>]+>/g, ''));
+        p('Zu Hause: dieselben Diagramme wie am Stand', (frisch.match(/<svg/g) || []).length === 3 && /Überblick 05\.12\.2026/.test(frisch));
+        Date.now = () => T + 12 * 60000;
+        p('Zu Hause: Alter waechst mit der Zeit seit dem Abruf; ueber 15 Min. -> veraltet', /data-kshochgeladen="960"/.test(S.html('2026-12-05')) && /data-ksalt/.test(S.html('2026-12-05')));
+        Date.now = () => T;
+        antwort = mit({ sekundenAlt: 3600, sekundenSeitMeldung: 900 });
+        await S.laden(holen);
+        const alt = S.html('2026-12-05');
+        p('Zu Hause: Hochladen 1 Std. her, Stand still -> veraltet + „Stand meldet sich seit … nicht“', /data-ksalt/.test(alt) && /Stand meldet sich seit 15 Min\. nicht/.test(alt) && /1 Std\. 00 Min\./.test(alt));
+        antwort = mit({ sekundenAlt: null, sekundenSeitMeldung: null }, { fenster: [] });
+        await S.laden(holen);
+        const nie = S.html('2026-12-05');
+        p('Zu Hause: noch nie hochgeladen -> unbekannt, veraltet markiert, nie OK (Regel 11)', /noch keine Statistik hochgeladen/.test(nie) && /data-ksalt/.test(nie) && /noch nie gemeldet/.test(nie));
+        antwort = async () => ({ ok: false, status: 503, json: async () => ({ error: 'statistik_fehlt_in_supabase', hinweis: 'Statistik zu Hause noch nicht eingerichtet (Supabase-Migration kc_stand_statistik fehlt)' }) });
+        await S.laden(holen);
+        const ohne = S.html('2026-12-05');
+        p('Zu Hause: Hinweis des Fernmodus steht da statt „Mini-PC-Dienst“, alte Werte veraltet', /Supabase-Migration kc_stand_statistik fehlt/.test(ohne) && /data-ksalt/.test(ohne));
+        antwort = async () => ({ ok: true, status: 200, json: async () => ({ fenster: [fen], tage: [], bis: 'c', vollstaendig: true }) });
+        await S.laden(holen);
+        p('Am Stand (ohne fernmodus): Kopfzeile wie bisher „vom Mini-PC-Dienst“', /vom Mini-PC-Dienst · Stand/.test(S.html('2026-12-05')) && !/data-ksfern/.test(S.html('2026-12-05')));
+      } finally { Date.now = echteJetzt; }
+      p('Schulungs-Manager hat dasselbe Modul', lies('shared/kc-kassen-statistik.js') === lies('schulung/shared/kc-kassen-statistik.js'));
+      p('PC-Manager laedt Fernmodus 1.0.3', lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.3'));
     }
 
     // ---------- 4. Schulungskasse, atomar ----------
