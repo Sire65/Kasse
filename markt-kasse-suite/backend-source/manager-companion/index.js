@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { Bonjour } = require('bonjour-service');
 const { openManagerDb } = require('./db');
+const { KassenStatistik } = require('./kassen-statistik');
 const { loadOrCreateIdentity, renewCertificate } = require('./identity');
 const { protectSecretFile } = require('./secure-file');
 
@@ -149,7 +150,7 @@ class ManagerCompanion {
     this._timeClockCloudTimer = setInterval(() => this.timeClockCloud.flush(), 30000);
     this._timeClockCloudTimer.unref?.();
     this.timeClockCloud.flush();
-    this._verbindungsPruefTimer = setInterval(() => this._pruefeVerbindungen(), 5000);
+    this._verbindungsPruefTimer = setInterval(() => { this._pruefeVerbindungen(); this._statistikTick(); }, 5000);
     return { port: this.port, managerId: this.identity.managerId, fingerprint: this.identity.fingerprint };
   }
 
@@ -176,6 +177,7 @@ class ManagerCompanion {
     clearInterval(this._timeClockCloudTimer);
     await this.timeClockCloud.stop();
     if (this._verbindungsPruefTimer) clearInterval(this._verbindungsPruefTimer);
+    this._statistikTick({ erzwingen: true }); // KASSE-STATISTIK: angefangene Fenster beim Beenden sichern
     if (this.mdnsService) this.mdnsService.stop();
     if (this.bonjour) this.bonjour.destroy();
     if (this._liveMonitorClients) { for (const ws of this._liveMonitorClients) { try { ws.close(); } catch (e) {} } this._liveMonitorClients.clear(); }
@@ -1273,6 +1275,17 @@ class ManagerCompanion {
         res.end(JSON.stringify({ status: 'ok', managerId: this.identity && this.identity.managerId, serverTime: new Date().toISOString() }));
         return;
       }
+      // KASSE-STATISTIK: 5-Minuten-Fenster und Tagessummen je Kasse (nur technische Werte). ?seit=<geaendertUm>
+      // liefert nur Neues - fuer die Stand-Bruecke (Stufe 2) und den PC-Manager (Stufe 4).
+      if (req.method === 'GET' && url.pathname === '/kassen-statistik') {
+        if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+        const st = this._statistik();
+        if (!st) { res.writeHead(503, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'keine_datenbank' })); return; }
+        st.tick(Date.now(), { erzwingen: true }); // das laufende Fenster mitliefern
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ abgefragtUm: new Date().toISOString(), ...st.lesen({ seit: url.searchParams.get('seit'), limit: url.searchParams.get('limit') }) }));
+        return;
+      }
       if (req.method === 'GET' && url.pathname === '/verbindungsqualitaet') {
         if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
         const limit = Math.min(1000, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 300));
@@ -1469,7 +1482,12 @@ class ManagerCompanion {
     this._json(res, 200, { received: true });
     // Grundlage für die Verbindungsüberwachung (siehe _pruefeVerbindungen()) - JEDES
     // Live-Ereignis zählt als Lebenszeichen dieser Kasse, nicht nur der Herzschlag.
-    if (ereignis.payload.registerId) this._markKasseGesehen(ereignis.payload.registerId);
+    // KASSE-STANDBY (05.12.2026): "screen_off" = Bildschirm des Tablets ist aus, die Kasse schweigt ab jetzt mit Absicht.
+    if (ereignis.payload.registerId) {
+      if (ereignis.type === 'screen_off') this._kasseImStandby(ereignis.payload.registerId);
+      else this._markKasseGesehen(ereignis.payload.registerId);
+      this._statistikEreignis(ereignis.type, ereignis.payload.registerId, ereignis.payload);
+    }
     if (ereignis.type === 'sold_out_changed' && ereignis.payload.articleId) {
       try {
         this.db.prepare(`
@@ -1508,6 +1526,19 @@ class ManagerCompanion {
     return a ? { ...a } : { stand: null, laedt: null, unbekannt: true, grund: 'keine_meldung', gemeldetUm: null };
   }
 
+  // KASSE-STATISTIK Stufe 1 (05.12.2026): 5-Minuten-Fenster je Kasse, siehe kassen-statistik.js.
+  // Nachrangig: ein Fehler hier darf nie die Live-Anzeige oder den Kassenbetrieb stoeren.
+  _statistik() {
+    if (!this._kassenStatistik && this.db) this._kassenStatistik = new KassenStatistik(this.db);
+    return this._kassenStatistik || null;
+  }
+  _statistikEreignis(type, registerId, payload) {
+    try { this._statistik()?.ereignis(type, registerId, payload); } catch (e) { /* nachrangig */ }
+  }
+  _statistikTick(opt) {
+    try { this._statistik()?.tick(Date.now(), opt); } catch (e) { /* nachrangig */ }
+  }
+
   // Serverseitige Verbindungsüberwachung (User-Wunsch: "Verbindung verloren/wiederhergestellt"
   // soll zuverlässig protokolliert werden, nicht nur wenn zufällig gerade ein PC-Manager-Fenster
   // offen ist). Der Manager selbst sieht JEDES Ereignis (auch den Herzschlag alle 15s) - erkennt
@@ -1518,13 +1549,30 @@ class ManagerCompanion {
     this._kassenLetzteAktivitaet.set(registerId, Date.now());
     if (!this._kassenAlsVerbundenMarkiert.has(registerId)) {
       this._kassenAlsVerbundenMarkiert.add(registerId);
-      this._protokolliereVerbindungsEreignis('connection_regained', registerId);
+      // KASSE-STANDBY: kam die Kasse aus dem Standby zurueck, war die Verbindung nie weg - "Bildschirm wieder an"
+      const ausStandby = !!this._kassenImStandby?.delete(registerId);
+      this._protokolliereVerbindungsEreignis(ausStandby ? 'screen_on' : 'connection_regained', registerId);
     }
+  }
+
+  // KASSE-STANDBY (05.12.2026, Fund Hansi am Weihnachtsmarkt: 5x "Verbindung verloren" an einem Vormittag, die Buchungen
+  // liefen aber): der Bildschirm des Tablets ging aus, Android hielt den Browser an, die Lebenszeichen blieben aus und
+  // _pruefeVerbindungen() meldete nach 30 s einen Abbruch. Jetzt meldet die Kasse sich vorher ab ("screen_off"). Sie gilt
+  // dann als "im Standby": kein "Verbindung verloren", beim naechsten Lebenszeichen "Bildschirm wieder an". Das
+  // screen_off-Ereignis selbst landet wie jedes Ereignis im Protokoll (live_event_log) und geht ueber die Stand-Bruecke hoch.
+  _kasseImStandby(registerId) {
+    if (!this._kassenLetzteAktivitaet) this._kassenLetzteAktivitaet = new Map();
+    if (!this._kassenAlsVerbundenMarkiert) this._kassenAlsVerbundenMarkiert = new Set();
+    if (!this._kassenImStandby) this._kassenImStandby = new Set();
+    this._kassenLetzteAktivitaet.set(registerId, Date.now());
+    this._kassenAlsVerbundenMarkiert.delete(registerId); // nicht mehr ueberwacht -> _pruefeVerbindungen() meldet keinen Abbruch
+    this._kassenImStandby.add(registerId);
   }
 
   _protokolliereVerbindungsEreignis(type, registerId) {
     const ereignis = { type, deviceInstanceId: null, receivedAt: new Date().toISOString(), payload: { registerId } };
     this.broadcastLiveEvent(ereignis);
+    if (type === 'connection_lost') this._statistikEreignis(type, registerId, {});
     try {
       this.db.prepare('INSERT INTO live_event_log (type, register_id, payload, received_at) VALUES (?, ?, ?, ?)')
         .run(type, registerId, JSON.stringify(ereignis.payload), ereignis.receivedAt);
@@ -2191,7 +2239,7 @@ class ManagerCompanion {
   // ohne fachlichen Wert mehr (reine Betriebsdiagnose); das Auditprotokoll wird NICHT gelöscht
   // (Manipulationsschutz durch Hash-Kette wäre sonst zwecklos), sondern nur summarisch
   // gemeldet, wenn es sehr groß wird.
-  pruneOperationalData(retentionDays = 90, liveEventRetentionDays = 30, lagRetentionDays = 7) {
+  pruneOperationalData(retentionDays = 90, liveEventRetentionDays = 30, lagRetentionDays = 7, statistikRetentionDays = 90) {
     const cutoff = new Date(Date.now() - retentionDays * 24 * 3600 * 1000).toISOString();
     const anomalies = this.db.prepare('DELETE FROM sequence_anomalies WHERE detected_at < ?').run(cutoff);
     const deadLetterActions = this.db.prepare('DELETE FROM dead_letter_actions WHERE at < ?').run(cutoff);
@@ -2199,7 +2247,10 @@ class ManagerCompanion {
     const liveEvents = this.db.prepare('DELETE FROM live_event_log WHERE received_at < ?').run(liveEventCutoff);
     const lagCutoff = new Date(Date.now() - lagRetentionDays * 24 * 3600 * 1000).toISOString();
     const lagEintraege = this.db.prepare('DELETE FROM connection_quality_log WHERE recorded_at < ?').run(lagCutoff);
-    return { prunedAnomalies: anomalies.changes, prunedDeadLetterActions: deadLetterActions.changes, prunedLiveEvents: liveEvents.changes, prunedLag: lagEintraege.changes };
+    // KASSE-STATISTIK: 5-Minuten-Fenster 90 Tage; die Tagessummen bleiben (ganze Saison, wenige Zeilen).
+    let statistikFenster = 0;
+    try { statistikFenster = this._statistik()?.aufraeumen(statistikRetentionDays) || 0; } catch (e) { /* nachrangig */ }
+    return { prunedAnomalies: anomalies.changes, prunedDeadLetterActions: deadLetterActions.changes, prunedLiveEvents: liveEvents.changes, prunedLag: lagEintraege.changes, prunedStatistikFenster: statistikFenster };
   }
 }
 

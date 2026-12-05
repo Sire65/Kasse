@@ -1,0 +1,255 @@
+// Kassen-Statistik im PC-Manager (KASSE-STATISTIK Stufe 4, 05.12.2026).
+//
+// ZWECK: dieselbe Ansicht wie der Reiter „📈 Statistik“ in „Kassen live“ der Club-App, aber am Stand auf dem
+// Mini-PC und OHNE Internet. Quelle ist der Manager-Dienst (Loopback 47392, GET /kassen-statistik?seit=).
+//
+// EINE Darstellung (AGENTS Regel 3): Der Zeichenblock unten ist eine unveränderte Kopie aus kc-clubapp
+// teile/kassenlive.js (Club-App 4.14.0, main fc8018d). Festlegung Hansi 05.12.2026: Kopie mit Gleichheitstest
+// statt Modul über zwei Repos. tests/kasse-statistik.test.cjs vergleicht den Block Zeichen für Zeichen mit der
+// festgehaltenen Kopie tests/fixtures/clubapp-kassenlive-kst.js und zeichnet mit beiden dieselben Daten.
+// Innerhalb der Markierungen NICHTS ändern – Änderungen gehören in die Club-App und werden dann übernommen.
+//
+// Feldnamen: Der Dienst liefert camelCase (sekVerbunden, start …), die Club-App rechnet mit den Spaltennamen
+// des Club-Servers (sek_verbunden, fenster_start …). Statt die Zeichenfunktionen umzuschreiben, setzt genau
+// EINE Stelle (ausDienst) die Namen um.
+//
+// Unbekannt ist nie OK (Regel 11): Antwortet der Dienst nicht, steht „Mini-PC-Dienst nicht erreichbar“ da;
+// ältere Werte bleiben sichtbar, aber als veraltet markiert. Nur technische Werte – keine Bons, Beträge,
+// Artikel oder Namen. Verkaufsmarken (Striche in der Tagesleiste) gibt es lokal bewusst nicht.
+(function (global) {
+  'use strict';
+  // ==== KOPIE-ANFANG kc-clubapp teile/kassenlive.js (fc8018d) – nicht hier ändern ====
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const klMin = (iso) => (iso ? (Date.now() - Date.parse(iso)) / 60000 : Infinity);
+const klUhr = (iso) => (iso ? new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "–");
+const klKasseName = (k) => { const m = /^KASSE-0*(\d+)$/i.exec(String(k || "")); return m ? `Kasse ${Number(m[1])}` : k ? `Gerät „${k}“` : "Gerät ?"; };
+const klDatum = (tag) => (tag ? tag.split("-").reverse().join(".") : "");
+const KST_TAKT_MS = 5 * 60000, KST_FENSTER_MS = 5 * 60000;
+const KST_FARBE = { verbunden: "#0aac23", standby: "#9a9a9a", weg: "#dc3c3d", gelb: "#b86e00", gut: "#0a8a20" };
+const KST_UHR_FMT = new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" });
+const kstUhr = (ms) => KST_UHR_FMT.format(new Date(ms));
+const kstDauer = (sek) => { const m = Math.round((sek || 0) / 60); return m < 60 ? `${m} Min.` : `${Math.floor(m / 60)} Std. ${String(m % 60).padStart(2, "0")} Min.`; };
+const kstMs = (ms) => (typeof ms !== "number" ? "–" : ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 })} s`);
+// Antwortzeit bewerten: ok / warn (gelb ab 1 s) / fehlt (rot ab 3 s) / null (unbekannt – nie grün)
+function kstAntwortStufe(ms, sw = { gelbMs: 1000, rotMs: 3000 }) { return typeof ms !== "number" ? null : ms >= sw.rotMs ? "fehlt" : ms >= sw.gelbMs ? "warn" : "ok"; }
+// Verfügbarkeit: verbunden + Standby zählen als erreichbar (Bildschirm aus ist kein Ausfall), weg nicht; ohne Messzeit unbekannt (null), nie 100 %
+function kstVerfuegbar(s) { const n = (s?.sek_verbunden || 0) + (s?.sek_standby || 0), g = n + (s?.sek_weg || 0); return g > 0 ? Math.round((n / g) * 1000) / 10 : null; }
+// Fenster je Kasse summieren (wie die Tagessumme des Mini-PCs) – für die Tabelle und die Balken
+function kstSumme(fenster) {
+  const s = {};
+  for (const f of fenster || []) {
+    const k = f.kasse || "?", x = s[k] || (s[k] = { kasse: k, fenster: 0, lebenszeichen: 0, sek_verbunden: 0, sek_standby: 0, sek_weg: 0, abbrueche: 0, standby_wechsel: 0, antwort_ms_max: null, akku_min: null, typisch: [] });
+    x.fenster++; x.lebenszeichen += f.lebenszeichen || 0; x.sek_verbunden += f.sek_verbunden || 0; x.sek_standby += f.sek_standby || 0; x.sek_weg += f.sek_weg || 0;
+    x.abbrueche += f.abbrueche || 0; x.standby_wechsel += f.standby_wechsel || 0;
+    if (typeof f.antwort_ms_max === "number") x.antwort_ms_max = x.antwort_ms_max === null ? f.antwort_ms_max : Math.max(x.antwort_ms_max, f.antwort_ms_max);
+    if (typeof f.antwort_ms_typisch === "number") x.typisch.push(f.antwort_ms_typisch);
+    if (typeof f.akku_min === "number") x.akku_min = x.akku_min === null ? f.akku_min : Math.min(x.akku_min, f.akku_min);
+  }
+  for (const x of Object.values(s)) { const t = x.typisch.sort((a, b) => a - b), m = t.length >> 1; x.antwort_ms_typisch = t.length ? (t.length % 2 ? t[m] : Math.round((t[m - 1] + t[m]) / 2)) : null; delete x.typisch; }
+  return s;
+}
+// Zeitachse des Tages: von der ersten bis zur letzten gemessenen Stunde (Buchungen eingeschlossen)
+function kstAchse(fenster, buchungen) {
+  const z = [...(fenster || []).map((f) => Date.parse(f.fenster_start)), ...(fenster || []).map((f) => Date.parse(f.fenster_start) + KST_FENSTER_MS),
+    ...Object.values(buchungen || {}).flat().map((t) => Date.parse(t))].filter((x) => Number.isFinite(x));
+  if (!z.length) return null;
+  const h = 3600000; return { von: Math.floor(Math.min(...z) / h) * h, bis: Math.ceil(Math.max(...z) / h) * h };
+}
+const KST_B = 400, KST_L = 36, KST_R = 6; // Zeichenbreite (viewBox), Rand links für die Skala
+const kstX = (ms, a) => KST_L + ((ms - a.von) / Math.max(1, a.bis - a.von)) * (KST_B - KST_L - KST_R);
+function kstStundenAchse(a, y, hoehe) { // Stundenlinien und -zahlen (zurückhaltend)
+  let t = ""; const schritt = a.bis - a.von > 10 * 3600000 ? 2 : 1;
+  for (let ms = a.von, i = 0; ms <= a.bis; ms += 3600000, i++) {
+    const x = kstX(ms, a).toFixed(1);
+    t += `<line x1="${x}" x2="${x}" y1="${y}" y2="${y + hoehe}" stroke="currentColor" stroke-opacity=".12"/>`;
+    if (i % schritt === 0) t += `<text x="${x}" y="${y + hoehe + 12}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".8">${kstUhr(ms).slice(0, 2)}</text>`;
+  }
+  return t;
+}
+// 1) Tagesleiste je Kasse: jedes Fenster anteilig grün/grau/rot, Rest „keine Daten“; darüber je Buchung ein Strich
+function kstLeisteSvg(fenster, buchungen, a) {
+  const H = 34; let t = `<svg viewBox="0 0 ${KST_B} ${H + 16}" class="ks-svg" role="img" aria-label="Tagesleiste: verbunden, Standby, weg und Buchungen">`;
+  t += kstStundenAchse(a, 0, H);
+  t += `<rect x="${KST_L}" y="12" width="${KST_B - KST_L - KST_R}" height="${H - 14}" rx="4" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="3 3"/>`;
+  for (const f of fenster) {
+    const s0 = Date.parse(f.fenster_start), x0 = kstX(s0, a), w = kstX(s0 + KST_FENSTER_MS, a) - x0; let x = x0;
+    const tip = `${kstUhr(s0)}–${kstUhr(s0 + KST_FENSTER_MS)} · verbunden ${kstDauer(f.sek_verbunden)} · Standby ${kstDauer(f.sek_standby)} · weg ${kstDauer(f.sek_weg)}${f.abbrueche ? ` · ${f.abbrueche}× Abbruch` : ""}`;
+    for (const art of ["verbunden", "standby", "weg"]) {
+      const b = (w * (f["sek_" + art] || 0)) / 300; if (b <= 0) continue;
+      t += `<rect x="${x.toFixed(2)}" y="12" width="${b.toFixed(2)}" height="${H - 14}" fill="${KST_FARBE[art]}"><title>${esc(tip)}</title></rect>`; x += b;
+    }
+  }
+  for (const b of buchungen || []) { const x = kstX(Date.parse(b), a).toFixed(1); t += `<line x1="${x}" x2="${x}" y1="2" y2="10" stroke="currentColor" stroke-opacity=".7"/>`; }
+  return t + "</svg>";
+}
+// 2) Antwortzeit je Kasse (logarithmisch 20 ms–10 s): Linie = typisch, Punkte = langsamste; Hilfslinien 200 ms / 1 s / 3 s
+const KST_LOG = { min: 20, max: 10000 };
+const kstY = (ms, oben, h) => { const v = Math.min(KST_LOG.max, Math.max(KST_LOG.min, ms)); return oben + h - ((Math.log10(v) - Math.log10(KST_LOG.min)) / (Math.log10(KST_LOG.max) - Math.log10(KST_LOG.min))) * h; };
+function kstAntwortSvg(fenster, a, sw) {
+  const O = 4, H = 80; let t = `<svg viewBox="0 0 ${KST_B} ${O + H + 16}" class="ks-svg" role="img" aria-label="Antwortzeit typisch und langsamste">`;
+  t += kstStundenAchse(a, O, H);
+  for (const [ms, farbe, text] of [[sw.gutMs, KST_FARBE.gut, "200 ms"], [sw.gelbMs, KST_FARBE.gelb, "1 s"], [sw.rotMs, KST_FARBE.weg, "3 s"]]) {
+    const y = kstY(ms, O, H).toFixed(1);
+    t += `<line x1="${KST_L}" x2="${KST_B - KST_R}" y1="${y}" y2="${y}" stroke="${farbe}" stroke-dasharray="4 3" stroke-opacity=".9"/><text x="${KST_L - 4}" y="${Number(y) + 3}" text-anchor="end" font-size="10" fill="currentColor">${text}</text>`;
+  }
+  let pfad = "", vorher = null;
+  for (const f of fenster) {
+    const s0 = Date.parse(f.fenster_start), x = kstX(s0 + KST_FENSTER_MS / 2, a);
+    if (typeof f.antwort_ms_typisch !== "number") { vorher = null; continue; } // Lücke bleibt Lücke – nichts dazuerfinden
+    const y = kstY(f.antwort_ms_typisch, O, H); pfad += `${vorher !== null && s0 - vorher <= KST_FENSTER_MS ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`; vorher = s0;
+    if (typeof f.antwort_ms_max === "number") {
+      const st = kstAntwortStufe(f.antwort_ms_max, sw);
+      t += `<circle cx="${x.toFixed(1)}" cy="${kstY(f.antwort_ms_max, O, H).toFixed(1)}" r="4" fill="${st === "fehlt" ? KST_FARBE.weg : st === "warn" ? KST_FARBE.gelb : "currentColor"}" fill-opacity="${st === "ok" ? ".35" : ".9"}" stroke="var(--karte2,#efe5d6)" stroke-width="1"><title>${esc(`${kstUhr(s0)}–${kstUhr(s0 + KST_FENSTER_MS)} · typisch ${kstMs(f.antwort_ms_typisch)} · langsamste ${kstMs(f.antwort_ms_max)} · ${f.antwort_anzahl || 0} Messungen`)}</title></circle>`;
+    }
+  }
+  if (pfad) t += `<path d="${pfad}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`;
+  else t += `<text x="${(KST_B + KST_L) / 2}" y="${O + H / 2}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".8">keine Antwortzeit gemessen</text>`;
+  return t + "</svg>";
+}
+// 6) Akku je Kasse (0–100 %, Hilfslinien 30 % / 15 % wie in der Ampel). Nur gemeldete Werte – fehlt der Akku, steht das da.
+function kstAkkuSvg(fenster, a) {
+  const O = 4, H = 50, y = (p) => O + H - (p / 100) * H; let t = `<svg viewBox="0 0 ${KST_B} ${O + H + 16}" class="ks-svg" role="img" aria-label="Akku niedrigster Stand je 5 Minuten">`;
+  t += kstStundenAchse(a, O, H);
+  for (const [p, f] of [[30, KST_FARBE.gelb], [15, KST_FARBE.weg]]) t += `<line x1="${KST_L}" x2="${KST_B - KST_R}" y1="${y(p)}" y2="${y(p)}" stroke="${f}" stroke-dasharray="4 3"/><text x="${KST_L - 4}" y="${y(p) + 3}" text-anchor="end" font-size="10" fill="currentColor">${p} %</text>`;
+  t += `<text x="${KST_L - 4}" y="${y(100) + 8}" text-anchor="end" font-size="10" fill="currentColor">100 %</text>`;
+  let pfad = "", vorher = null;
+  for (const f of fenster) {
+    const s0 = Date.parse(f.fenster_start); if (typeof f.akku_min !== "number") { vorher = null; continue; }
+    const x = kstX(s0 + KST_FENSTER_MS / 2, a); pfad += `${vorher !== null && s0 - vorher <= KST_FENSTER_MS ? "L" : "M"}${x.toFixed(1)} ${y(f.akku_min).toFixed(1)}`; vorher = s0;
+    t += `<circle cx="${x.toFixed(1)}" cy="${y(f.akku_min).toFixed(1)}" r="6" fill="transparent"><title>${esc(`${kstUhr(s0)}: Akku ${f.akku_min} %`)}</title></circle>`;
+  }
+  t += pfad ? `<path d="${pfad}" fill="none" stroke="currentColor" stroke-width="2"/>` : `<text x="${(KST_B + KST_L) / 2}" y="${O + H / 2 + 4}" text-anchor="middle" font-size="11" fill="currentColor" fill-opacity=".75">Akku unbekannt – das Tablet meldet ihn nicht</text>`;
+  return t + "</svg>";
+}
+// 3) „Verbindung weg“ gegen „Bildschirm dunkel“ je Kasse: Dauer als Balken, Anzahl als Text (eine Achse: Minuten)
+function kstBalkenHtml(summen) {
+  const l = Object.values(summen), max = Math.max(1, ...l.map((s) => Math.max(s.sek_weg, s.sek_standby)));
+  const balken = (sek, farbe) => `<span class="ks-bk"><span style="width:${Math.max(sek > 0 ? 2 : 0, (sek / max) * 100).toFixed(1)}%;background:${farbe}"></span></span>`;
+  return `<div class="ks-balken">${l.map((s) => `<div><b>${esc(klKasseName(s.kasse))}</b>
+    <span class="ks-bz">🔴 weg ${balken(s.sek_weg, KST_FARBE.weg)}<small>${s.abbrueche}× · ${kstDauer(s.sek_weg)}</small></span>
+    <span class="ks-bz">🌙 dunkel ${balken(s.sek_standby, KST_FARBE.standby)}<small>${s.standby_wechsel}× · ${kstDauer(s.sek_standby)}</small></span></div>`).join("")}</div>`;
+}
+// 4) + Tabelle: Kennzahlen je Kasse (zugleich die Tabellenansicht aller Grafiken)
+function kstTabelleHtml(summen, sw) {
+  const sym = { ok: "✅", warn: "⚠️", fehlt: "❌" };
+  return `<div class="ks-tab"><table><thead><tr><th>Kasse</th><th>Verfügbar</th><th>verbunden</th><th>Standby</th><th>weg</th><th>Antwort typisch / langsamste</th><th>Akku min.</th></tr></thead><tbody>
+    ${Object.values(summen).map((s) => { const v = kstVerfuegbar(s), st = kstAntwortStufe(s.antwort_ms_typisch, sw), stm = kstAntwortStufe(s.antwort_ms_max, sw);
+      return `<tr><td><b>${esc(klKasseName(s.kasse))}</b></td><td>${v === null ? "– (keine Daten)" : `${v >= 99 ? "✅" : v >= 95 ? "⚠️" : "❌"} ${v.toLocaleString("de-DE")} %`}</td>
+        <td>${kstDauer(s.sek_verbunden)}</td><td>${kstDauer(s.sek_standby)} (${s.standby_wechsel}×)</td><td>${kstDauer(s.sek_weg)} (${s.abbrueche}×)</td>
+        <td>${st ? sym[st] : "❔"} ${kstMs(s.antwort_ms_typisch)} / ${stm ? sym[stm] : ""} ${kstMs(s.antwort_ms_max)}</td><td>${typeof s.akku_min === "number" ? `${s.akku_min < 15 ? "❌" : s.akku_min < 30 ? "⚠️" : "🔋"} ${s.akku_min} %` : "unbekannt"}</td></tr>`; }).join("")}
+  </tbody></table></div>`;
+}
+// 5) Markttage im Vergleich (Tagessummen der ganzen Saison): je Tag und Kasse Verfügbarkeit als kleiner Balken, Abbrüche, Antwortzeit
+function kstTageHtml(tage, sw) {
+  const nachTag = {}; for (const t of tage || []) (nachTag[t.tag] || (nachTag[t.tag] = [])).push(t);
+  const liste = Object.keys(nachTag).sort().reverse().slice(0, 30);
+  if (!liste.length) return '<p class="hinweis">Noch keine Markttage gespeichert.</p>';
+  return `<div class="ks-tab"><table><thead><tr><th>Tag</th><th>Kasse</th><th>Verfügbar</th><th>Abbrüche</th><th>Standby</th><th>Antwort typ. / max.</th><th>Akku min.</th></tr></thead><tbody>
+    ${liste.map((tag) => nachTag[tag].sort((a, b) => String(a.kasse).localeCompare(String(b.kasse))).map((s, i) => { const v = kstVerfuegbar(s);
+      return `<tr${i ? "" : ' class="ks-neu"'}><td>${i ? "" : esc(klDatum(tag))}</td><td>${esc(klKasseName(s.kasse))}</td>
+        <td>${v === null ? "–" : `<span class="ks-mini"><span style="width:${v}%;background:${v >= 99 ? KST_FARBE.verbunden : v >= 95 ? KST_FARBE.gelb : KST_FARBE.weg}"></span></span> ${v.toLocaleString("de-DE")} %`}</td>
+        <td>${s.abbrueche || 0}× · ${kstDauer(s.sek_weg)}</td><td>${s.standby_wechsel || 0}× · ${kstDauer(s.sek_standby)}</td>
+        <td>${kstMs(s.antwort_ms_typisch)} / ${kstMs(s.antwort_ms_max)}${kstAntwortStufe(s.antwort_ms_max, sw) === "fehlt" ? " ❌" : kstAntwortStufe(s.antwort_ms_max, sw) === "warn" ? " ⚠️" : ""}</td>
+        <td>${typeof s.akku_min === "number" ? `${s.akku_min} %` : "unbekannt"}</td></tr>`; }).join("")).join("")}
+  </tbody></table></div>`;
+}
+  // ==== KOPIE-ENDE ====
+
+  // ---------- Ab hier nur PC-Manager (Stufe 4) ----------
+  const DIENST = `http://${global.KC_SYNC_MANAGER_HOST || '127.0.0.1'}:${global.KC_SYNC_LIVE_MONITOR_PORT || 47392}`;
+  const SCHWELLEN = { gutMs: 200, gelbMs: 1000, rotMs: 3000 }; // Festlegung Hansi: gelb ab 1 s, rot ab 3 s (wie KST_SCHWELLEN des Club-Servers)
+  const ALT_MIN = 15;          // so alt darf der letzte erfolgreiche Abruf sein, sonst „veraltet“
+  const SEITEN_MAX = 40;       // Blättern beim ersten Laden: 40 × 5000 Zeilen reichen für 90 Tage und viele Kassen
+  const BERLIN_TAG = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const berlinTag = (ms) => BERLIN_TAG.format(new Date(ms));
+  const zahl = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+  // Die EINE Stelle, an der camelCase (Dienst) zu den Spaltennamen der Club-App wird. Fehlende Werte bleiben
+  // null (unbekannt) – nie 0, sonst sähe eine Lücke wie „0 ms“ oder „0 % Akku“ aus.
+  function ausDienst(z) {
+    const x = {
+      kasse: z.kasse, tag: z.tag, lebenszeichen: z.lebenszeichen || 0,
+      antwort_ms_typisch: zahl(z.antwortTypischMs), antwort_ms_max: zahl(z.antwortMaxMs), antwort_anzahl: z.antwortAnzahl || 0,
+      sek_verbunden: z.sekVerbunden || 0, sek_standby: z.sekStandby || 0, sek_weg: z.sekWeg || 0,
+      abbrueche: z.abbrueche || 0, standby_wechsel: z.standbyWechsel || 0, akku_min: zahl(z.akkuMin), geaendert_am: z.geaendertUm || null,
+    };
+    if (z.start !== undefined) { x.fenster_start = z.start; x.abgeschlossen = !!z.abgeschlossen; }
+    else { x.fenster = z.fenster || 0; x.erstes_fenster = z.erstesFenster || null; x.letztes_fenster = z.letztesFenster || null; }
+    return x;
+  }
+
+  // Zustand: alles, was der Dienst geliefert hat, nach Schlüssel. Danach nur noch Neues (?seit=<bis>).
+  const Z = { fenster: new Map(), tage: new Map(), bis: null, geholt: 0, abgefragtUm: null, erreichbar: null, fehler: '', laedt: false, tag: '' };
+
+  // Liest den Dienst; blättert, solange er „nicht vollständig“ meldet. holen ist austauschbar (Test).
+  async function laden(holen = global.fetch.bind(global)) {
+    if (Z.laedt) return Z;
+    Z.laedt = true;
+    try {
+      for (let seite = 0; seite < SEITEN_MAX; seite++) {
+        const antwort = await holen(`${DIENST}/kassen-statistik?limit=5000${Z.bis ? `&seit=${encodeURIComponent(Z.bis)}` : ''}`,
+          { cache: 'no-store', signal: global.AbortSignal?.timeout ? AbortSignal.timeout(8000) : undefined });
+        if (!antwort.ok) throw new Error(antwort.status === 503 ? 'Datenbank des Mini-PC-Dienstes nicht bereit' : `Antwort ${antwort.status}`);
+        const d = await antwort.json();
+        for (const f of d.fenster || []) Z.fenster.set(`${f.kasse}|${f.start}`, ausDienst(f));
+        for (const t of d.tage || []) Z.tage.set(`${t.kasse}|${t.tag}`, ausDienst(t));
+        Z.abgefragtUm = d.abgefragtUm || new Date().toISOString();
+        const weiter = d.vollstaendig === false && d.bis && d.bis !== Z.bis;
+        if (d.bis) Z.bis = d.bis;
+        if (!weiter) break;
+      }
+      Z.erreichbar = true; Z.fehler = ''; Z.geholt = Date.now();
+    } catch (e) {
+      Z.erreichbar = false; Z.fehler = 'Mini-PC-Dienst nicht erreichbar';
+    } finally { Z.laedt = false; }
+    return Z;
+  }
+
+  const tagPlus = (tag, n) => { const [y, m, d] = tag.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+
+  // Die Daten eines Tages in der Form, die die Club-Ansicht vom Server bekommt (ohne Buchungen).
+  function tagesDaten(tag) {
+    const heute = berlinTag(Date.now());
+    const t = tag || heute;
+    const fenster = [...Z.fenster.values()].filter((f) => f.tag === t).sort((a, b) => String(a.fenster_start).localeCompare(String(b.fenster_start)));
+    const tage = [...Z.tage.values()];
+    return { heute, tag: t, schwellen: SCHWELLEN, fenster, tage, buchungen: {} };
+  }
+
+  // Seite wie kstHtml() der Club-App; Unterschiede: Kopfzeile nennt den Mini-PC-Dienst statt Server/Stand,
+  // keine Buchungsstriche. Klassen mit Präfix ks- wie in der Club-App, Stil auf .kc-kst begrenzt.
+  function html(tag) {
+    const d = tagesDaten(tag);
+    const tagWahl = `<div class="ks-tagwahl"><button type="button" class="kc-kst-knopf" data-kstag="-1" aria-label="Vortag">‹</button>
+      <input type="date" data-ksdatum value="${esc(d.tag)}" max="${esc(d.heute)}" aria-label="Tag">
+      <button type="button" class="kc-kst-knopf" data-kstag="1" aria-label="Folgetag" ${d.tag >= d.heute ? 'disabled' : ''}>›</button>
+      <button type="button" class="kc-kst-knopf" data-ksneu="1" aria-label="Neu laden">↻</button></div>`;
+    if (Z.erreichbar === null && !Z.geholt) return tagWahl + '<p class="ks-hinweis">⏳ Statistik wird vom Mini-PC-Dienst geladen …</p>';
+    if (!Z.geholt) return tagWahl + `<p class="ks-hinweis ks-warn" data-ksfehlt="1">⚠️ <b>${esc(Z.fehler || 'Mini-PC-Dienst nicht erreichbar')}</b> – es liegen keine Werte vor. Das heißt nicht, dass die Kassen in Ordnung sind.</p>`;
+    const sw = d.schwellen;
+    const alt = Z.erreichbar === false || (Date.now() - Z.geholt) / 60000 > ALT_MIN;
+    const kassen = [...new Set(d.fenster.map((f) => f.kasse))].filter(Boolean).sort();
+    const summen = kstSumme(d.fenster), a = kstAchse(d.fenster, d.buchungen);
+    const kopf = `<p class="ks-hinweis${alt ? ' ks-warn' : ''}"><small>${Z.erreichbar === false ? `⚠️ <b>${esc(Z.fehler)}</b> · ` : ''}5-Minuten-Werte vom Mini-PC-Dienst · Stand ${esc(klUhr(new Date(Z.geholt).toISOString()).slice(0, 5))}${alt ? ' · ⚠️ <b data-ksalt="1">veraltet</b>' : ''} · nur Technik, keine Beträge</small></p>`;
+    const legende = `<p class="ks-leg"><span><i style="background:${KST_FARBE.verbunden}"></i>verbunden</span><span><i style="background:${KST_FARBE.standby}"></i>🌙 Standby (Bildschirm aus)</span><span><i style="background:${KST_FARBE.weg}"></i>🔴 Verbindung weg</span><span><i class="ks-leer"></i>keine Daten</span></p>`;
+    // Am breiten PC-Bildschirm stehen die Kassen nebeneinander (ks-raster), sonst würden die für das Handy gezeichneten
+    // Diagramme auf volle Breite gestreckt und die Schrift riesig. Die Diagramme selbst bleiben die der Club-App.
+    const zeilen = (zeichne) => `<div class="ks-raster">${kassen.map((k) => `<div class="ks-zeile"><b>${esc(klKasseName(k))}</b>${zeichne(k)}</div>`).join('')}</div>`;
+    const nur = (k) => d.fenster.filter((f) => f.kasse === k);
+    return tagWahl + kopf + (!a ? '<p class="ks-hinweis">Für diesen Tag gibt es keine Werte vom Mini-PC.</p>' : `
+      <h4 class="ks-h">📊 Überblick ${esc(klDatum(d.tag))}</h4>${kstTabelleHtml(summen, sw)}
+      <p class="ks-hinweis"><small>Verfügbar = verbunden + Standby im Verhältnis zur gemessenen Zeit (Standby ist kein Ausfall). Antwortzeit: bis ${kstMs(sw.gutMs)} gut, ⚠️ ab ${kstMs(sw.gelbMs)}, ❌ ab ${kstMs(sw.rotMs)}.</small></p>
+      <h4 class="ks-h">🕒 Tagesleiste</h4>${legende}${zeilen((k) => kstLeisteSvg(nur(k), [], a))}
+      <h4 class="ks-h">⏱️ Antwortzeit (Linie typisch, Punkte langsamste)</h4>${zeilen((k) => kstAntwortSvg(nur(k), a, sw))}
+      <h4 class="ks-h">🔴 Verbindung weg ↔ 🌙 Bildschirm dunkel</h4>${kstBalkenHtml(summen)}
+      <h4 class="ks-h">🔋 Akku (niedrigster Stand je 5 Min.)</h4>${zeilen((k) => kstAkkuSvg(nur(k), a))}`) + `
+      <h4 class="ks-h">📅 Markttage im Vergleich</h4>${kstTageHtml(d.tage, sw)}
+      <p class="ks-hinweis"><small>Die Tablets messen die Antwortzeit des Mini-PCs auf ihr Lebenszeichen (WLAN-Stärke kann ein Browser nicht lesen). Länger als 30 Min. „weg“ oder 4 Std. Standby zählt nicht mehr (Feierabend) – dann steht „keine Daten“. Werte der 5-Min.-Fenster 90 Tage, Tagessummen die ganze Saison.</small></p>`;
+  }
+
+  global.KCKassenStatistik = {
+    version: '1.0.0', DIENST, SCHWELLEN, ausDienst, laden, html, tagesDaten, tagPlus, berlinTag, zustand: Z,
+    // für den Gleichheitstest
+    kst: { kstSumme, kstAchse, kstLeisteSvg, kstAntwortSvg, kstAkkuSvg, kstBalkenHtml, kstTabelleHtml, kstTageHtml, kstVerfuegbar, kstAntwortStufe, kstMs, kstDauer },
+  };
+})(window);
