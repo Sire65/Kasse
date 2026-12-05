@@ -93,6 +93,46 @@
   const MINUTENSCHRITT = 5;
   let radBereit = false, radStumm = false;
 
+  // 05.12.2026 (Betreiber: "wer um 11:00 geplant war und um 10:50 kommt, dreht das Rad auf 11:00 -
+  // im Istplan steht aber die genaue Buchungszeit"): Befund vom 04.12. - das Rad zeigte schon den
+  // 5-Minuten-Wert (Scan 11:01 -> Rad 11:00), gebucht wurde aber die Scanzeit, solange niemand das Rad
+  // bewegte. JETZT gilt: gebucht wird immer genau das, was das Rad zeigt. Und das Rad steht von sich aus
+  // auf der geplanten Dienstzeit, wenn sie hoechstens 30 Minuten vom Scan entfernt ist; sonst auf dem
+  // naechsten 5-Minuten-Wert. Die echte Scanzeit bleibt wie bisher als recordedAt erhalten.
+  const PLAN_FENSTER_MS = 30 * 60000;
+  const urlDienstplan = () => (global.KCSyncConnection?.buildUrl?.('/kc-sync-dienstplan')) || 'http://127.0.0.1:47391/kc-sync-dienstplan';
+  let planSchichten = [], planVorschlag = null;
+  async function ladeDienstplan() {
+    try {
+      const res = await fetch(urlDienstplan(), { cache: 'no-store' });
+      if (!res.ok) return;
+      const daten = await res.json();
+      if (Array.isArray(daten?.schichten)) planSchichten = daten.schichten;
+    } catch (_) { /* kein Companion (z. B. Schulung): dann eben ohne Plan, 5-Minuten-Wert */ }
+  }
+  function lokalesDatum(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function geplanteZeit(person, kind, zeitpunkt) {
+    const name = String(anzeigenameFuer(person) || '').trim().toLowerCase();
+    if (!name) return null;
+    const jetzt = new Date(zeitpunkt), tag = lokalesDatum(jetzt);
+    let beste = null;
+    for (const s of planSchichten) {
+      if (s?.date !== tag || String(s.pseudonym || '').trim().toLowerCase() !== name) continue;
+      const m = String(kind === 'in' ? s.start : s.end).match(/^(\d{1,2}):(\d{2})/);
+      if (!m) continue;
+      const kandidat = new Date(jetzt); kandidat.setHours(Number(m[1]), Number(m[2]), 0, 0);
+      const abstand = Math.abs(kandidat - jetzt);
+      if (abstand <= PLAN_FENSTER_MS && (!beste || abstand < beste.abstand)) beste = { zeit: kandidat, abstand };
+    }
+    return beste ? beste.zeit : null;
+  }
+  function aufRadRaster(zeitpunkt) {
+    const schritt = MINUTENSCHRITT * 60000;
+    return new Date(Math.round(new Date(zeitpunkt).getTime() / schritt) * schritt);
+  }
+
   function baueRad(knoten, werte, formatiere) {
     knoten.innerHTML = '<div class="tc-fuell"></div>'
       + werte.map(v => `<div class="tc-wert" data-wert="${v}">${formatiere(v)}</div>`).join('')
@@ -205,6 +245,9 @@
   function korrekturgrund() {
     const abweichung = Math.round((new Date(vorschlag) - new Date(erfasstAm)) / 60000);
     if (Math.abs(abweichung) <= 5) return '';
+    if (planVorschlag && new Date(vorschlag).getTime() === new Date(planVorschlag).getTime()) {
+      return `Auf die geplante Dienstzeit gesetzt (erfasst ${uhr(erfasstAm)}).`;
+    }
     const gerundet = gerundeterVorschlag && new Date(vorschlag).getTime() === new Date(gerundeterVorschlag).getTime();
     return gerundet
       ? `Automatisch auf die volle halbe Stunde gerundet (erfasst ${uhr(erfasstAm)}).`
@@ -317,7 +360,7 @@
   }
 
   function zurueckZuSchritt1() {
-    selected = null; erfasstAm = null; vorschlag = null; gerundeterVorschlag = null; schichtgrund = '';
+    selected = null; erfasstAm = null; vorschlag = null; gerundeterVorschlag = null; planVorschlag = null; schichtgrund = '';
     if (el('tcPosSchritt1')) el('tcPosSchritt1').hidden = false;
     if (el('tcPosSchritt2')) el('tcPosSchritt2').hidden = true;
     if (el('tcPosCredential')) { el('tcPosCredential').value = ''; el('tcPosCredential').setAttribute('inputmode', 'none'); el('tcPosCredential').focus(); }
@@ -414,7 +457,11 @@
        JETZT: vorgeschlagen wird die erfasste Uhrzeit. Verstellen bleibt möglich
        (die beiden Räder), das war der eigentliche Zweck von allowManualTime. */
     gerundeterVorschlag = rundeAufHalbeStunde(erfasstAm);   // nur noch als Vergleichswert
-    vorschlag = erfasstAm;
+    // 05.12.2026: Vorschlag = geplante Dienstzeit (bis 30 Min. Abstand), sonst der 5-Minuten-Wert,
+    // den das Rad anzeigt. So ist das Angezeigte immer auch das Gebuchte (siehe PLAN_FENSTER_MS).
+    planVorschlag = geplanteZeit(selected, zustand.nextKind, erfasstAm);
+    vorschlag = planVorschlag || aufRadRaster(erfasstAm);
+    ladeDienstplan();   // fuer den naechsten Scan auffrischen
 
     el('tcPosPseudonym').textContent = anzeigenameFuer(selected);
     el('tcPosRichtung').textContent = zustand.nextKind === 'in' ? 'kommt' : 'geht';
@@ -566,6 +613,7 @@
   zugaengeAusEingang();
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+  ladeDienstplan(); setInterval(ladeDienstplan, 60000);   // 05.12.2026: Dienstzeiten fuer den Rad-Vorschlag
   // Alle 30 Sekunden nachmelden, was noch offen ist.
   setInterval(meldeZeiten, 30000);
   setTimeout(meldeZeiten, 6000);

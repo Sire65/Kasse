@@ -12,7 +12,7 @@ assert.ok(/setAttribute\('inputmode', 'none'\); el\('tcPosCredential'\)\.focus\(
 // 28.11.2026: auch die Schulung hat das Zahlenfeld (gleiche Datei wie die Kasse), neue Fassung stempel-v4 / css 3 (04.12.2026: stempel-v5, eine Kassen-Kennung)
 for (const ort of ['pos', 'schulung/pos']) {
   const html = fs.readFileSync(`${ort}/index.html`, 'utf8'), sw = fs.readFileSync(`${ort}/service-worker.js`, 'utf8');
-  assert.ok(html.includes('time-clock-pos.js?build=stempel-v5') && html.includes('time-clock-pos.css?build=3') && sw.includes('"./time-clock-pos.js?build=stempel-v5"') && sw.includes('"./time-clock-pos.css?build=3"'), `${ort}: neue Fassung wird geladen und offline gespeichert`);
+  assert.ok(html.includes('time-clock-pos.js?build=stempel-v6') && html.includes('time-clock-pos.css?build=3') && sw.includes('"./time-clock-pos.js?build=stempel-v6"') && sw.includes('"./time-clock-pos.css?build=3"'), `${ort}: neue Fassung wird geladen und offline gespeichert`);
 }
 assert.strictEqual(fs.readFileSync('schulung/pos/time-clock-pos.js', 'utf8'), s, 'Schulung hat dieselbe Stechuhr wie die Kasse');
 console.log('stechuhr-zahlenfeld: ok');
