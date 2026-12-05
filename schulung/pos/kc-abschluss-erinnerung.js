@@ -4,7 +4,7 @@
 //    ‚Verkauf abschließen !!!‘ … Das Fenster soll nur daran erinnern, den Verkauf abzuschließen, bevor der nächste
 //    Kunde dran ist, sonst landet das im Warenkorb des nächsten Kunden.“
 //    - Zeit läuft, sobald etwas im Bon steht, und startet bei JEDEM Tipp neu (wer arbeitet, wird nicht gestört).
-//    - Unter GESAMT läuft ein Zeitbalken mit Sekunden rückwärts.
+//    - Unten über dem Warenkorb schwebt ein Zeitbalken mit Sekunden rückwärts (nimmt keinen Platz weg).
 //    - Ist die Zeit um, liegt ein großes rot blinkendes Fenster ÜBER DEN ARTIKELN (nicht über den Zahlknöpfen).
 //      Damit kann der nächste Kunde nicht versehentlich in den alten Bon getippt werden.
 //    - Es muss nicht geschlossen werden: jeder normale Abschluss (Bar, Rückgeld, Trinkgeld, Konto, Gutschein …)
@@ -67,6 +67,7 @@
     uhr = doc.createElement('div');
     uhr.id = 'kcAbschlussUhr'; uhr.hidden = true;
     uhr.innerHTML = '<span class="kc-au-text">Abschließen</span><span class="kc-au-balken"><i></i></span><b class="kc-au-sek"></b>';
+    doc.body.appendChild(uhr);
 
     trainingEbene = doc.createElement('div');
     trainingEbene.id = 'kcTrainingEbene'; trainingEbene.hidden = true; trainingEbene.setAttribute('aria-hidden', 'true');
@@ -91,11 +92,13 @@
   function alarmAn_() { if (alarmAn) return; alarmAn = true; alarm.hidden = false; doc.body.classList.add('kc-abschluss-alarm'); ton(); }
   function alarmAus() { alarmAn = false; alarm.hidden = true; doc.body.classList.remove('kc-abschluss-alarm'); }
 
-  function uhrEinhaengen() {
-    const z = ersteSichtbare(['.kc-bereich.bon .cart-summary', '.cart-summary']);
+  // Der Zeitbalken SCHWEBT unten über dem Warenkorb (wie Mengenfenster und Trainings-Ebene) und nimmt keinen Platz weg.
+  // Prüfung mengenfenster: ein Balken im Fluss unter GESAMT ließ das Fenster springen bzw. machte auf 1024×768 die
+  // Mengentasten zu klein. Unter dem Mengenfenster (z-index) – solange das offen ist, wird ohnehin gearbeitet.
+  function uhrLegen() {
+    const z = ersteSichtbare(['.kc-bereich.bon #cartList', '#cartList']);
     if (!z) return false;
-    const gt = z.n.querySelector('.grand-total');
-    if (uhr.parentNode !== z.n) { if (gt && gt.nextSibling) z.n.insertBefore(uhr, gt.nextSibling); else z.n.appendChild(uhr); }
+    legeAuf(uhr, { left: z.r.left + 8, top: z.r.bottom - 38, width: z.r.width - 16, height: 32 });
     return true;
   }
 
@@ -110,15 +113,12 @@
     // --- 1) Abschluss-Erinnerung ---
     const grenze = sekunden();
     const offen = Array.isArray(s.cart) && s.cart.length > 0;
-    // Der Zeitbalken hat einen FESTEN Platz (nur unsichtbar, solange nichts läuft): sonst rutscht beim ersten Artikel
-    // der Warenkorb – und das Mengenfenster darüber – ein Stück (Prüfung mengenfenster „wechselt an Ort und Stelle“).
-    if (grenze <= 0) { alarmAus(); uhr.hidden = true; letzterTipp = Date.now(); return; }
-    if (uhrEinhaengen()) uhr.hidden = false;
-    if (!offen) { alarmAus(); uhr.classList.add('kc-au-leer'); letzterTipp = Date.now(); return; }
-    if (pause()) { letzterTipp = Date.now(); if (!alarmAn) { uhr.classList.add('kc-au-leer'); return; } }
+    const aus = () => { uhr.hidden = true; doc.body.classList.remove('kc-au-laeuft'); };
+    if (!offen || grenze <= 0) { alarmAus(); aus(); letzterTipp = Date.now(); return; }
+    if (pause()) { letzterTipp = Date.now(); if (!alarmAn) { aus(); return; } }
     const rest = Math.max(0, grenze - (Date.now() - letzterTipp) / 1000);
-    if (uhr.parentNode) {
-      uhr.classList.remove('kc-au-leer');
+    if (uhrLegen()) {
+      uhr.hidden = false; doc.body.classList.add('kc-au-laeuft');
       uhr.classList.toggle('kc-au-knapp', rest <= Math.min(10, grenze / 3));
       uhr.classList.toggle('kc-au-null', alarmAn);
       uhr.querySelector('i').style.width = (alarmAn ? 0 : (rest / grenze) * 100) + '%';

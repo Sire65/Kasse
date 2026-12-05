@@ -1,9 +1,9 @@
 /* KC-ABSCHLUSS-ERINNERUNG + KC-TRAINING-DEUTLICH (04.12.2026) – siehe kc-abschluss-erinnerung.js */
 
-/* 1) Zeitbalken unter GESAMT */
-#kcAbschlussUhr { display: flex; align-items: center; gap: 10px; margin-top: 6px; height: 26px; line-height: 26px; flex: none; box-sizing: border-box; overflow: hidden; font-weight: 800; font-size: 15px; color: #7c2d12; }
+/* 1) Zeitbalken – schwebt unten über dem Warenkorb */
+body.kc-au-laeuft #cartList { padding-bottom: 44px !important; }
+#kcAbschlussUhr { position: fixed; z-index: 55; display: flex; align-items: center; gap: 10px; padding: 0 12px; box-sizing: border-box; border-radius: 10px; background: rgba(255, 251, 235, .96); border: 2px solid #d97706; box-shadow: 0 2px 8px rgba(0,0,0,.18); font-weight: 800; font-size: 15px; color: #7c2d12; pointer-events: none; }
 #kcAbschlussUhr[hidden] { display: none !important; }
-#kcAbschlussUhr.kc-au-leer { visibility: hidden; }
 #kcAbschlussUhr .kc-au-balken { flex: 1 1 auto; height: 14px; border-radius: 7px; background: #fde68a; overflow: hidden; border: 1px solid #d97706; }
 #kcAbschlussUhr .kc-au-balken i { display: block; height: 100%; width: 100%; background: #f59e0b; transition: width .25s linear; }
 #kcAbschlussUhr .kc-au-sek { min-width: 52px; text-align: right; font-size: 18px; }
