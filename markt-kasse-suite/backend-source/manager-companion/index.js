@@ -707,6 +707,10 @@ class ManagerCompanion {
         res.end(JSON.stringify({
           managerLaeuft: true,
           abgefragtUm: new Date().toISOString(),
+          // KASSE-LEBENSZEICHEN (05.12.2026): "zuletztGemeldet" oben kommt aus dem Ereignisprotokoll, also ohne Lebenszeichen.
+          // Hier, wann der Dienst jede Kasse wirklich zuletzt gehoert hat und ob sie im Standby ist (je registerId). Steht in
+          // dieser Uebersicht, weil die Stand-Bruecke sie ohnehin alle 30 s spiegelt - so stimmt es auch im Fernmodus zu Hause.
+          lebenszeichen: this._kassenLebenszeichen(jetzt).kassen,
           kassen: zeilen.filter((z) => !z.revoked).map((z) => {
             const kasse = z.register_label || z.device_instance_id;
             const zuletzt = zuletztNach[kasse] || null;
@@ -1553,6 +1557,18 @@ class ManagerCompanion {
       const ausStandby = !!this._kassenImStandby?.delete(registerId);
       this._protokolliereVerbindungsEreignis(ausStandby ? 'screen_on' : 'connection_regained', registerId);
     }
+  }
+
+  // KASSE-LEBENSZEICHEN: wann hat der Dienst jede Kasse zuletzt gehoert (jedes Ereignis inkl. Lebenszeichen) und ist sie
+  // im Standby? Nur im Speicher. Steht in GET /kassen-verbindungen (Feld lebenszeichen) - PC-Manager "Verbindung pruefen".
+  _kassenLebenszeichen(jetzt = Date.now()) {
+    const kassen = [...(this._kassenLetzteAktivitaet || new Map())].map(([registerId, zuletzt]) => ({
+      registerId,
+      zuletztGehoert: new Date(zuletzt).toISOString(),
+      zuletztGehoertVorSek: Math.max(0, Math.round((jetzt - zuletzt) / 1000)),
+      standby: !!this._kassenImStandby?.has(registerId),
+    }));
+    return { abgefragtUm: new Date(jetzt).toISOString(), kassen };
   }
 
   // KASSE-STANDBY (05.12.2026, Fund Hansi am Weihnachtsmarkt: 5x "Verbindung verloren" an einem Vormittag, die Buchungen

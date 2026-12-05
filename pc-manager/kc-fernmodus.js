@@ -163,6 +163,20 @@
     return jsonAntwort(200, inhalt);
   }
 
+  // KASSE-STATISTIK zu Hause (05.12.2026, Fund Hansi „kein Werte da“): Die 5-Minuten-Werte lädt die Stand-Brücke ohnehin
+  // nach Supabase (kc_stand_statistik_melden). kc_stand_statistik liefert sie in derselben Form wie der Mini-PC-Dienst
+  // (seit/bis/vollstaendig, camelCase) - der Reiter „📈 Statistik“ merkt keinen Unterschied. Dazu fernmodus.sekundenSeitMeldung:
+  // meldet sich der Stand nicht, sind die Werte veraltet (Regel 11), auch wenn der Abruf selbst gerade erst war.
+  async function statistikLesen(query) {
+    const stand = gewaehlterStand();
+    const q = new URLSearchParams(query || '');
+    const r = await rpc('kc_stand_statistik', { p_stand: stand.standId, p_seit: q.get('seit') || null, p_limit: parseInt(q.get('limit'), 10) || 3000 });
+    standInfo = { ...(standInfo || {}), sekundenSeitMeldung: r && r.sekundenSeitMeldung, name: stand.name };
+    zeichneBanner();
+    return jsonAntwort(200, { ...(r || {}), abgefragtUm: new Date().toISOString(),
+      fernmodus: { standName: stand.name || null, sekundenSeitMeldung: r ? r.sekundenSeitMeldung : null } });
+  }
+
   // ---------- senden: Auftrag ----------
   async function auftragSenden(pfad, koerper) {
     let daten = {};
@@ -221,6 +235,7 @@
     if (!gewaehlterStand()) return jsonAntwort(503, { error: 'fernmodus_kein_stand', hinweis: 'Unten rechts den Stand auswählen.' });
     try {
       if (methode === 'OPTIONS') return new Response(null, { status: 204 });
+      if ((methode === 'GET' || methode === 'HEAD') && pfad === '/kassen-statistik') return await statistikLesen(query);
       if ((methode === 'GET' || methode === 'HEAD') && SPIEGEL.includes(pfad)) return await spiegelLesen(pfad, query);
       if (methode === 'POST' && AUFTRAG.includes(pfad)) return await auftragSenden(pfad, optionen && optionen.body);
       return jsonAntwort(503, { error: 'nur_am_stand', hinweis: 'Diese Funktion gibt es nur direkt am Stand-PC.' });
