@@ -25,3 +25,14 @@ Auf jedem Kassen-Tablet *Einstellungen → Anzeige → Bildschirm-Timeout* auf d
 ## Test und Rückweg
 - Test: `node tests/kasse-standby.test.cjs` (im Ablauf Kassen-Marktbetrieb).
 - Rückweg: `kc-sync-live-event.js` Build 0.3.0 und `manager-companion/index.js` vom Stand davor. Ältere Kassen (ohne `screen_off`) verhalten sich unverändert.
+
+## Nachtrag: „Verbindung prüfen“ im PC-Manager (KASSE-LEBENSZEICHEN, 05.12.2026)
+
+Fund Hansi am Markt: „Verbindung prüfen“ meldete beide Kassen als „Verbindung abgerissen – zuletzt gehört vor 2 Minuten“, obwohl sie liefen.
+Ursache: Die Seite las „zuletzt gehört“ aus dem Ereignisprotokoll (`/live-event-log`). Dort steht das Lebenszeichen (alle 15 s) absichtlich nicht – also zählte nur der letzte Verkauf.
+
+- Der Mini-PC liefert in `GET /kassen-verbindungen` jetzt zusätzlich das Feld `lebenszeichen`: je Kasse (registerId), wann er sie zuletzt gehört hat (jede Meldung inkl. Lebenszeichen) und ob sie im Standby ist. Nur im Speicher.
+- Diese Übersicht spiegelt die Stand-Brücke ohnehin alle 30 s nach Supabase – deshalb stimmt die Prüfung auch zu Hause im Fernmodus. Ist der Spiegel älter als 120 s, heißt es „Verbindung unbekannt“ (nie OK).
+- „Verbindung prüfen“ (Build 0.2.0) zeigt damit: frisch → verbunden; Standby → „Bildschirm aus (Standby)“, kein Abbruch; länger als 45 s still bei hellem Bildschirm → abgerissen.
+- Läuft noch ein älterer Dienst ohne diesen Weg, heißt „lange kein Verkauf“ nur noch „Verbindung unbekannt“ (nie OK, aber auch kein Abbruch). Ein protokollierter Abbruch und ein Standby werden aus dem Protokoll erkannt.
+- Test: `tests/kasse-lebenszeichen.test.cjs`.

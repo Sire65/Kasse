@@ -45,35 +45,87 @@
 
     // 3) Welche Kassen haben sich gemeldet? Die Kasse sendet alle 15s ein Lebenszeichen -
     //    ein Verkauf ist dafuer ausdruecklich NICHT noetig.
+    //    KASSE-LEBENSZEICHEN (05.12.2026): Das Lebenszeichen steht NICHT im Ereignisprotokoll (/live-event-log), dort
+    //    stehen nur Verkaeufe, Kommen/Gehen, Standby usw. Frueher wurde daraus "zuletzt gehoert" berechnet - nach 45 s
+    //    ohne Verkauf hiess es dann "Verbindung abgerissen", obwohl die Kasse lief. Massgeblich ist jetzt, was der Dienst
+    //    selbst zuletzt gehoert hat (/kassen-verbindungen, Feld lebenszeichen). Zu Hause (Fernmodus) ist das der Spiegel
+    //    vom Stand - sein Alter steht in fernmodus.sekundenAlt; ist er zu alt, ist der Zustand UNBEKANNT, nicht OK.
+    //    Aeltere Dienste ohne das Feld: Protokoll wie bisher, aber ehrlich als "letzte Kassenaktion" beschriftet und ohne
+    //    "abgerissen", solange kein Abbruch protokolliert ist.
     const jetzt = Date.now();
     const proKasse = new Map();
     (ereignisse.events || []).forEach((e) => {
       const id = e.payload?.registerId;
       if (!id) return;
       const zeit = new Date(e.receivedAt || e.payload?.at || 0).getTime();
-      const vorhanden = proKasse.get(id) || {zuletzt: 0, verkaeufe: 0};
-      vorhanden.zuletzt = Math.max(vorhanden.zuletzt, zeit);
+      const vorhanden = proKasse.get(id) || {zuletzt: 0, letzterTyp: '', verkaeufe: 0};
+      if (zeit >= vorhanden.zuletzt) { vorhanden.zuletzt = zeit; vorhanden.letzterTyp = e.type; }
       if (e.type === 'sale') vorhanden.verkaeufe++;
       proKasse.set(id, vorhanden);
     });
+    let lebenszeichen = null;   // null = Dienst liefert das Feld noch nicht (aeltere Version)
+    let spiegelAlt = 0;         // Fernmodus: so alt ist der Stand-Spiegel (Sekunden)
+    try {
+      const daten = await hole(`http://127.0.0.1:${DIENST_PORT}/kassen-verbindungen`);
+      if (Array.isArray(daten.lebenszeichen)) lebenszeichen = new Map(daten.lebenszeichen.map((k) => [k.registerId, k]));
+      spiegelAlt = Math.max(0, Number(daten.fernmodus?.sekundenAlt) || 0);
+    } catch (e) { /* aeltere Dienst-Version - Rueckfall auf das Protokoll */ }
+    const SPIEGEL_ZU_ALT_SEK = 120;   // wie VERALTET_SEK im Fernmodus
+    const dauer = (sek) => sek < 90 ? `${sek} Sekunde(n)` : sek < 5400 ? `${Math.round(sek / 60)} Minute(n)` : `${Math.round(sek / 3600)} Stunde(n)`;
+    const uhr = (ms) => new Date(ms).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'});
+    const verkaufText = (eintrag) => eintrag?.verkaeufe ? ` ${eintrag.verkaeufe} Verkauf/Verk\u00e4ufe im Protokoll.` : '';
+    const TUN_ABGERISSEN = 'Ist der Tab mit dieser Kasse noch offen? Ein geschlossener oder neu geladener Tab meldet sich erst wieder, wenn die Kasse l\u00e4uft. Sonst: Tab neu laden.';
+    const TUN_STANDBY = 'Nichts \u2013 sobald jemand das Tablet anfasst, meldet sich die Kasse wieder.';
 
+    const ids = new Set([...proKasse.keys(), ...(lebenszeichen ? lebenszeichen.keys() : [])]);
     const bekannte = (global.registers || []).filter((r) => r.active !== false);
-    (bekannte.length ? bekannte : [...proKasse.keys()].map((id) => ({id, name: id}))).forEach((r) => {
+    (bekannte.length ? bekannte : [...ids].map((id) => ({id, name: id}))).forEach((r) => {
+      const name = r.name || r.id;
       const eintrag = proKasse.get(r.id);
+      const lz = lebenszeichen?.get(r.id);
+      if (lz && spiegelAlt > SPIEGEL_ZU_ALT_SEK) {
+        ergebnisse.push({stufe: 'warnung', titel: `${name}: Verbindung unbekannt`,
+          text: `Der letzte Stand vom Mini-PC ist ${dauer(spiegelAlt)} alt \u2013 ob die Kasse jetzt verbunden ist, l\u00e4sst sich von hier nicht sagen.`,
+          tun: 'L\u00e4uft der Mini-PC am Stand und hat er Internet? Unten rechts im PC-Manager steht, wie aktuell die Daten sind.'});
+        return;
+      }
+      if (lz) {
+        const sekunden = lz.zuletztGehoertVorSek;   // zum Zeitpunkt des Spiegels - der Spiegel selbst ist frisch genug
+        const spiegelText = spiegelAlt ? ` (Stand vom Mini-PC, ${dauer(spiegelAlt)} alt)` : '';
+        if (lz.standby) {
+          ergebnisse.push({stufe: 'gut', titel: `${name}: Bildschirm aus (Standby)`,
+            text: `Die Kasse hat sich um ${uhr(new Date(lz.zuletztGehoert).getTime())} abgemeldet, weil der Bildschirm ausging \u2013 das ist kein Verbindungsabbruch.` + verkaufText(eintrag),
+            tun: TUN_STANDBY});
+        } else if (sekunden <= 45) {
+          ergebnisse.push({stufe: 'gut', titel: `${name}: verbunden`,
+            text: `Zuletzt geh\u00f6rt vor ${dauer(sekunden)}${spiegelText}.` + (eintrag?.verkaeufe ? verkaufText(eintrag) : ' Noch keine Verk\u00e4ufe \u2013 das ist f\u00fcr die Verbindung ohne Bedeutung.')});
+        } else {
+          ergebnisse.push({stufe: 'warnung', titel: `${name}: Verbindung abgerissen`,
+            text: `Kein Lebenszeichen seit ${dauer(sekunden)} (zuletzt ${uhr(new Date(lz.zuletztGehoert).getTime())})${spiegelText}.`, tun: TUN_ABGERISSEN});
+        }
+        return;
+      }
       if (!eintrag) {
-        ergebnisse.push({stufe: 'warnung', titel: `${r.name || r.id}: noch nicht gemeldet`,
-          text: 'Von dieser Kasse ist beim Manager noch nichts angekommen.',
+        ergebnisse.push({stufe: 'warnung', titel: `${name}: noch nicht gemeldet`,
+          text: lebenszeichen ? 'Seit dem letzten Start des Manager-Dienstes ist von dieser Kasse nichts angekommen.' : 'Von dieser Kasse ist beim Manager noch nichts angekommen.',
           tun: 'Kasse in einem eigenen Browser-Tab \u00f6ffnen \u2013 mit der vollst\u00e4ndigen Adresse aus der Liste unten. Danach h\u00f6chstens 15 Sekunden warten.'});
         return;
       }
-      const sekunden = Math.round((jetzt - eintrag.zuletzt) / 1000);
-      if (sekunden <= 45) {
-        ergebnisse.push({stufe: 'gut', titel: `${r.name || r.id}: verbunden`,
-          text: `Zuletzt geh\u00f6rt vor ${sekunden} Sekunde(n)` + (eintrag.verkaeufe ? `, ${eintrag.verkaeufe} Verkauf/Verk\u00e4ufe erfasst.` : '. Noch keine Verk\u00e4ufe \u2013 das ist f\u00fcr die Verbindung ohne Bedeutung.')});
+      // Ohne Lebenszeichen-Angabe (aeltere Dienst-Version oder Dienst neu gestartet): nur das Protokoll.
+      const sekunden = Math.max(0, Math.round((jetzt - eintrag.zuletzt) / 1000));
+      if (eintrag.letzterTyp === 'screen_off') {
+        ergebnisse.push({stufe: 'gut', titel: `${name}: Bildschirm aus (Standby)`,
+          text: `Abgemeldet um ${uhr(eintrag.zuletzt)}, weil der Bildschirm ausging \u2013 das ist kein Verbindungsabbruch.` + verkaufText(eintrag), tun: TUN_STANDBY});
+      } else if (eintrag.letzterTyp === 'connection_lost') {
+        ergebnisse.push({stufe: 'warnung', titel: `${name}: Verbindung abgerissen`,
+          text: `Der Manager hat um ${uhr(eintrag.zuletzt)} einen Abbruch festgestellt.`, tun: TUN_ABGERISSEN});
+      } else if (sekunden <= 45) {
+        ergebnisse.push({stufe: 'gut', titel: `${name}: verbunden`, text: `Letzte Kassenaktion vor ${dauer(sekunden)}.` + verkaufText(eintrag)});
       } else {
-        ergebnisse.push({stufe: 'warnung', titel: `${r.name || r.id}: Verbindung abgerissen`,
-          text: `Zuletzt geh\u00f6rt vor ${Math.round(sekunden / 60)} Minute(n).`,
-          tun: 'Ist der Tab mit dieser Kasse noch offen? Ein geschlossener oder neu geladener Tab meldet sich erst wieder, wenn die Kasse l\u00e4uft. Sonst: Tab neu laden.'});
+        // UNKNOWN ist nicht OK (AGENTS Regel 11) - aber auch kein Abbruch: ehrlich "unbekannt".
+        ergebnisse.push({stufe: 'warnung', titel: `${name}: Verbindung unbekannt`,
+          text: `Letzte Kassenaktion vor ${dauer(sekunden)}. Diese Version des Manager-Dienstes meldet die Lebenszeichen nicht, ein Abbruch ist aber nicht protokolliert.`,
+          tun: 'Den echten Stand zeigt der Live-Monitor (oben). Nach dem n\u00e4chsten Programm-Update erscheint hier wieder \u201everbunden\u201c.'});
       }
     });
 
