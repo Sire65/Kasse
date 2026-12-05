@@ -26,6 +26,23 @@ function isCompatibleVersion(requested) {
   const major = String(requested).split('.')[0];
   return major === API_MAJOR;
 }
+// KC-FINANCE-WARTESCHLANGE-TAG (05.12.2026): Geschaeftstag wie an der Kasse (Kalendertag in
+// Deutschland) und Auswahl der naechsten Geldfuellung aus der Warteschlange einer Kasse.
+function geschaeftstagBerlin(jetzt = new Date()) {
+  return jetzt.toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+}
+// rows: offene Eintraege einer Kasse, aelteste zuerst. Liefert die aelteste Uebergabe fuer
+// heute (oder ohne Datum, aeltere Pakete) - Eintraege fuer andere Tage blockieren nicht mehr.
+function waehleFinanceUebergabe(rows, heute) {
+  for (const row of rows || []) {
+    let payload;
+    try { payload = JSON.parse(row.payload); } catch { continue; }
+    const tag = payload && (payload.businessDate || payload.effectiveDate);
+    if (tag && tag !== heute) continue;
+    return { transferId: row.transfer_id, payload };
+  }
+  return null;
+}
 const SERVICE_TYPE = 'kcsync';
 const ROTATION_GRACE_MS = 10 * 60 * 1000; // Übergangsfrist nach einer Rotation
 
@@ -1837,13 +1854,12 @@ class ManagerCompanion {
     if (!auth.ok) return this._json(res, 401, { error: auth.error });
     const label = String(auth.row.register_label || '').trim().toLowerCase();
     if (!label) return this._json(res, 200, { pending: null });
-    const row = this.db.prepare(
-      'SELECT transfer_id, payload FROM cash_transfer_queue WHERE register_label = ? AND delivered = 0 ORDER BY created_at ASC LIMIT 1'
-    ).get(label);
-    if (!row) return this._json(res, 200, { pending: null });
-    let payload;
-    try { payload = JSON.parse(row.payload); } catch { return this._json(res, 200, { pending: null }); }
-    this._json(res, 200, { pending: { transferId: row.transfer_id, payload } });
+    // KC-FINANCE-WARTESCHLANGE-TAG (05.12.2026): wie bei der Finance Bridge - die Kasse nimmt
+    // nur Geld fuer heute an; eine liegengebliebene Uebergabe vom Vortag darf nicht blockieren.
+    const pending = waehleFinanceUebergabe(this.db.prepare(
+      'SELECT transfer_id, payload FROM cash_transfer_queue WHERE register_label = ? AND delivered = 0 ORDER BY created_at ASC'
+    ).all(label), geschaeftstagBerlin());
+    this._json(res, 200, { pending });
   }
 
   // Die Kasse bestätigt, dass sie die Übergabe wirklich übernommen hat - erst danach gilt sie
@@ -1893,13 +1909,14 @@ class ManagerCompanion {
     if (!auth.ok) return this._json(res, 401, { error: auth.error });
     const label = String(auth.row.register_label || '').trim().toLowerCase();
     if (!label) return this._json(res, 200, { pending: null });
-    const row = this.db.prepare(
-      'SELECT transfer_id, payload FROM finance_bridge_transfers WHERE register_label = ? AND delivered = 0 ORDER BY created_at ASC LIMIT 1'
-    ).get(label);
-    if (!row) return this._json(res, 200, { pending: null });
-    let payload;
-    try { payload = JSON.parse(row.payload); } catch { return this._json(res, 200, { pending: null }); }
-    this._json(res, 200, { pending: { transferId: row.transfer_id, payload } });
+    // KC-FINANCE-WARTESCHLANGE-TAG (05.12.2026, Befund Weihnachtsmarkt): Die Kasse nimmt nur
+    // Uebergaben fuer HEUTE an. Bisher kam immer die aelteste offene Uebergabe - lag dort noch
+    // eine vom Vortag, lehnte die Kasse sie bei jedem Takt still ab, und die Uebergabe von heute
+    // kam nie an die Reihe. Andere Tage bleiben unveraendert liegen - nichts wird geloescht.
+    const pending = waehleFinanceUebergabe(this.db.prepare(
+      'SELECT transfer_id, payload FROM finance_bridge_transfers WHERE register_label = ? AND delivered = 0 ORDER BY created_at ASC'
+    ).all(label), geschaeftstagBerlin());
+    this._json(res, 200, { pending });
   }
 
   // Die Kasse bestaetigt hier ausdruecklich "Uebernehmen" angetippt UND den Betrag lokal
@@ -2186,4 +2203,4 @@ class ManagerCompanion {
   }
 }
 
-module.exports = { ManagerCompanion, normalisiereAkku };
+module.exports = { ManagerCompanion, normalisiereAkku, waehleFinanceUebergabe, geschaeftstagBerlin };
