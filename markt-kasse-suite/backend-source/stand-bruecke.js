@@ -38,6 +38,8 @@ const SPIEGEL = [
   // Antwortzeiten: ändern sich mit jedem Herzschlag - nur die letzten 100, nur alle 5 Minuten
   ['/verbindungsqualitaet', '/verbindungsqualitaet?limit=100', FUENF_MINUTEN],
   ['/kassen/startprotokoll', '/kassen/startprotokoll'],
+  // KC-PCM-LIVE-LEDS Stufe 4: Fernseher-Zustand und gesperrte Kassen für die Geräte-Leiste zu Hause (nur Technik)
+  ['/stand-geraete', '/stand-geraete'],
   // Verlauf: der PC-Manager zu Hause liest ihn seit 18.11.2026 aus den Ereignissen (kc_stand_ereignisse).
   // Nur noch alle 5 Minuten als Rückfall für ältere PC-Manager-Stände.
   ['/live-event-log', '/live-event-log?limit=200', FUENF_MINUTEN],
@@ -241,12 +243,16 @@ class StandBruecke {
   }
 
   async _rpc(z, name, args) {
+    const koerper = JSON.stringify(args);
     const antwort = await fetch(`${z.url}/rest/v1/rpc/${name}`, {
       method: 'POST', signal: AbortSignal.timeout(20000),
       headers: { 'Content-Type': 'application/json', apikey: z.publishableKey, Authorization: `Bearer ${z.publishableKey}` },
-      body: JSON.stringify(args),
+      body: koerper,
     });
-    const daten = await antwort.json().catch(() => null);
+    const text = await antwort.text().catch(() => '');
+    // KC-PCM-LIVE-LEDS Stufe 3: nur die Größe (gesendet + empfangen) für die Mini-PC-LED im PC-Manager
+    if (typeof this.verkehrMelden === 'function') { try { this.verkehrMelden(Buffer.byteLength(koerper) + Buffer.byteLength(text)); } catch (e) { /* nachrangig */ } }
+    let daten = null; try { daten = text ? JSON.parse(text) : null; } catch (e) { daten = null; }
     if (!antwort.ok) throw Object.assign(new Error((daten && daten.message) || `HTTP ${antwort.status}`), { status: antwort.status });
     return daten;
   }

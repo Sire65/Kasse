@@ -30,7 +30,7 @@
   const STAND_KEY = 'kc_fernmodus_stand_v1';
   const SPIEGEL = ['/kassen-verbindungen', '/sold-out-status-alle', '/abschluesse/liste', '/gutscheine/liste', '/zeiterfassung/liste',
     '/cash-transfer-confirmations', '/gelduebergaben-bestaetigungen-abholen', '/bargeld/uebergaben', '/bargeld/protokolle',
-    '/verbindungsqualitaet', '/kassen/startprotokoll', '/live-event-log'];
+    '/verbindungsqualitaet', '/kassen/startprotokoll', '/live-event-log', '/stand-geraete'];
   const AUFTRAG = ['/master-data/push', '/dienstplan/push', '/sold-out-status/setzen', '/remote-command/queue', '/kassen/kopplung-widerrufen',
     '/api/v1/cash-transfer/queue', '/api/v1/finance-transfer/queue', '/bargeld/uebergabe', '/bargeld/protokoll', '/update/freigeben'];
   const STATISTIK = '/kassen-statistik';
@@ -150,6 +150,13 @@
           const vorSek = k.zuletztGemeldetVorSek === null || k.zuletztGemeldetVorSek === undefined ? null : k.zuletztGemeldetVorSek + alter;
           return { ...k, zuletztGemeldetVorSek: vorSek, zustand: vorSek === null ? 'gekoppelt_ohne_meldung' : vorSek < 90 ? 'aktiv' : 'gekoppelt_still' };
         }) };
+    }
+    // KC-PCM-LIVE-LEDS Stufe 4: Geräte am Stand - Alter des Spiegels auf die Zeitangaben aufschlagen (sonst wirkte der Fernseher frischer)
+    if (pfad === '/stand-geraete' && inhalt && typeof inhalt === 'object') {
+      const tv = inhalt.fernseher;
+      const plus = (v) => (v === null || v === undefined ? v : Number(v) + alter);
+      inhalt = { ...inhalt, fernmodus: { sekundenAlt: alter, sekundenSeitMeldung: seitMeldung },
+        fernseher: tv ? { ...tv, zuletztAbrufVorSek: plus(tv.zuletztAbrufVorSek), laeuftSeitSek: plus(tv.laeuftSeitSek) } : tv };
     }
     if (pfad === '/gelduebergaben-bestaetigungen-abholen') {
       const seit = q.get('seit');

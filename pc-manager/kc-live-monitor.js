@@ -36,7 +36,18 @@
   // lebenszeichen/fernmodus (KC-PCM-LIVE-LEDS, 06.12.2026): was der Dienst je Kasse zuletzt gehoert hat und - zu Hause - wie alt
   // der Spiegel vom Stand ist. Die Geraete-Leiste (kc-geraete-leiste.js) liest das ueber KCLiveMonitor.zustand(), ohne eigene Abfrage.
   let kopplung = { dienstErreichbar: null, kassen: new Map(), lebenszeichen: new Map(), fernmodus: null, abgefragtUm: 0 };
+  // KC-PCM-LIVE-LEDS Stufe 2: Geräte am Stand (Fernseher, gesperrte Kassen) - im selben Takt wie die Kopplung. Kennt der Mini-PC
+  // die Adresse noch nicht (alte Version) oder ist man zu Hause, bleibt es null = unbekannt (nie „in Ordnung“, Regel 11).
+  const GERAETE_URL = `http://${WS_HOST}:${WS_PORT}/stand-geraete`;
+  let standGeraete = null;
+  async function holeStandGeraete() {
+    try {
+      const a = await fetch(GERAETE_URL, { cache: 'no-store' });
+      standGeraete = a.ok ? { ...(await a.json()), geholtUm: Date.now() } : null;
+    } catch (e) { standGeraete = null; }
+  }
   async function holeKopplung() {
+    const geraeteFertig = holeStandGeraete();
     try {
       const antwort = await fetch(KOPPLUNG_URL, { cache: 'no-store' });
       if (!antwort.ok) throw new Error('HTTP ' + antwort.status);
@@ -49,6 +60,7 @@
     } catch (e) {
       kopplung = { dienstErreichbar: false, kassen: new Map(), lebenszeichen: new Map(), fernmodus: null, abgefragtUm: Date.now() };
     }
+    await geraeteFertig;
     try { renderStatusList(); (global.registers || []).forEach((r) => updateStatusLed(r.id)); } catch (e) {}
     try { global.KCGeraeteLeiste?.aktualisieren?.(); } catch (e) { /* Leiste darf den Monitor nie stoeren */ }
   }
@@ -136,6 +148,9 @@
     ws.onmessage = (msg) => {
       let evt = null;
       try { evt = JSON.parse(msg.data); } catch (e) { return; /* fehlerhafte Nachricht ignorieren */ }
+      // KC-PCM-LIVE-LEDS Stufe 3: Verkehrspaket des Mini-PCs (Gerät/Zeit/Größe) - nur für die Geräte-Leiste, kein Ereignis,
+      // nicht im Ereignisstrom, flackert selbst nicht.
+      if (evt && evt.type === 'verkehr') { try { global.KCGeraeteLeiste?.verkehrPaket?.(evt.payload); } catch (e) { /* */ } return; }
       // KC-PCM-LIVE-LEDS: jede echte Meldung (auch Lebenszeichen) laesst die gelbe LED des Geraets einmal aufleuchten
       try { global.KCGeraeteLeiste?.verkehr?.(evt, String(msg.data || '').length); } catch (e) { /* Leiste darf den Monitor nie stoeren */ }
       try { handleEvent(evt); } catch (e) { /* fehlerhafte Nachricht ignorieren */ }
@@ -172,6 +187,7 @@
       if (evt.payload?.geraeteart) entry.geraeteart = evt.payload.geraeteart;
       if (evt.payload?.operator) entry.operator = evt.payload.operator;
       if (evt.type === 'heartbeat') entry.training = !!evt.payload?.training; // KC-PCM-LIVE-LEDS: Wartung (Trainingsmodus) = blau
+      if (evt.type === 'heartbeat') entry.update = !!evt.payload?.update;     // KC-PCM-LIVE-LEDS Stufe 2: Update wartet auf Ruhepause = blau
       perRegister.set(registerId, entry);
       flashActivityLed(registerId);
       updateStatusLed(registerId);
@@ -547,10 +563,10 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
   global.KCLiveMonitor = {
-    version: '0.2.0',
+    version: '0.4.0',
     // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
     zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
-      fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister }),
+      fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete }),
     zeigeKasseninfo,
   };
 })(window);

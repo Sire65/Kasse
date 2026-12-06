@@ -340,6 +340,21 @@ class Fernseher {
 
   status() { return { ...this.zustand, url: this.url }; }
 
+  // KC-PCM-LIVE-LEDS Stufe 2 (06.12.2026): Zustand für die Fernseher-Spalte der Geräte-Leiste im PC-Manager (GET /stand-geraete).
+  // Nur Technik, keine Inhalte. zuletztAbruf = letzte Abfrage des Fernsehers beim Webserver (im Speicher, siehe serve-frontend.js).
+  geraeteZustand({ zuletztAbruf = null, jetzt = Date.now() } = {}) {
+    const abrufMs = zuletztAbruf ? Date.parse(zuletztAbruf) : NaN;
+    return {
+      eingerichtet: !!this.einstellungen.aktiv,
+      laeuft: !!this.zustand.laeuft,
+      laeuftSeitSek: this.zustand.laeuft && this._startZeit ? Math.max(0, Math.round((jetzt - this._startZeit) / 1000)) : null,
+      wartetAufFernseher: !!this.zustand.wartet,          // Wächter: zweiter Bildschirm fehlt (Fernseher aus / Kabel lose)
+      vomNutzerGeschlossen: !!this._vomNutzerGeschlossen,  // Fernsehbild bewusst geschlossen – bleibt zu
+      zuletztAbruf: Number.isNaN(abrufMs) ? null : new Date(abrufMs).toISOString(),
+      zuletztAbrufVorSek: Number.isNaN(abrufMs) ? null : Math.max(0, Math.round((jetzt - abrufMs) / 1000)),
+    };
+  }
+
   stop() {
     this._stopp = true;
     if (this._wache) clearInterval(this._wache);

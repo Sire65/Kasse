@@ -291,11 +291,13 @@
     if (/Macintosh/.test(ua)) return 'Mac';
     return 'Unbekanntes Gerät';
   }
+  function updateWartet() { try { return !!global.KCProgrammVersion?.status?.().neu; } catch (e) { return false; } }
   function heartbeat() {
     if (document.hidden) return; // KASSE-STANDBY: siehe bildschirmGeaendert()
     const registerId = registerIdFromHeader();
-    if (registerId) sendLiveEvent('heartbeat', { registerId, geraeteart: erkenneGeraeteart(), operator: (typeof state !== 'undefined' ? state?.master?.operatorName : null) || null, akku: akkuMeldung(), antwortMs: nimmAntwortMs(), training: (typeof state !== 'undefined' ? !!state?.master?.trainingMode : false) });
+    if (registerId) sendLiveEvent('heartbeat', { registerId, geraeteart: erkenneGeraeteart(), operator: (typeof state !== 'undefined' ? state?.master?.operatorName : null) || null, akku: akkuMeldung(), antwortMs: nimmAntwortMs(), training: (typeof state !== 'undefined' ? !!state?.master?.trainingMode : false), update: updateWartet() });
     // KC-PCM-LIVE-LEDS (06.12.2026): training = Wartung -> im PC-Manager blaue LED fuer diese Kasse
+    // KC-PCM-LIVE-LEDS Stufe 2: update = neue Programmversion erkannt, laedt in der naechsten Ruhepause neu (kc-programm-version.js) -> blau
   }
   // KASSE-STANDBY (05.12.2026, Fund Hansi am Weihnachtsmarkt: „Warum geht zwischendurch die Verbindung immer verloren?“):
   // Geht der Bildschirm des Tablets aus (Bildschirm-Timeout), haelt Android den Browser an - es kommen keine Lebenszeichen
