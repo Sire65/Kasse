@@ -6,16 +6,27 @@
 // Mehrere offene Bons werden gesammelt (ältester oben). Pfand, Rabatte und Gutscheine werden nicht angezeigt (nichts fertig zu machen).
 // Nur Anzeige: Bon, Kassenbuch, Abschluss bleiben unberührt. Merker nur auf diesem Gerät (localStorage), offene Bons überstehen einen Neustart.
 // Schalter unter ••• MEHR („🍽️ Zum Fertigmachen: an/aus“), Standard: an.
+//
+// KC-KASSE-FERTIG-GROSS (Wunsch Hansi 06.12.2026): „Nach dem Tipp auf BAR ist der Warenkorb leer und ich weiß nicht genau, was ich
+// herstellen muss.“ Solange der Warenkorb leer ist und ein Bon noch nicht ausgegeben wurde, wird der Knopf 📄 AUF KONTO neben BAR zum
+// grünen Spezialknopf „🍽️ FERTIGMACHEN“ (er hat in diesem Moment nichts zu tun – ohne Artikel gibt es nichts aufs Konto zu buchen).
+// Direkt nach BAR pulsiert er kurz. Antippen öffnet ein großes Fenster: links Getränke, rechts Speisen (Kombis in ihre Teile zerlegt),
+// jede Spalte scrollt bei vielen Artikeln, unten „✓ AUSGEGEBEN“. Danach – oder sobald der nächste Artikel getippt wird – ist der Knopf
+// sofort wieder AUF KONTO. Nach jedem Wechsel nimmt der Knopf 0,4 s keine Tipps an (kein Tipp landet im falschen Vorgang).
+// Schalter unter ••• MEHR „🍽️ Großes Fenster nach BAR: an/aus“, Standard: aus (dann nur über den Spezialknopf).
+// Abhaken einzelner Zeilen im großen Fenster ist eingebaut, aber bewusst noch NICHT aktiviert (HAEKCHEN_GROSS).
 (function () {
   'use strict';
   var SPEICHER = 'kc_fertigmachen_v1', MAX_OFFEN = 15, MAX_ALTER_MS = 12 * 3600 * 1000;
   var auf = false; // Liste bei laufendem Verkauf aufgeklappt?
+  var HAEKCHEN_GROSS = false; // KC-KASSE-FERTIG-GROSS: Abhaken im großen Fenster – vorbereitet, für später (Wunsch: erst mal nicht nötig)
+  var TASTE_SPERRE_MS = 400, PULS_MS = 3000;
 
   function lesen() {
-    try { var d = JSON.parse(localStorage.getItem(SPEICHER) || '{}'); return { an: d.an !== false, offen: Array.isArray(d.offen) ? d.offen : [] }; }
-    catch (e) { return { an: true, offen: [] }; }
+    try { var d = JSON.parse(localStorage.getItem(SPEICHER) || '{}'); return { an: d.an !== false, grossAuto: d.grossAuto === true, offen: Array.isArray(d.offen) ? d.offen : [] }; }
+    catch (e) { return { an: true, grossAuto: false, offen: [] }; }
   }
-  function schreiben(d) { try { localStorage.setItem(SPEICHER, JSON.stringify({ an: d.an, offen: d.offen })); } catch (e) {} }
+  function schreiben(d) { try { localStorage.setItem(SPEICHER, JSON.stringify({ an: d.an, grossAuto: d.grossAuto === true, offen: d.offen })); } catch (e) {} }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
   // Nur Ware, die ausgegeben werden muss – kein Pfand, kein Rabatt, kein Gutschein, keine Minus-Zeilen
@@ -32,15 +43,59 @@
     });
     return zeilen;
   }
+  // KC-KASSE-FERTIG-GROSS: Spalte eines Artikels aus seiner Warengruppe (Stammdaten, keine feste Artikelliste):
+  // 'g' = Getränke (links), 's' = Speisen (rechts), 'o' = Sonstiges (rechts darunter).
+  function produktZu(id, name) {
+    try { if (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS)) return PRODUCTS.filter(function (p) { return (id && p.id === id) || (!id && name && p.name === name); })[0] || null; } catch (e) {}
+    return null;
+  }
+  function spalteFuer(kategorie) {
+    var k = String(kategorie || ''), gruppe = null;
+    try { if (typeof GROUPS !== 'undefined' && Array.isArray(GROUPS)) gruppe = GROUPS.filter(function (g) { return g.name === k; })[0] || null; } catch (e) {}
+    var kennung = String((gruppe && gruppe.id) || '') + ' ' + k + ' ' + String((gruppe && gruppe.shortName) || '');
+    if (/\bWG01\b|getr[äa]nk|drink/i.test(kennung)) return 'g';
+    if (/\bWG02\b|speise|essen|food/i.test(kennung)) return 's';
+    return 'o';
+  }
+  function teileAusBon(rec) {
+    var teile = [];
+    function dazu(name, q, kat) {
+      name = String(name || '').trim(); if (!name || !(q > 0)) return;
+      if (/pfand|rabatt|gutschein|trinkgeld/i.test(String(kat || '') + ' ' + name)) return;
+      var sp = spalteFuer(kat), gleich = teile.filter(function (t) { return t.n === name && t.s === sp; })[0];
+      if (gleich) gleich.q += q; else teile.push({ n: name, q: q, s: sp, ok: false });
+    }
+    (Array.isArray(rec && rec.items) ? rec.items : []).forEach(function (i) {
+      var q = Number(i && i.qty), name = String((i && (i.name || i.label)) || '').trim();
+      if (!name || !(q > 0)) return;
+      if (i.discountLine || i.voucherCredit || Number(i.lineTotal) < 0) return;
+      if (/^(DISCOUNT|POSITION-DISCOUNT|PFAND|DEPOSIT|TIP)/i.test(String(i.id || ''))) return;
+      // Kombis einzeln auflisten: jedes Teil in seine eigene Spalte
+      if (i.isPackage && Array.isArray(i.components) && i.components.length) {
+        i.components.forEach(function (c) { var p = produktZu(c && c.id, c && c.name); dazu((c && c.name) || (p && p.name), q, p && p.category); });
+        return;
+      }
+      var p = produktZu(i.id, name);
+      dazu(name, q, i.category || (p && p.category));
+    });
+    return teile;
+  }
+  // Ältere offene Bons (vor KC-KASSE-FERTIG-GROSS gespeichert) haben nur „zeilen“ – Spalte über den Artikelnamen nachschlagen
+  function teileVon(b) {
+    if (Array.isArray(b.teile) && b.teile.length) return b.teile;
+    return (b.zeilen || []).map(function (z) { var p = produktZu(null, z.n); return { n: z.n, q: z.q, s: spalteFuer(p && p.category), ok: !!z.ok }; });
+  }
   function bonAufnehmen(rec) {
     if (!rec || (rec.type && rec.type !== 'sale')) return; // Rückgabe, Entnahme, Trinkgeld … nicht
     var d = lesen(); if (!d.an) return;
     var zeilen = zeilenAusBon(rec); if (!zeilen.length) return;
     var bon = String(rec.bon || rec.bonNumber || '');
     if (d.offen.some(function (b) { return b.bon === bon; })) return;
-    d.offen.push({ bon: bon, zeit: rec.time || new Date().toISOString(), zeilen: zeilen });
+    d.offen.push({ bon: bon, zeit: rec.time || new Date().toISOString(), zeilen: zeilen, teile: teileAusBon(rec) });
     d.offen = d.offen.slice(-MAX_OFFEN);
     schreiben(d); auf = false; zeichnen();
+    pulsieren();
+    if (d.grossAuto) grossOeffnen();
   }
   function warenkorbLeer() {
     try { if (typeof state !== 'undefined' && state && Array.isArray(state.cart)) return state.cart.length === 0; } catch (e) {}
@@ -72,6 +127,8 @@
     var offen = d.offen.filter(function (b) { return jetzt - Date.parse(b.zeit) < MAX_ALTER_MS; });
     if (offen.length !== d.offen.length) { d.offen = offen; schreiben(d); }
     var klein = kleinPlatz();
+    tasteAktualisieren(d.an ? offen : []);
+    if (gross_offen()) grossZeichnen();
     if (!d.an || !offen.length) { p.innerHTML = ''; p.hidden = true; if (klein) klein.hidden = true; return; }
     var gross = warenkorbLeer() || auf;
     // Während ein neuer Verkauf läuft: nur ein kleiner Knopf in der Zeile „Pos. | Ges. | Pfand“ – nimmt dem Warenkorb und dem Mengenfenster keinen Platz
@@ -97,6 +154,96 @@
     if (art === 'alles' || b.zeilen.every(function (z2) { return z2.ok; })) d.offen = d.offen.filter(function (x) { return x !== b; });
     schreiben(d); zeichnen();
   });
+  // ---------------- KC-KASSE-FERTIG-GROSS: Spezialknopf (AUF KONTO) und großes Fenster ----------------
+  var tasteModus = false, tasteSperreBis = 0, pulsUhr = null, grossIndex = 0;
+  function taste() { return document.getElementById('accountChargeBtn'); }
+  function artikelZahl(b) { return teileVon(b).reduce(function (a, t) { return a + Number(t.q || 0); }, 0); }
+  function tasteAktualisieren(offen) {
+    var k = taste(); if (!k || !k.classList) return;
+    var modus = !!(offen && offen.length) && warenkorbLeer();
+    if (modus !== tasteModus) { tasteModus = modus; tasteSperreBis = Date.now() + TASTE_SPERRE_MS; }
+    k.classList.toggle('kc-fertig-taste', modus);
+    if (modus) {
+      var text = offen.length > 1 ? offen.length + ' Bons offen' : artikelZahl(offen[0]) + ' Artikel';
+      k.setAttribute('data-kc-fertig-text', '🍽️ FERTIGMACHEN'); k.setAttribute('data-kc-fertig-zahl', text);
+      k.setAttribute('aria-label', 'Fertigmachen anzeigen – ' + text);
+    } else {
+      k.removeAttribute('data-kc-fertig-text'); k.removeAttribute('data-kc-fertig-zahl'); k.removeAttribute('aria-label');
+      k.classList.remove('kc-fertig-puls');
+    }
+  }
+  function pulsieren() {
+    var k = taste(); if (!k || !tasteModus) return;
+    k.classList.remove('kc-fertig-puls'); void k.offsetWidth; k.classList.add('kc-fertig-puls');
+    clearTimeout(pulsUhr); pulsUhr = setTimeout(function () { k.classList.remove('kc-fertig-puls'); }, PULS_MS);
+  }
+  function offeneBons() { var jetzt = Date.now(); return lesen().offen.filter(function (b) { return jetzt - Date.parse(b.zeit) < MAX_ALTER_MS; }); }
+  function gross_offen() { var g = document.getElementById('kcFertigGross'); return !!(g && !g.hidden); }
+  function grossPlatz() {
+    var g = document.getElementById('kcFertigGross'); if (g) return g;
+    g = document.createElement('section'); g.id = 'kcFertigGross'; g.className = 'kc-fg'; g.hidden = true;
+    g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true'); g.setAttribute('aria-label', 'Zum Fertigmachen');
+    document.body.appendChild(g); return g;
+  }
+  function spalteHtml(titel, teile, klasse) {
+    if (!teile.length) return '<div class="kc-fg-spalte ' + klasse + '"><h3>' + titel + '</h3><p class="kc-fg-leer">–</p></div>';
+    return '<div class="kc-fg-spalte ' + klasse + '"><h3>' + titel + '</h3><div class="kc-fg-liste">' + teile.map(function (t) {
+      var inhalt = '<b>' + esc(t.q) + '×</b> <span>' + esc(t.n) + '</span>';
+      if (!HAEKCHEN_GROSS) return '<div class="kc-fg-pos">' + inhalt + '</div>';
+      return '<button type="button" class="kc-fg-pos' + (t.ok ? ' ok' : '') + '" data-fg="pos" data-n="' + esc(t.n) + '" data-s="' + t.s + '" aria-pressed="' + (t.ok ? 'true' : 'false') + '">' +
+        '<span class="kc-fertig-haken">' + (t.ok ? '☑' : '☐') + '</span>' + inhalt + '</button>';
+    }).join('') + '</div></div>';
+  }
+  function grossZeichnen() {
+    var g = grossPlatz(), offen = offeneBons();
+    if (!offen.length) { g.hidden = true; g.innerHTML = ''; return; }
+    grossIndex = Math.max(0, Math.min(grossIndex, offen.length - 1));
+    var b = offen[grossIndex], teile = teileVon(b);
+    var getraenke = teile.filter(function (t) { return t.s === 'g'; }), speisen = teile.filter(function (t) { return t.s === 's'; }), sonst = teile.filter(function (t) { return t.s === 'o'; });
+    var rechts = spalteHtml('🍲 Speisen', speisen, 'kc-fg-speisen');
+    if (sonst.length) rechts = rechts.replace(/<\/div>$/, '') + '<h3 class="kc-fg-sonst">Sonstiges</h3><div class="kc-fg-liste">' +
+      sonst.map(function (t) { return '<div class="kc-fg-pos"><b>' + esc(t.q) + '×</b> <span>' + esc(t.n) + '</span></div>'; }).join('') + '</div></div>';
+    g.innerHTML = '<div class="kc-fg-kasten" data-bon="' + esc(b.bon) + '">' +
+      '<div class="kc-fg-kopf"><span>🍽️ Zum Fertigmachen · Bon ' + esc(b.bon) + ' · ' + esc(uhr(b.zeit)) + '</span>' +
+      (offen.length > 1 ? '<span class="kc-fg-blaettern"><button type="button" data-fg="vor" aria-label="vorheriger Bon"' + (grossIndex ? '' : ' disabled') + '>‹</button> Bon ' + (grossIndex + 1) + ' von ' + offen.length +
+        ' <button type="button" data-fg="nach" aria-label="nächster Bon"' + (grossIndex < offen.length - 1 ? '' : ' disabled') + '>›</button></span>' : '') + '</div>' +
+      '<div class="kc-fg-spalten">' + spalteHtml('🥤 Getränke', getraenke, 'kc-fg-getraenke') + rechts + '</div>' +
+      '<div class="kc-fg-fuss"><button type="button" class="kc-fg-schliessen" data-fg="zu">Schließen</button>' +
+      '<button type="button" class="kc-fg-ausgegeben" data-fg="aus">✓ AUSGEGEBEN</button></div></div>';
+    g.hidden = false;
+  }
+  function grossOeffnen() { if (!offeneBons().length) return; grossIndex = 0; grossZeichnen(); }
+  function grossSchliessen() { var g = document.getElementById('kcFertigGross'); if (g) { g.hidden = true; g.innerHTML = ''; } }
+  // Spezialknopf: im Fertigmachen-Modus öffnet AUF KONTO das große Fenster statt des Konto-Dialogs (Abfangen vor app.js).
+  function tasteKlick(e) {
+    var k = e.target && e.target.closest ? e.target.closest('#accountChargeBtn') : null; if (!k) return;
+    var gesperrt = Date.now() < tasteSperreBis;
+    if (!tasteModus && !gesperrt) return; // normaler Konto-Knopf
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (gesperrt) return; // Tipp genau beim Wechsel: nichts auslösen
+    grossOeffnen();
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('#kcFertigGross [data-fg]') : null; if (!t) return;
+    var art = t.getAttribute('data-fg'), offen = offeneBons(), b = offen[grossIndex];
+    if (art === 'zu') return grossSchliessen();
+    if (art === 'vor') { grossIndex--; return grossZeichnen(); }
+    if (art === 'nach') { grossIndex++; return grossZeichnen(); }
+    if (!b) return grossSchliessen();
+    var d = lesen();
+    if (art === 'aus') {
+      d.offen = d.offen.filter(function (x) { return x.bon !== b.bon; }); schreiben(d);
+      if (!offeneBons().length) grossSchliessen();
+      return zeichnen();
+    }
+    if (art === 'pos' && HAEKCHEN_GROSS) {
+      var x = d.offen.filter(function (y) { return y.bon === b.bon; })[0]; if (!x) return;
+      if (!Array.isArray(x.teile) || !x.teile.length) x.teile = teileVon(x);
+      var tt = x.teile.filter(function (y) { return y.n === t.getAttribute('data-n') && y.s === t.getAttribute('data-s'); })[0]; if (tt) tt.ok = !tt.ok;
+      schreiben(d); grossZeichnen();
+    }
+  });
+
   // Schalter unter ••• MEHR
   function schalterText() { return '🍽️ Zum Fertigmachen: ' + (lesen().an ? 'an' : 'aus'); }
   function schalterEinbauen() {
@@ -105,7 +252,12 @@
     b.title = 'Nach dem Bezahlen die Artikel mit Mengen zum Fertigmachen anzeigen (nur auf diesem Gerät)';
     b.addEventListener('click', function (e) { e.preventDefault(); var d = lesen(); d.an = !d.an; if (!d.an) d.offen = []; schreiben(d); b.textContent = schalterText(); zeichnen(); });
     g.appendChild(b);
+    var gb = document.createElement('button'); gb.type = 'button'; gb.id = 'kcFertigGrossSchalter'; gb.textContent = grossSchalterText();
+    gb.title = 'Nach BAR das große Fenster zum Fertigmachen von selbst öffnen (nur auf diesem Gerät). Aus: nur über den grünen Knopf neben BAR.';
+    gb.addEventListener('click', function (e) { e.preventDefault(); var d = lesen(); d.grossAuto = !d.grossAuto; schreiben(d); gb.textContent = grossSchalterText(); });
+    g.appendChild(gb);
   }
+  function grossSchalterText() { return '🍽️ Großes Fenster nach BAR: ' + (lesen().grossAuto ? 'an' : 'aus'); }
   document.addEventListener('kc:sale-completed', function () {
     setTimeout(function () {
       try { var tx = typeof allTransactions === 'function' ? allTransactions() : []; bonAufnehmen(tx[tx.length - 1]); } catch (e) { /* nur Anzeige – Verkauf ist schon gebucht */ }
@@ -113,6 +265,7 @@
   });
   function start() {
     schalterEinbauen(); zeichnen();
+    document.addEventListener('click', tasteKlick, true);
     var l = document.getElementById('cartList');
     window.addEventListener('resize', function () { var p = document.getElementById('kcFertigmachen'); if (p && !p.hidden) anWarenkorb(p); });
     if (l && window.MutationObserver) new MutationObserver(function () { if (warenkorbLeer()) auf = false; zeichnen(); }).observe(l, { childList: true, subtree: false });
@@ -125,8 +278,31 @@
     '.kc-fertig-pos.ok{opacity:.45;text-decoration:line-through}.kc-fertig-haken{font-size:1.5rem}' +
     '.kc-fertig-alles{margin-top:8px;width:100%;min-height:48px;font-size:1.1rem;font-weight:800;border-radius:12px;border:0;background:#2e7d4f;color:#fff;cursor:pointer}' +
     '.kc-fertig-klein{margin-left:8px;padding:2px 10px;min-height:30px;border-radius:999px;border:2px solid #2e7d4f;background:#f2fbf5;color:#1d5a37;font-size:.95rem;cursor:pointer;white-space:nowrap}.kc-fertig-klein[hidden]{display:none}' +
+    // KC-KASSE-FERTIG-GROSS: Spezialknopf – Knopf behält Größe und Platz, nur Farbe und Beschriftung wechseln
+    // Leerer Bon graut AUF KONTO im Baukasten-Layout aus und sperrt Tipps (kc-oberflaechen-anwenden.css) – im Fertigmachen-Modus aufheben
+    'body.kc-aufbau.kc-bon-leer #kcAufbau #accountChargeBtn.kc-fertig-taste,body #accountChargeBtn.kc-fertig-taste{pointer-events:auto!important;background:#2e7d4f!important;color:#fff!important;text-shadow:none!important;opacity:1!important}' +
+    '#accountChargeBtn.kc-fertig-taste{background:#2e7d4f!important;border-color:#1d5a37!important;color:#fff!important;font-size:0!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center}' +
+    '#accountChargeBtn.kc-fertig-taste>*{display:none!important}' +
+    '#accountChargeBtn.kc-fertig-taste::before{content:attr(data-kc-fertig-text);font-size:.92rem;font-weight:800;line-height:1.15;white-space:normal;text-align:center;max-width:100%;padding:0 4px;box-sizing:border-box}' +
+    '#accountChargeBtn.kc-fertig-taste::after{content:attr(data-kc-fertig-zahl);font-size:.9rem;font-weight:600;line-height:1.15;opacity:.95}' +
+    '#accountChargeBtn.kc-fertig-puls{animation:kcFertigPuls 1s ease-in-out 3}' +
+    '@keyframes kcFertigPuls{0%,100%{box-shadow:0 0 0 0 rgba(46,125,79,.0)}50%{box-shadow:0 0 0 6px rgba(46,125,79,.55),inset 0 0 0 3px #fff}}' +
+    '@media (prefers-reduced-motion:reduce){#accountChargeBtn.kc-fertig-puls{animation:none}}' +
+    '.kc-fg{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:900;background:rgba(10,20,15,.55);display:flex;align-items:center;justify-content:center;padding:2vh 2vw}.kc-fg[hidden]{display:none}' +
+    '.kc-fg-kasten{width:96vw;height:94vh;display:flex;flex-direction:column;background:#fff;border:4px solid #2e7d4f;border-radius:18px;box-shadow:0 10px 40px rgba(0,0,0,.4);overflow:hidden}' +
+    '.kc-fg-kopf{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;background:#f2fbf5;border-bottom:2px solid #cfe6d7;font-weight:800;color:#1d5a37;font-size:1.35rem}' +
+    '.kc-fg-blaettern{white-space:nowrap;font-size:1.1rem}.kc-fg-blaettern button{min-width:48px;min-height:44px;font-size:1.5rem;border-radius:10px;border:2px solid #2e7d4f;background:#fff;color:#1d5a37;cursor:pointer}.kc-fg-blaettern button:disabled{opacity:.3}' +
+    '.kc-fg-spalten{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr);gap:0;overflow:hidden}' +
+    '.kc-fg-spalte{display:flex;flex-direction:column;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px 18px 12px}' +
+    '.kc-fg-getraenke{border-right:2px solid #cfe6d7}' +
+    '.kc-fg-spalte h3{margin:6px 0 4px;font-size:1.2rem;color:#1d5a37;position:sticky;top:-8px;background:#fff;padding:4px 0}' +
+    '.kc-fg-pos{display:flex;align-items:baseline;gap:12px;width:100%;text-align:left;font-size:1.7rem;line-height:1.25;padding:10px 4px;border:0;border-bottom:1px solid #e2efe6;background:none;color:#111}' +
+    '.kc-fg-pos b{min-width:2.6em;text-align:right;color:#1d5a37}.kc-fg-pos.ok{opacity:.45;text-decoration:line-through}.kc-fg-leer{font-size:1.4rem;color:#999}' +
+    '.kc-fg-fuss{display:flex;gap:12px;padding:12px 18px;border-top:2px solid #cfe6d7;background:#f2fbf5}' +
+    '.kc-fg-schliessen{min-height:64px;padding:0 22px;font-size:1.1rem;border-radius:14px;border:2px solid #777;background:#fff;color:#333;cursor:pointer}' +
+    '.kc-fg-ausgegeben{flex:1;min-height:64px;font-size:1.6rem;font-weight:800;border-radius:14px;border:0;background:#2e7d4f;color:#fff;cursor:pointer}' +
     '.kc-fertig-zeile{width:100%;min-height:44px;font-size:1.05rem;border-radius:12px;border:2px dashed #2e7d4f;background:#f2fbf5;color:#1d5a37;cursor:pointer}';
   document.head.appendChild(css);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  window.KCFertigmachen = { zeilenAusBon: zeilenAusBon, bonAufnehmen: bonAufnehmen, lesen: lesen, zeichnen: zeichnen };
+  window.KCFertigmachen = { zeilenAusBon: zeilenAusBon, teileAusBon: teileAusBon, bonAufnehmen: bonAufnehmen, lesen: lesen, zeichnen: zeichnen, grossOeffnen: grossOeffnen, grossSchliessen: grossSchliessen };
 })();
