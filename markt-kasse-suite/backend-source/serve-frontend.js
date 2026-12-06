@@ -78,6 +78,10 @@ const TV_PROGRAMM_DATEI = process.env.KC_TV_PROGRAMM_DATEI || null;
 function behandleTvProgramm(req, res) {
   if (!TV_PROGRAMM_DATEI) { json(res, 404, { fehler: 'kein_tv_paket_ort' }); return; }
   if (req.method === 'GET') {
+    // KC-PCM-LIVE-LEDS (Fund am Stand 06.12.2026: Fernseher-LED rot „keine Abfrage“, obwohl die Präsentation lief): die
+    // Fernseher-Seite (tv-player/fernseher.html) fragt alle 30 s HIER nach, nicht bei tv-paket. Nur der Fernseher holt
+    // tv-programm per GET (der PC-Manager sendet nur per POST) - also zählt jeder GET als Abruf des Fernsehers.
+    tvAbrufMerken(/[?&]nurStand=1/.test(req.url) ? 200 : tvProgrammGroesse());
     let st = null; try { st = fs.statSync(TV_PROGRAMM_DATEI); } catch (e) { /* noch keins */ }
     if (!st) { json(res, 404, { fehler: 'noch_kein_tv_programm' }); return; }
     if (/[?&]nurStand=1/.test(req.url)) { json(res, 200, { stand: st.mtimeMs, groesse: st.size }); return; }
@@ -115,6 +119,7 @@ function tvAbrufMerken(bytes = 0) {
   if (jetztMs - tvAbrufGemerkt < 300000) return; tvAbrufGemerkt = jetztMs;
   try { fs.writeFileSync(path.join(path.dirname(TV_PAKET_DATEI), 'tv-abruf.json'), JSON.stringify({ zuletzt: new Date(jetztMs).toISOString() })); } catch (e) { /* nie den Fernseher stören */ }
 }
+function tvProgrammGroesse() { try { return fs.statSync(TV_PROGRAMM_DATEI).size; } catch (e) { return 200; } }
 function tvPaketGroesse() { try { return fs.statSync(TV_PAKET_DATEI).size; } catch (e) { return 200; } }
 function behandleTvPaket(req, res) {
   if (!TV_PAKET_DATEI) { json(res, 404, { fehler: 'kein_tv_paket_ort' }); return; }
