@@ -67,8 +67,8 @@ async function lauf(b, basis, ort) {
   const z = ctx.KCFertigmachen.zeilenAusBon({ items: [{ name: 'Glühwein', qty: 2, lineTotal: 7 }, { name: 'Pfand Tasse', qty: 2, lineTotal: 6, category: 'Pfand' }, { id: 'DISCOUNT', name: 'Rabatt 10 %', qty: 1, lineTotal: -1, discountLine: true }, { name: 'Gutschein', qty: 1, lineTotal: -5, voucherCredit: { code: 'x' } }, { name: 'Glühwein', qty: 1, lineTotal: 3.5 }] });
   p('Pfand, Rabatt, Gutschein ausgeblendet; gleiche Artikel zusammengefasst', z.length === 1 && z[0].n === 'Glühwein' && z[0].q === 3, JSON.stringify(z));
   p('Schulungs-Kopie identisch', fs.readFileSync(path.join(W, 'pos/kc-fertigmachen.js'), 'utf8') === fs.readFileSync(path.join(W, 'schulung/pos/kc-fertigmachen.js'), 'utf8'));
-  for (const f of ['pos/index.html', 'schulung/pos/index.html']) p(`${f}: lädt kc-fertigmachen.js`, fs.readFileSync(path.join(W, f), 'utf8').includes("'kc-fertigmachen.js?build=1.0.0'"));
-  for (const f of ['pos/service-worker.js', 'schulung/pos/service-worker.js']) p(`${f}: Zwischenspeicher kennt kc-fertigmachen.js`, fs.readFileSync(path.join(W, f), 'utf8').includes('"./kc-fertigmachen.js?build=1.0.0"'));
+  for (const f of ['pos/index.html', 'schulung/pos/index.html']) p(`${f}: lädt kc-fertigmachen.js`, fs.readFileSync(path.join(W, f), 'utf8').includes("'kc-fertigmachen.js?build=1.1.0'"));
+  for (const f of ['pos/service-worker.js', 'schulung/pos/service-worker.js']) p(`${f}: Zwischenspeicher kennt kc-fertigmachen.js`, fs.readFileSync(path.join(W, f), 'utf8').includes('"./kc-fertigmachen.js?build=1.1.0"'));
   console.log(fehler ? `\n${fehler} von ${n} FEHLER` : `\nAlles OK (${n})`);
   process.exit(fehler ? 1 : 0);
 })();
