@@ -4090,15 +4090,22 @@ function openClosingDialog(){
   pflegeAnfangsbestandHinweis();
   try{if(el("closingDetails"))el("closingDetails").innerHTML=xBerichtHtml(xBerichtAbschnitte(closingSnapshot()).slice(1))}catch(e){/* Details sind Zusatz - der Abschluss darf daran nie scheitern */}
   window.KCClosingCountUI?.setMode?.("defer");
-  const s=closingSnapshot();el("closingCashIn").textContent=money(s.cashIn);el("closingCashSales").textContent=money(s.cashSales);el("closingCashTips").textContent=money(s.cashTips);el("closingCashOut").textContent=money(s.cashOut);el("closingExpected").textContent=money(s.expectedCash);if(el("closingAccountSales"))el("closingAccountSales").innerHTML=`${money(s.accountSales)}${s.accountBreakdown.length?`<small class="closing-konten">${s.accountBreakdown.map(k=>`${escapeHtml(k.name)}: ${money(k.amount)}`).join(" · ")}</small>`:""}`;if(el("closingTotalSales"))el("closingTotalSales").textContent=money(s.totalSales);if(el("closingStaffTotal"))el("closingStaffTotal").textContent=`${money(s.staffTotal)} (${s.staffCount} ${s.staffCount===1?"Vorgang":"Vorgänge"})`;if(el("closingHelperTotal"))el("closingHelperTotal").innerHTML=helferZeile(s);if(el("closingReceiptExpected"))el("closingReceiptExpected").textContent=`${s.receiptExpected} ${s.receiptExpected===1?"Beleg":"Belege"}`;el("closingPayload").value="";el("closingQrCanvas").classList.remove("ready");el("closingDialog").showModal();
+  const s=closingSnapshot();
+  // KC-KASSE-ABSCHLUSS-MARKTTAG: liegen die Verkaeufe vor heute (Abschluss nachgeholt), fragt der Dialog nach dem Markttag
+  try{window.KCAbschlussMarkttag?.vorbereiten?.(s)}catch(e){/* Zusatz - der Abschluss darf daran nie scheitern */}
+  el("closingCashIn").textContent=money(s.cashIn);el("closingCashSales").textContent=money(s.cashSales);el("closingCashTips").textContent=money(s.cashTips);el("closingCashOut").textContent=money(s.cashOut);el("closingExpected").textContent=money(s.expectedCash);if(el("closingAccountSales"))el("closingAccountSales").innerHTML=`${money(s.accountSales)}${s.accountBreakdown.length?`<small class="closing-konten">${s.accountBreakdown.map(k=>`${escapeHtml(k.name)}: ${money(k.amount)}`).join(" · ")}</small>`:""}`;if(el("closingTotalSales"))el("closingTotalSales").textContent=money(s.totalSales);if(el("closingStaffTotal"))el("closingStaffTotal").textContent=`${money(s.staffTotal)} (${s.staffCount} ${s.staffCount===1?"Vorgang":"Vorgänge"})`;if(el("closingHelperTotal"))el("closingHelperTotal").innerHTML=helferZeile(s);if(el("closingReceiptExpected"))el("closingReceiptExpected").textContent=`${s.receiptExpected} ${s.receiptExpected===1?"Beleg":"Belege"}`;el("closingPayload").value="";el("closingQrCanvas").classList.remove("ready");el("closingDialog").showModal();
 }
 function createClosing(){
-  const s=closingSnapshot(),createdAt=new Date().toISOString(),businessDate=localBusinessDate(),closingId=crypto.randomUUID();
+  // KC-KASSE-ABSCHLUSS-MARKTTAG (06.12.2026): nachgeholter Abschluss -> gewaehlter Markttag (Tag der Verkaeufe), sonst heute wie bisher
+  const heute=localBusinessDate();let businessDate=heute;
+  try{const tag=window.KCAbschlussMarkttag?.gewaehlterTag?.();if(isBusinessDate(tag)&&tag<=heute)businessDate=tag}catch(e){businessDate=heute}
+  const s=closingSnapshot(),createdAt=new Date().toISOString(),closingId=crypto.randomUUID();
   let cashCount=null;
   try{cashCount=window.KCClosingCountUI?.buildPayload?.({registerId:state.master.registerId,businessDate,closingId})||null}
   catch(err){setSystemHint(err.message||String(err),"warn");return null}
   if(cashCount)cashCount.checksum=checksumObject(cashCount);
   const payload={format:"KC_CASH_CLOSING",version:4,closingId,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,businessDate,createdAt,periodStart:s.startAt,periodEnd:createdAt,cashIn:s.cashIn,cashSales:s.cashSales,cashTips:s.cashTips,cashOut:s.cashOut,expectedCash:s.expectedCash,voucherSalesCash:s.voucherSalesCash,voucherRedeemed:s.voucherRedeemed,staffTotal:s.staffTotal,staffCount:s.staffCount,helperTotal:s.helperTotal,helperCount:s.helperCount,helperBreakdown:s.helperBreakdown,accountSales:s.accountSales,accountBreakdown:s.accountBreakdown,totalSales:s.totalSales,transactionCount:s.tx.length,receiptExpected:s.receiptExpected,firstTransactionId:s.tx[0]?.transactionId||null,lastTransactionId:s.tx[s.tx.length-1]?.transactionId||null,note:el("closingNote").value.trim(),cashCount};
+  if(businessDate!==heute){payload.closedOn=heute;payload.businessDateSource="markttag-wahl"}
   payload.checksum=checksumObject(payload);const code=encodePayload("KCLOSE1:",payload);
   const closings=safeArray(CLOSING_KEY);closings.push(payload);localStorage.setItem(CLOSING_KEY,JSON.stringify(closings));el("closingPayload").value=code;
   try{drawRealQr(el("closingQrCanvas"),code);el("closingQrCanvas").classList.add("ready")}catch(err){setSystemHint(`Abschluss gespeichert, QR nicht darstellbar: ${err.message}`,"warn")}
@@ -4113,7 +4120,7 @@ function createClosing(){
   // Nach aussen ist davon nichts zu sehen: kein Fenster, kein Knopf, und die Statuszeile sagt
   // nur "Sicherung" - kein Hinweis darauf, wohin das geht.
   meldeAbschluss(payload);
-  setSystemHint(`Tagesabschluss ${payload.closingId.slice(0,8)} gespeichert`);return {payload,code};
+  setSystemHint(`Tagesabschluss ${payload.closingId.slice(0,8)} gespeichert${businessDate!==heute?` für Markttag ${displayBusinessDate(businessDate)}`:""}`);return {payload,code};
 }
 // Abschluss sichern - still, ueber denselben zuverlaessigen Weg wie jeder Verkauf.
 // Klappt es gerade nicht (kein Netz, Companion aus), bleibt der Abschluss auf dem Geraet und
