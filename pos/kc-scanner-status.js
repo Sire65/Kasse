@@ -39,7 +39,7 @@
 @keyframes kcScanBlitz{0%{box-shadow:0 0 0 0 rgba(47,191,113,.9)}100%{box-shadow:0 0 0 14px rgba(47,191,113,0)}}
 #kcScanner.kc-scanner-feld{width:40px;height:40px;margin:0 6px 0 4px;font-size:20px;align-self:center}
 @media (prefers-reduced-motion: reduce){#kcScanner.kc-scan-blitz{animation:none}}
-#kcScannerTest{position:fixed;inset:0;z-index:99990;background:rgba(7,17,31,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+#kcScannerTest{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:99990;background:rgba(7,17,31,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 #kcScannerTest .kst-karte{background:#fff;color:#172338;border-radius:16px;max-width:460px;width:100%;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.35);font:16px/1.45 system-ui,Segoe UI,Arial,sans-serif}
 #kcScannerTest h3{margin:0 0 10px;font-size:1.25rem}
 #kcScannerTest .kst-gross{font-size:1.15rem;font-weight:700;padding:12px;border-radius:10px;background:#eef3f7;margin:10px 0}

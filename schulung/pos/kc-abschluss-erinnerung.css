@@ -38,7 +38,7 @@ body.kc-zahl-vorwarnung #payBtn { animation: kcZahlPuls .9s ease-in-out infinite
 #kcTrainingEbene[hidden] { display: none !important; }
 #kcTrainingEbene .kc-te-band { position: absolute; left: 0; right: 0; top: 0; padding: 6px 8px; background: #78350f; color: #fff7ed;
   font-weight: 900; font-size: clamp(15px, 1.6vw, 22px); text-align: center; letter-spacing: .04em; mix-blend-mode: normal; }
-#kcTrainingEbene .kc-te-wz { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; transform: rotate(-24deg);
+#kcTrainingEbene .kc-te-wz { position: absolute; top: 0; right: 0; bottom: 0; left: 0; inset: 0; display: flex; align-items: center; justify-content: center; transform: rotate(-24deg);
   font-size: clamp(56px, 8vw, 120px); font-weight: 900; color: rgba(180, 83, 9, .30); letter-spacing: .08em; }
 @keyframes kcTePuls { 0%, 100% { background-color: rgba(253, 230, 138, .35); } 50% { background-color: rgba(245, 158, 11, .75); } }
 body.kc-tr-aktiv #cartList { padding-top: 46px !important; }
