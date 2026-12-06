@@ -10,6 +10,7 @@ const path = require('path');
 const { Bonjour } = require('bonjour-service');
 const { openManagerDb } = require('./db');
 const { KassenStatistik } = require('./kassen-statistik');
+const { VerkehrsZaehler } = require('./verkehr-zaehler');
 const { loadOrCreateIdentity, renewCertificate } = require('./identity');
 const { protectSecretFile } = require('./secure-file');
 
@@ -80,6 +81,9 @@ class ManagerCompanion {
     this.bonjour = null;
     this.mdnsService = null;
     this.server = null;
+    // KC-PCM-LIVE-LEDS Stufe 3: Gerät/Zeit/Größe je echter Meldung -> höchstens 1 Paket "verkehr" je Sekunde an die
+    // Live-Monitor-Fenster (nur Technik, keine Inhalte; wird selbst nicht gezählt). Siehe verkehr-zaehler.js.
+    this.verkehr = new VerkehrsZaehler({ senden: (paket) => this.broadcastLiveEvent({ type: 'verkehr', receivedAt: new Date().toISOString(), payload: paket }) });
     const {TimeClockCloudQueue} = require('./time-clock-cloud-queue');
     this.timeClockCloud = new TimeClockCloudQueue({db:this.db,
       send:async() => {throw new Error('Bitte den PC-Manager bei Supabase anmelden, damit die Buchungen übertragen werden.');},
@@ -175,6 +179,7 @@ class ManagerCompanion {
 
   async stop() {
     clearInterval(this._timeClockCloudTimer);
+    try { this.verkehr.stop(); } catch (e) { /* */ }
     await this.timeClockCloud.stop();
     if (this._verbindungsPruefTimer) clearInterval(this._verbindungsPruefTimer);
     this._statistikTick({ erzwingen: true }); // KASSE-STATISTIK: angefangene Fenster beim Beenden sichern
@@ -212,6 +217,14 @@ class ManagerCompanion {
     let bytes = 0;
     let oversized = false;
     const deadline = setTimeout(() => { try { req.socket.destroy(); } catch (e) { /* bereits zu */ } }, 15000);
+    // KC-PCM-LIVE-LEDS Stufe 3: jede Anfrage einer angemeldeten Kasse zählt (Größe: Anfrage + Antwort). Welche Kasse, sagt
+    // allein die Kopplung (_authenticate setzt req.__kcKasse) - nie der Inhalt.
+    const geschriebenVorher = req.socket ? req.socket.bytesWritten : 0;
+    res.on('finish', () => {
+      if (!req.__kcKasse) return;
+      const aus = req.socket ? Math.max(0, req.socket.bytesWritten - geschriebenVorher) : 0;
+      try { this.verkehr.notiere('kasse:' + req.__kcKasse, bytes + aus); } catch (e) { /* nie die Kasse stören */ }
+    });
     req.on('data', (c) => {
       bytes += c.length;
       if (bytes > MAX_BODY_BYTES) {
@@ -429,6 +442,7 @@ class ManagerCompanion {
     if (!row.claimed) {
       this.db.prepare('UPDATE credentials SET claimed = 1, pending_secret = NULL, pending_resume_key = NULL WHERE credential_id = ?').run(row.credential_id);
     }
+    if (row.register_label) { try { req.__kcKasse = String(row.register_label); } catch (e) { /* */ } } // KC-PCM-LIVE-LEDS Stufe 3
     return { ok: true, row, legacyUpgrade };
   }
 

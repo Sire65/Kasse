@@ -6,6 +6,8 @@
  * Der Test liefert die Daten auf denselben Wegen wie der Mini-PC im Betrieb: HTTP (/kassen-verbindungen) und
  * WebSocket (/live-monitor). Geprüft wird, was auf dem Bildschirm steht.
  * Stufe 2 (06.12.2026): Fernseher-Spalte (GET /stand-geraete), Wartung „Update“ (Lebenszeichen) und „gesperrt“ (Kopplung widerrufen).
+ * Stufe 3 (06.12.2026): Verkehrspaket des Mini-PCs, zeitgetreue Impulse je Gerät, Mini-PC = Summe.
+ * Stufe 4 (06.12.2026): zu Hause Nachspielen in echten Abständen, Fernseher aus dem Spiegel, „veraltet“ + gedimmt.
  * Aufruf: node tests/geraete-leiste.test.cjs
  */
 const http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm');
@@ -53,7 +55,7 @@ p('Fernseher: Präsentation läuft nicht (abgestürzt) → rot', tv({ ...TV, lae
 p('Fernseher: gerade gestartet, noch kein Abruf → „startet …“, nicht grün', tv({ ...TV, laeuftSeitSek: 10, zuletztAbrufVorSek: null }).farbe === 'pruefen');
 p('Fernseher: Mini-PC kennt /stand-geraete nicht (alte Version) → unbekannt, nicht grün', fernseherZustand({ dienst: true, geraete: null }).farbe === 'pruefen');
 p('Fernseher: Mini-PC antwortet nicht → rot', fernseherZustand({ dienst: false }).farbe === 'rot');
-p('Fernseher zu Hause (bis Stufe 4) → unbekannt, nicht grün', tv(TV, { fernmodus: { sekundenAlt: 10 } }).farbe === 'pruefen');
+p('Fernseher zu Hause ohne Spiegel-Angabe zum Fernseher → unbekannt, nicht grün', fernseherZustand({ dienst: true, fernmodus: { sekundenAlt: 10 }, geraete: {} }).farbe === 'pruefen');
 
 // ---------------------------------------------------------------- 1b. Mini-PC: GET /stand-geraete (echte Datenbank, echter Wächter)
 {
@@ -82,10 +84,51 @@ p('Fernseher zu Hause (bis Stufe 4) → unbekannt, nicht grün', tv(TV, { fernmo
   p('Startprozess gibt Wächter + Abruf an den Manager-Dienst (/stand-geraete)', rm.includes("nachricht.art === 'tv-abruf'") && rm.includes('mgr.standGeraeteQuelle = () =>'));
 }
 
+// ---------------------------------------------------------------- 1c. Stufe 3: Zählung am Mini-PC
+{
+  const { VerkehrsZaehler } = require('../markt-kasse-suite/backend-source/manager-companion/verkehr-zaehler.js');
+  let uhr = 1000000; const pakete = [];
+  const vz = new VerkehrsZaehler({ senden: (x) => pakete.push(x), jetzt: () => uhr, takt: 60000 });
+  p('Zählung: ohne Meldungen kein Paket (nur wenn etwas kam)', vz.abschicken() === null && pakete.length === 0);
+  vz.notiere('kasse:KASSE-01', 300); uhr += 120; vz.notiere('kasse:KASSE-01', 2500); uhr += 15; vz.notiere('fernseher', 5000); uhr += 400; vz.notiere('mini-pc', 900);
+  vz.abschicken();
+  const pk = pakete[0] || { geraete: {} };
+  p('Zählung: Gerät, Abstand (ms) und Größe je Meldung, keine Inhalte', pakete.length === 1 && JSON.stringify(pk.geraete) === JSON.stringify({ 'kasse:KASSE-01': [[0, 300], [120, 2500]], fernseher: [[135, 5000]], 'mini-pc': [[535, 900]] }), JSON.stringify(pk.geraete));
+  p('Zählung: danach leer, nächstes Paket erst bei neuem Verkehr', vz.abschicken() === null && pakete.length === 1);
+  const vz2 = new VerkehrsZaehler({ senden: (x) => pakete.push(x), jetzt: () => uhr, takt: 60000, maxJeGeraet: 3 });
+  for (let i = 0; i < 10; i++) vz2.notiere('kasse:K', 10);
+  const p2 = vz2.abschicken();
+  p('Zählung: Stoßbetrieb begrenzt (Rest dem letzten Impuls zugeschlagen, nichts verloren)', p2.geraete['kasse:K'].length === 3 && p2.geraete['kasse:K'].reduce((s, e) => s + e[1], 0) === 100);
+  // höchstens 1 Paket je Sekunde (echter Zeitgeber)
+  const echt = []; const vz3 = new VerkehrsZaehler({ senden: (x) => echt.push(x), takt: 200 });
+  for (let i = 0; i < 20; i++) vz3.notiere('kasse:K', 1);
+  setTimeout(() => p('Zählung: viele Meldungen in einem Takt → genau 1 Paket', echt.length === 1 && echt[0].geraete['kasse:K'].length === 20, String(echt.length)), 450);
+  const mc = lies('markt-kasse-suite/backend-source/manager-companion/index.js');
+  p('Mini-PC: jede Anfrage einer angemeldeten Kasse wird gezählt (Kasse aus der Kopplung, nicht aus dem Inhalt)', mc.includes("this.verkehr.notiere('kasse:' + req.__kcKasse, bytes + aus)") && mc.includes('req.__kcKasse = String(row.register_label)'));
+  p('Mini-PC: Paket geht als „verkehr“ über den vorhandenen Live-Monitor-Kanal, nicht ins Ereignisprotokoll', mc.includes("this.broadcastLiveEvent({ type: 'verkehr'") && !/INSERT INTO live_event_log[^\n]*verkehr/.test(mc));
+  const rm = lies('markt-kasse-suite/backend-source/run-manager-service.js');
+  p('Mini-PC: Fernseher-Abrufe (mit Größe) und Uploads der Stand-Brücke werden gezählt', rm.includes("mgr.verkehr.notiere('fernseher'") && rm.includes("mgr.verkehr.notiere('mini-pc', bytes)"));
+  // Stand-Brücke: _rpc meldet die Größe (gesendet + empfangen)
+  const { StandBruecke } = require('../markt-kasse-suite/backend-source/stand-bruecke.js');
+  const sb = Object.create(StandBruecke.prototype); let gemeldet = 0; sb.verkehrMelden = (b) => { gemeldet += b; };
+  const echtFetch = global.fetch;
+  global.fetch = async () => ({ ok: true, status: 200, text: async () => '{"ok":true}' });
+  sb._rpc({ url: 'https://x.invalid', publishableKey: 'k' }, 'kc_test', { a: 1 }).then((d) => {
+    global.fetch = echtFetch;
+    p('Stand-Brücke: Upload nach Hause lässt den Mini-PC flackern (nur Größe), Antwort unverändert', gemeldet === '{"a":1}'.length + '{"ok":true}'.length && d && d.ok === true, String(gemeldet));
+  }).catch((e) => { global.fetch = echtFetch; p('Stand-Brücke: _rpc', false, e.message); });
+  p('Stand-Brücke spiegelt /stand-geraete (Stufe 4), PC-Manager zu Hause liest es', lies('markt-kasse-suite/backend-source/stand-bruecke.js').includes("['/stand-geraete', '/stand-geraete']") && lies('pc-manager/kc-fernmodus.js').includes("'/live-event-log', '/stand-geraete']") && lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.4'));
+}
+// Stufe 4: Regeln zu Hause
+p('Fernseher zu Hause: Spiegel frisch, Abruf vor 90 s → grün (Spiegelverzug eingerechnet)', fernseherZustand({ dienst: true, fernmodus: { sekundenAlt: 20 }, geraete: { fernseher: { ...TV, zuletztAbrufVorSek: 90 } } }).farbe === 'gruen');
+p('Fernseher zu Hause: Stand älter als 120 s → unbekannt, nicht grün', fernseherZustand({ dienst: true, fernmodus: { sekundenAlt: 300 }, geraete: { fernseher: TV } }).farbe === 'pruefen');
+p('Fernseher zu Hause: Stand meldet ihn nicht (alte Stand-Brücke) → unbekannt', fernseherZustand({ dienst: true, fernmodus: { sekundenAlt: 20 }, geraete: null }).farbe === 'pruefen');
+p('Fernseher zu Hause: Abruf bleibt aus → rot', fernseherZustand({ dienst: true, fernmodus: { sekundenAlt: 20 }, geraete: { fernseher: { ...TV, zuletztAbrufVorSek: 400 } } }).farbe === 'rot');
+
 // ---------------------------------------------------------------- 2. statisch
 for (const d of ['pc-manager', 'schulung/pc-manager']) {
   const h = lies(d + '/index.html');
-  p(`${d}: Leiste geladen (Skript nach dem Live-Monitor, Stil dazu)`, h.indexOf('kc-geraete-leiste.js?build=1.1.0') > h.indexOf('kc-live-monitor.js?build=0.3.0') && h.includes('kc-geraete-leiste.css?build=1.1.0') && h.indexOf('kc-live-monitor.js?build=0.3.0') > 0);
+  p(`${d}: Leiste geladen (Skript nach dem Live-Monitor, Stil dazu)`, h.indexOf('kc-geraete-leiste.js?build=1.2.0') > h.indexOf('kc-live-monitor.js?build=0.4.0') && h.includes('kc-geraete-leiste.css?build=1.2.0') && h.indexOf('kc-live-monitor.js?build=0.4.0') > 0);
   p(`${d}: dieselben Dateien wie im PC-Manager`, ['kc-geraete-leiste.js', 'kc-geraete-leiste.css', 'kc-live-monitor.js'].every((f) => lies(d + '/' + f) === lies('pc-manager/' + f)));
 }
 for (const d of ['pos', 'schulung/pos']) {
@@ -146,9 +189,10 @@ function fertig() {
       { id: 'KASSE-03', name: 'Kasse 3', operator: 'Team', active: true }, { id: 'KASSE-04', name: 'Kasse 4', operator: 'Team', active: true },
       { id: 'KASSE-05', name: 'Kasse 5', operator: 'Team', active: true }, { id: 'KASSE-09', name: 'Alt', operator: 'Team', active: false }]));
     // Impulse zählen: jedes Aufleuchten einer gelben LED
-    window.__impulse = {};
+    window.__impulse = {}; window.__zeiten = {};
     new MutationObserver((m) => m.forEach((x) => { const t = x.target; if (t.classList?.contains('kc-gl-verkehr') && t.classList.contains('an') && !(x.oldValue || '').includes(' an')) {
-      const g = t.closest('.kc-gl-geraet'); if (!g || !g.closest('#kcGeraeteLeiste')) return; window.__impulse[g.dataset.schluessel] = (window.__impulse[g.dataset.schluessel] || 0) + 1; } }))
+      const g = t.closest('.kc-gl-geraet'); if (!g || !g.closest('#kcGeraeteLeiste')) return; window.__impulse[g.dataset.schluessel] = (window.__impulse[g.dataset.schluessel] || 0) + 1;
+      (window.__zeiten[g.dataset.schluessel] = window.__zeiten[g.dataset.schluessel] || []).push(performance.now()); } }))
       .observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
   });
   await pg.goto('http://127.0.0.1:8798/pc-manager/index.html');
@@ -254,6 +298,24 @@ function fertig() {
   p('Klick auf eine Kasse öffnet die Kasseninfo', await pg.evaluate(() => !!document.getElementById('kcKasseninfoOverlay')));
   await pg.evaluate(() => document.getElementById('kcKasseninfoOverlay')?.remove());
 
+  // Stufe 3: Verkehrspaket vom Mini-PC – zeitgetreue Impulse
+  await pg.waitForTimeout(500);
+  await pg.evaluate(() => { window.__impulse = {}; window.__zeiten = {}; });
+  const zeilenVorher = await pg.evaluate(() => document.querySelectorAll('[data-view-panel="live-monitor"] tr, [data-view-panel="live-monitor"] .kc-live-row').length);
+  sende({ type: 'verkehr', receivedAt: new Date().toISOString(), payload: { startMs: Date.now(), geraete: {
+    'kasse:KASSE-02': [[0, 300], [250, 300], [500, 3000]], fernseher: [[100, 5000]], 'mini-pc': [[700, 900]] } } });
+  await pg.waitForTimeout(2000);
+  imp = await pg.evaluate(() => window.__impulse);
+  p('Paket: Kasse 2 = 3 Impulse, Fernseher = 1, Mini-PC = Summe (5), Kasse 1 keiner', imp['kasse:kasse-02'] === 3 && imp['fernseher'] === 1 && imp['mini-pc'] === 5 && !imp['kasse:kasse-01'], JSON.stringify(imp));
+  const zt = await pg.evaluate(() => window.__zeiten['kasse:kasse-02']);
+  const abst = zt && zt.length === 3 ? [zt[1] - zt[0], zt[2] - zt[1]] : [];
+  p('Paket: Impulse in den echten Abständen (250 ms / 250 ms)', abst.length === 2 && abst.every((d) => d > 190 && d < 330), abst.map(Math.round).join(' / '));
+  p('Paket: erscheint nicht im Ereignisstrom', await pg.evaluate(() => document.querySelectorAll('[data-view-panel="live-monitor"] tr, [data-view-panel="live-monitor"] .kc-live-row').length) === zeilenVorher);
+  await pg.evaluate(() => { window.__impulse = {}; });
+  sende({ type: 'heartbeat', receivedAt: new Date().toISOString(), payload: { registerId: 'KASSE-02' } });
+  await pg.waitForTimeout(800);
+  p('mit echter Zählung kein doppeltes Flackern durch das Ereignis selbst', Object.keys(await pg.evaluate(() => window.__impulse)).length === 0, JSON.stringify(await pg.evaluate(() => window.__impulse)));
+
   // Mini-PC fällt aus
   dienstAn = false;
   await pg.waitForTimeout(7500);
@@ -268,6 +330,42 @@ function fertig() {
   await pg2.goto('http://127.0.0.1:8798/schulung/pc-manager/index.html');
   await pg2.waitForTimeout(6000);
   p('Schulungs-PC-Manager: kleine Leiste da, keine Seitenfehler', await pg2.evaluate(() => !!document.querySelector('#kcGeraeteLeisteKlein .kc-gl-geraet')) && !fehler2.filter((e) => /geraete|Geraete|KCLive/.test(e)).length, fehler2.slice(0, 2).join(' | '));
+
+  // Stufe 4: zu Hause – Nachspielen in echten Abständen, „veraltet“ (Zustand des Live-Monitors nachgestellt)
+  const pg3 = await b.newPage({ viewport: { width: 1366, height: 900 } });
+  const fehler3 = []; pg3.on('pageerror', (e) => fehler3.push(e.message));
+  await pg3.addInitScript(() => {
+    localStorage.setItem('kcm_registers', JSON.stringify([{ id: 'KASSE-01', name: 'Kasse 1', operator: 'Team', active: true }]));
+    window.__zeiten = {};
+    new MutationObserver((m) => m.forEach((x) => { const t = x.target; if (t.classList?.contains('kc-gl-verkehr') && t.classList.contains('an') && !(x.oldValue || '').includes(' an')) {
+      const g = t.closest('.kc-gl-geraet'); if (!g || !g.closest('#kcGeraeteLeisteKlein')) return; (window.__zeiten[g.dataset.schluessel] = window.__zeiten[g.dataset.schluessel] || []).push(performance.now()); } }))
+      .observe(document, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  });
+  dienstAn = true;
+  await pg3.goto('http://127.0.0.1:8798/pc-manager/index.html');
+  await pg3.waitForTimeout(6000);
+  await pg3.evaluate(() => { document.body.classList.remove('manager-locked'); document.querySelectorAll('dialog[open]').forEach((d) => { try { d.close(); } catch (e) {} }); });
+  await pg3.evaluate(() => {
+    const echt = window.KCLiveMonitor.zustand;
+    window.__alt = 20;
+    window.KCLiveMonitor.zustand = () => ({ ...echt(), fernmodus: { sekundenAlt: window.__alt } });
+    const t0 = Date.now() - 30000;   // drei Verkäufe vor 30 s, im Abstand von 600 ms – kommen gebündelt an
+    [0, 600, 1200].forEach((d) => window.KCGeraeteLeiste.verkehr({ type: 'sale', receivedAt: new Date(t0 + d).toISOString(), payload: { registerId: 'KASSE-01' } }, 100));
+  });
+  await pg3.waitForTimeout(2500);
+  const zf = await pg3.evaluate(() => window.__zeiten['kasse:kasse-01'] || []);
+  const af = zf.length === 3 ? [zf[1] - zf[0], zf[2] - zf[1]] : [];
+  p('zu Hause: gebündelte Meldungen in ihren echten Abständen nachgespielt (600 ms)', af.length === 2 && af.every((d) => d > 520 && d < 700), af.map(Math.round).join(' / ') || String(zf.length));
+  await pg3.evaluate(() => { window.KCGeraeteLeiste.aktualisieren(); });
+  p('zu Hause: „über Internet, verzögert“ (nur große Leiste) und nicht gedimmt', await pg3.evaluate(() => !document.getElementById('kcGeraeteLeisteKlein').classList.contains('kc-gl-veraltet')));
+  await pg3.evaluate(() => { window.__alt = 300; window.KCGeraeteLeiste.aktualisieren(); });
+  p('zu Hause: Stand älter als 120 s → gedimmt, nichts grün', await pg3.evaluate(() => document.getElementById('kcGeraeteLeisteKlein').classList.contains('kc-gl-veraltet')
+    && ![...document.querySelectorAll('#kcGeraeteLeisteKlein .kc-gl-geraet')].some((g) => /gruen/.test(g.dataset.farbe))));
+  await pg3.evaluate(() => document.querySelector('.nav[data-view="live-monitor"]')?.click());
+  await pg3.waitForTimeout(800);
+  await pg3.evaluate(() => { window.KCGeraeteLeiste.aktualisieren(); });
+  p('zu Hause: große Leiste sagt „veraltet“', await pg3.evaluate(() => /veraltet/.test(document.querySelector('#kcGeraeteLeiste .kc-gl-info')?.textContent || '')));
+  p('zu Hause: keine Seitenfehler', fehler3.length === 0, fehler3.slice(0, 2).join(' | '));
 
   p('keine Skriptfehler im PC-Manager', fehler.length === 0, fehler.slice(0, 2).join(' | ') || 'keine');
   await b.close();

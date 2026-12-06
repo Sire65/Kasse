@@ -148,6 +148,9 @@
     ws.onmessage = (msg) => {
       let evt = null;
       try { evt = JSON.parse(msg.data); } catch (e) { return; /* fehlerhafte Nachricht ignorieren */ }
+      // KC-PCM-LIVE-LEDS Stufe 3: Verkehrspaket des Mini-PCs (Gerät/Zeit/Größe) - nur für die Geräte-Leiste, kein Ereignis,
+      // nicht im Ereignisstrom, flackert selbst nicht.
+      if (evt && evt.type === 'verkehr') { try { global.KCGeraeteLeiste?.verkehrPaket?.(evt.payload); } catch (e) { /* */ } return; }
       // KC-PCM-LIVE-LEDS: jede echte Meldung (auch Lebenszeichen) laesst die gelbe LED des Geraets einmal aufleuchten
       try { global.KCGeraeteLeiste?.verkehr?.(evt, String(msg.data || '').length); } catch (e) { /* Leiste darf den Monitor nie stoeren */ }
       try { handleEvent(evt); } catch (e) { /* fehlerhafte Nachricht ignorieren */ }
@@ -560,7 +563,7 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
   global.KCLiveMonitor = {
-    version: '0.3.0',
+    version: '0.4.0',
     // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
     zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
       fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete }),

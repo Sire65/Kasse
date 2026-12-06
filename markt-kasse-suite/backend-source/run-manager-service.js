@@ -213,6 +213,8 @@ async function main() {
   });
   // Stand-Brücke (KS-04): Buchungen/Übersichten nach Hause (Supabase), Aufträge von zu Hause an die Kassen.
   const standBruecke = new StandBruecke({ manager: mgr, datenOrdner, version: process.env.KC_PC_MANAGER_VERSION || null });
+  // KC-PCM-LIVE-LEDS Stufe 3: Uploads nach Hause und Aufträge von zu Hause lassen die Mini-PC-LED flackern (nur Größe).
+  standBruecke.verkehrMelden = (bytes) => { try { mgr.verkehr.notiere('mini-pc', bytes); } catch (e) { /* nachrangig */ } };
   // 4G-Datenverbrauch des Stand-Routers (nur wenn im PC-Manager eingerichtet) - geht mit der Stand-Brücke nach Hause.
   const routerZaehler = new RouterZaehler({ datenOrdner });
   standBruecke.routerZaehler = routerZaehler;
@@ -250,7 +252,10 @@ async function main() {
     );
     // KC-PCM-LIVE-LEDS Stufe 2: jeder Abruf des Fernsehers (serve-frontend.js) – nur die Uhrzeit, nur im Speicher.
     webserverProzess.on('message', (nachricht) => {
-      if (nachricht && nachricht.art === 'tv-abruf' && typeof nachricht.zuletzt === 'string' && !Number.isNaN(Date.parse(nachricht.zuletzt))) tvZuletztAbruf = nachricht.zuletzt;
+      if (nachricht && nachricht.art === 'tv-abruf' && typeof nachricht.zuletzt === 'string' && !Number.isNaN(Date.parse(nachricht.zuletzt))) {
+        tvZuletztAbruf = nachricht.zuletzt;
+        try { mgr.verkehr.notiere('fernseher', Number(nachricht.bytes) || 0); } catch (e) { /* Stufe 3: Anzeige nachrangig */ }
+      }
     });
     // Aktionen aus dem PC-Manager (QR-Zettel gedruckt, neuer Schluessel) kommen ueber den
     // Webserver (nur vom PC selbst) per IPC hier an.

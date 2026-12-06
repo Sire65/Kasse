@@ -1,4 +1,4 @@
-/* KC PC-Manager – Geräte-Leiste (KC-PCM-LIVE-LEDS) · 06.12.2026 · 1.1.0 (Stufe 2: Fernseher-Spalte)
+/* KC PC-Manager – Geräte-Leiste (KC-PCM-LIVE-LEDS) · 06.12.2026 · 1.2.0 (Stufe 2: Fernseher-Spalte, Stufe 4: veraltet)
    Waagerecht: je Gerät eine Spalte – oben Verbindung, darunter die gelbe Datenverkehr-LED. */
 .kc-gl { background: #fff; border: 1px solid var(--line, #dde3ea); border-radius: 10px; }
 .kc-gl-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -61,3 +61,7 @@
 .kc-live-gauge-row { gap: 14px; }
 .kc-live-gauge-box { display: flex; flex: none; }
 .kc-live-gauge-box .kc-live-gauge { justify-content: center; }
+
+/* Stufe 4: zu Hause, Stand länger als 120 s still -> gedimmt und „veraltet“ (Regel 11) */
+.kc-gl-veraltet .kc-gl-reihe { opacity: .5; filter: grayscale(.5); }
+.kc-gl-veraltet .kc-gl-info { color: #b45309; font-weight: 700; }

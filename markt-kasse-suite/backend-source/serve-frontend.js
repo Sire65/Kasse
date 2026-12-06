@@ -108,16 +108,18 @@ function behandleTvProgramm(req, res) {
 // KC-PCM-LIVE-LEDS Stufe 2 (06.12.2026): zusätzlich JEDER Abruf sofort an den Startprozess (nur im Speicher, keine Datei) –
 // für die Fernseher-LED im PC-Manager (GET /stand-geraete). Die Datei bleibt wie bisher höchstens alle 5 Minuten.
 let tvAbrufGemerkt = 0;
-function tvAbrufMerken() {
+function tvAbrufMerken(bytes = 0) {
   const jetztMs = Date.now();
-  if (process.send && process.connected) { try { process.send({ art: 'tv-abruf', zuletzt: new Date(jetztMs).toISOString() }); } catch (e) { /* nie den Fernseher stören */ } }
+  // Stufe 3: dazu die Größe der Antwort (Bytes) - für das Flackern der Fernseher-LED, nie der Inhalt
+  if (process.send && process.connected) { try { process.send({ art: 'tv-abruf', zuletzt: new Date(jetztMs).toISOString(), bytes }); } catch (e) { /* nie den Fernseher stören */ } }
   if (jetztMs - tvAbrufGemerkt < 300000) return; tvAbrufGemerkt = jetztMs;
   try { fs.writeFileSync(path.join(path.dirname(TV_PAKET_DATEI), 'tv-abruf.json'), JSON.stringify({ zuletzt: new Date(jetztMs).toISOString() })); } catch (e) { /* nie den Fernseher stören */ }
 }
+function tvPaketGroesse() { try { return fs.statSync(TV_PAKET_DATEI).size; } catch (e) { return 200; } }
 function behandleTvPaket(req, res) {
   if (!TV_PAKET_DATEI) { json(res, 404, { fehler: 'kein_tv_paket_ort' }); return; }
   if (req.method === 'GET') {
-    tvAbrufMerken();
+    tvAbrufMerken(/[?&]nurStand=1/.test(req.url) ? 200 : tvPaketGroesse());
     let st = null; try { st = fs.statSync(TV_PAKET_DATEI); } catch (e) { /* noch keins */ }
     if (!st) { json(res, 404, { fehler: 'noch_kein_tv_paket' }); return; }
     if (/[?&]nurStand=1/.test(req.url)) { json(res, 200, { stand: st.mtimeMs, groesse: st.size }); return; }

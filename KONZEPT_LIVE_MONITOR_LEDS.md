@@ -1,6 +1,6 @@
 # Konzept: LED-Leiste neben dem Zeigerinstrument im Live-Monitor (Fassung 2)
 
-Feature-ID: **KC-PCM-LIVE-LEDS** · Stand 06.12.2026 · Status: **Stufe 1 in main** (PR #140), **Stufe 2 gebaut** (Branch, noch nicht eingespielt), Stufen 3–4 offen
+Feature-ID: **KC-PCM-LIVE-LEDS** · Stand 06.12.2026 · Status: **Stufe 1 in main** (PR #140), **Stufe 2** (PR #142), **Stufen 3–4 gebaut** (Branch, noch nicht eingespielt)
 
 Wunsch Hansi (06.12.2026), Fassung 1: „Neben das Zeigerinstrument könnten LEDs die Sachen anzeigen. Grün für Verbindung zu jeder
 Kasse, LED für TV-Verbindung, LED für Verbindung zum Mini-PC. Darunter eine flackernde gelbe für echten Datenverkehr – real wie an
@@ -179,4 +179,32 @@ solange Verkehr fließt.
 - Spalten etwas schmaler (104 px), lange Wörter brechen in der Spalte um: Mini-PC + 5 Kassen + Fernseher passen bei 1366 px in
   eine Reihe.
 - Test: `tests/geraete-leiste.test.cjs` (Regeln, `/stand-geraete` mit echter Datenbank und echtem Wächter, Browser).
-- Offen: echte Bytezählung im Mini-PC (Stufe 3), Fernmodus-Nachspielen inkl. Fernseher (Stufe 4).
+
+## Stand Stufe 3 (gebaut) – echtes Netzwerkkarten-Flackern
+
+- **Mini-PC:** `manager-companion/verkehr-zaehler.js` notiert je echter Meldung **Gerät, Zeit (ms), Größe** – nie Inhalte.
+  Höchstens einmal pro Sekunde und nur bei Verkehr geht ein Paket `verkehr` über den vorhandenen Live-Monitor-WebSocket
+  (`{ startMs, geraete: { 'kasse:<ID>': [[abstandMs, bytes], …], fernseher, 'mini-pc' } }`). Es wird weder gezählt noch ins
+  Ereignisprotokoll geschrieben. Stoßbetrieb: höchstens 100 Impulse je Gerät und Sekunde, der Rest wird dem letzten zugeschlagen.
+- Gezählt werden: jede Anfrage einer **angemeldeten Kasse** am Manager-Dienst (Verkauf, Storno, Kommen/Gehen, Lebenszeichen,
+  Stammdaten-, Geld-, Befehlsabruf …; welche Kasse, sagt allein die Kopplung), jeder **Abruf des Fernsehers** (mit Größe) und
+  jeder **Upload/Auftrag der Stand-Brücke** (nur Mini-PC). Nicht gezählt: die Abfragen des PC-Managers selbst (Port 47392).
+- **PC-Manager (Geräte-Leiste 1.2.0, Live-Monitor 0.4.0):** spielt die Impulse in genau den Abständen ab, in denen die
+  Meldungen ankamen (je Meldung ca. 45 ms an, ab 2 KB 90 ms). Mini-PC-LED = Summe aller Geräte + Stand-Brücke. Solange
+  Pakete kommen (60 s), lassen die einzelnen Live-Ereignisse nichts zusätzlich aufleuchten (sonst doppelt). Ältere Mini-PCs
+  ohne Zählung: weiter wie Stufe 1/2.
+
+## Stand Stufe 4 (gebaut) – zu Hause im Fernmodus
+
+- Die Stand-Brücke spiegelt zusätzlich `/stand-geraete` (Fernseher, gesperrte Kassen) im vorhandenen 30-s-Takt, im selben
+  Aufruf wie die übrigen Übersichten – keine zusätzliche Supabase-Anfrage am Stand. Der PC-Manager zu Hause (`kc-fernmodus.js`
+  1.0.4) liest ihn wie die anderen Spiegel und rechnet das Alter des Spiegels auf die Zeitangaben auf.
+- Fernseher zu Hause: grün, solange der Abruf ≤ 150 s alt ist (Spiegelverzug eingerechnet), sonst wie am Stand.
+- Die Meldungen kommen gebündelt (alle 10 s). Sie werden mit festem Versatz **in ihren echten Abständen nachgespielt**,
+  über der Leiste steht „über Internet, verzögert“.
+- Stand länger als 120 s ohne Meldung: Leiste **gedimmt**, „veraltet (Stand vor …)“, nichts grün (Regel 11).
+- Grenze: Die Verkehrspakete selbst gehen **nicht** nach Hause (das wären Supabase-Schreibvorgänge im Sekundentakt). Zu Hause
+  flackern deshalb die gespeicherten Ereignisse (Verkäufe, Kommen/Gehen …) und die Lebenszeichen aus der Stand-Meldung.
+
+Test: `tests/geraete-leiste.test.cjs` (Zählung, Stand-Brücke, Verkehrspaket im Browser mit gemessenen Abständen, Nachspielen
+zu Hause, „veraltet“).
