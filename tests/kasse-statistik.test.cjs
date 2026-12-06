@@ -409,15 +409,15 @@ function kasseLaufen() {
         p('Am Stand (ohne fernmodus): Kopfzeile wie bisher „vom Mini-PC-Dienst“', /vom Mini-PC-Dienst · Stand/.test(S.html('2026-12-05')) && !/data-ksfern/.test(S.html('2026-12-05')));
       } finally { Date.now = echteJetzt; }
       p('Schulungs-Manager hat dasselbe Modul', lies('shared/kc-kassen-statistik.js') === lies('schulung/shared/kc-kassen-statistik.js'));
-      p('PC-Manager laedt Fernmodus 1.0.3', lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.3'));
+      p('PC-Manager laedt Fernmodus 1.0.3', lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.4'));
     }
 
     // ---------- 4. Schulungskasse, atomar ----------
     p('Schulungskasse hat denselben Sender', lies('pos/kc-sync-live-event.js') === lies('schulung/pos/kc-sync-live-event.js'));
     for (const d of ['pos', 'schulung/pos']) {
-      p(`${d}: Seite und Zwischenspeicher laden kc-sync-live-event.js 0.6.0`, lies(d + '/index.html').includes('kc-sync-live-event.js?build=0.6.0') && lies(d + '/service-worker.js').includes('"./kc-sync-live-event.js?build=0.6.0"'));
+      p(`${d}: Seite und Zwischenspeicher laden kc-sync-live-event.js 0.7.0`, lies(d + '/index.html').includes('kc-sync-live-event.js?build=0.7.0') && lies(d + '/service-worker.js').includes('"./kc-sync-live-event.js?build=0.7.0"'));
     }
-    p('Rechner neu gebaut (0.6.0)', lies('rechner/index.html').includes('kc-sync-live-event.js?build=0.6.0'));
+    p('Rechner neu gebaut (0.7.0)', lies('rechner/index.html').includes('kc-sync-live-event.js?build=0.7.0'));
   } catch (e) { rot++; console.log('FEHLER  Abbruch: ' + (e && e.stack || e)); }
   console.log(rot ? `\n${rot} Pruefung(en) rot` : '\nAlle Pruefungen gruen');
   process.exit(rot ? 1 : 0);
