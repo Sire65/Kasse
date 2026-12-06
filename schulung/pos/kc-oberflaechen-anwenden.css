@@ -1273,3 +1273,18 @@ body.kc-aufbau.kc-bon-auszahlung .kc-bereich.zahlen.arten > #payBtn .pay-label::
   #kcZahlenEbene .kc-bereich.tasten > #payBtn #checkoutQrMini { width: 52px !important; height: 52px !important; }
   #kcZahlenEbene .kc-bereich.tasten > #payBtn { padding: 3px 5px !important; }
 }
+
+/* 06.12.2026 KC-ZAHLBETRAG-GROSS (Wunsch Hansi: „Der Zahlbetrag muss dort größer erscheinen. So maximal wie
+   möglich, damit der Button selbst nicht größer wird.“). Oben klein BAR/AUSZAHLUNG, darunter der Betrag in
+   der Größe, die kc-oberflaechen-anwenden.js aus der freien Fläche neben dem QR-Code errechnet
+   (--kc-zahl-px). Gilt nur, solange die Klasse kc-zahl-gross gesetzt ist – sonst bleibt die bisherige
+   einzeilige Anzeige. Selektoren bewusst spezifischer + !important, weil ältere Regeln (Minus-Bon,
+   niedrige Bildschirme) die Schriftgröße per !important festlegen. Knopf, QR-Code und Nachbarn: unverändert. */
+.kc-bereich.zahlen.arten > #payBtn .pay-label.kc-zahl-gross { display: flex !important; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; overflow: hidden; line-height: 1; }
+.kc-bereich.zahlen.arten > #payBtn .pay-label.kc-zahl-gross::before,
+body.kc-aufbau.kc-bon-auszahlung .kc-bereich.zahlen.arten > #payBtn .pay-label.kc-zahl-gross::before {
+  content: attr(data-kc-art) !important; display: block !important; font-size: var(--kc-zahl-art-px, 14px) !important; font-weight: 800 !important;
+  line-height: 1.05 !important; letter-spacing: .06em; white-space: nowrap !important; color: #fff !important; opacity: .92; }
+.kc-bereich.zahlen.arten > #payBtn .pay-label.kc-zahl-gross::after {
+  content: attr(data-kc-summe); display: block; font-size: var(--kc-zahl-px, 22px) !important; font-weight: 900; line-height: 1;
+  white-space: nowrap; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 rgba(0, 0, 0, .18); }

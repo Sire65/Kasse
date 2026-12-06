@@ -1193,7 +1193,12 @@
     pfeilfeldPflegen($('.kc-bereich.bon .grand-total'));
     /* BAR-Taste zeigt den Betrag: "BAR 9,00 €" bzw. "AUSZAHLUNG 2,00 €" */
     const pl = $('#payBtn .pay-label');
-    if (pl) { const geldT = (v) => { try { return money(Math.abs(v)); } catch (e) { return Math.abs(v).toFixed(2) + ' €'; } }; const t = cart.length ? (gesamt < 0 ? 'AUSZAHLUNG ' + geldT(gesamt) : 'BAR ' + geldT(gesamt)) : 'BAR'; if (pl.dataset.kcBetrag !== t) { pl.dataset.kcBetrag = t; } }
+    if (pl) { const geldT = (v) => { try { return money(Math.abs(v)); } catch (e) { return Math.abs(v).toFixed(2) + ' €'; } }; const t = cart.length ? (gesamt < 0 ? 'AUSZAHLUNG ' + geldT(gesamt) : 'BAR ' + geldT(gesamt)) : 'BAR'; if (pl.dataset.kcBetrag !== t) { pl.dataset.kcBetrag = t; }
+      /* 06.12.2026 KC-ZAHLBETRAG-GROSS: Art und Betrag getrennt, damit der Betrag die Knopffläche füllen kann */
+      const art = cart.length ? (gesamt < 0 ? 'AUSZAHLUNG' : 'BAR') : '', summe = cart.length ? geldT(gesamt) : '';
+      if (pl.dataset.kcArt !== art) pl.dataset.kcArt = art;
+      if (pl.dataset.kcSumme !== summe) pl.dataset.kcSumme = summe;
+      zahlBetragEinpassen(); }
     const rabatt = cart.filter((x) => x.positionDiscount && x.positionDiscount.percent).length;
     /* Trinkgeld heute sichtbar machen - am Tablet war der Hinweis nach dem Buchen zu unauffällig
        ("Trinkgeld klappt nicht", 08.09.): es war gebucht, nur nirgends zu sehen. */
@@ -1205,6 +1210,54 @@
     if (zeile.dataset.kcHtml !== html) { zeile.dataset.kcHtml = html; zeile.innerHTML = html; }
     belegPflegen();
   }
+
+  /* ------------------------------------------------------------- Zahlbetrag groß im BAR-Knopf
+     06.12.2026 KC-ZAHLBETRAG-GROSS (Wunsch Hansi): „Der Zahlbetrag muss dort größer erscheinen. So maximal wie
+     möglich, damit der Button selbst nicht größer wird.“ Neben dem QR-Code steht jetzt oben klein BAR bzw.
+     AUSZAHLUNG und darunter der Betrag so groß, wie die freie Fläche zwischen linkem Rand, QR-Code und
+     Laufpfeil es zulässt. Gemessen wird nur – der Knopf, der QR-Code und die Nachbarn bleiben exakt so groß
+     wie vorher (der Knopf hat eine feste Höhe aus dem Raster, overflow hidden). Breite UND Höhe begrenzen;
+     Grenzen 16…72 px. Ohne Messmöglichkeit bleibt die bisherige einzeilige Anzeige (data-kc-betrag). */
+  let zahlMessLeinwand = null, zahlLetzt = '';
+  function zahlTextBreite(text, font) {
+    try {
+      zahlMessLeinwand = zahlMessLeinwand || document.createElement('canvas');
+      const c = zahlMessLeinwand.getContext('2d'); if (!c) return 0;
+      c.font = font; return c.measureText(text).width;
+    } catch (e) { return 0; }
+  }
+  function zahlBetragEinpassen() {
+    const pl = $('.kc-bereich.zahlen.arten > #payBtn .pay-label');
+    if (!pl) return;
+    const knopf = pl.parentElement, summe = pl.dataset.kcSumme || '', art = pl.dataset.kcArt || '';
+    /* Größe des Knopfs ändert sich mit dem Raster (Minus-Bon: BEHALTEN kommt dazu, Drehen, Zahlen-Seite) */
+    if (knopf && !knopf.kcZahlBeobachter && global.ResizeObserver) {
+      knopf.kcZahlBeobachter = new ResizeObserver(() => { zahlLetzt = ''; zahlBetragEinpassen(); });
+      knopf.kcZahlBeobachter.observe(knopf);
+    }
+    if (!summe || !knopf) { pl.classList.remove('kc-zahl-gross'); zahlLetzt = ''; return; }
+    const ks = getComputedStyle(knopf);
+    const hoehe = knopf.clientHeight - (parseFloat(ks.paddingTop) || 0) - (parseFloat(ks.paddingBottom) || 0);
+    const breite = pl.clientWidth;
+    const schluessel = [summe, art, breite, hoehe].join('|');
+    if (schluessel === zahlLetzt && pl.classList.contains('kc-zahl-gross')) return;
+    if (breite < 40 || hoehe < 30) { pl.classList.remove('kc-zahl-gross'); zahlLetzt = ''; return; }
+    const familie = getComputedStyle(pl).fontFamily || 'sans-serif';
+    const proPx = zahlTextBreite(summe, '900 100px ' + familie) / 100;
+    if (!(proPx > 0)) { pl.classList.remove('kc-zahl-gross'); zahlLetzt = ''; return; }
+    /* Art-Zeile: klein, aber lesbar; bei AUSZAHLUNG zusätzlich auf die Breite begrenzt */
+    let klein = Math.max(12, Math.min(20, Math.round(hoehe * 0.2)));
+    const artPx = zahlTextBreite(art, '800 100px ' + familie) / 100 + 0.06 * art.length;   /* + letter-spacing .06em */
+    if (artPx > 0) klein = Math.max(10, Math.min(klein, Math.floor((breite - 2) / artPx)));
+    const nachBreite = (breite - 10) / proPx;             /* Betrag in EINER Zeile, etwas Luft zum QR-Code */
+    const nachHoehe = (hoehe - klein * 1.1 - 2) / 1.02;  /* Art-Zeile + Betrag (line-height 1) */
+    const gross = Math.max(16, Math.min(72, Math.floor(Math.min(nachBreite, nachHoehe))));
+    pl.style.setProperty('--kc-zahl-px', gross + 'px');
+    pl.style.setProperty('--kc-zahl-art-px', klein + 'px');
+    pl.classList.add('kc-zahl-gross');
+    zahlLetzt = schluessel;
+  }
+  global.addEventListener('resize', () => { zahlLetzt = ''; zahlBetragEinpassen(); });
 
   /* ------------------------------------------------------------- Beleg wie im Ausdruck
      24 Zeichen breit wie der Bondrucker; Pfand hier in voller Länge (Betreiber: im Druck darf es
