@@ -1,6 +1,6 @@
 # Konzept: LED-Leiste neben dem Zeigerinstrument im Live-Monitor (Fassung 2)
 
-Feature-ID: **KC-PCM-LIVE-LEDS** · Stand 06.12.2026 · Status: **Konzept, noch nicht gebaut**
+Feature-ID: **KC-PCM-LIVE-LEDS** · Stand 06.12.2026 · Status: **Stufe 1 gebaut** (Branch, noch nicht eingespielt), Stufen 2–4 offen
 
 Wunsch Hansi (06.12.2026), Fassung 1: „Neben das Zeigerinstrument könnten LEDs die Sachen anzeigen. Grün für Verbindung zu jeder
 Kasse, LED für TV-Verbindung, LED für Verbindung zum Mini-PC. Darunter eine flackernde gelbe für echten Datenverkehr – real wie an
@@ -130,10 +130,26 @@ solange Verkehr fließt.
 - Fernmodus: Stand-Meldung älter als 120 s → nichts ist grün, „veraltet“ sichtbar.
 - Schulungs-PC-Manager gleich, keine Seitenfehler, Kopfzeilen-LEDs unverändert.
 
-## Offene Fragen an Hansi
+## Entscheidungen Hansi (06.12.2026)
 
-1. **Bildschirm aus (Standby)** einer Kasse: grün mit „Bildschirm aus“ (verbunden, ruht) – oder blau?
-2. **Was zählt für dich alles als „Wartung“ (blau)?** Vorschlag: Update läuft · Trainingsmodus · Gerät verloren/gesperrt · Fernseher
-   bewusst geschlossen. Fehlt etwas?
-3. **Lebenszeichen** sollen wie bei einer echten Netzwerkkarte kurz aufblitzen (Vorschlag: ja)?
-4. Soll die Leiste **nur im Live-Monitor** stehen, oder klein auch auf der Startseite des PC-Managers?
+1. **Bildschirm aus (Standby)** → grün **blinkend** („Bildschirm aus“). Verbunden, ruht.
+2. **Wartung (blau)** → wie vorgeschlagen: Update läuft · Trainingsmodus · Gerät verloren/gesperrt · Fernseher bewusst geschlossen.
+3. **Lebenszeichen** blitzen kurz auf → ja.
+4. **Startseite** → ja, zusätzlich eine kleine einzeilige Leiste.
+5. „Alles ordentlich ausgerichtet, bedienerfreundlich, logisch, kein unnötiger Platz.“
+
+## Stand Stufe 1 (gebaut)
+
+- `pc-manager/kc-geraete-leiste.js` + `.css` (1.0.0, identisch in `schulung/pc-manager`). Reine Regeln `miniPcZustand` /
+  `kasseZustand`, keine eigenen Abfragen: nutzt die Daten von `kc-live-monitor.js` (0.2.0).
+- Groß im Live-Monitor rechts neben dem Zeigerinstrument (gleich hoch), je Gerät eine Spalte: Symbol, Name, Verbindungs-LED,
+  gelbe Datenverkehr-LED, Wort. Legende einzeilig darunter. Antippen einer Kasse öffnet die vorhandene Kasseninfo.
+- Klein auf der Startseite (Dashboard) eine Zeile mit „Live-Monitor ›“.
+- Farben: grün verbunden · grün blinkend Bildschirm aus · blau Training · grau nicht gekoppelt/nicht verbunden · rot keine
+  Verbindung · grau gestrichelt unbekannt (nie grün, Regel 11). Fernmodus-Daten älter als 120 s → unbekannt.
+- Gelb: ein Impuls je echter Meldung auf der Live-Monitor-Leitung, beim Absender **und** beim Mini-PC. Kein Zufall,
+  „Weniger Bewegung“ → ruhiges Leuchten.
+- Kasse meldet im Lebenszeichen jetzt `training` (Kasse/Schulungskasse 0.6.0).
+- Noch nicht in Stufe 1: Fernseher-Spalte, Update/gesperrt als Wartung (Stufe 2), echte Bytezählung im Mini-PC (Stufe 3),
+  Fernmodus-Nachspielen (Stufe 4).
+- Test: `tests/geraete-leiste.test.cjs` (Regeln, statisch, Browser mit nachgestelltem Manager-Dienst), im Marktbetrieb-Lauf.

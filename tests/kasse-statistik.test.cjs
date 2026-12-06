@@ -206,7 +206,7 @@ function kasseLaufen() {
         && lies('pc-manager/kc-kassen-statistik.css') === lies('schulung/pc-manager/kc-kassen-statistik.css'));
       for (const d of ['pc-manager', 'schulung/pc-manager']) {
         const h = lies(d + '/index.html');
-        const iLive = h.indexOf('<script src="kc-live-monitor.js"></script>'), iMod = h.indexOf('../shared/kc-kassen-statistik.js?build=1.0.1'), iMgr = h.indexOf('kc-kassen-statistik-manager.js?build=1.0.0');
+        const iLive = h.indexOf('<script src="kc-live-monitor.js'), iMod = h.indexOf('../shared/kc-kassen-statistik.js?build=1.0.1'), iMgr = h.indexOf('kc-kassen-statistik-manager.js?build=1.0.0');
         p(`${d}: laedt Modul 1.0.1 und Reiter 1.0.0 nach dem Live-Monitor, Stil dazu`, iLive > 0 && iMod > iLive && iMgr > iMod && h.includes('kc-kassen-statistik.css?build=1.0.0'));
       }
       p('Stufe 4: kc-live-monitor.js unveraendert (Reiter kommt von aussen)', !/kassen-statistik|KCKassenStatistik/.test(lies('pc-manager/kc-live-monitor.js')));
@@ -415,9 +415,9 @@ function kasseLaufen() {
     // ---------- 4. Schulungskasse, atomar ----------
     p('Schulungskasse hat denselben Sender', lies('pos/kc-sync-live-event.js') === lies('schulung/pos/kc-sync-live-event.js'));
     for (const d of ['pos', 'schulung/pos']) {
-      p(`${d}: Seite und Zwischenspeicher laden kc-sync-live-event.js 0.5.0`, lies(d + '/index.html').includes('kc-sync-live-event.js?build=0.5.0') && lies(d + '/service-worker.js').includes('"./kc-sync-live-event.js?build=0.5.0"'));
+      p(`${d}: Seite und Zwischenspeicher laden kc-sync-live-event.js 0.6.0`, lies(d + '/index.html').includes('kc-sync-live-event.js?build=0.6.0') && lies(d + '/service-worker.js').includes('"./kc-sync-live-event.js?build=0.6.0"'));
     }
-    p('Rechner neu gebaut (0.5.0)', lies('rechner/index.html').includes('kc-sync-live-event.js?build=0.5.0'));
+    p('Rechner neu gebaut (0.6.0)', lies('rechner/index.html').includes('kc-sync-live-event.js?build=0.6.0'));
   } catch (e) { rot++; console.log('FEHLER  Abbruch: ' + (e && e.stack || e)); }
   console.log(rot ? `\n${rot} Pruefung(en) rot` : '\nAlle Pruefungen gruen');
   process.exit(rot ? 1 : 0);

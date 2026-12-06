@@ -33,7 +33,9 @@
   //   gelbe LED (Aktivitaet) = flackert bei jedem echten Ereignis
   //   rot                    = Dienst antwortet nicht ODER diese Kasse ist nicht gekoppelt
   const KOPPLUNG_URL = `http://${WS_HOST}:${WS_PORT}/kassen-verbindungen`;
-  let kopplung = { dienstErreichbar: null, kassen: new Map(), abgefragtUm: 0 };
+  // lebenszeichen/fernmodus (KC-PCM-LIVE-LEDS, 06.12.2026): was der Dienst je Kasse zuletzt gehoert hat und - zu Hause - wie alt
+  // der Spiegel vom Stand ist. Die Geraete-Leiste (kc-geraete-leiste.js) liest das ueber KCLiveMonitor.zustand(), ohne eigene Abfrage.
+  let kopplung = { dienstErreichbar: null, kassen: new Map(), lebenszeichen: new Map(), fernmodus: null, abgefragtUm: 0 };
   async function holeKopplung() {
     try {
       const antwort = await fetch(KOPPLUNG_URL, { cache: 'no-store' });
@@ -41,11 +43,14 @@
       const daten = await antwort.json();
       const karte = new Map();
       (daten.kassen || []).forEach((k) => karte.set(String(k.kasse), k));
-      kopplung = { dienstErreichbar: true, kassen: karte, abgefragtUm: Date.now() };
+      const lebenszeichen = new Map();
+      (Array.isArray(daten.lebenszeichen) ? daten.lebenszeichen : []).forEach((k) => { if (k && k.registerId) lebenszeichen.set(String(k.registerId), k); });
+      kopplung = { dienstErreichbar: true, kassen: karte, lebenszeichen, fernmodus: daten.fernmodus || null, abgefragtUm: Date.now() };
     } catch (e) {
-      kopplung = { dienstErreichbar: false, kassen: new Map(), abgefragtUm: Date.now() };
+      kopplung = { dienstErreichbar: false, kassen: new Map(), lebenszeichen: new Map(), fernmodus: null, abgefragtUm: Date.now() };
     }
     try { renderStatusList(); (global.registers || []).forEach((r) => updateStatusLed(r.id)); } catch (e) {}
+    try { global.KCGeraeteLeiste?.aktualisieren?.(); } catch (e) { /* Leiste darf den Monitor nie stoeren */ }
   }
   // Eine Kasse gilt als verbunden, wenn der Dienst laeuft und sie dort als gekoppelt steht.
   // Gross-/Kleinschreibung spielt keine Rolle: der Dienst fuehrt sie unter dem Etikett, die
@@ -129,7 +134,11 @@
       ws = new WebSocket(`ws://${WS_HOST}:${WS_PORT}/live-monitor`);
     } catch (e) { scheduleReconnect(); return; }
     ws.onmessage = (msg) => {
-      try { handleEvent(JSON.parse(msg.data)); } catch (e) { /* fehlerhafte Nachricht ignorieren */ }
+      let evt = null;
+      try { evt = JSON.parse(msg.data); } catch (e) { return; /* fehlerhafte Nachricht ignorieren */ }
+      // KC-PCM-LIVE-LEDS: jede echte Meldung (auch Lebenszeichen) laesst die gelbe LED des Geraets einmal aufleuchten
+      try { global.KCGeraeteLeiste?.verkehr?.(evt, String(msg.data || '').length); } catch (e) { /* Leiste darf den Monitor nie stoeren */ }
+      try { handleEvent(evt); } catch (e) { /* fehlerhafte Nachricht ignorieren */ }
     };
     ws.onclose = scheduleReconnect;
     ws.onerror = () => { try { ws.close(); } catch (e) {} };
@@ -162,6 +171,7 @@
       entry.standbySeit = evt.type === 'screen_off' ? Date.now() : null; // KASSE-STANDBY: jede andere Meldung heisst "wieder wach"
       if (evt.payload?.geraeteart) entry.geraeteart = evt.payload.geraeteart;
       if (evt.payload?.operator) entry.operator = evt.payload.operator;
+      if (evt.type === 'heartbeat') entry.training = !!evt.payload?.training; // KC-PCM-LIVE-LEDS: Wartung (Trainingsmodus) = blau
       perRegister.set(registerId, entry);
       flashActivityLed(registerId);
       updateStatusLed(registerId);
@@ -386,7 +396,11 @@
 
   // --- Verkehrsanzeige (Zeigerinstrument): wie viele Ereignisse kamen in der letzten Minute an ---
   function gaugeContainer() {
-    let el = document.getElementById('kcLiveGaugeRow');
+    // KC-PCM-LIVE-LEDS: das Instrument bekommt ein eigenes Feld - die Reihe teilt es sich mit der Geraete-Leiste
+    const reihe = document.getElementById('kcLiveGaugeRow');
+    if (!reihe) return null;
+    let el = document.getElementById('kcLiveGaugeBox');
+    if (!el) { el = document.createElement('div'); el.id = 'kcLiveGaugeBox'; el.className = 'kc-live-gauge-box'; reihe.prepend(el); }
     return el;
   }
   function renderGauge() {
@@ -532,5 +546,11 @@
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
-  global.KCLiveMonitor = { version: '0.1.0' };
+  global.KCLiveMonitor = {
+    version: '0.2.0',
+    // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
+    zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
+      fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister }),
+    zeigeKasseninfo,
+  };
 })(window);

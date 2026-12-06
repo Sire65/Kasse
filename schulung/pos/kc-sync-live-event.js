@@ -294,7 +294,8 @@
   function heartbeat() {
     if (document.hidden) return; // KASSE-STANDBY: siehe bildschirmGeaendert()
     const registerId = registerIdFromHeader();
-    if (registerId) sendLiveEvent('heartbeat', { registerId, geraeteart: erkenneGeraeteart(), operator: (typeof state !== 'undefined' ? state?.master?.operatorName : null) || null, akku: akkuMeldung(), antwortMs: nimmAntwortMs() });
+    if (registerId) sendLiveEvent('heartbeat', { registerId, geraeteart: erkenneGeraeteart(), operator: (typeof state !== 'undefined' ? state?.master?.operatorName : null) || null, akku: akkuMeldung(), antwortMs: nimmAntwortMs(), training: (typeof state !== 'undefined' ? !!state?.master?.trainingMode : false) });
+    // KC-PCM-LIVE-LEDS (06.12.2026): training = Wartung -> im PC-Manager blaue LED fuer diese Kasse
   }
   // KASSE-STANDBY (05.12.2026, Fund Hansi am Weihnachtsmarkt: „Warum geht zwischendurch die Verbindung immer verloren?“):
   // Geht der Bildschirm des Tablets aus (Bildschirm-Timeout), haelt Android den Browser an - es kommen keine Lebenszeichen
