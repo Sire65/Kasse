@@ -19,7 +19,7 @@
 // unveraendert als recordedAt erhalten, die angepasste Zeit steht daneben als effectiveAt.
 (function (global) {
   'use strict';
-  const VERSION = '0.4.1', CONFIG_KEY = 'kc_time_clock_config_v1', PEOPLE_KEY = 'kc_time_clock_people_v1', EVENTS_KEY = 'kc_time_clock_events_v1';
+  const VERSION = '0.5.0', CONFIG_KEY = 'kc_time_clock_config_v1', PEOPLE_KEY = 'kc_time_clock_people_v1', EVENTS_KEY = 'kc_time_clock_events_v1';
   const core = global.KCTimeClockCore;
   if (!core) return;
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; } };
@@ -43,6 +43,7 @@
   let people = read(PEOPLE_KEY, STANDARD_PERSONEN), events = read(EVENTS_KEY, []);
   let selected = null, source = 'id', erfasstAm = null, vorschlag = null, gerundeterVorschlag = null;
   let schichtgrund = '';
+  let stand = null;   // Buchungsstand der gescannten Person inkl. Vorschlag (KC-TC-RICHTUNGSWAHL)
   // Gruende beim GEHEN. Bewusst sechs Stueck in zwei Reihen - genug fuer den echten Betrieb,
   // wenig genug, dass man sie ohne Lesen trifft. Beim Kommen gibt es bewusst keine Gruende:
   // dort stimmt die gerundete Zeit fast immer, und jeder Knopf mehr macht das Fenster langsamer.
@@ -176,6 +177,7 @@
     if (knopf) {
       const richtung = knopf.dataset.kind === 'in' ? 'KOMMEN' : 'GEHEN';
       knopf.textContent = `${richtung} um ${uhr(vorschlag)} buchen${schichtgrund ? ` · ${schichtgrund}` : ''}`;
+      knopf.classList.toggle('tc-knopf-geht', knopf.dataset.kind === 'out');
     }
   }
 
@@ -236,6 +238,11 @@
 
       <section id="tcPosSchritt2" class="tc-schritt" hidden>
         <div class="tc-person"><span id="tcPosPseudonym" class="tc-pseudonym"></span><span id="tcPosRichtung" class="tc-richtung"></span></div>
+        <div id="tcPosWahl" class="tc-wahl" role="radiogroup" aria-label="Kommen oder Gehen">
+          <button type="button" id="tcPosWahlIn" class="tc-wahl-knopf tc-wahl-kommt" data-kind="in" role="radio" aria-checked="false">Kommt</button>
+          <button type="button" id="tcPosWahlOut" class="tc-wahl-knopf tc-wahl-geht" data-kind="out" role="radio" aria-checked="false">Geht</button>
+        </div>
+        <p id="tcPosWahlHinweis" class="tc-wahl-hinweis" hidden></p>
         <div class="tc-drehfeld">
           <div class="tc-band" aria-hidden="true"></div>
           <div class="tc-rad" id="tcPosStunde" role="listbox" aria-label="Stunde" tabindex="0"></div>
@@ -288,6 +295,9 @@
     el('tcPosIdentify').onclick = identify;
     el('tcPosZurueck').onclick = zurueckZuSchritt1;
     el('tcPosCommit').onclick = commit;
+    // Umschalten von Hand: der Vorschlag hoert auf zu pulsieren, sobald jemand selbst waehlt.
+    el('tcPosWahlIn').onclick = () => waehleRichtung('in', false);
+    el('tcPosWahlOut').onclick = () => waehleRichtung('out', false);
     bereiteRaederVor();
 
     el('tcPosTestSetup').hidden = !testAccess || people.length > 0;
@@ -317,7 +327,7 @@
   }
 
   function zurueckZuSchritt1() {
-    selected = null; erfasstAm = null; vorschlag = null; gerundeterVorschlag = null; schichtgrund = '';
+    selected = null; erfasstAm = null; vorschlag = null; gerundeterVorschlag = null; schichtgrund = ''; stand = null;
     if (el('tcPosSchritt1')) el('tcPosSchritt1').hidden = false;
     if (el('tcPosSchritt2')) el('tcPosSchritt2').hidden = true;
     if (el('tcPosCredential')) { el('tcPosCredential').value = ''; el('tcPosCredential').setAttribute('inputmode', 'none'); el('tcPosCredential').focus(); }
@@ -404,7 +414,7 @@
     if (!result.ok) return message(kngMemberNo ? `Ausweis erkannt (${kngMemberNo}), aber keine passende Person hinterlegt.` : result.message, 'warn');
 
     selected = result.person;
-    const zustand = core.currentState(buchungsstand(), selected.id);
+    stand = ermittleStand();
     erfasstAm = new Date();
     /* BEFUND 31.08.2026: hier stand als Vorschlag die auf die volle halbe Stunde
        GERUNDETE Zeit. Wer um 10:50 gescannt hat, bekam "KOMMEN um 11:00 buchen"
@@ -417,17 +427,58 @@
     vorschlag = erfasstAm;
 
     el('tcPosPseudonym').textContent = anzeigenameFuer(selected);
-    el('tcPosRichtung').textContent = zustand.nextKind === 'in' ? 'kommt' : 'geht';
-    el('tcPosCommit').dataset.kind = zustand.nextKind;
     el('tcPosCommit').disabled = false;
     el('tcPosSchritt1').hidden = true;
     el('tcPosSchritt2').hidden = false;
     // Ohne Freigabe fuer manuelle Zeiten bleibt das Drehfeld gesperrt.
     el('tcPosSchritt2').querySelectorAll('.tc-rad').forEach(r => r.classList.toggle('gesperrt', !config.allowManualTime));
-    zeigeGruende(zustand.nextKind);
     zeigeRaeder();
+    waehleRichtung(stand.plausibleKind, true);
+  }
+
+  // ---- Kommt / Geht waehlen (06.12.2026, KC-TC-RICHTUNGSWAHL) -----------------------------
+  // Befund Markttag: "Marianne konnte sich nicht einbuchen. Es stand 'geht, angemeldet seit 14:15',
+  // auf Kommen liess sich nicht umstellen." Vorher bestimmte allein die letzte Buchung die Richtung -
+  // ein vergessenes Gehen vom Vortag sperrte die Person dauerhaft auf "Gehen".
+  // JETZT: zwei Knoepfe, gruen "Kommt" und rot "Geht". Der plausibelste ist vorgewaehlt und pulsiert
+  // (Kern: plausibleState). Ein Tipp auf den anderen schaltet um. Weicht die Wahl von der Reihenfolge
+  // ab, wird NICHTS erfunden: das offene Kommen bleibt ohne Gehen (bzw. das Gehen ohne Kommen) und
+  // steht im PC-Manager als Luecke zur Nacharbeit - der Hinweis unter den Knoepfen sagt das vorher.
+  function ermittleStand() {
+    const liste = buchungsstand();
+    if (typeof core.plausibleState === 'function') return core.plausibleState(liste, selected.id, {staleAfterHours: config.staleAfterHours});
+    const z = core.currentState(liste, selected.id);   // aelterer Kern: Verhalten wie bisher
+    return Object.assign(z, {plausibleKind: z.nextKind, reason: '', stale: false, doubleScan: false});
+  }
+  function tagUndUhr(zeit) {
+    const d = new Date(zeit), heute = new Date();
+    if (d.toDateString() === heute.toDateString()) return uhr(d);
+    return `${d.toLocaleDateString('de-DE', {weekday: 'short', day: '2-digit', month: '2-digit'})} ${uhr(d)}`;
+  }
+  function waehleRichtung(kind, alsVorschlag) {
+    if (!stand) return;
+    const commitKnopf = el('tcPosCommit');
+    commitKnopf.dataset.kind = kind;
+    el('tcPosRichtung').textContent = kind === 'in' ? 'kommt' : 'geht';
+    // Pulsieren nur beim Vorschlag - und nicht beim moeglichen Doppelscan, da ist der Vorschlag unsicher.
+    const pulsieren = alsVorschlag && !(kind === 'out' && stand.doubleScan);
+    [['in', el('tcPosWahlIn')], ['out', el('tcPosWahlOut')]].forEach(([k, knopf]) => {
+      const aktiv = k === kind;
+      knopf.classList.toggle('aktiv', aktiv);
+      knopf.classList.toggle('puls', aktiv && pulsieren);
+      knopf.setAttribute('aria-checked', aktiv ? 'true' : 'false');
+    });
+    const seit = stand.last ? tagUndUhr(stand.last.effectiveAt) : '';
+    let hinweis = '';
+    if (kind === 'in' && stand.present) hinweis = `Offenes Kommen von ${seit} bleibt ohne Gehen und wird im PC-Manager als „Gehen fehlt“ markiert.`;
+    else if (kind === 'out' && !stand.present) hinweis = 'Kein offenes Kommen – dieses Gehen wird im PC-Manager als „Kommen fehlt“ markiert.';
+    else if (kind === 'out' && stand.stale) hinweis = `Achtung: das offene Kommen ist von ${seit} – Gehen jetzt ergäbe eine Schicht von ${Math.round((Date.now() - new Date(stand.last.effectiveAt)) / 3600000)} Stunden. Meist ist „Kommt“ richtig.`;
+    else if (kind === 'out' && stand.doubleScan) hinweis = `Kommen wurde erst um ${seit} gebucht – doppelt gescannt? Dann einfach „Schließen“.`;
+    const feld = el('tcPosWahlHinweis');
+    feld.textContent = hinweis; feld.hidden = !hinweis;
+    zeigeGruende(kind);
     zeigeZeit();
-    message(zustand.nextKind === 'in' ? '' : `Angemeldet seit ${uhr(zustand.last.effectiveAt)}.`);
+    message(kind === 'out' && stand.present ? `Angemeldet seit ${seit}.` : '');
   }
 
   // Nach dem Stempeln den gebuchten Bediener mitziehen: wer kommt, verkauft ab jetzt unter
@@ -452,12 +503,16 @@
     try {
       if (!selected) throw new Error('Bitte zuerst den Ausweis scannen.');
       const kind = el('tcPosCommit').dataset.kind;
+      const aktuell = core.currentState(buchungsstand(), selected.id);
       const event = core.createEvent({
         personId: selected.id, personType: selected.type, kind,
         recordedAt: erfasstAm, effectiveAt: vorschlag,
         registerId: registerId(), eventId: config.eventId, source,
         correctionReason: korrekturgrund(),
         shiftReason: schichtgrund,
+        // Bewusst gewaehlte Abweichung von der Reihenfolge -> Luecke wird in der Buchung vermerkt.
+        allowSequenceGap: kind !== aktuell.nextKind,
+        suggestedKind: stand ? stand.plausibleKind : '',
       }, buchungsstand());
       event.credential=selected.credential;
       const next=[...events,event];
@@ -471,7 +526,7 @@
       if (global.KCSyncLiveEvent) global.KCSyncLiveEvent.send('staff', {registerId:event.registerId, personName:pseudonym, kind:event.kind, effectiveAt:event.effectiveAt, shiftReason:event.shiftReason || ''});
       const bediener = setzeBediener(selected, kind);
       const aktion = kind === 'in' ? 'Kommen' : 'Gehen';
-      message(`${pseudonym}: ${aktion} um ${uhr(event.effectiveAt)} gespeichert.${event.shiftReason ? ` Grund: ${event.shiftReason}.` : ''}${bediener ? ` Bediener jetzt ${bediener}.` : ''}`, 'ok');
+      message(`${pseudonym}: ${aktion} um ${uhr(event.effectiveAt)} gespeichert.${event.shiftReason ? ` Grund: ${event.shiftReason}.` : ''}${bediener ? ` Bediener jetzt ${bediener}.` : ''}${event.sequenceGap ? (event.sequenceGap === 'gehen_fehlt' ? ' Fehlendes Gehen ist für den PC-Manager vermerkt.' : ' Fehlendes Kommen ist für den PC-Manager vermerkt.') : ''}`, 'ok');
       el('tcPosCommit').disabled = true;
       setTimeout(() => { const d = el('timeClockDialog'); if (d) d.close(); }, 1400);
     } catch (error) { message(error.message, 'warn'); }
@@ -575,6 +630,7 @@
     anzeigenameFuer, rundeAufHalbeStunde, uebernimmPersonen, profilZuMitgliedsnummer, teamProfil,
     meldeZeiten, offeneEreignisse: () => offeneEreignisse().map(e => e.id),
     gehGruende: () => GEH_GRUENDE.slice(), gewaehlterGrund: () => schichtgrund,
+    richtung: () => (el('tcPosCommit') ? el('tcPosCommit').dataset.kind : ''), stand: () => (stand ? Object.assign({}, stand) : null),
     personen: () => people.map(p => Object.assign({}, p)), ereignisse: () => events.map(e => Object.assign({}, e)),
   };
 })(window);

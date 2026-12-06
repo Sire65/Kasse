@@ -55,7 +55,7 @@ try {
   for (const f of ['kc-sync-connection.js', 'time-clock-pos.js', 'kc-sync-live-event.js']) p(`Schulungskasse gleich: ${f}`, lies('pos/' + f) === lies('schulung/pos/' + f));
   for (const d of ['pos', 'schulung/pos', 'rechner']) {
     const html = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    p(`${d}: Seite und Zwischenspeicher laden dieselben neuen Fassungen`, ['kc-sync-connection.js?build=0.3.0', 'time-clock-pos.js?build=stempel-v5', 'kc-sync-live-event.js?build=0.6.0'].every((x) => html.includes(x) && sw.includes(x)));
+    p(`${d}: Seite und Zwischenspeicher laden dieselben neuen Fassungen`, ['kc-sync-connection.js?build=0.3.0', 'time-clock-pos.js?build=stempel-v6', 'kc-sync-live-event.js?build=0.6.0'].every((x) => html.includes(x) && sw.includes(x)));
   }
 
   // Mini-PC: Kasse der Kopplung ist massgeblich (faengt auch noch zwischengespeicherte alte Kassen-Staende ab)
