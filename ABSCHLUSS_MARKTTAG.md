@@ -1,6 +1,6 @@
 # Tagesabschluss nachholen: „Für welchen Markttag?“
 
-Feature-ID: **KC-KASSE-ABSCHLUSS-MARKTTAG** · Stand 06.12.2026 · Kasse Build `0.31.3.6-r88-abschluss-markttag`, Modul `kc-abschluss-markttag.js` 1.0.0
+Feature-ID: **KC-KASSE-ABSCHLUSS-MARKTTAG** · Stand 06.12.2026 · Kasse Build `0.31.3.6-r89-abschluss-markttag`, Modul `kc-abschluss-markttag.js` 1.0.0
 
 ## Anlass
 
