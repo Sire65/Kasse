@@ -9,7 +9,7 @@ vm.runInNewContext(fs.readFileSync(path.join(root, 'cores/time-clock-core/time-c
 vm.runInNewContext(fs.readFileSync(path.join(root, 'shared/time-clock-duty-roster-adapter-v010.js'), 'utf8'), context);
 const core = context.window.KCTimeClockCore;
 
-assert.equal(core.version, '0.1.0');
+assert.equal(core.version, '0.2.0');
 const member = core.normalizePerson({id:'M-1',displayName:'Test Mitglied',birthCode:'010170',credential:'TC-ABC'});
 const helper = core.normalizePerson({id:'H-1',type:'helper',displayName:'Aushilfe',credential:'TC-HILFE',hourlyRate:14,
   validFrom:'2026-11-01T00:00:00Z',validUntil:'2026-12-31T23:59:59Z'});

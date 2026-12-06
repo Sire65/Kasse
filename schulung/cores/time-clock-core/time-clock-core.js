@@ -1,7 +1,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = '0.1.0';
+  const VERSION = '0.2.0';
   const SCHEMA = 'KC_TIME_CLOCK_V1';
   const EVENT_KINDS = new Set(['in', 'out']);
   const iso = value => {
@@ -65,14 +65,50 @@
     return { present: last?.kind === 'in', last: last ? clone(last) : null, nextKind: last?.kind === 'in' ? 'out' : 'in' };
   }
 
+  // 06.12.2026 KC-TC-RICHTUNGSWAHL (Befund Markttag: "Marianne konnte sich nicht einbuchen - es stand
+  // 'geht, angemeldet seit 14:15', auf Kommen liess sich nicht umstellen"): currentState kennt nur die
+  // LETZTE Buchung. Ein vergessenes Gehen vom Vortag sperrte die Person damit dauerhaft auf "Gehen".
+  // plausibleKind bewertet zusaetzlich Tag und Alter. Es SCHLAEGT NUR VOR - gebucht wird, was an der
+  // Kasse gewaehlt ist (siehe allowSequenceGap in createEvent). nextKind bleibt unveraendert.
+  //   - kein offenes Kommen                      -> Kommen
+  //   - offenes Kommen von heute, juenger als X h -> Gehen (X = staleAfterHours, Vorgabe 16)
+  //   - offenes Kommen vom Vortag oder aelter     -> Kommen; das alte Kommen bleibt ohne Gehen (stale)
+  //   - Kommen vor weniger als 5 Minuten         -> Gehen, aber als moeglicher Doppelscan gekennzeichnet
+  const DEFAULT_STALE_HOURS = 16, DOPPELSCAN_MINUTEN = 5;
+  const sameLocalDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  function plausibleState(events, personId, options = {}) {
+    const state = currentState(events, personId);
+    const now = new Date(options.now ?? Date.now());
+    const staleHours = Number(options.staleAfterHours) > 0 ? Number(options.staleAfterHours) : DEFAULT_STALE_HOURS;
+    let plausibleKind = state.nextKind, reason = state.last ? 'letzte_buchung' : 'keine_buchung', stale = false, doubleScan = false;
+    if (state.present) {
+      const since = new Date(state.last.effectiveAt);
+      const ageMinutes = (now - since) / 60000;
+      if (!sameLocalDay(since, now) || ageMinutes > staleHours * 60) {
+        plausibleKind = 'in'; reason = 'kommen_veraltet'; stale = true;
+      } else if (ageMinutes >= 0 && ageMinutes < DOPPELSCAN_MINUTEN) {
+        reason = 'moeglicher_doppelscan'; doubleScan = true;
+      } else {
+        reason = 'offenes_kommen';
+      }
+    }
+    return Object.assign(state, { plausibleKind, reason, stale, doubleScan, staleAfterHours: staleHours });
+  }
+
   function createEvent(input, existing = []) {
     const kind = text(input.kind, 12);
     if (!EVENT_KINDS.has(kind)) throw new Error('Nur Kommen oder Gehen ist zulässig.');
     const personId = text(input.personId, 64);
     if (!personId) throw new Error('Personen-ID fehlt.');
     const state = currentState(existing, personId);
+    // Abweichung von der Reihenfolge nur mit ausdruecklicher Freigabe (allowSequenceGap). Es wird
+    // dabei NICHTS erfunden: kein Gehen fuer das offene Kommen, kein Kommen vor dem Gehen. Die Luecke
+    // steht in der Buchung (sequenceGap) und taucht im PC-Manager als "ohne Gehen"/"ohne Kommen" auf.
+    let sequenceGap = '', gapAfterId = '';
     if (state.nextKind !== kind) {
-      throw new Error(kind === 'in' ? 'Person ist bereits angemeldet.' : 'Person ist nicht angemeldet.');
+      if (input.allowSequenceGap !== true) throw new Error(kind === 'in' ? 'Person ist bereits angemeldet.' : 'Person ist nicht angemeldet.');
+      sequenceGap = kind === 'in' ? 'gehen_fehlt' : 'kommen_fehlt';
+      gapAfterId = text(state.last?.id, 80);
     }
     const recordedAt = iso(input.recordedAt);
     const effectiveAt = iso(input.effectiveAt || recordedAt);
@@ -99,7 +135,9 @@
       //   die in den Istplan gehoert. Beides in einem Feld waere spaeter nicht mehr trennbar.
       shiftReason: text(input.shiftReason, 120),
       createdBy: text(input.createdBy || 'local-pos', 80),
-      voidedAt: null
+      voidedAt: null,
+      ...(sequenceGap ? { sequenceGap, gapAfterId } : {}),
+      ...(input.suggestedKind && EVENT_KINDS.has(input.suggestedKind) && input.suggestedKind !== kind ? { suggestedKind: input.suggestedKind } : {})
     };
   }
 
@@ -176,6 +214,6 @@
 
   global.KCTimeClockCore = Object.freeze({
     version: VERSION, schema: SCHEMA, normalizePerson, identify, isActiveAt,
-    currentState, createEvent, mergeEvents, summarize, makeConfigPackage, makeEventDelta
+    currentState, plausibleState, createEvent, mergeEvents, summarize, makeConfigPackage, makeEventDelta
   });
 })(window);

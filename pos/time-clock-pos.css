@@ -65,3 +65,22 @@
 .tc-ziffern{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.tc-ziffern[hidden]{display:none}
 .tc-ziffern button{min-height:58px;font-size:1.5rem;font-weight:800;border:2px solid #cbd5e1;border-radius:12px;background:#f8fafc;color:#0f172a;cursor:pointer;touch-action:manipulation}
 .tc-ziffern button:active{background:#dbeafe;border-color:#1d4ed8}
+
+/* 06.12.2026 KC-TC-RICHTUNGSWAHL: zwei Knoepfe "Kommt" (gruen) / "Geht" (rot). Der vorgeschlagene ist
+   gefuellt und pulsiert, der andere bleibt blass, ist aber jederzeit antippbar. Die Richtung steht
+   zusaetzlich als Text im Knopf - Farbe allein reicht nicht. */
+.tc-wahl{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:10px 12px}
+.tc-wahl-knopf{min-height:72px;font-size:1.45rem;font-weight:900;border-radius:14px;border:3px solid;background:#fff;cursor:pointer;touch-action:manipulation;opacity:.55}
+.tc-wahl-kommt{border-color:#15803d;color:#15803d}
+.tc-wahl-geht{border-color:#b91c1c;color:#b91c1c}
+.tc-wahl-knopf.aktiv{opacity:1;color:#fff}
+.tc-wahl-kommt.aktiv{background:#15803d}
+.tc-wahl-geht.aktiv{background:#b91c1c}
+.tc-wahl-kommt.puls{animation:tc-puls-kommt 1.2s ease-in-out infinite}
+.tc-wahl-geht.puls{animation:tc-puls-geht 1.2s ease-in-out infinite}
+@keyframes tc-puls-kommt{0%,100%{box-shadow:0 0 0 0 rgba(21,128,61,.6)}50%{box-shadow:0 0 0 10px rgba(21,128,61,0)}}
+@keyframes tc-puls-geht{0%,100%{box-shadow:0 0 0 0 rgba(185,28,28,.6)}50%{box-shadow:0 0 0 10px rgba(185,28,28,0)}}
+@media (prefers-reduced-motion:reduce){.tc-wahl-knopf.puls{animation:none;outline:4px solid #0f172a;outline-offset:3px}}
+.tc-wahl-hinweis{margin:0;padding:10px 12px;border-radius:10px;background:#fff0d2;color:#704600;font-size:.95rem;font-weight:700;line-height:1.35}
+.tc-wahl-hinweis[hidden]{display:none}
+.tc-knopf-buchen.tc-knopf-geht{background:#b91c1c}
