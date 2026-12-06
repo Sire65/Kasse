@@ -1,0 +1,61 @@
+/* KC PC-Manager – Geräte-Leiste (KC-PCM-LIVE-LEDS) · 06.12.2026
+   Waagerecht: je Gerät eine Spalte – oben Verbindung, darunter die gelbe Datenverkehr-LED. */
+.kc-gl { background: #fff; border: 1px solid var(--line, #dde3ea); border-radius: 10px; }
+.kc-gl-kopf { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.kc-gl-kopf h2 { margin: 0; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted, #5b6572); }
+.kc-gl-info { font-size: .8rem; color: var(--muted, #5b6572); }
+.kc-gl-reihe { display: flex; flex-wrap: wrap; }
+.kc-gl-geraet { display: flex; flex-direction: column; align-items: center; background: none; border: 0; font: inherit; color: inherit;
+  cursor: pointer; border-radius: 8px; }
+.kc-gl-geraet:hover { background: #f4f6f9; }
+.kc-gl-geraet:focus-visible { outline: 2px solid #1d6fd6; outline-offset: 1px; }
+.kc-gl-name { font-weight: 800; white-space: nowrap; }
+.kc-gl-wort { color: var(--muted, #5b6572); white-space: nowrap; }
+.kc-gl-leds { display: flex; flex-direction: column; align-items: center; }
+
+/* LEDs */
+.kc-gl-led { display: inline-block; border-radius: 50%; background: #c7ced6; box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); flex: none; }
+.kc-gl-led.kc-gl-gruen, .kc-gl-led.kc-gl-gruen-blink { background: #15942a; box-shadow: 0 0 0 1px #0b6b1c, 0 0 8px 2px rgba(21,148,42,.55); }
+.kc-gl-led.kc-gl-gruen-blink { animation: kcGlBlink 1.4s steps(1, end) infinite; }
+.kc-gl-led.kc-gl-blau  { background: #1d6fd6; box-shadow: 0 0 0 1px #0d4a99, 0 0 8px 2px rgba(29,111,214,.5); }
+.kc-gl-led.kc-gl-rot   { background: #c82c25; box-shadow: 0 0 0 1px #7a1b17, 0 0 8px 2px rgba(200,44,37,.5); }
+.kc-gl-led.kc-gl-grau  { background: #c7ced6; box-shadow: 0 0 0 1px #98a2ae; }
+.kc-gl-led.kc-gl-pruefen { background: #eef1f4; box-shadow: none; outline: 2px dashed #98a2ae; outline-offset: -2px; }
+.kc-gl-led.kc-gl-verkehr { background: #6b5a24; opacity: .45; box-shadow: 0 0 0 1px #4a3e18; }
+.kc-gl-led.kc-gl-verkehr.an { background: #ffc533; opacity: 1; box-shadow: 0 0 0 1px #a06f00, 0 0 10px 4px rgba(255,197,51,.85); }
+@keyframes kcGlBlink { 0% { opacity: 1; } 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .kc-gl-led.kc-gl-gruen-blink { animation: none; outline: 2px dotted #15942a; outline-offset: 2px; } }
+
+/* Groß: im Live-Monitor rechts neben dem Zeigerinstrument */
+.kc-live-gauge-row { align-items: stretch; }
+.kc-gl-gross { flex: 1; min-width: 0; padding: 10px 14px 8px; display: flex; flex-direction: column; gap: 6px; }
+.kc-gl-gross .kc-gl-reihe { gap: 0; flex: 1; align-items: stretch; }
+.kc-gl-gross .kc-gl-geraet { flex: 0 1 112px; min-width: 88px; gap: 6px; padding: 6px 6px 4px; }
+.kc-gl-gross .kc-gl-mini { border-right: 1px solid var(--line, #dde3ea); border-radius: 8px 0 0 8px; margin-right: 6px; }
+.kc-gl-gross .kc-gl-symbol { font-size: 1.3rem; line-height: 1; }
+.kc-gl-gross .kc-gl-name { font-size: .9rem; }
+.kc-gl-gross .kc-gl-leds { gap: 9px; margin: 2px 0; }
+.kc-gl-gross .kc-gl-leds .kc-gl-led { width: 22px; height: 22px; }
+.kc-gl-gross .kc-gl-wort { font-size: .78rem; }
+.kc-gl-legende { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .74rem; color: var(--muted, #5b6572);
+  border-top: 1px solid var(--line, #eef1f4); padding-top: 6px; }
+.kc-gl-legende span { display: inline-flex; align-items: center; gap: 5px; }
+.kc-gl-legende .kc-gl-led { width: 10px; height: 10px; box-shadow: none; animation: none; }
+
+/* Klein: Startseite, eine Zeile */
+.kc-gl-klein { padding: 8px 12px; margin: 0 0 14px; display: flex; align-items: center; gap: 14px; }
+.kc-gl-klein .kc-gl-kopf { flex-direction: column; align-items: flex-start; gap: 2px; flex: none; }
+.kc-gl-klein .kc-gl-mehr { background: none; border: 0; padding: 0; color: #1d6fd6; font: inherit; font-size: .8rem; font-weight: 700; cursor: pointer; }
+.kc-gl-klein .kc-gl-reihe { gap: 4px; flex: 1; }
+.kc-gl-klein .kc-gl-geraet { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center;
+  justify-items: start; padding: 4px 10px; }
+.kc-gl-klein .kc-gl-leds { grid-row: 1 / span 2; gap: 4px; }
+.kc-gl-klein .kc-gl-leds .kc-gl-led { width: 12px; height: 12px; }
+.kc-gl-klein .kc-gl-name { font-size: .85rem; }
+.kc-gl-klein .kc-gl-wort { font-size: .72rem; }
+.kc-gl-klein .kc-gl-mini { border-right: 1px solid var(--line, #dde3ea); border-radius: 8px 0 0 8px; }
+
+/* Instrument und Leiste gleich hoch, ohne Lücke */
+.kc-live-gauge-row { gap: 14px; }
+.kc-live-gauge-box { display: flex; flex: none; }
+.kc-live-gauge-box .kc-live-gauge { justify-content: center; }
