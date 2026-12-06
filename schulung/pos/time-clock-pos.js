@@ -19,7 +19,7 @@
 // unveraendert als recordedAt erhalten, die angepasste Zeit steht daneben als effectiveAt.
 (function (global) {
   'use strict';
-  const VERSION = '0.5.0', CONFIG_KEY = 'kc_time_clock_config_v1', PEOPLE_KEY = 'kc_time_clock_people_v1', EVENTS_KEY = 'kc_time_clock_events_v1';
+  const VERSION = '0.5.1', CONFIG_KEY = 'kc_time_clock_config_v1', PEOPLE_KEY = 'kc_time_clock_people_v1', EVENTS_KEY = 'kc_time_clock_events_v1';
   const core = global.KCTimeClockCore;
   if (!core) return;
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; } };
@@ -204,9 +204,13 @@
   // und bleibt so - nur wird der Grund hier automatisch und wahrheitsgemaess gesetzt, statt das
   // Personal am Stand tippen zu lassen. Der echte Scanzeitpunkt bleibt ohnehin als recordedAt
   // erhalten, die Nachvollziehbarkeit wird also nicht schwaecher, sondern nur bequemer.
+  // 06.12.2026 (Befund Markttag: um 20:35 auf 20:30 zurueckgedreht -> "Korrekturgrund erforderlich", nur 20:35
+  // liess sich buchen): hier wurde die Abweichung auf ganze Minuten GERUNDET (20:35:20 -> 20:30 = 5 Min., kein
+  // Grund), der Kern rechnet aber EXAKT (5,33 Min. > 5 -> Grund Pflicht) und lehnte ab. Jetzt dieselbe exakte
+  // Rechnung wie im Kern - der Grund wird gesetzt, sobald der Kern ihn verlangt.
   function korrekturgrund() {
-    const abweichung = Math.round((new Date(vorschlag) - new Date(erfasstAm)) / 60000);
-    if (Math.abs(abweichung) <= 5) return '';
+    const abweichung = Math.abs(new Date(vorschlag) - new Date(erfasstAm)) / 60000;
+    if (abweichung <= 5) return '';
     const gerundet = gerundeterVorschlag && new Date(vorschlag).getTime() === new Date(gerundeterVorschlag).getTime();
     return gerundet
       ? `Automatisch auf die volle halbe Stunde gerundet (erfasst ${uhr(erfasstAm)}).`
