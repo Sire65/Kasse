@@ -26,7 +26,8 @@ pruefe('kein Parallel-Core: kein eigener Abschluss, kein Freitext-Datum',!/funct
 const gesternIso=()=>{const d=new Date();d.setDate(d.getDate()-1);d.setHours(18,30,0,0);return d.toISOString()};
 const tag=iso=>{const d=new Date(iso);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const sichtbar=(pg,sel)=>pg.evaluate(s=>{const n=document.querySelector(s);return !!(n&&!n.hidden&&n.getClientRects().length&&getComputedStyle(n).display!=='none')},sel);
-const zu=pg=>pg.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));
+// Pause danach: das close-Ereignis kommt verzögert. Ohne Pause räumt es auf langsamen Rechnern die gerade geöffnete schlichte Ansicht wieder ab.
+const zu=async pg=>{await pg.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));await pg.waitForTimeout(400)};
 const letzterAbschluss=pg=>pg.evaluate(()=>{const l=JSON.parse(localStorage.getItem('kc_closings')||'[]');return l[l.length-1]||null});
 const verkauf=(pg,zeit,id)=>pg.evaluate(([zeit,id])=>{saveTransactions([...readTransactions(),{transactionId:id,time:zeit,registerId:state.master.registerId,type:'sale',payment:'cash',paymentMethod:'cash',total:4,due:4,items:[]}])},[zeit,id]);
 
