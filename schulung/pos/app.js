@@ -1280,9 +1280,16 @@ function kachelPreis(p){
   if(!Array.isArray(p?.depositComponents))return base;
   return base+p.depositComponents.reduce((sum,item)=>sum+Number(item.price||0),0);
 }
+// KC-KASSE-SCROLL-STABIL (06.12.2026, Betreiber: „wenn ich weit nach unten scrolle und einen Artikel antippe, springt es
+// wieder ganz nach oben – ich will unten noch was buchen“): #productGrid ist selbst die scrollbare Flaeche. Jeder Neuaufbau
+// (innerHTML, Rasterneuvermessung) setzte dort die Scrollposition auf 0 – beim Artikel-Tipp, aber auch bei Ausverkauft,
+// Happy Hour oder neuen Stammdaten im Hintergrund. Jetzt gilt: dieselbe Sicht (Warengruppe, Seite, Suchtext) behaelt
+// ihre Scrollposition; erst ein Wechsel der Sicht beginnt bewusst wieder oben.
+function artikelSichtSchluessel(){return [state.activeCategory,state.productPage,el("productSearchInput")?.value||""].join("|")}
 function renderProducts(){
   window.KCImagesV3.apply(PRODUCTS);
   const grid=el("productGrid");
+  const sichtVorher=grid.__kcArtikelSicht,scrollVorher=grid.scrollTop;
   grid.className=`product-grid size-${state.master.buttonSize}`;
   document.body.classList.toggle("hide-product-prices",!state.master.showPrice);
   grid.innerHTML=productSet().map(p=>{
@@ -1316,6 +1323,12 @@ function renderProducts(){
   renderProductPager();
   passeArtikelgroesseAn();
   syncImageV3RowSpans();
+  // KC-KASSE-SCROLL-STABIL: erst NACH Seitenleiste und Rastervermessung zuruecksetzen – vorher stimmt die Hoehe noch nicht.
+  // productSet() kann die Seite begrenzt haben, deshalb wird der Schluessel erst hier gebildet. Der Browser begrenzt
+  // scrollTop selbst auf das untere Ende, falls die Liste kuerzer geworden ist.
+  const sichtJetzt=artikelSichtSchluessel();
+  grid.scrollTop=sichtJetzt===sichtVorher?scrollVorher:0;
+  grid.__kcArtikelSicht=sichtJetzt;
 }
 // Verkaufszeiten eines Artikels heute, stundenweise - antippen des Favoritensterns oeffnet
 // das. Stornos/Reklamationen desselben Artikels (negative Menge) ziehen von der jeweiligen
