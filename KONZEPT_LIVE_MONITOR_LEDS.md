@@ -1,126 +1,139 @@
-# Konzept: LED-Tafel neben dem Zeigerinstrument im Live-Monitor
+# Konzept: LED-Leiste neben dem Zeigerinstrument im Live-Monitor (Fassung 2)
 
 Feature-ID: **KC-PCM-LIVE-LEDS** · Stand 06.12.2026 · Status: **Konzept, noch nicht gebaut**
 
-Wunsch Hansi (06.12.2026): „Neben das Zeigerinstrument könnten LEDs die Sachen anzeigen. Grün für Verbindung zu jeder Kasse.
-Außerdem LED wenn TV-Verbindung steht, außerdem LED wenn Verbindung zum Mini-PC besteht. Darunter eine flackernde gelbe für
-echten Datenverkehr. Flackern real, wie z. B. an einer Netzwerkkarte.“
+Wunsch Hansi (06.12.2026), Fassung 1: „Neben das Zeigerinstrument könnten LEDs die Sachen anzeigen. Grün für Verbindung zu jeder
+Kasse, LED für TV-Verbindung, LED für Verbindung zum Mini-PC. Darunter eine flackernde gelbe für echten Datenverkehr – real wie an
+einer Netzwerkkarte.“
+
+Fassung 2 (Änderung Hansi): „Die Objekte in eine waagerechte Linie. Mini-PC-LED, darunter die gelbe flackernde Datenverkehr-LED,
+daneben die Kassen mit der Verbindungs-LED, darunter die flackernden gelben usw. Rot keine Verbindung, Blau Wartung, Grau nicht
+verbunden, Grün verbunden.“
 
 ## So soll es aussehen
 
-![Vorschau LED-Tafel](docs/konzepte/konzept-live-monitor-leds.png)
+![Vorschau LED-Leiste](docs/konzepte/konzept-live-monitor-leds.png)
 
-*(Vorschau, statisch. Die kleinen Balken hinter der Zahl sind optional: ein Verlauf der letzten Sekunden, ebenfalls nur aus echten Meldungen.)*
+*(Vorschau, statisches Bild. Im Programm flackern die gelben LEDs nur bei echten Meldungen.)*
 
 ```
-┌─ Live-Monitor ───────────────────────────────────────────────────────────────┐
-│   ╭───────────╮      VERBINDUNGEN                                            │
-│  ╱  Zeiger-    ╲      ●  Mini-PC        verbunden · Manager-Dienst antwortet   │
-│ │  instrument   │     ●  Kasse 1        verbunden · Lebenszeichen vor 4 s      │
-│  ╲             ╱      ●  Kasse 2        Bildschirm aus (Standby) seit 3 Min.   │
-│   ╰───────────╯       ●  Kasse 3        nicht gekoppelt                        │
-│   7 Ereignisse/Min.   ●  Fernseher      Präsentation läuft · Abruf vor 12 s    │
-│                      ─────────────────────────────────────────────            │
-│                       ✺  Datenverkehr   23 Meldungen in der letzten Minute     │
-└──────────────────────────────────────────────────────────────────────────────┘
+ ╭──────────╮   ┌──────────┬──────────┬──────────┬──────────┬──────────┐
+╱  Zeiger-   ╲  │ MINI-PC  │ KASSE 1  │ KASSE 2  │ KASSE 3  │FERNSEHER │
+│ instrument  │ │    ●     │    ●     │    ●     │    ●     │    ●     │  ← Verbindung (grün/blau/grau/rot)
+╲            ╱  │    ✺     │    ✺     │    ○     │    ○     │    ✺     │  ← Datenverkehr (gelb, flackert echt)
+ ╰──────────╯   │verbunden │verbunden │ Wartung  │ getrennt │ läuft    │
+ 7 Ereign./Min. └──────────┴──────────┴──────────┴──────────┴──────────┘
 ```
 
-Die LEDs stehen untereinander, rechts neben dem Instrument, jede mit Namen und einer kurzen Klartextzeile. Ein Klick auf eine Zeile
-öffnet dieselbe Kasseninfo wie heute die LED-Gruppe in der Kopfzeile.
+- **Eine waagerechte Reihe**, rechts neben dem Zeigerinstrument. Jedes Gerät ist eine Spalte.
+- In jeder Spalte von oben nach unten: **Name**, **Verbindungs-LED**, **gelbe Datenverkehr-LED**, ein Wort Klartext.
+- Reihenfolge: **Mini-PC** zuerst (alles läuft über ihn), dann **die Kassen** in der Reihenfolge der Kassenverwaltung, dann
+  **Fernseher**.
+- Die Kassen kommen aus der Kassenverwaltung, **keine fest eingebauten Kassen** (Regel 4). Kasse 3 erscheint automatisch, eine Kasse 4
+  ebenso. Werden es viele Geräte, bricht die Reihe in eine zweite Zeile um.
+- Antippen/Anklicken einer Spalte zeigt Einzelheiten. Für Kassen ist das dieselbe Kasseninfo wie heute in der Kopfzeile. Fährt man
+  mit der Maus darüber, steht die Erklärung im Hinweis, z. B. „letzte Meldung vor 4 s“.
 
-## Farben (Vorschlag)
+## Farben der Verbindungs-LED
 
-Gelb ist ab jetzt **nur** für den Datenverkehr da. So verwechselt niemand „Kasse hat ein Problem“ mit „es fließen Daten“.
-
-| Farbe | Bedeutung bei den Verbindungs-LEDs |
-|---|---|
-| 🟢 **Grün, ruhig** | Verbindung steht |
-| 🔵 **Blau, ruhig** | Verbindung steht, Gerät ruht (Kasse: Bildschirm aus / Standby) – oder: Daten kommen über die Cloud (Fernmodus zu Hause) |
-| 🔴 **Rot** | Keine Verbindung (nicht gekoppelt, Dienst antwortet nicht, Fernseher aus) |
-| ⚪ **Grau** | Unbekannt / wird geprüft / Gerät deaktiviert / Fernseher am Stand nicht eingerichtet |
-| *gedimmt + „veraltet“* | Letzte Meldung zu alt, um sicher zu sein (Regel 11: nie grün, wenn man es nicht weiß) |
-| 🟡 **Gelb, flackernd** | Nur die Datenverkehr-LED: echte Meldungen fließen |
-
-Die LED-Gruppen in der Kopfzeile (grün/rot + gelbe Aktivitäts-LED je Kasse) bleiben unverändert (Regel 1). Sie passen schon zu
-dieser Farbregel. Einzige Ausnahme heute: Die Supabase-LED in der Kopfzeile leuchtet gelb bei „erreichbar, aber nicht angemeldet“
-(`kc-manager-supabase-status.js`). Vorschlag: dort künftig blau, damit Gelb überall nur noch Verkehr bedeutet. Das wird nur auf
-Wunsch geändert.
-
-## Woher jede LED ihr Wissen hat (nur echte Daten)
-
-| LED | Am Stand (PC-Manager auf dem Mini-PC) | Zu Hause (Fernmodus) |
+| Farbe | Bedeutung | Beispiele |
 |---|---|---|
-| **Mini-PC** | `/health` des Manager-Dienstes (Port 47392), alle 5 s. Grün = antwortet. Rot = antwortet nicht („schwarzes Fenster zu?“). | Alter der letzten Meldung der Stand-Brücke (gibt es schon: „zuletzt gemeldet vor …“). < 90 s blau, 90–120 s gedimmt, ab 120 s rot „VERALTET“. |
-| **Kasse 1, 2, 3 …** | Wie die Kopfzeile heute: `/kassen-verbindungen` (gekoppelt) + Lebenszeichen der Kasse + Standby-Meldung (KASSE-STANDBY). Die Liste kommt aus der Kassenverwaltung, **keine fest eingebauten Kassen** (Regel 4) – Kasse 3 erscheint automatisch. | Gleiches aus dem Spiegel der Stand-Brücke, mit dem Alter des Spiegels. |
-| **Fernseher** | **Neu:** Der Fernseher fragt alle 30 s beim Mini-PC nach dem TV-Paket. Diese Abfrage wird künftig im Speicher mitgeschrieben (heute nur alle 5 Min. in eine Datei) und über eine neue Lese-Adresse `/stand-geraete` ausgegeben, zusammen mit dem Zustand des Wächters (Präsentation läuft / bewusst geschlossen / Browser fehlt). Grün = Abruf jünger als 75 s **und** Präsentation läuft. | Kommt mit dem Spiegel der Stand-Brücke (der Abrufzeitpunkt wird dort heute schon für den Aufbau-Check mitgeschickt). |
+| 🟢 **Grün** | verbunden | Kasse gekoppelt und meldet sich · Mini-PC antwortet · Fernseher holt die Präsentation ab |
+| 🔵 **Blau** | Wartung | Update wird eingespielt · Trainingsmodus · Gerät als verloren gesperrt · Präsentation bewusst geschlossen |
+| ⚪ **Grau** | nicht verbunden (ohne Störung) | Kasse heute noch nicht eingeschaltet / nicht gekoppelt · Fernseher am Stand nicht eingerichtet · Kasse deaktiviert |
+| 🔴 **Rot** | keine Verbindung (Störung) | War verbunden, Meldungen bleiben aus · Mini-PC-Dienst antwortet nicht · Fernseher-Abruf bleibt aus |
 
-Ist der Fernseher am Stand gar nicht eingerichtet (`fernseher.aktiv = false`), bleibt seine LED grau mit „nicht eingerichtet“, nicht rot.
+**Grau oder Rot?** Rot heißt: *Das Gerät müsste da sein und ist es nicht.* Das ist eine Störung, um die man sich kümmern muss.
+Grau heißt: *Das Gerät ist nicht dabei.* Das ist kein Fehler.
+Eine Kasse, die heute schon verbunden war und dann wegfällt, wird **rot**. Eine Kasse, die heute noch gar nicht da war, bleibt **grau**.
 
-## Die flackernde Datenverkehr-LED – „echt wie an der Netzwerkkarte“
+**Unbekannt (Regel 11):** Beim Öffnen des PC-Managers, bevor die erste Antwort da ist, zeigt die LED **grau mit gestricheltem Rand und
+„prüft …“**. Sie ist nie grün, solange man es nicht weiß.
+**Veraltet:** Zu Hause (Fernmodus) werden die LEDs gedimmt, und es erscheint „veraltet“, sobald der Stand länger als 120 s nichts
+gemeldet hat.
 
-**Grundsatz (Regel 5):** Die LED flackert nur, wenn wirklich etwas übertragen wurde. Es gibt keinen Zufallsgenerator und keine
-Endlosschleife. Kommt nichts, ist sie aus.
+**Bildschirm aus (Standby)** einer Kasse: Sie ist verbunden und ruht nur. Vorschlag: **grün**, Klartext „Bildschirm aus“ (siehe
+offene Frage 1).
 
-**Was zählt als Verkehr:** alles, was zwischen den Geräten am Stand ankommt:
-- Verkäufe, Stornos, Kommen/Gehen und **auch die Lebenszeichen** der Kassen (eine Netzwerkkarte blinkt auch beim Ping)
-- Abrufe des Fernsehers
-- Uploads der Stand-Brücke nach Supabase
-- Aufträge von zu Hause
+## Die gelbe Datenverkehr-LED je Gerät – „echt wie an der Netzwerkkarte“
 
-**Nicht gezählt:** die eigenen Abfragen des PC-Managers für diese LED-Tafel. Sonst würde die LED nur sich selbst anzeigen und
-alle 5 s „blinken“, auch wenn am Stand alles stillsteht. Das ist dasselbe Prinzip wie beim Datenfluss-Melder heute.
+**Grundsatz (Regel 5):** Jede gelbe LED flackert nur, wenn wirklich etwas von diesem Gerät kam oder zu ihm ging. Es gibt keinen
+Zufall und keine Dauerschleife. Ohne Verkehr ist sie aus (dunkelgelb).
+
+| Spalte | Was lässt sie flackern |
+|---|---|
+| **Kasse x** | jede Meldung dieser Kasse: Verkauf, Storno, Kommen/Gehen, Abschluss, Lebenszeichen · jede Sendung an diese Kasse (Stammdaten, Geld-Übergabe, Fernbefehl) |
+| **Fernseher** | jede Abfrage des Fernsehers beim Mini-PC (TV-Paket, Programm, Wetter) |
+| **Mini-PC** | **alles**, was über den Mini-PC läuft (Summe aller Spalten) + Uploads der Stand-Brücke nach Supabase + Aufträge von zu Hause |
+
+**Nicht gezählt:** die eigenen Abfragen des PC-Managers für diese Anzeige. Sonst würde die LED nur sich selbst anzeigen.
 
 **Wie das Flackern entsteht:**
-1. Der Manager-Dienst am Mini-PC zählt jede echte Meldung mit Uhrzeit und Größe. Er hat sie ohnehin in der Hand.
+1. Der Manager-Dienst am Mini-PC notiert jede echte Meldung mit **Gerät, Uhrzeit (ms) und Größe**. Er hat sie ohnehin in der Hand.
 2. Höchstens einmal pro Sekunde, und **nur wenn etwas kam**, schickt er über die vorhandene Live-Monitor-Leitung (WebSocket) ein
-   kleines Paket: „in dieser Sekunde 4 Meldungen, zu diesen Zeitpunkten, so groß“. Dieses Paket selbst wird nicht mitgezählt.
-3. Der PC-Manager spielt daraus Lichtimpulse ab, **zeitlich genau so verteilt, wie die Meldungen ankamen**: je Meldung ein kurzes
-   Aufleuchten (ca. 40 ms an, mindestens 40 ms aus), größere Meldungen etwas länger. Ergebnis:
-   - einzelne Lebenszeichen → einzelnes kurzes Zucken alle paar Sekunden
-   - Verkauf mit Bon → kleines Doppel- oder Dreifachflackern
-   - Stoßbetrieb / Stammdaten an alle Kassen → fast durchgehend an, mit kurzen Lücken – genau wie eine ausgelastete Netzwerkkarte
-4. Daneben steht als Zahl: „23 Meldungen in der letzten Minute“. Das Licht ist also nachprüfbar.
+   kleines Paket `verkehr`: „Kasse 1: Meldungen bei +120 ms, +135 ms (2 KB) · Fernseher: +600 ms“. Dieses Paket wird selbst nicht
+   mitgezählt.
+3. Der PC-Manager spielt daraus je Gerät Lichtimpulse ab, **in genau den Abständen, in denen die Meldungen ankamen**: je Meldung
+   ca. 40 ms an, mindestens 40 ms aus, größere Meldungen etwas länger. Das ergibt:
+   - Lebenszeichen → ein einzelnes kurzes Zucken alle paar Sekunden
+   - Verkauf mit Bon → kleines Doppel-/Dreifachflackern
+   - Stammdaten „an alle Kassen“ → alle Kassen-LEDs und der Mini-PC flackern gleichzeitig kräftig
+   - Stoßbetrieb → fast Dauerlicht mit kurzen Lücken, wie eine ausgelastete Netzwerkkarte
+4. Bis Stufe 3 gebaut ist, gibt es schon eine echte Grundlage: Die vorhandenen Ereignisse der Live-Monitor-Leitung (Verkäufe,
+   Lebenszeichen je Kasse) lassen die Kassen-LED jeweils einmal aufblitzen. Das ist die heutige Aktivitäts-LED der Kopfzeile.
 
 **Zu Hause (Fernmodus):** Die Meldungen kommen gebündelt alle 4 s aus Supabase. Sie werden mit ihren echten Zeitabständen
-nachgespielt, und die LED trägt den Zusatz „verzögert“. Sie flackert also gleich wie am Stand, nur ein paar Sekunden später.
+nachgespielt, und über der Leiste steht „verzögert“.
 
-**Barrierefreiheit:** Wer am Rechner „Bewegung reduzieren“ eingestellt hat, sieht statt des Flackerns ein ruhiges gelbes Leuchten,
+**Bewegung reduzieren:** Wer am Rechner „Bewegung reduzieren“ eingestellt hat, sieht statt des Flackerns ein ruhiges gelbes Leuchten,
 solange Verkehr fließt.
+
+## Woher die Verbindungs-LEDs ihr Wissen haben (nur echte Daten)
+
+| Gerät | Am Stand | Zu Hause (Fernmodus) |
+|---|---|---|
+| **Mini-PC** | `/health` des Manager-Dienstes, alle 5 s. Antwortet → grün. Antwortet nicht → rot. Update läuft → blau. | Alter der letzten Meldung der Stand-Brücke (gibt es schon): < 90 s grün, ab 120 s gedimmt + „veraltet“. |
+| **Kasse x** | `/kassen-verbindungen` (gekoppelt), Lebenszeichen, Standby-Meldung, Trainings-/Sperrzustand. Gleiche Quelle wie die Kopfzeile, keine zweite Abfrage. | Spiegel der Stand-Brücke mit Alter. |
+| **Fernseher** | **Neu:** Der Fernseher holt alle 30 s sein Paket ab. Der Zeitpunkt wird künftig im Speicher gemerkt (heute nur alle 5 Min. in einer Datei) und mit dem Wächter-Zustand (läuft / bewusst geschlossen / nicht eingerichtet) über die neue Lese-Adresse `GET /stand-geraete` ausgegeben. Abruf < 75 s und läuft → grün. | Kommt mit dem Spiegel (der Abrufzeitpunkt wird für den Aufbau-Check heute schon mitgeschickt). |
 
 ## Bauweise (ohne Parallel-Core, ohne Kosten)
 
-- Die LED-Tafel ist **Teil des vorhandenen Live-Monitors** (`pc-manager/kc-live-monitor.js`, + Schulung). Sie nutzt dieselbe
-  Kopplungsauskunft und dieselben Kassen-Zustände wie die Kopfzeile. Es gibt keine zweite Abfrage und keine zweite Geräteliste.
-- Gerätearten kommen aus einer kleinen Liste „was gibt es am Stand“ (Mini-PC, Kassen aus der Kassenverwaltung, Fernseher, falls
-  eingerichtet). Ein späterer zweiter Fernseher oder ein Drucker käme dort als neuer Eintrag hinzu.
-- Neue Lese-Adresse am Mini-PC: `GET /stand-geraete` (Fernseher-Zustand und -Abruf, reine Technik, keine Personen- oder Kassendaten).
-- Verkehrsmeldung: neue Ereignisart `verkehr` auf dem vorhandenen WebSocket, nur wenn Verkehr war, höchstens 1 je Sekunde.
-- Stand-Brücke: Fernseher-Zustand zusätzlich in den Spiegel (der Abrufzeitpunkt ist schon drin).
+- Die Leiste ist **Teil des vorhandenen Live-Monitors** (`pc-manager/kc-live-monitor.js` + Schulungs-PC-Manager). Sie nutzt die
+  vorhandene Kopplungsauskunft und die vorhandenen Kassen-Zustände.
+- Die Geräte kommen aus einer kleinen Liste „Geräte am Stand“: Mini-PC, die Kassen aus der Kassenverwaltung, der Fernseher, falls
+  eingerichtet. Ein zweiter Fernseher oder ein Drucker käme dort später als neuer Eintrag dazu, ohne Umbau.
+- Mini-PC: neue Lese-Adresse `GET /stand-geraete` (nur Technik), neue Ereignisart `verkehr` auf dem vorhandenen WebSocket (nur bei
+  Verkehr, höchstens 1 je Sekunde, mit Gerät/Zeit/Größe, **keine Inhalte**).
+- Stand-Brücke: Geräte-Zustände und Verkehrszeitpunkte zusätzlich in den Spiegel.
+- Die Kopfzeilen-LEDs bleiben unverändert (Regel 1). Die neue Leiste ist die große Ansicht dazu.
 - Keine neuen Dienste, keine Bibliotheken, keine Datenbankänderung.
 
 ## Stufen
 
-| Stufe | Inhalt | Braucht Mini-PC-Update? |
+| Stufe | Inhalt | Mini-PC-Update nötig? |
 |---|---|---|
-| 1 | LED-Tafel mit **Mini-PC** und **Kassen** (Daten sind schon da), Farben wie oben, Klartextzeilen | nein |
-| 2 | **Fernseher-LED** (`/stand-geraete`, Abruf im Speicher) | ja |
-| 3 | **Echte Datenverkehr-LED** (Zählung im Manager-Dienst, `verkehr`-Paket, Impuls-Wiedergabe) | ja |
-| 4 | Alles auch **zu Hause im Fernmodus** (Spiegel + verzögertes Nachspielen) | ja (Stand-Brücke) |
+| 1 | Waagerechte Leiste mit **Mini-PC + Kassen**, Farben grün/grau/rot/blau, gelbe LEDs aus vorhandenen Ereignissen je Kasse | nein |
+| 2 | **Fernseher-Spalte** (`/stand-geraete`) und Wartungszustände (Update, Training, gesperrt) | ja |
+| 3 | **Echtes Netzwerkkarten-Flackern** je Gerät (Zählung im Manager-Dienst, `verkehr`-Paket, zeitgetreue Impulse, Mini-PC = Summe) | ja |
+| 4 | Alles auch **zu Hause im Fernmodus** (Spiegel, verzögertes Nachspielen, „veraltet“) | ja (Stand-Brücke) |
 
 ## Tests (je Stufe)
 
-- Kasse gekoppelt → grün. Standby → blau. Nicht gekoppelt → rot. Dienst weg → alle Kassen rot und Mini-PC rot. Beim Start → grau.
-- Fernseher: Abruf frisch und läuft → grün. Abruf älter als 75 s → rot. Nicht eingerichtet → grau.
-- Datenverkehr: **ohne Meldungen bleibt die LED 60 s lang aus.** Die eigenen Abfragen lassen sie nicht aufleuchten. 1 Lebenszeichen
-  → genau 1 Impuls. 10 Meldungen in 1 s → 10 Impulse in dieser Sekunde, in der Reihenfolge der Ankunft.
-- Fernmodus: Spiegel älter als 120 s → nichts ist grün, Hinweis „VERALTET“.
-- Schulungs-PC-Manager gleich, keine Seitenfehler, alte Kopfzeilen-LEDs unverändert.
+- Reihenfolge waagerecht: Mini-PC, Kasse 1, Kasse 2, Kasse 3, Fernseher. In jeder Spalte liegt die Verbindungs-LED über der gelben.
+  Eine neu angelegte Kasse erscheint ohne Neuladen.
+- Kasse gekoppelt → grün. Heute noch nie da → grau. War da und ist weg → rot. Training/gesperrt → blau. Beim Öffnen → grau
+  gestrichelt „prüft …“, nie grün.
+- Mini-PC-Dienst aus → Mini-PC rot, alle Kassen rot (nicht grau: man weiß es nicht mehr).
+- Fernseher: nicht eingerichtet → grau. Abruf frisch → grün. Abruf bleibt aus → rot. Bewusst geschlossen → blau.
+- Gelb: **60 s ohne Meldungen → alle gelben aus.** Die eigenen Abfragen lassen nichts aufleuchten. 1 Lebenszeichen von Kasse 2 →
+  genau 1 Impuls bei Kasse 2 **und** 1 beim Mini-PC, keiner bei Kasse 1. 10 Meldungen in 1 s → 10 Impulse in Ankunftsreihenfolge.
+- Fernmodus: Stand-Meldung älter als 120 s → nichts ist grün, „veraltet“ sichtbar.
+- Schulungs-PC-Manager gleich, keine Seitenfehler, Kopfzeilen-LEDs unverändert.
 
 ## Offene Fragen an Hansi
 
-1. **Farben:** Einverstanden mit „Gelb nur für Datenverkehr“, „Blau = Standby/über Cloud“, „Rot = weg“, „Grau = unbekannt“?
-2. **Lebenszeichen als Verkehr:** Sollen auch die regelmäßigen Lebenszeichen der Kassen kurz aufblitzen (wie bei einer echten
-   Netzwerkkarte)? Oder nur Verkäufe, Kommen/Gehen usw.?
-3. **Eine Verkehrs-LED oder eine je Gerät?** Vorschlag: eine große unten. Die kleinen Aktivitäts-LEDs je Kasse in der Kopfzeile gibt
-   es ja schon.
-4. Soll die LED-Tafel **nur im Live-Monitor** stehen, oder zusätzlich klein auf der Startseite des PC-Managers?
+1. **Bildschirm aus (Standby)** einer Kasse: grün mit „Bildschirm aus“ (verbunden, ruht) – oder blau?
+2. **Was zählt für dich alles als „Wartung“ (blau)?** Vorschlag: Update läuft · Trainingsmodus · Gerät verloren/gesperrt · Fernseher
+   bewusst geschlossen. Fehlt etwas?
+3. **Lebenszeichen** sollen wie bei einer echten Netzwerkkarte kurz aufblitzen (Vorschlag: ja)?
+4. Soll die Leiste **nur im Live-Monitor** stehen, oder klein auch auf der Startseite des PC-Managers?
