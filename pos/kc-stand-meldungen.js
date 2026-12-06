@@ -51,7 +51,7 @@
     zu();
     const w = document.createElement('div');
     w.id = 'kcStandMeldungen'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
-    w.style.cssText = 'position:fixed;inset:0;z-index:99980;background:rgba(7,17,31,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+    w.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:99980;background:rgba(7,17,31,.55);display:flex;align-items:center;justify-content:center;padding:16px';
     w.innerHTML = `<div style="background:#fff4e5;color:#7c2d12;border:2px solid #f5a524;border-radius:14px;max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:16px 18px;font:600 15px/1.4 system-ui,Segoe UI,Arial,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.35)">`
       + m.map((x) => `<div style="margin-bottom:10px">⚠ <strong>Am PC: ${esc(x.titel)}</strong><div style="font-weight:400">Ursache: ${esc(x.ursache)}</div><ol style="margin:2px 0 0 20px;font-weight:400">${(x.loesung || []).map((s) => `<li>${esc(s)}</li>`).join('')}</ol></div>`).join('')
       + '<div style="text-align:right"><button type="button" data-kc-sm-zu="1" style="font:inherit;padding:8px 16px;min-height:44px;border-radius:10px;border:0;background:#7c2d12;color:#fff">Schließen</button></div></div>';
