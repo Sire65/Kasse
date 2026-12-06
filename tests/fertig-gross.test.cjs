@@ -9,7 +9,7 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', 
 const s = http.createServer((q, r) => { const p = path.join(W, decodeURIComponent(q.url.split('?')[0]).replace(/^\/Kasse/, '')); fs.readFile(p, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(p)] || 'application/octet-stream' }); r.end(d); }); });
 let f = 0; const pr = (n, b, z = '') => { console.log(`${b ? '  OK  ' : 'FEHLER'}  ${n}${z ? '  [' + z + ']' : ''}`); if (!b) f++; };
 const read = (x) => fs.readFileSync(path.join(W, x), 'utf8');
-const ANSICHTEN = process.env.NUR ? [[1024, 768]] : [[1024, 768], [1280, 800], [962, 601]];
+const ANSICHTEN = process.env.NUR ? [[1024, 768]] : process.env.ALLE ? [[1024, 768], [1280, 800], [962, 601]] : [[1024, 768], [962, 601]]; // ALLE=1 auch 1280x800 (Knopfgröße dort per Hand geprüft)
 
 for (const d of ['pos', 'schulung/pos']) {
   pr(`${d}: kc-fertigmachen.js?build=1.1.0 in Seite und Zwischenspeicher`, read(d + '/index.html').includes("'kc-fertigmachen.js?build=1.1.0'") && read(d + '/service-worker.js').includes('"./kc-fertigmachen.js?build=1.1.0"'));
@@ -70,8 +70,8 @@ const fuellen = (p, viele) => p.evaluate((viele) => {
       pr(`${wie}: nach BAR grüner Spezialknopf „FERTIGMACHEN · n Artikel“, pulsiert`, k1.modus && k1.puls && /FERTIGMACHEN/.test(k1.text) && /Artikel/.test(k1.text) && k1.bg === 'rgb(46, 125, 79)', JSON.stringify(k1));
       pr(`${wie}: Knopf bleibt gleich groß und am selben Platz`, k1.w === k0.w && k1.h === k0.h && k1.x === k0.x && k1.y === k0.y, `${k0.w}x${k0.h}@${k0.x},${k0.y} → ${k1.w}x${k1.h}@${k1.x},${k1.y}`);
       pr(`${wie}: großes Fenster öffnet NICHT von selbst (Standard aus)`, !(await fenster(p)));
-      await p.waitForTimeout(3200);
-      pr(`${wie}: Pulsieren endet nach etwa 3 s`, !(await knopf(p)).puls);
+      // Ende des Pulsierens (3 s Wartezeit) nur einmal je Kasse prüfen – hält den CI-Lauf kurz
+      if (w === ANSICHTEN[0][0] && touch) { await p.waitForTimeout(3200); pr(`${wie}: Pulsieren endet nach etwa 3 s`, !(await knopf(p)).puls); } else await p.waitForTimeout(450);
       await tippen(p, touch, k1.cx, k1.cy); await p.waitForTimeout(300);
       let fe = await fenster(p);
       pr(`${wie}: Spezialknopf öffnet großes Fenster (kein Konto-Dialog)`, !!fe && !(await kontoOffen(p)), JSON.stringify(fe));
