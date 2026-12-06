@@ -206,6 +206,11 @@ async function main() {
   let webserverProzess = null;
   let kassenStart = null;
   let fernseher = null;
+  // KC-PCM-LIVE-LEDS Stufe 2: Geräte am Stand für die Geräte-Leiste im PC-Manager (GET /stand-geraete am Manager-Dienst).
+  let tvZuletztAbruf = null;
+  mgr.standGeraeteQuelle = () => ({
+    fernseher: fernseher ? fernseher.geraeteZustand({ zuletztAbruf: tvZuletztAbruf }) : { eingerichtet: false, laeuft: false, zuletztAbruf: tvZuletztAbruf, zuletztAbrufVorSek: tvZuletztAbruf ? Math.max(0, Math.round((Date.now() - Date.parse(tvZuletztAbruf)) / 1000)) : null },
+  });
   // Stand-Brücke (KS-04): Buchungen/Übersichten nach Hause (Supabase), Aufträge von zu Hause an die Kassen.
   const standBruecke = new StandBruecke({ manager: mgr, datenOrdner, version: process.env.KC_PC_MANAGER_VERSION || null });
   // 4G-Datenverbrauch des Stand-Routers (nur wenn im PC-Manager eingerichtet) - geht mit der Stand-Brücke nach Hause.
@@ -243,6 +248,10 @@ async function main() {
         // KS-05: Ort des TV-Pakets und der Stand-Meldungen für die Tablets (Datenordner, nicht Programmordner)
         env: { ...process.env, KC_TV_PAKET_DATEI: path.join(datenOrdner, 'tv-paket.kctv'), KC_STAND_MELDUNGEN_DATEI: path.join(datenOrdner, 'stand-meldungen.json'), KC_TV_PROGRAMM_DATEI: path.join(datenOrdner, 'tv-programm.html') } }
     );
+    // KC-PCM-LIVE-LEDS Stufe 2: jeder Abruf des Fernsehers (serve-frontend.js) – nur die Uhrzeit, nur im Speicher.
+    webserverProzess.on('message', (nachricht) => {
+      if (nachricht && nachricht.art === 'tv-abruf' && typeof nachricht.zuletzt === 'string' && !Number.isNaN(Date.parse(nachricht.zuletzt))) tvZuletztAbruf = nachricht.zuletzt;
+    });
     // Aktionen aus dem PC-Manager (QR-Zettel gedruckt, neuer Schluessel) kommen ueber den
     // Webserver (nur vom PC selbst) per IPC hier an.
     webserverProzess.on('message', async (nachricht) => {

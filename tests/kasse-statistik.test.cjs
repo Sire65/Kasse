@@ -415,9 +415,9 @@ function kasseLaufen() {
     // ---------- 4. Schulungskasse, atomar ----------
     p('Schulungskasse hat denselben Sender', lies('pos/kc-sync-live-event.js') === lies('schulung/pos/kc-sync-live-event.js'));
     for (const d of ['pos', 'schulung/pos']) {
-      p(`${d}: Seite und Zwischenspeicher laden kc-sync-live-event.js 0.6.0`, lies(d + '/index.html').includes('kc-sync-live-event.js?build=0.6.0') && lies(d + '/service-worker.js').includes('"./kc-sync-live-event.js?build=0.6.0"'));
+      p(`${d}: Seite und Zwischenspeicher laden kc-sync-live-event.js 0.7.0`, lies(d + '/index.html').includes('kc-sync-live-event.js?build=0.7.0') && lies(d + '/service-worker.js').includes('"./kc-sync-live-event.js?build=0.7.0"'));
     }
-    p('Rechner neu gebaut (0.6.0)', lies('rechner/index.html').includes('kc-sync-live-event.js?build=0.6.0'));
+    p('Rechner neu gebaut (0.7.0)', lies('rechner/index.html').includes('kc-sync-live-event.js?build=0.7.0'));
   } catch (e) { rot++; console.log('FEHLER  Abbruch: ' + (e && e.stack || e)); }
   console.log(rot ? `\n${rot} Pruefung(en) rot` : '\nAlle Pruefungen gruen');
   process.exit(rot ? 1 : 0);

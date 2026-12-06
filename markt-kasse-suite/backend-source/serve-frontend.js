@@ -105,9 +105,13 @@ function behandleTvProgramm(req, res) {
 }
 // 26.11.2026 KC-CLUB-AUFBAU-CHECK: jeder Abruf des Fernsehers wird mit Uhrzeit gemerkt (höchstens alle 5 Minuten geschrieben – die Datenbank bekommt so nur selten eine neue Angabe) – die Stand-Brücke
 // meldet ihn in info.tv mit, die Club-App zeigt im Aufbau-Check „Fernseher holt die Präsentation“. Nur die Uhrzeit, sonst nichts.
+// KC-PCM-LIVE-LEDS Stufe 2 (06.12.2026): zusätzlich JEDER Abruf sofort an den Startprozess (nur im Speicher, keine Datei) –
+// für die Fernseher-LED im PC-Manager (GET /stand-geraete). Die Datei bleibt wie bisher höchstens alle 5 Minuten.
 let tvAbrufGemerkt = 0;
 function tvAbrufMerken() {
-  const jetztMs = Date.now(); if (jetztMs - tvAbrufGemerkt < 300000) return; tvAbrufGemerkt = jetztMs;
+  const jetztMs = Date.now();
+  if (process.send && process.connected) { try { process.send({ art: 'tv-abruf', zuletzt: new Date(jetztMs).toISOString() }); } catch (e) { /* nie den Fernseher stören */ } }
+  if (jetztMs - tvAbrufGemerkt < 300000) return; tvAbrufGemerkt = jetztMs;
   try { fs.writeFileSync(path.join(path.dirname(TV_PAKET_DATEI), 'tv-abruf.json'), JSON.stringify({ zuletzt: new Date(jetztMs).toISOString() })); } catch (e) { /* nie den Fernseher stören */ }
 }
 function behandleTvPaket(req, res) {

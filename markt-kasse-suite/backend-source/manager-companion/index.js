@@ -737,6 +737,20 @@ class ManagerCompanion {
         res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
         res.writeHead(204); res.end(); return;
       }
+      // KC-PCM-LIVE-LEDS Stufe 2 (06.12.2026): Geräte am Stand für die Geräte-Leiste im PC-Manager – nur Technik, keine Inhalte.
+      //   fernseher:      Wächter-Zustand + letzte Abfrage des Fernsehers (vom Startprozess, run-manager-service.js)
+      //   kassenGesperrt: Kassen, deren Kopplung vollständig widerrufen ist ("Gerät verloren") - Wartung, nicht "nicht gekoppelt"
+      if (req.method === 'GET' && url.pathname === '/stand-geraete') {
+        if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(this.standGeraete()));
+        return;
+      }
+      if (req.method === 'OPTIONS' && url.pathname === '/stand-geraete') {
+        if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+        res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+        res.writeHead(204); res.end(); return;
+      }
       // Bestätigte Finance-Bridge-Geldübergaben für den lokalen PC-Manager.
       // Nur bereits zuverlässig aus der Kassen-Outbox empfangene Ereignisse werden geliefert.
       if (req.method === 'GET' && url.pathname === '/cash-transfer-confirmations') {
@@ -1557,6 +1571,20 @@ class ManagerCompanion {
       const ausStandby = !!this._kassenImStandby?.delete(registerId);
       this._protokolliereVerbindungsEreignis(ausStandby ? 'screen_on' : 'connection_regained', registerId);
     }
+  }
+
+  // KC-PCM-LIVE-LEDS Stufe 2: Inhalt von GET /stand-geraete. Ohne Startprozess (Tests, Entwicklung) ist der Fernseher unbekannt (null).
+  standGeraete(jetzt = Date.now()) {
+    let fernseher = null;
+    try { fernseher = typeof this.standGeraeteQuelle === 'function' ? (this.standGeraeteQuelle() || {}).fernseher || null : null; } catch (e) { fernseher = null; }
+    let kassenGesperrt = [];
+    try {
+      kassenGesperrt = this.db.prepare(`
+        SELECT MAX(register_label) AS kasse FROM credentials WHERE register_label IS NOT NULL AND register_label <> ''
+        GROUP BY LOWER(register_label) HAVING SUM(CASE WHEN revoked = 0 THEN 1 ELSE 0 END) = 0
+      `).all().map((z) => z.kasse);
+    } catch (e) { kassenGesperrt = []; }
+    return { managerLaeuft: true, abgefragtUm: new Date(jetzt).toISOString(), programmVersion: process.env.KC_PROGRAMM_VERSION || null, fernseher, kassenGesperrt };
   }
 
   // KASSE-LEBENSZEICHEN: wann hat der Dienst jede Kasse zuletzt gehoert (jedes Ereignis inkl. Lebenszeichen) und ist sie

@@ -1,6 +1,6 @@
 # Konzept: LED-Leiste neben dem Zeigerinstrument im Live-Monitor (Fassung 2)
 
-Feature-ID: **KC-PCM-LIVE-LEDS** · Stand 06.12.2026 · Status: **Stufe 1 gebaut** (Branch, noch nicht eingespielt), Stufen 2–4 offen
+Feature-ID: **KC-PCM-LIVE-LEDS** · Stand 06.12.2026 · Status: **Stufe 1 in main** (PR #140), **Stufe 2 gebaut** (Branch, noch nicht eingespielt), Stufen 3–4 offen
 
 Wunsch Hansi (06.12.2026), Fassung 1: „Neben das Zeigerinstrument könnten LEDs die Sachen anzeigen. Grün für Verbindung zu jeder
 Kasse, LED für TV-Verbindung, LED für Verbindung zum Mini-PC. Darunter eine flackernde gelbe für echten Datenverkehr – real wie an
@@ -153,3 +153,30 @@ solange Verkehr fließt.
 - Noch nicht in Stufe 1: Fernseher-Spalte, Update/gesperrt als Wartung (Stufe 2), echte Bytezählung im Mini-PC (Stufe 3),
   Fernmodus-Nachspielen (Stufe 4).
 - Test: `tests/geraete-leiste.test.cjs` (Regeln, statisch, Browser mit nachgestelltem Manager-Dienst), im Marktbetrieb-Lauf.
+
+## Stand Stufe 2 (gebaut)
+
+- **Fernseher-Spalte** ganz rechts (nach den Kassen), groß im Live-Monitor und klein auf der Startseite.
+  Geräte-Leiste 1.1.0, Live-Monitor 0.3.0 (identisch in `schulung/pc-manager`).
+- **Mini-PC:** neue Lese-Adresse `GET /stand-geraete` am Manager-Dienst (Port 47392, nur Loopback, nur Technik):
+  `{ fernseher: { eingerichtet, laeuft, laeuftSeitSek, wartetAufFernseher, vomNutzerGeschlossen, zuletztAbruf, zuletztAbrufVorSek },
+  kassenGesperrt: [...], programmVersion }`. Der Webserver meldet jeden Abruf des Fernsehers sofort an den Startprozess (nur
+  Uhrzeit, nur im Speicher). Die Datei `tv-abruf.json` für den Aufbau-Check bleibt unverändert (höchstens alle 5 Min.).
+  Der Live-Monitor holt `/stand-geraete` im selben 5-s-Takt wie die Kopplung, keine zweite Schleife.
+- **Fernseher-Farben:** Abruf ≤ 75 s → grün „läuft“ · bewusst geschlossen → blau „geschlossen“ · nicht eingerichtet → grau ·
+  Fernseher aus (Wächter sieht keinen zweiten Bildschirm) → grau „Fernseher aus“ · gerade gestartet → grau gestrichelt
+  „startet …“ · Präsentation offen ohne Abruf oder abgestürzt → rot · Mini-PC ohne `/stand-geraete` (ältere Version) oder
+  zu Hause → grau gestrichelt „unbekannt“ (nie grün, Regel 11).
+- **Gelb beim Fernseher:** jede neue Abfrage des Fernsehers = ein Impuls beim Fernseher und beim Mini-PC (erkannt an der neuen
+  Uhrzeit der letzten Abfrage, also echt, bis zu 5 s verzögert). Der erste Wert nach dem Öffnen zählt nicht.
+- **Wartung „gesperrt“ (blau):** Kasse, deren Kopplung vollständig widerrufen ist („Gerät verloren“). Ein routinemäßig ersetzter
+  Schlüssel zählt nicht (dann gibt es einen gültigen neuen). Neu koppeln hebt es auf.
+- **Wartung „Update“ (blau):** Die Kasse meldet im Lebenszeichen `update`, wenn sie eine neue Programmversion erkannt hat und auf
+  die nächste Ruhepause zum Neuladen wartet (`kc-programm-version.js`). Kasse/Schulungskasse `kc-sync-live-event.js` 0.7.0.
+- **Mini-PC „Update läuft“ bleibt bewusst ohne Blau:** Der Mini-PC spielt sein Update beim Start ein, bevor der Manager-Dienst
+  läuft. In dieser Zeit kann niemand „Wartung“ melden; der PC-Manager sieht nur „keine Antwort“ (rot). Ein Blau ohne echte
+  Meldung wäre geraten (Regel 11).
+- Spalten etwas schmaler (104 px), lange Wörter brechen in der Spalte um: Mini-PC + 5 Kassen + Fernseher passen bei 1366 px in
+  eine Reihe.
+- Test: `tests/geraete-leiste.test.cjs` (Regeln, `/stand-geraete` mit echter Datenbank und echtem Wächter, Browser).
+- Offen: echte Bytezählung im Mini-PC (Stufe 3), Fernmodus-Nachspielen inkl. Fernseher (Stufe 4).
