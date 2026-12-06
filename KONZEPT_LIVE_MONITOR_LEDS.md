@@ -208,3 +208,11 @@ solange Verkehr fließt.
 
 Test: `tests/geraete-leiste.test.cjs` (Zählung, Stand-Brücke, Verkehrspaket im Browser mit gemessenen Abständen, Nachspielen
 zu Hause, „veraltet“).
+
+## Fund am Stand (06.12.2026, 20:33) – Fernseher rot „keine Abfrage“, obwohl die Präsentation lief
+
+Ursache: Die Fernseher-Seite (`tv-player/fernseher.html`, Weihnachtsmarkt-Präsentation und Präsentationen aus dem Designer)
+fragt alle 30 s `/kc-kassen-start/tv-programm` ab. Gezählt wurden nur Abrufe von `tv-paket` (alter TV-Player). Derselbe Fehler
+betraf schon den Aufbau-Check der Club-App („Fernseher holt die Präsentation“). Behoben an der Quelle (`serve-frontend.js`):
+jeder GET auf `tv-programm` zählt als Abruf des Fernsehers – nur der Fernseher holt es per GET, der PC-Manager sendet per POST.
+Test: echter Webserver als Kindprozess, Abrufe wie der Fernseher (`tests/geraete-leiste.test.cjs`, Gegenprobe ohne Korrektur rot).

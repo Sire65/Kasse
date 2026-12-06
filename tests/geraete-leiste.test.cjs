@@ -84,6 +84,28 @@ p('Fernseher zu Hause ohne Spiegel-Angabe zum Fernseher → unbekannt, nicht gr�
   p('Startprozess gibt Wächter + Abruf an den Manager-Dienst (/stand-geraete)', rm.includes("nachricht.art === 'tv-abruf'") && rm.includes('mgr.standGeraeteQuelle = () =>'));
 }
 
+// ---------------------------------------------------------------- 1b2. Fund am Stand: Fernseher fragt tv-programm ab, nicht tv-paket
+// Echter Webserver als Kindprozess (wie am Mini-PC): jeder Abruf des Fernsehers muss beim Startprozess ankommen.
+const tvAbrufPruefung = (async () => {
+  const os = require('os'), { fork } = require('child_process');
+  const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'kc-tv-abruf-'));
+  fs.writeFileSync(path.join(ordner, 'tv-programm.html'), '<!DOCTYPE html><html><body>' + 'x'.repeat(400) + '</body></html>');
+  const kind = fork(path.join(WURZEL, 'markt-kasse-suite/backend-source/serve-frontend.js'), ['--port', '8796', '--root', WURZEL],
+    { cwd: path.join(WURZEL, 'markt-kasse-suite/backend-source'), silent: true,
+      env: { ...process.env, KC_TV_PAKET_DATEI: path.join(ordner, 'tv-paket.kctv'), KC_TV_PROGRAMM_DATEI: path.join(ordner, 'tv-programm.html') } });
+  const abrufe = []; kind.on('message', (m) => { if (m && m.art === 'tv-abruf') abrufe.push(m); });
+  const hole = (pfad) => new Promise((ok) => http.get({ host: '127.0.0.1', port: 8796, path: pfad }, (r) => { r.resume(); r.on('end', () => ok(r.statusCode)); }).on('error', () => ok(0)));
+  for (let i = 0; i < 40 && (await hole('/kc-kassen-start/programm-version')) !== 200; i++) await new Promise((r) => setTimeout(r, 100));
+  const s1 = await hole('/kc-kassen-start/tv-programm?nurStand=1');
+  const s2 = await hole('/kc-kassen-start/tv-programm?v=1');
+  await new Promise((r) => setTimeout(r, 300));
+  p('Fernseher-Seite fragt tv-programm ab → jeder Abruf zählt (Fund am Stand: LED war rot)', s1 === 200 && s2 === 200 && abrufe.length === 2 && abrufe[1].bytes > 400, `${s1}/${s2}, ${abrufe.length} Abrufe`);
+  await hole('/kc-kassen-start/tv-paket?nurStand=1');
+  await new Promise((r) => setTimeout(r, 300));
+  p('TV-Player (tv-paket) zählt weiterhin', abrufe.length === 3);
+  kind.kill(); try { fs.rmSync(ordner, { recursive: true, force: true }); } catch (e) { /* */ }
+})().catch((e) => p('Webserver-Abrufprüfung', false, e.message));
+
 // ---------------------------------------------------------------- 1c. Stufe 3: Zählung am Mini-PC
 {
   const { VerkehrsZaehler } = require('../markt-kasse-suite/backend-source/manager-companion/verkehr-zaehler.js');
@@ -139,7 +161,7 @@ p('kein Zufall im Flackern (Regel 5)', !/Math\.random/.test(lies('pc-manager/kc-
 // ---------------------------------------------------------------- 3. im Browser
 let playwright, wsPfad;
 try { playwright = require('playwright'); wsPfad = require.resolve('ws', { paths: [path.resolve(WURZEL, 'markt-kasse-suite', 'backend-source')] }); }
-catch (e) { console.log('  ueberspringen (Browserteil): Playwright oder ws fehlt (npm install in markt-kasse-suite/backend-source)'); fertig(); }
+catch (e) { console.log('  ueberspringen (Browserteil): Playwright oder ws fehlt (npm install in markt-kasse-suite/backend-source)'); tvAbrufPruefung.then(() => setTimeout(fertig, 600)); return; }
 const { WebSocketServer } = require(wsPfad);
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 
@@ -149,6 +171,7 @@ function fertig() {
 }
 
 (async () => {
+  await tvAbrufPruefung;
   const web = http.createServer((q, r) => {
     const f = path.join(WURZEL, decodeURIComponent(q.url.split('?')[0]));
     fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end('x'); } r.writeHead(200, { 'Content-Type': T[path.extname(f)] || 'application/octet-stream' }); r.end(d); });
