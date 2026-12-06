@@ -15,6 +15,25 @@
 //    - Am Stand schnell umschalten (05.12.2026, Wunsch Hansi): MENÜ → „⏰ Erinnerung: AN/AUS“ und
 //      „⏱ Erinnerung nach: 30 s“ (tippen = 15/20/30/45/60/90 s). Gilt für DIESE Kasse (localStorage) und hat
 //      Vorrang vor dem PC-Manager-Wert. Solange am Stand nichts umgestellt wurde, gilt der PC-Manager-Wert.
+// 3) KC-ABSCHLUSS-VORWARNUNG + KC-ALARM-TIPPSPERRE (06.12.2026, Wunsch Hansi)
+//    a) „Lass den Bezahlbutton 5 Sekunden lang auf- und abschwellen, bevor das rote Fenster erscheint.“
+//       In den letzten VORWARN_SEK Sekunden vor dem Fenster pulsiert der BAR-Knopf (#payBtn). Er schwillt dabei
+//       NUR NACH INNEN (scale ≤ 1) und ein Leuchtring außen schwillt auf und ab: die antippbare Fläche wird nie
+//       größer, KONTO/BEHALTEN daneben können nicht versehentlich als BAR getroffen werden. Jeder Tipp setzt die
+//       Zeit zurück und beendet das Pulsieren. Ist die Erinnerungszeit kürzer als die Vorwarnung, pulsiert er
+//       eben die ganze Zeit.
+//    b) „Das Fenster kann ich antippen, damit es verschwindet. Dabei kann man scheinbar dahinterliegende
+//       Artikel antippen aus Versehen und die landen im Warenkorb. Das darf nicht passieren.“
+//       BEFUND: das Fenster schloss sich schon beim AUFSETZEN des Fingers (pointerdown). Der Rest derselben
+//       Berührung (pointerup → click; auf dem iPad zusätzlich die nachgereichten mouse-/click-Ereignisse) traf
+//       dann die nun freie Artikelkachel – und Kacheln buchen per click. Genau dasselbe Problem hatte der
+//       Bildschirmschoner schon einmal (app.js, wakeTouch); gelöst wird es hier nach demselben Muster:
+//       - Das Fenster schließt erst, wenn die Berührung auf dem Fenster ZU ENDE ist (click auf dem Fenster,
+//         Rückfall: kurz nach pointerup, falls der Browser keinen click mehr liefert).
+//       - Danach eine Nachlauf-Sperre (NACHLAUF_MS): alle Tipp-Ereignisse außerhalb werden verschluckt.
+//       - Mindest-Anzeigezeit (MINDEST_MS): ein Tipp, der genau in dem Moment kommt, in dem das Fenster
+//         erscheint, war für einen Artikel gemeint – er wird verschluckt und schließt das Fenster NICHT
+//         unbemerkt.
 // 2) „Ein Mitglied mit Sehproblemen hat heute echte Verkäufe auf Trainingsmodus gemacht.“
 //    Im Trainingsmodus pulsiert der ganze Einkaufswagen orange, groß „TRAINING“ quer darüber, oben ein dunkles Band
 //    „TRAINING – KEIN ECHTER VERKAUF“, die Zahlknöpfe bekommen einen gestrichelten Rahmen. Gilt auch bei leerem Bon.
@@ -27,8 +46,17 @@
   const STANDARD_SEK = 30;
   const LAGER_AN = 'kc-abschluss-erinnerung-an', LAGER_SEK = 'kc-abschluss-erinnerung-sek';
   const STUFEN = [15, 20, 30, 45, 60, 90];
+  const VORWARN_SEK = 5;          // so lange pulsiert BAR, bevor das rote Fenster kommt
+  const NACHLAUF_MS = 400;        // Tipp-Sperre nach dem Wegtippen des Fensters
+  const MINDEST_MS = 700;         // so lange bleibt das Fenster mindestens stehen
+  const RUECKFALL_MS = 250;       // pointerup ohne click: so lange warten, dann trotzdem schließen
+  const TIPP_ARTEN = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'dblclick', 'contextmenu'];
   let letzterTipp = Date.now();
   let alarmAn = false;
+  let alarmSeit = 0;              // wann das Fenster erschienen ist
+  let schliessenBeruehrung = false; // eine Berührung zum Schließen hat AUF dem Fenster begonnen
+  let rueckfall = null;
+  let sperreBis = 0;              // bis dahin werden Tipps außerhalb verschluckt
   let alarm, uhr, trainingEbene;
 
   function st() { try { return (typeof state !== 'undefined' && state) ? state : null; } catch (e) { return null; } }
@@ -81,7 +109,8 @@
       + '<div class="kc-aa-titel">Verkauf abschließen !!!</div>'
       + '<div class="kc-aa-text">Erst Bar, Rückgeld, Konto … tippen –<br>dann der nächste Kunde.</div>'
       + '<div class="kc-aa-weiter">Kunde kauft noch etwas? Hier antippen.</div>';
-    alarm.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); alarmAus(); letzterTipp = Date.now(); }, true);
+    // Alle Tipp-Ereignisse auf dem Fenster bleiben beim Fenster (nichts reicht zur Kasse durch).
+    TIPP_ARTEN.forEach((art) => alarm.addEventListener(art, alarmTipp, { capture: true, passive: false }));
     doc.body.appendChild(alarm);
 
     uhr = doc.createElement('div');
@@ -148,8 +177,45 @@
       });
     } catch (e) { /* ohne Ton weiter */ }
   }
-  function alarmAn_() { if (alarmAn) return; alarmAn = true; alarm.hidden = false; doc.body.classList.add('kc-abschluss-alarm'); ton(); }
-  function alarmAus() { alarmAn = false; alarm.hidden = true; doc.body.classList.remove('kc-abschluss-alarm'); }
+  function alarmAn_() {
+    if (alarmAn) return;
+    alarmAn = true; alarmSeit = Date.now(); schliessenBeruehrung = false;
+    alarm.hidden = false; doc.body.classList.add('kc-abschluss-alarm'); vorwarnung(false); ton();
+  }
+  function alarmAus() {
+    alarmAn = false; schliessenBeruehrung = false; clearTimeout(rueckfall); rueckfall = null;
+    alarm.hidden = true; doc.body.classList.remove('kc-abschluss-alarm');
+  }
+  // Wegtippen: erst schließen, wenn die Berührung auf dem Fenster zu Ende ist – dann Nachlauf-Sperre.
+  function wegtippen() {
+    if (!alarmAn) return;
+    alarmAus(); letzterTipp = Date.now(); sperreBis = Date.now() + NACHLAUF_MS;
+  }
+  function alarmTipp(ev) {
+    ev.preventDefault(); ev.stopPropagation();
+    const t = ev.type;
+    if (t === 'pointerdown' || t === 'touchstart' || t === 'mousedown') {
+      // In der Mindest-Anzeigezeit galt der Tipp einem Artikel: verschlucken, Fenster bleibt.
+      if (Date.now() - alarmSeit < MINDEST_MS) { schliessenBeruehrung = false; return; }
+      schliessenBeruehrung = true; clearTimeout(rueckfall); rueckfall = null;
+      return;
+    }
+    if (!schliessenBeruehrung) return;
+    if (t === 'click') { wegtippen(); return; }
+    if ((t === 'pointerup' || t === 'touchend' || t === 'mouseup') && !rueckfall) {
+      rueckfall = setTimeout(() => { rueckfall = null; if (schliessenBeruehrung) wegtippen(); }, RUECKFALL_MS);
+    }
+  }
+  // Nachlauf-Sperre: läuft VOR allen Kassen-Handlern (window, capture) und verschluckt den Rest der Berührung.
+  function nachlauf(ev) {
+    if (Date.now() >= sperreBis) return;
+    if (alarm && alarm.contains(ev.target)) return;
+    ev.preventDefault(); ev.stopImmediatePropagation();
+  }
+  // Vorwarnung: BAR-Knopf schwillt in den letzten VORWARN_SEK Sekunden auf und ab.
+  function vorwarnung(an) {
+    if (doc.body.classList.contains('kc-zahl-vorwarnung') !== an) doc.body.classList.toggle('kc-zahl-vorwarnung', an);
+  }
 
   // Der Zeitbalken SCHWEBT unten über dem Warenkorb (wie Mengenfenster und Trainings-Ebene) und nimmt keinen Platz weg.
   // Prüfung mengenfenster: ein Balken im Fluss unter GESAMT ließ das Fenster springen bzw. machte auf 1024×768 die
@@ -173,8 +239,8 @@
     const grenze = sekunden();
     const offen = Array.isArray(s.cart) && s.cart.length > 0;
     const aus = () => { uhr.hidden = true; doc.body.classList.remove('kc-au-laeuft'); };
-    if (!offen || grenze <= 0) { alarmAus(); aus(); letzterTipp = Date.now(); return; }
-    if (pause()) { letzterTipp = Date.now(); if (!alarmAn) { aus(); return; } }
+    if (!offen || grenze <= 0) { alarmAus(); aus(); vorwarnung(false); letzterTipp = Date.now(); return; }
+    if (pause()) { letzterTipp = Date.now(); vorwarnung(false); if (!alarmAn) { aus(); return; } }
     const rest = Math.max(0, grenze - (Date.now() - letzterTipp) / 1000);
     if (uhrLegen()) {
       uhr.hidden = false; doc.body.classList.add('kc-au-laeuft');
@@ -183,6 +249,7 @@
       uhr.querySelector('i').style.width = (alarmAn ? 0 : (rest / grenze) * 100) + '%';
       uhr.querySelector('.kc-au-sek').textContent = alarmAn ? 'JETZT' : Math.ceil(rest) + ' s';
     }
+    vorwarnung(!alarmAn && rest > 0 && rest <= VORWARN_SEK);
     if (rest <= 0 && !pause()) alarmAn_();
     if (alarmAn) {
       const art = ersteSichtbare(['.kc-bereich.artikel', '#productGrid', '.sales-area']);
@@ -194,6 +261,7 @@
   function start() {
     if (start.laeuft) return; start.laeuft = true;
     bauen();
+    TIPP_ARTEN.forEach((art) => global.addEventListener(art, nachlauf, { capture: true, passive: false }));
     const tipp = () => { letzterTipp = Date.now(); };
     doc.addEventListener('pointerdown', tipp, true);
     doc.addEventListener('keydown', tipp, true);
@@ -202,6 +270,6 @@
     const more = doc.getElementById('moreDialog');
     if (more && global.MutationObserver) new MutationObserver(beschriften).observe(more, { attributes: true, attributeFilter: ['open'] });
   }
-  global.KCAbschlussErinnerung = { pruefen: takt, alarmAus, sekunden, istAn, version: '1.1.0' };
+  global.KCAbschlussErinnerung = { pruefen: takt, alarmAus, sekunden, istAn, vorwarnSek: VORWARN_SEK, version: '1.2.0' };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
 })(window);
