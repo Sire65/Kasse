@@ -200,7 +200,7 @@ function behandleKassenStart(req, res, urlPath) {
     frageStartprozess({ aktion: 'supabase-zugang-status' }).then((a) => json(res, a.status, a.daten));
     return;
   }
-  if (req.method !== 'POST' || !['gedruckt', 'neuer-schluessel', 'stand-einrichten', 'stand-abmelden', 'router-einrichten', 'router-jetzt', 'router-volumen', 'router-entfernen', 'supabase-zugang-einrichten', 'supabase-auto-anmelden', 'supabase-zugang-entfernen', 'feierabend-pruefen', 'feierabend-starten', 'feierabend-abbrechen', 'feierabend-verschieben', 'feierabend-einstellungen'].includes(aktion)) { json(res, 404, { fehler: 'unbekannt' }); return; }
+  if (req.method !== 'POST' || !['gedruckt', 'neuer-schluessel', 'ausgabe-gedruckt', 'neuer-ausgabe-schluessel', 'stand-einrichten', 'stand-abmelden', 'router-einrichten', 'router-jetzt', 'router-volumen', 'router-entfernen', 'supabase-zugang-einrichten', 'supabase-auto-anmelden', 'supabase-zugang-entfernen', 'feierabend-pruefen', 'feierabend-starten', 'feierabend-abbrechen', 'feierabend-verschieben', 'feierabend-einstellungen'].includes(aktion)) { json(res, 404, { fehler: 'unbekannt' }); return; }
   // Schutz gegen fremde Webseiten: eigener Kopf (erzwingt eine CORS-Vorabfrage, die hier nie
   // beantwortet wird) und - falls vorhanden - Herkunft nur vom PC selbst.
   const herkunft = req.headers.origin;
@@ -216,6 +216,23 @@ function behandleKassenStart(req, res, urlPath) {
   });
 }
 
+// KC-KASSE-AUSGABE-TABLET (07.12.2026): Ausgabe-Tablets im Stand-WLAN (shared/ausgabe-tablet.html). Nur POST (der
+// Zwischenspeicher eines Tablets hebt POST-Antworten nie auf) und nur mit dem Schlüssel vom Ausgabe-QR-Zettel; die
+// Prüfung macht der Startprozess. Liefert nur Bonnummer, Uhrzeit und Teile zum Fertigmachen - keine Preise, keine Personen.
+function behandleAusgabe(req, res, urlPath) {
+  const aktion = urlPath.slice('/kc-ausgabe/'.length);
+  if (req.method !== 'POST' || !['abfrage', 'erledigt'].includes(aktion)) { json(res, 404, { fehler: 'unbekannt' }); return; }
+  let koerper = '';
+  req.on('data', (c) => { koerper += c; if (koerper.length > 4096) req.destroy(); });
+  req.on('end', () => {
+    let d = {};
+    try { d = JSON.parse(koerper || '{}'); } catch (e) { json(res, 400, { fehler: 'json_ungueltig' }); return; }
+    const daten = { schluessel: String(d.schluessel || ''), tabletId: String(d.tabletId || '').slice(0, 64), filter: String(d.filter || 'ALLE').slice(0, 40),
+      kasse: String(d.kasse || '').slice(0, 40), bon: String(d.bon || '').slice(0, 40) };
+    frageStartprozess({ aktion: `ausgabe-${aktion}`, daten }).then((a) => json(res, a.status, a.daten));
+  });
+}
+
 function liegtUnterRoot(datei) {
   const rel = path.relative(root, datei);
   return rel === '' || (!rel.startsWith('..' + path.sep) && rel !== '..' && !path.isAbsolute(rel));
@@ -225,6 +242,7 @@ const server = http.createServer((req, res) => {
   try {
     const urlPath = decodeURIComponent(req.url.split('?')[0]);
     if (urlPath.startsWith('/kc-kassen-start/')) { behandleKassenStart(req, res, urlPath); return; }
+    if (urlPath.startsWith('/kc-ausgabe/')) { behandleAusgabe(req, res, urlPath); return; }
     // Windows-Sonderformen (Datenstroeme "datei:stream") gibt es fuer echte Dateien hier nie.
     if (urlPath.includes(':')) { res.writeHead(403); res.end('Verboten'); return; }
     const requestedPath = path.normalize(path.join(root, urlPath));

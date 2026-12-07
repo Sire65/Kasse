@@ -203,7 +203,7 @@ class TabletKassenStart {
   _speichereZustand() {
     const kassen = { ...(this.zustand.kassen || {}) };
     for (const k of this.kassen) kassen[k.id] = { port: k.port, zettel: k.zettel || null };
-    this.zustand = { format: ZUSTANDS_FORMAT, kassen, aktualisiertAm: new Date().toISOString() };
+    this.zustand = { format: ZUSTANDS_FORMAT, kassen, ...(this.ausgabe ? { ausgabe: this.ausgabe } : {}), aktualisiertAm: new Date().toISOString() };
     schreibeAtomar(this.zustandsDatei, JSON.stringify(this.zustand, null, 2));
   }
 
@@ -224,6 +224,10 @@ class TabletKassenStart {
     // Ports blockieren - sonst scheitert der naechste Start mit "Port belegt".
     process.once('exit', () => { for (const k of this.kassen) { try { k.prozess && k.prozess.kill(); } catch (e) { /* schon weg */ } } });
     this.zustand = this._ladeZustand();
+    // KC-KASSE-AUSGABE-TABLET (07.12.2026): eigener Zugangsschlüssel für Ausgabe-Tablets - wie bei den Kassen einmal
+    // erzeugt und dauerhaft gespeichert (Datenordner, nicht Programmordner), damit der QR-Zettel gültig bleibt.
+    this.ausgabe = { ...(this.zustand.ausgabe || {}) };
+    if (!this.ausgabe.schluessel) this.ausgabe.schluessel = crypto.randomBytes(18).toString('base64url');
     this.log(`[Kassen-Start] Datenordner der Tablet-Kassen: ${this.datenOrdner}`);
 
     // Feste Ports: einmal vergeben, für immer gespeichert.
@@ -503,6 +507,38 @@ class TabletKassenStart {
       + `&kcToken=${encodeURIComponent(k.token)}&kcRegisterId=${encodeURIComponent(k.id)}`;
   }
 
+  // KC-KASSE-AUSGABE-TABLET: QR-Adresse des Ausgabe-Tablets (eine für alle Ausgabe-Tablets; Kasse wählt man am Tablet).
+  ausgabeAdresse() {
+    if (!this.lanAdresse || !this.webserverPort || !this.ausgabe || !this.ausgabe.schluessel) return null;
+    return `http://${this.lanAdresse}:${this.webserverPort}/shared/ausgabe-tablet.html?kcAusgabe=${encodeURIComponent(this.ausgabe.schluessel)}`;
+  }
+
+  ausgabeSchluesselGueltig(schluessel) {
+    const soll = Buffer.from(String((this.ausgabe && this.ausgabe.schluessel) || ''));
+    const ist = Buffer.from(String(schluessel || ''));
+    return soll.length > 0 && soll.length === ist.length && crypto.timingSafeEqual(soll, ist);
+  }
+
+  // Zettel des Ausgabe-Tablets verloren -> alter Schlüssel sofort ungültig.
+  neuerAusgabeSchluessel() {
+    if (!this.ausgabe) this.ausgabe = {};
+    this.ausgabe.schluessel = crypto.randomBytes(18).toString('base64url');
+    this.ausgabe.gedrucktAm = null;
+    this.log('[Kassen-Start] Ausgabe-Tablet: neuer Zugangsschlüssel – alter QR-Zettel ist ab sofort ungültig.');
+    this._speichereZustand();
+    this._schreibeVerbindungsdatei();
+    return this.status();
+  }
+
+  ausgabeGedruckt() {
+    if (!this.ausgabe) return this.status();
+    this.ausgabe.gedrucktAm = new Date().toISOString();
+    this.ausgabe.gedrucktFuer = this.ausgabeAdresse() ? sha256(this.ausgabeAdresse()) : null;
+    this._speichereZustand();
+    this._schreibeVerbindungsdatei();
+    return this.status();
+  }
+
   _pruefeZettel() {
     for (const k of this.kassen) {
       const url = this.qrAdresse(k);
@@ -592,6 +628,14 @@ class TabletKassenStart {
         zettel: k.zettelStatus || 'nicht_gedruckt',
         zettelGedrucktAm: k.zettel ? k.zettel.gedrucktAm : null,
       })),
+      // KC-KASSE-AUSGABE-TABLET: QR-Zettel für Ausgabe-Tablets und wie viele gerade verbunden sind (nur Zahlen)
+      ausgabe: {
+        ...(mitSchluessel ? { qrAdresse: this.ausgabeAdresse() } : {}),
+        zettel: !this.ausgabe || !this.ausgabe.gedrucktAm ? 'nicht_gedruckt'
+          : (this.ausgabeAdresse() && sha256(this.ausgabeAdresse()) === this.ausgabe.gedrucktFuer ? 'gueltig' : 'veraltet'),
+        zettelGedrucktAm: this.ausgabe ? this.ausgabe.gedrucktAm || null : null,
+        verbunden: this.manager.ausgabe ? this.manager.ausgabe.uebersicht().tabletsVerbunden : null,
+      },
     };
   }
 
