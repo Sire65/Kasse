@@ -1,6 +1,6 @@
 # Ausgabe-Tablet: Bons zum Fertigmachen auf einem zweiten Tablet (KC-KASSE-AUSGABE-TABLET)
 
-Stand: 07.12.2026 · `kc-fertigmachen.js?build=1.2.0` · Status: **DEV** (Sichtprüfung am Stand steht aus)
+Stand: 07.12.2026 · `kc-fertigmachen.js?build=1.3.0` · Status: **DEV** (Sichtprüfung am Stand steht aus)
 
 ## Wunsch und Entscheidungen (Hansi, 07.12.2026)
 Ein zweites Tablet im Stand-WLAN zeigt die Bons zum Fertigmachen.
@@ -29,6 +29,10 @@ Ein Zettel gilt für alle Ausgabe-Tablets. Zettel verloren: dort „Schlüssel e
 | „✓ AUSGEGEBEN“ / „Alles ausgegeben“ an der Kasse | sofort weg | nach spätestens ~2 s weg |
 | Ausgabe-Tablet aus / WLAN weg | nach ≤ ~20 s wieder „🍽️ FERTIGMACHEN“, offene Bons bleiben | oben rot „Keine Verbindung seit … – Anzeige VERALTET“, Bon blass |
 | Stand-PC neu gestartet | meldet offene Bons beim nächsten Abgleich selbst nach | – |
+
+Schalter unter ••• MEHR (nur auf diesem Gerät): „🍽️ Zum Fertigmachen“ (alles), „🍽️ Großes Fenster nach BAR“ und – neu in
+`build=1.3.0` – „🍽️ Kleines Fenster über dem Warenkorb“. Wunsch-Einstellung: Zum Fertigmachen **an**, klein **aus**, groß **an**.
+Das kleine Fenster auszuschalten ändert nichts am Ausgabe-Tablet und am grünen Knopf.
 
 Übungs-Bons (Training, Schulung) gehen nie ans Ausgabe-Tablet. Der Bilderrechner schickt nichts.
 
@@ -59,4 +63,5 @@ Mit `KC_TEST_BILDER=<Ordner>` legt er Bildschirmfotos für die Sichtprüfung ab.
 - [x] Ausgabe-Tablet: Kassenwahl, großer Bon, nächster von selbst, Doppeltipp-Sperre, Verbindungs-/Veraltet-Anzeige
 - [x] Neuer Test grün; Fertigmachen-, Fertig-Groß-, Kassen-Start-, Rechner-Tests grün
 - [x] Build-Kennung atomar in Seite und Zwischenspeicher (Kasse, Schulung, Rechner)
+- [x] Schalter „🍽️ Kleines Fenster über dem Warenkorb: an/aus“ (`build=1.3.0`, Test in `tests/fertig-gross.test.cjs`)
 - [ ] Sichtprüfung am Stand mit echtem Ausgabe-Tablet

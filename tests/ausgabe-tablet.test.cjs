@@ -60,9 +60,9 @@ function teil1() {
 // ---------------- Quelltext-Prüfungen ----------------
 function quelltext() {
   for (const d of ['pos', 'schulung/pos']) {
-    p(`${d}: kc-fertigmachen.js?build=1.2.0 in Seite und Zwischenspeicher`, lies(d + '/index.html').includes("'kc-fertigmachen.js?build=1.2.0'") && lies(d + '/service-worker.js').includes('"./kc-fertigmachen.js?build=1.2.0"'));
+    p(`${d}: kc-fertigmachen.js?build=1.3.0 in Seite und Zwischenspeicher`, lies(d + '/index.html').includes("'kc-fertigmachen.js?build=1.3.0'") && lies(d + '/service-worker.js').includes('"./kc-fertigmachen.js?build=1.3.0"'));
   }
-  p('Rechner lädt dieselbe Fassung', lies('rechner/index.html').includes('kc-fertigmachen.js?build=1.2.0') && lies('rechner/service-worker.js').includes('../pos/kc-fertigmachen.js?build=1.2.0'));
+  p('Rechner lädt dieselbe Fassung', lies('rechner/index.html').includes('kc-fertigmachen.js?build=1.3.0') && lies('rechner/service-worker.js').includes('../pos/kc-fertigmachen.js?build=1.3.0'));
   p('Schulungs-Kopie identisch', lies('pos/kc-fertigmachen.js') === lies('schulung/pos/kc-fertigmachen.js'));
   const fm = lies('pos/kc-fertigmachen.js');
   p('Übungs-Bons gehen nie ans Ausgabe-Tablet', /if \(rec\.training\) neu\.uebung = true;/.test(fm) && /if \(!b \|\| b\.uebung \|\| !ausgabeMoeglich\(\)\)/.test(fm));
