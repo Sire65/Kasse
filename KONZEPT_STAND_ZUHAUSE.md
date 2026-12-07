@@ -62,6 +62,7 @@ dieser Kanal wird über die Cloud verlängert:
 | Bestätigungen der Kassen zu Geld-Übergaben | Stand → Zuhause | `cash-transfer-confirmations`, `gelduebergaben-bestaetigungen-abholen` | Spiegel |
 | Gutscheine im Umlauf | Stand → Zuhause | `gutscheine/liste` | Spiegel |
 | Bargeld-Protokolle / Übergaben | Stand → Zuhause | `bargeld/protokolle`, `bargeld/uebergaben` | Spiegel |
+| Entnahmen + Trinkgeld je Kasse und Markttag (nur Summen, KC-PCM-BARGELD-TAGESSTAND, 07.12.2026) | Stand → Zuhause | `bargeld/tagesstand` | Spiegel |
 | Bargeld-Übergabe / Protokoll erfassen | Zuhause → Stand | `bargeld/uebergabe`, `bargeld/protokoll` | Auftrag |
 | Verbindungsqualität (Fernverkehr-Dashboard) | Stand → Zuhause | `verbindungsqualitaet` | Spiegel |
 | Startprotokoll der Kassen | Stand → Zuhause | `kassen/startprotokoll` | Spiegel |

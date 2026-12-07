@@ -46,6 +46,44 @@ function waehleFinanceUebergabe(rows, heute) {
   }
   return null;
 }
+// KC-PCM-BARGELD-TAGESSTAND (Wunsch Hansi 07.12.2026: „Entnahme, Trinkgeld etc. auch anzeigen, dann brauche ich nicht auf den
+// Tagesabschluss warten“): Summen je Kasse und Markttag aus den Trinkgeld- und Entnahme-Meldungen, die seit 26.11.2026 über den
+// sicheren Weg ankommen (received_events, type 'sale' mit kcArt, KC-MANAGER-TRINKGELD-ENTNAHME). Nur lesen, nur Summen und
+// Anzahl – keine Notizen, Gründe oder Belegfotos. Markttag wie im Live-Monitor: 06:00 bis 06:00 (deutsche Zeit).
+const BARGELD_MARKTTAG_STUNDE = 6;
+const BARGELD_TAGE = 14;
+function bargeldMarkttag(zeit) {
+  const ms = Date.parse(zeit);
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms - BARGELD_MARKTTAG_STUNDE * 3600000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+}
+function bargeldTagesstand(payloads, jetzt = new Date()) {
+  const heute = bargeldMarkttag(jetzt.toISOString());
+  const grenze = bargeldMarkttag(new Date(jetzt.getTime() - BARGELD_TAGE * 86400000).toISOString());
+  const tage = {};
+  const zahl = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  for (const p of payloads || []) {
+    if (!p || typeof p !== 'object' || p.training) continue;
+    const art = p.kcArt === 'trinkgeld' ? 'trinkgeld' : p.kcArt === 'entnahme' ? 'entnahme' : null;
+    const kasse = typeof p.registerId === 'string' && p.registerId ? p.registerId.toUpperCase() : null;
+    const tag = bargeldMarkttag(p.time);
+    if (!art || !kasse || !tag || tag < grenze || tag > heute) continue;
+    const k = ((tage[tag] = tage[tag] || {})[kasse] = tage[tag][kasse] || {
+      registerName: null, trinkgeld: 0, trinkgeldKasse: 0, trinkgeldAnzahl: 0, entnahmen: 0, entnahmenAnzahl: 0, letzteUm: null });
+    if (typeof p.registerName === 'string' && p.registerName) k.registerName = p.registerName.slice(0, 40);
+    const betrag = zahl(p.amount);
+    if (art === 'trinkgeld') {
+      k.trinkgeld += betrag; k.trinkgeldAnzahl += 1;
+      // wie im Tagesabschluss (closingSnapshot): Pfand als Trinkgeld bewegt kein Bargeld
+      if (!String(p.source || '').startsWith('pfand-behalten')) k.trinkgeldKasse += betrag;
+    } else if (betrag !== 0) { k.entnahmen += betrag; k.entnahmenAnzahl += 1; }
+    if (!k.letzteUm || String(p.time) > k.letzteUm) k.letzteUm = String(p.time);
+  }
+  for (const t of Object.values(tage)) for (const k of Object.values(t)) {
+    k.trinkgeld = +k.trinkgeld.toFixed(2); k.trinkgeldKasse = +k.trinkgeldKasse.toFixed(2); k.entnahmen = +k.entnahmen.toFixed(2);
+  }
+  return { markttag: heute, tage, abgefragtUm: jetzt.toISOString() };
+}
 const SERVICE_TYPE = 'kcsync';
 const ROTATION_GRACE_MS = 10 * 60 * 1000; // Übergangsfrist nach einer Rotation
 
@@ -816,6 +854,17 @@ class ManagerCompanion {
         }
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ verkaeufe, anzahl: verkaeufe.length, abgefragtUm: new Date().toISOString() }));
+        return;
+      }
+      // KC-PCM-BARGELD-TAGESSTAND: Trinkgeld und Entnahmen je Kasse und Markttag (Summen) - für Live-Monitor, Stand-Brücke, Club-App.
+      if (req.method === 'GET' && url.pathname === '/bargeld/tagesstand') {
+        if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+        const ab = new Date(Date.now() - (BARGELD_TAGE + 2) * 86400000).toISOString();
+        const zeilen = this.db.prepare(`SELECT payload FROM received_events WHERE type = 'sale' AND received_at > ? AND payload LIKE '%"kcArt":%'`).all(ab);
+        const payloads = [];
+        for (const z of zeilen) { try { payloads.push(JSON.parse(z.payload)); } catch (e) { /* defekt - Rest bleibt nutzbar */ } }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(bargeldTagesstand(payloads)));
         return;
       }
       if (req.method === 'OPTIONS' && url.pathname === '/verkaeufe-abholen') {
@@ -2333,4 +2382,4 @@ class ManagerCompanion {
   }
 }
 
-module.exports = { ManagerCompanion, normalisiereAkku, waehleFinanceUebergabe, geschaeftstagBerlin };
+module.exports = { ManagerCompanion, normalisiereAkku, waehleFinanceUebergabe, geschaeftstagBerlin, bargeldTagesstand };

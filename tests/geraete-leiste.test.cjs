@@ -139,7 +139,7 @@ const tvAbrufPruefung = (async () => {
     global.fetch = echtFetch;
     p('Stand-Brücke: Upload nach Hause lässt den Mini-PC flackern (nur Größe), Antwort unverändert', gemeldet === '{"a":1}'.length + '{"ok":true}'.length && d && d.ok === true, String(gemeldet));
   }).catch((e) => { global.fetch = echtFetch; p('Stand-Brücke: _rpc', false, e.message); });
-  p('Stand-Brücke spiegelt /stand-geraete (Stufe 4), PC-Manager zu Hause liest es', lies('markt-kasse-suite/backend-source/stand-bruecke.js').includes("['/stand-geraete', '/stand-geraete']") && lies('pc-manager/kc-fernmodus.js').includes("'/live-event-log', '/stand-geraete']") && lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.4'));
+  p('Stand-Brücke spiegelt /stand-geraete (Stufe 4), PC-Manager zu Hause liest es', lies('markt-kasse-suite/backend-source/stand-bruecke.js').includes("['/stand-geraete', '/stand-geraete']") && lies('pc-manager/kc-fernmodus.js').includes("'/live-event-log', '/stand-geraete']") && lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.5'));
 }
 // Stufe 4: Regeln zu Hause
 p('Fernseher zu Hause: Spiegel frisch, Abruf vor 90 s → grün (Spiegelverzug eingerechnet)', fernseherZustand({ dienst: true, fernmodus: { sekundenAlt: 20 }, geraete: { fernseher: { ...TV, zuletztAbrufVorSek: 90 } } }).farbe === 'gruen');
@@ -150,7 +150,7 @@ p('Fernseher zu Hause: Abruf bleibt aus → rot', fernseherZustand({ dienst: tru
 // ---------------------------------------------------------------- 2. statisch
 for (const d of ['pc-manager', 'schulung/pc-manager']) {
   const h = lies(d + '/index.html');
-  p(`${d}: Leiste geladen (Skript nach dem Live-Monitor, Stil dazu)`, h.indexOf('kc-geraete-leiste.js?build=1.2.0') > h.indexOf('kc-live-monitor.js?build=0.5.0') && h.includes('kc-geraete-leiste.css?build=1.2.0') && h.indexOf('kc-live-monitor.js?build=0.5.0') > 0);
+  p(`${d}: Leiste geladen (Skript nach dem Live-Monitor, Stil dazu)`, h.indexOf('kc-geraete-leiste.js?build=1.2.0') > h.indexOf('kc-live-monitor.js?build=0.6.0') && h.includes('kc-geraete-leiste.css?build=1.2.0') && h.indexOf('kc-live-monitor.js?build=0.6.0') > 0);
   p(`${d}: dieselben Dateien wie im PC-Manager`, ['kc-geraete-leiste.js', 'kc-geraete-leiste.css', 'kc-live-monitor.js'].every((f) => lies(d + '/' + f) === lies('pc-manager/' + f)));
 }
 for (const d of ['pos', 'schulung/pos']) {
