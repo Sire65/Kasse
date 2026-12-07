@@ -15,6 +15,13 @@
 // sofort wieder AUF KONTO. Nach jedem Wechsel nimmt der Knopf 0,4 s keine Tipps an (kein Tipp landet im falschen Vorgang).
 // Schalter unter ••• MEHR „🍽️ Großes Fenster nach BAR: an/aus“, Standard: aus (dann nur über den Spezialknopf).
 // Abhaken einzelner Zeilen im großen Fenster ist eingebaut, aber bewusst noch NICHT aktiviert (HAEKCHEN_GROSS).
+//
+// KC-KASSE-AUSGABE-TABLET (Wunsch Hansi 07.12.2026): Ein zweites Tablet im Stand-WLAN zeigt die Bons zum Fertigmachen
+// (shared/ausgabe-tablet.html). Nach BAR geht der Bon von selbst über den Kassen-Dienst an den Stand-PC (nur Bonnummer,
+// Uhrzeit, Teile mit Menge und Spalte). Ist ein Ausgabe-Tablet für diese Kasse verbunden, heißt der grüne Knopf
+// „📲 AN AUSGABE · n offen“ und das große Fenster geht nach BAR nicht von selbst auf; ohne Ausgabe-Tablet alles wie bisher.
+// „Ausgegeben“ an einer Stelle gilt auch an der anderen (Abgleich alle 4 s, solange Bons offen sind). Kassieren hängt nie
+// davon ab: alles läuft nebenbei, ohne Antwort gilt „nicht verbunden“. Übungs-Bons (Training/Schulung) gehen nie hinaus.
 (function () {
   'use strict';
   var SPEICHER = 'kc_fertigmachen_v1', MAX_OFFEN = 15, MAX_ALTER_MS = 12 * 3600 * 1000;
@@ -23,10 +30,10 @@
   var TASTE_SPERRE_MS = 400, PULS_MS = 3000;
 
   function lesen() {
-    try { var d = JSON.parse(localStorage.getItem(SPEICHER) || '{}'); return { an: d.an !== false, grossAuto: d.grossAuto === true, offen: Array.isArray(d.offen) ? d.offen : [] }; }
-    catch (e) { return { an: true, grossAuto: false, offen: [] }; }
+    try { var d = JSON.parse(localStorage.getItem(SPEICHER) || '{}'); return { an: d.an !== false, grossAuto: d.grossAuto === true, offen: Array.isArray(d.offen) ? d.offen : [], erledigtMelden: Array.isArray(d.erledigtMelden) ? d.erledigtMelden : [] }; }
+    catch (e) { return { an: true, grossAuto: false, offen: [], erledigtMelden: [] }; }
   }
-  function schreiben(d) { try { localStorage.setItem(SPEICHER, JSON.stringify({ an: d.an, grossAuto: d.grossAuto === true, offen: d.offen })); } catch (e) {} }
+  function schreiben(d) { try { localStorage.setItem(SPEICHER, JSON.stringify({ an: d.an, grossAuto: d.grossAuto === true, offen: d.offen, erledigtMelden: (d.erledigtMelden || []).slice(-50) })); } catch (e) {} }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
   // Nur Ware, die ausgegeben werden muss – kein Pfand, kein Rabatt, kein Gutschein, keine Minus-Zeilen
@@ -91,11 +98,17 @@
     var zeilen = zeilenAusBon(rec); if (!zeilen.length) return;
     var bon = String(rec.bon || rec.bonNumber || '');
     if (d.offen.some(function (b) { return b.bon === bon; })) return;
-    d.offen.push({ bon: bon, zeit: rec.time || new Date().toISOString(), zeilen: zeilen, teile: teileAusBon(rec) });
+    var neu = { bon: bon, zeit: rec.time || new Date().toISOString(), zeilen: zeilen, teile: teileAusBon(rec) };
+    if (rec.training) neu.uebung = true; // KC-KASSE-AUSGABE-TABLET: Übungs-Bons nie ans Ausgabe-Tablet
+    d.offen.push(neu);
     d.offen = d.offen.slice(-MAX_OFFEN);
     schreiben(d); auf = false; zeichnen();
     pulsieren();
-    if (d.grossAuto) grossOeffnen();
+    if (neu.uebung || !ausgabeMoeglich()) { if (d.grossAuto) grossOeffnen(); return; }
+    // Mit Ausgabe-Tablet: erst nach der Antwort entscheiden, ob das große Fenster hier von selbst aufgeht (nur ohne Tablet)
+    ausgabeBonSenden(neu).then(function () {
+      if (d.grossAuto && !ausgabeVerbunden && warenkorbLeer() && offeneBons().some(function (x) { return x.bon === neu.bon; })) grossOeffnen();
+    });
   }
   function warenkorbLeer() {
     try { if (typeof state !== 'undefined' && state && Array.isArray(state.cart)) return state.cart.length === 0; } catch (e) {}
@@ -151,8 +164,8 @@
     if (art === 'zu') { auf = false; return zeichnen(); }
     var b = d.offen.filter(function (x) { return x.bon === bon; })[0]; if (!b) return zeichnen();
     if (art === 'pos') { var z = b.zeilen[Number(t.getAttribute('data-k'))]; if (z) z.ok = !z.ok; }
-    if (art === 'alles' || b.zeilen.every(function (z2) { return z2.ok; })) d.offen = d.offen.filter(function (x) { return x !== b; });
-    schreiben(d); zeichnen();
+    if (art === 'alles' || b.zeilen.every(function (z2) { return z2.ok; })) { d.offen = d.offen.filter(function (x) { return x !== b; }); ausgabeErledigtVormerken(d, b); }
+    schreiben(d); zeichnen(); ausgabeErledigtSenden();
   });
   // ---------------- KC-KASSE-FERTIG-GROSS: Spezialknopf (AUF KONTO) und großes Fenster ----------------
   var tasteModus = false, tasteSperreBis = 0, pulsUhr = null, grossIndex = 0;
@@ -163,7 +176,12 @@
     var modus = !!(offen && offen.length) && warenkorbLeer();
     if (modus !== tasteModus) { tasteModus = modus; tasteSperreBis = Date.now() + TASTE_SPERRE_MS; }
     k.classList.toggle('kc-fertig-taste', modus);
-    if (modus) {
+    k.classList.toggle('kc-fertig-ausgabe', modus && ausgabeVerbunden);
+    if (modus && ausgabeVerbunden) {
+      // KC-KASSE-AUSGABE-TABLET: Ausgabe-Tablet verbunden - Antippen zeigt die Bons trotzdem hier im großen Fenster
+      k.setAttribute('data-kc-fertig-text', '📲 AN AUSGABE'); k.setAttribute('data-kc-fertig-zahl', offen.length + ' offen');
+      k.setAttribute('aria-label', 'An Ausgabe-Tablet – ' + offen.length + ' offen – antippen zeigt die Bons hier');
+    } else if (modus) {
       var text = offen.length > 1 ? offen.length + ' Bons offen' : artikelZahl(offen[0]) + ' Artikel';
       k.setAttribute('data-kc-fertig-text', '🍽️ FERTIGMACHEN'); k.setAttribute('data-kc-fertig-zahl', text);
       k.setAttribute('aria-label', 'Fertigmachen anzeigen – ' + text);
@@ -232,7 +250,7 @@
     if (!b) return grossSchliessen();
     var d = lesen();
     if (art === 'aus') {
-      d.offen = d.offen.filter(function (x) { return x.bon !== b.bon; }); schreiben(d);
+      d.offen = d.offen.filter(function (x) { return x.bon !== b.bon; }); ausgabeErledigtVormerken(d, b); schreiben(d); ausgabeErledigtSenden();
       if (!offeneBons().length) grossSchliessen();
       return zeichnen();
     }
@@ -244,13 +262,113 @@
     }
   });
 
+  // ---------------- KC-KASSE-AUSGABE-TABLET: Bons ans Ausgabe-Tablet, Abgleich, „ausgegeben“ in beide Richtungen ----------------
+  var ausgabeVerbunden = false, ausgabeLaeuft = false, ausgabeUhr = null, AUSGABE_TAKT_MS = 4000, AUSGABE_ZEIT_MS = 5000;
+  function ausgabeMoeglich() {
+    try {
+      if (window.KCSyncLiveEvent && window.KCSyncLiveEvent.__rechner) return false; // Bilderrechner: nichts verlässt das Gerät
+      return !!(window.fetch && window.KCSyncConnection && typeof window.KCSyncConnection.buildUrl === 'function');
+    } catch (e) { return false; }
+  }
+  function kassenName() {
+    try { if (typeof state !== 'undefined' && state && state.master && state.master.registerName) return String(state.master.registerName); } catch (e) {}
+    var n = document.getElementById('registerName'); return n ? String(n.textContent || '').trim() : '';
+  }
+  // Eine Anfrage an den Kassen-Dienst; Antwort oder null. Wartet nie länger als AUSGABE_ZEIT_MS.
+  function ausgabeAnfrage(daten) {
+    if (!ausgabeMoeglich()) return Promise.resolve(null);
+    var ctrl = null, uhr = null;
+    try { ctrl = typeof AbortController === 'function' ? new AbortController() : null; } catch (e) { ctrl = null; }
+    return new Promise(function (fertig) {
+      uhr = setTimeout(function () { try { if (ctrl) ctrl.abort(); } catch (e) {} fertig(null); }, AUSGABE_ZEIT_MS);
+      try {
+        window.fetch(window.KCSyncConnection.buildUrl('/kc-sync-ausgabe'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(daten), signal: ctrl ? ctrl.signal : undefined })
+          .then(function (r) { return r && r.ok ? r.json() : null; })
+          .then(function (j) { clearTimeout(uhr); fertig(j && typeof j === 'object' ? j : null); }, function () { clearTimeout(uhr); fertig(null); });
+      } catch (e) { clearTimeout(uhr); fertig(null); }
+    });
+  }
+  function verbundenSetzen(wert) {
+    wert = !!wert; if (wert === ausgabeVerbunden) return;
+    ausgabeVerbunden = wert; zeichnen();
+  }
+  function ausgabeBonSenden(b) {
+    if (!b || b.uebung || !ausgabeMoeglich()) return Promise.resolve(false);
+    return ausgabeAnfrage({ aktion: 'bon', bon: b.bon, zeit: b.zeit, teile: teileVon(b).map(function (t) { return { n: t.n, q: t.q, s: t.s }; }), kasseName: kassenName() })
+      .then(function (a) {
+        if (!a) { verbundenSetzen(false); ausgabePlanen(); return false; } // nicht erreichbar: der Abgleich meldet ihn später nach
+        if (a.erledigt) bonsEntfernen([b.bon]);
+        if (typeof a.verbunden === 'boolean') verbundenSetzen(a.verbunden);
+        ausgabePlanen();
+        return !!a.angenommen;
+      });
+  }
+  function bonsEntfernen(bons) {
+    if (!bons || !bons.length) return;
+    var d = lesen(), vorher = d.offen.length;
+    d.offen = d.offen.filter(function (x) { return bons.indexOf(x.bon) < 0; });
+    if (d.offen.length === vorher) return;
+    schreiben(d);
+    if (gross_offen() && !offeneBons().length) grossSchliessen();
+    zeichnen();
+  }
+  function ausgabeErledigtVormerken(d, b) {
+    if (!b || b.uebung || !ausgabeMoeglich()) return;
+    if (d.erledigtMelden.indexOf(b.bon) < 0) d.erledigtMelden.push(b.bon);
+  }
+  function ausgabeErledigtSenden() {
+    var liste = lesen().erledigtMelden.slice(0, 10);
+    if (!liste.length) return Promise.resolve();
+    return liste.reduce(function (kette, bon) {
+      return kette.then(function (weiter) {
+        if (!weiter) return false;
+        return ausgabeAnfrage({ aktion: 'erledigt', bon: bon }).then(function (a) {
+          if (!a) return false; // später erneut
+          var d = lesen(); d.erledigtMelden = d.erledigtMelden.filter(function (x) { return x !== bon; }); schreiben(d); return true;
+        });
+      });
+    }, Promise.resolve(true)).then(function () { ausgabePlanen(); });
+  }
+  // Abgleich: welche Bons wurden am Ausgabe-Tablet ausgegeben, welche kennt der Stand-PC nicht (nach Neustart), ist ein
+  // Ausgabe-Tablet zuständig? Läuft nur, solange es offene Bons oder noch zu meldende „ausgegeben“ gibt.
+  function ausgabeAbgleich() {
+    ausgabeUhr = null;
+    if (ausgabeLaeuft) return;
+    var d = lesen(), offen = d.an ? offeneBons().filter(function (b) { return !b.uebung; }) : [];
+    if (!ausgabeMoeglich() || (!offen.length && !d.erledigtMelden.length)) { verbundenSetzen(false); return; }
+    if (typeof document !== 'undefined' && document.hidden) { ausgabePlanen(); return; } // dunkler Bildschirm: nicht fragen
+    ausgabeLaeuft = true;
+    ausgabeErledigtSenden().then(function () {
+      if (!offen.length) return null;
+      return ausgabeAnfrage({ aktion: 'abgleich', offen: offen.map(function (b) { return b.bon; }) });
+    }).then(function (a) {
+      if (!offen.length) return;
+      if (!a) { verbundenSetzen(false); return; }
+      verbundenSetzen(a.verbunden === true);
+      bonsEntfernen(Array.isArray(a.erledigt) ? a.erledigt : []);
+      (Array.isArray(a.fehlend) ? a.fehlend : []).slice(0, 5).forEach(function (bon) {
+        var b = offeneBons().filter(function (x) { return x.bon === bon; })[0]; if (b) ausgabeBonSenden(b);
+      });
+    }).then(function () { ausgabeLaeuft = false; ausgabePlanen(); }, function () { ausgabeLaeuft = false; ausgabePlanen(); });
+  }
+  function ausgabePlanen() {
+    if (ausgabeUhr || !ausgabeMoeglich()) return;
+    var d = lesen();
+    if (!d.erledigtMelden.length && !offeneBons().some(function (b) { return !b.uebung; })) { verbundenSetzen(false); return; }
+    ausgabeUhr = setTimeout(ausgabeAbgleich, AUSGABE_TAKT_MS);
+  }
+
   // Schalter unter ••• MEHR
   function schalterText() { return '🍽️ Zum Fertigmachen: ' + (lesen().an ? 'an' : 'aus'); }
   function schalterEinbauen() {
     var g = document.querySelector('#moreDialog .more-grid'); if (!g || document.getElementById('kcFertigSchalter')) return;
     var b = document.createElement('button'); b.type = 'button'; b.id = 'kcFertigSchalter'; b.textContent = schalterText();
     b.title = 'Nach dem Bezahlen die Artikel mit Mengen zum Fertigmachen anzeigen (nur auf diesem Gerät)';
-    b.addEventListener('click', function (e) { e.preventDefault(); var d = lesen(); d.an = !d.an; if (!d.an) d.offen = []; schreiben(d); b.textContent = schalterText(); zeichnen(); });
+    b.addEventListener('click', function (e) {
+      e.preventDefault(); var d = lesen(); d.an = !d.an;
+      if (!d.an) { d.offen.forEach(function (x) { ausgabeErledigtVormerken(d, x); }); d.offen = []; } // auch vom Ausgabe-Tablet nehmen
+      schreiben(d); b.textContent = schalterText(); zeichnen(); ausgabeErledigtSenden();
+    });
     g.appendChild(b);
     var gb = document.createElement('button'); gb.type = 'button'; gb.id = 'kcFertigGrossSchalter'; gb.textContent = grossSchalterText();
     gb.title = 'Nach BAR das große Fenster zum Fertigmachen von selbst öffnen (nur auf diesem Gerät). Aus: nur über den grünen Knopf neben BAR.';
@@ -266,6 +384,9 @@
   function start() {
     schalterEinbauen(); zeichnen();
     document.addEventListener('click', tasteKlick, true);
+    // KC-KASSE-AUSGABE-TABLET: nach einem Neustart offene Bons gleich abgleichen; Bildschirm wieder an -> sofort fragen
+    setTimeout(ausgabeAbgleich, 1500);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && !ausgabeLaeuft) { clearTimeout(ausgabeUhr); ausgabeUhr = null; ausgabeAbgleich(); } });
     var l = document.getElementById('cartList');
     window.addEventListener('resize', function () { var p = document.getElementById('kcFertigmachen'); if (p && !p.hidden) anWarenkorb(p); });
     if (l && window.MutationObserver) new MutationObserver(function () { if (warenkorbLeer()) auf = false; zeichnen(); }).observe(l, { childList: true, subtree: false });
@@ -286,6 +407,8 @@
     '#accountChargeBtn.kc-fertig-taste::before{content:attr(data-kc-fertig-text);font-size:.92rem;font-weight:800;line-height:1.15;white-space:normal;text-align:center;max-width:100%;padding:0 4px;box-sizing:border-box}' +
     '#accountChargeBtn.kc-fertig-taste::after{content:attr(data-kc-fertig-zahl);font-size:.9rem;font-weight:600;line-height:1.15;opacity:.95}' +
     '#accountChargeBtn.kc-fertig-puls{animation:kcFertigPuls 1s ease-in-out 3}' +
+    // KC-KASSE-AUSGABE-TABLET: verbundenes Ausgabe-Tablet - gleicher Knopf, etwas dunkleres Grün, damit man den Unterschied sieht
+    'body #accountChargeBtn.kc-fertig-taste.kc-fertig-ausgabe{background:#1d5a37!important}' +
     '@keyframes kcFertigPuls{0%,100%{box-shadow:0 0 0 0 rgba(46,125,79,.0)}50%{box-shadow:0 0 0 6px rgba(46,125,79,.55),inset 0 0 0 3px #fff}}' +
     '@media (prefers-reduced-motion:reduce){#accountChargeBtn.kc-fertig-puls{animation:none}}' +
     '.kc-fg{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:900;background:rgba(10,20,15,.55);display:flex;align-items:center;justify-content:center;padding:2vh 2vw}.kc-fg[hidden]{display:none}' +
@@ -304,5 +427,6 @@
     '.kc-fertig-zeile{width:100%;min-height:44px;font-size:1.05rem;border-radius:12px;border:2px dashed #2e7d4f;background:#f2fbf5;color:#1d5a37;cursor:pointer}';
   document.head.appendChild(css);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  window.KCFertigmachen = { zeilenAusBon: zeilenAusBon, teileAusBon: teileAusBon, bonAufnehmen: bonAufnehmen, lesen: lesen, zeichnen: zeichnen, grossOeffnen: grossOeffnen, grossSchliessen: grossSchliessen };
+  window.KCFertigmachen = { zeilenAusBon: zeilenAusBon, teileAusBon: teileAusBon, bonAufnehmen: bonAufnehmen, lesen: lesen, zeichnen: zeichnen, grossOeffnen: grossOeffnen, grossSchliessen: grossSchliessen,
+    ausgabe: { verbunden: function () { return ausgabeVerbunden; }, abgleich: ausgabeAbgleich, moeglich: ausgabeMoeglich } };
 })();

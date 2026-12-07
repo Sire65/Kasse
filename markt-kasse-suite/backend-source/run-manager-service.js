@@ -224,7 +224,13 @@ async function main() {
   // KC-FEIERABEND: sauber herunterfahren, bevor der Hauptschalter umgelegt wird (Knopf + Sicherheitsnetz per Uhrzeit).
   const feierabend = new Feierabend({ datenOrdner, standBruecke,
     kassen: () => (kassenStart ? kassenStart.kassen.map((k) => ({ id: k.id, name: k.name, port: k.port })) : []) });
-  mgr.feierabend = feierabend; // für den Feierabend-Knopf an den Tablets (manager-companion: /api/v1/feierabend)
+  mgr.feierabend = feierabend;
+  // KC-KASSE-AUSGABE-TABLET: Auswahl am Ausgabe-Tablet mit den Namen der Tablet-Kassen (gekoppelt bleibt die Quelle).
+  const ausgabeGekoppelt = mgr.ausgabe.kassenListe;
+  mgr.ausgabe.kassenListe = () => {
+    const namen = new Map((kassenStart ? kassenStart.kassen : []).map((k) => [String(k.id).toUpperCase(), k.name || k.id]));
+    return ausgabeGekoppelt().map((x) => ({ id: x.id, name: namen.get(String(x.id).toUpperCase()) || x.id }));
+  }; // für den Feierabend-Knopf an den Tablets (manager-companion: /api/v1/feierabend)
   const startWarnungen = []; // Meldungen {titel, ursache, loesung[]}
   if (mgr.liveMonitorFehler) {
     const m = erklaere(livePort.frei ? new Error(mgr.liveMonitorFehler) : belegtFehler(47392, livePort), { was: 'Live-Kanal starten', port: 47392 });
@@ -266,6 +272,15 @@ async function main() {
         if (!kassenStart && !/^(stand|router|supabase|feierabend)-/.test(nachricht.aktion)) return antworte({ status: 503, daten: { fehler: 'kassen_start_noch_nicht_bereit' } });
         if (nachricht.aktion === 'status') return antworte({ status: 200, daten: kassenStart.status() });
         if (nachricht.aktion === 'gedruckt') return antworte({ status: 200, daten: kassenStart.zettelGedruckt(nachricht.ids) });
+        // KC-KASSE-AUSGABE-TABLET (07.12.2026): Ausgabe-Tablets im Stand-WLAN (Schlüssel vom QR-Zettel) und QR-Zettel im PC-Manager.
+        if (nachricht.aktion === 'ausgabe-abfrage' || nachricht.aktion === 'ausgabe-erledigt') {
+          const d = nachricht.daten || {};
+          if (!kassenStart.ausgabeSchluesselGueltig(d.schluessel)) return antworte({ status: 403, daten: { fehler: 'ausgabe_schluessel_ungueltig' } });
+          if (nachricht.aktion === 'ausgabe-erledigt') mgr.ausgabe.erledigtMelden(d.kasse, d.bon, 'ausgabe');
+          return antworte({ status: 200, daten: mgr.ausgabe.tabletAbfrage(d.tabletId, d.filter) });
+        }
+        if (nachricht.aktion === 'ausgabe-gedruckt') return antworte({ status: 200, daten: kassenStart.ausgabeGedruckt() });
+        if (nachricht.aktion === 'neuer-ausgabe-schluessel') return antworte({ status: 200, daten: kassenStart.neuerAusgabeSchluessel() });
         if (nachricht.aktion === 'neuer-schluessel') return antworte({ status: 200, daten: await kassenStart.neuerSchluessel(nachricht.id) });
         if (nachricht.aktion === 'stand-status') return antworte({ status: 200, daten: standBruecke.status() });
         if (nachricht.aktion === 'fernseher-sicherstellen') return antworte({ status: 200, daten: { geoeffnet: fernseher ? fernseher.sicherstellen() : false } });

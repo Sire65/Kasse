@@ -11,6 +11,7 @@ const { Bonjour } = require('bonjour-service');
 const { openManagerDb } = require('./db');
 const { KassenStatistik } = require('./kassen-statistik');
 const { VerkehrsZaehler } = require('./verkehr-zaehler');
+const { AusgabeStelle } = require('./ausgabe-stelle');
 const { loadOrCreateIdentity, renewCertificate } = require('./identity');
 const { protectSecretFile } = require('./secure-file');
 
@@ -89,6 +90,10 @@ class ManagerCompanion {
       send:async() => {throw new Error('Bitte den PC-Manager bei Supabase anmelden, damit die Buchungen übertragen werden.');},
       people:() => {const row=this.db.prepare('SELECT settings_json FROM master_data ORDER BY id LIMIT 1').get();
         return JSON.parse(row?.settings_json || '{}').zeiterfassung?.people || [];}});
+    // KC-KASSE-AUSGABE-TABLET (07.12.2026): offene Bons zum Fertigmachen für das Ausgabe-Tablet - nur im Arbeitsspeicher.
+    // Auswahl am Ausgabe-Tablet: alle gekoppelten Kassen (run-manager-service.js setzt bei Tablet-Kassen die Namen dazu).
+    this.ausgabe = new AusgabeStelle({ kassenListe: () => this.db.prepare(
+      "SELECT DISTINCT register_label AS id FROM credentials WHERE revoked = 0 AND register_label IS NOT NULL AND register_label <> ''").all() });
   }
 
   async start(port = 0) {
@@ -286,6 +291,8 @@ class ManagerCompanion {
     if (req.method === 'POST' && url.pathname === '/api/v1/live-event') return this._liveEvent(req, res, body);
     // KC-FEIERABEND: Feierabend-Knopf an der Kasse (über den gekoppelten Kassen-Dienst) - nur angemeldete Kassen.
     if (req.method === 'POST' && url.pathname === '/api/v1/feierabend') return this._feierabend(req, res, body);
+    // KC-KASSE-AUSGABE-TABLET: Bon ans Ausgabe-Tablet, Abgleich, "ausgegeben" - nur angemeldete Kassen (Kasse aus der Kopplung).
+    if (req.method === 'POST' && url.pathname === '/api/v1/ausgabe') return this._ausgabe(req, res, body);
     if (req.method === 'POST' && url.pathname === '/api/v1/cash-transfer/queue') return this._cashTransferQueue(req, res, body);
     if (req.method === 'GET' && url.pathname === '/api/v1/cash-transfer/pending') return this._cashTransferPending(req, res);
     if (req.method === 'POST' && url.pathname === '/api/v1/cash-transfer/ack') return this._cashTransferAck(req, res, body);
@@ -1486,6 +1493,20 @@ class ManagerCompanion {
       if (aktion === 'verschieben') return this._json(res, 200, fa.verschieben({ von, minuten: 60 }));
       return this._json(res, 400, { error: 'aktion_unbekannt' });
     } catch (e) { return this._json(res, 500, { error: 'feierabend_fehler', text: e.message }); }
+  }
+
+  // KC-KASSE-AUSGABE-TABLET (07.12.2026): Welche Kasse spricht, sagt allein ihre Kopplung - eine Kasse kann so weder Bons
+  // einer anderen Kasse melden noch deren Bons als ausgegeben markieren.
+  _ausgabe(req, res, body) {
+    const auth = this._authenticate(req);
+    if (!auth.ok) return this._json(res, 401, { error: auth.error });
+    const kasse = auth.row.register_label;
+    if (!kasse) return this._json(res, 403, { error: 'unknown_device' });
+    const aktion = String(body?.aktion || '');
+    if (aktion === 'bon') return this._json(res, 200, this.ausgabe.bonMelden(kasse, { bon: body.bon, zeit: body.zeit, teile: body.teile, kasseName: body.kasseName }));
+    if (aktion === 'erledigt') return this._json(res, 200, this.ausgabe.erledigtMelden(kasse, body.bon, 'kasse'));
+    if (aktion === 'abgleich') return this._json(res, 200, this.ausgabe.abgleich(kasse, body.offen));
+    return this._json(res, 400, { error: 'aktion_unbekannt' });
   }
 
   _liveEvent(req, res, body) {

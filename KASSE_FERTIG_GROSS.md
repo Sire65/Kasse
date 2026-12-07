@@ -1,6 +1,6 @@
 # Großes Fenster „Zum Fertigmachen“ und Spezialknopf (KC-KASSE-FERTIG-GROSS)
 
-Stand: 06.12.2026 · `kc-fertigmachen.js?build=1.1.0` · Status: **DEV** (Sichtprüfung am Tablet steht aus)
+Stand: 06.12.2026 (Build 1.1.0; seit 07.12.2026 `build=1.2.0` mit Ausgabe-Tablet, siehe `KASSE_AUSGABE_TABLET.md`) · Status: **DEV** (Sichtprüfung am Tablet steht aus)
 
 ## Wunsch des Betreibers
 „Ich habe eine Bestellung von 5 Artikeln, bonge sie rein, drücke auf BAR, kassiere das Geld. Dann ist der Warenkorb leer und ich

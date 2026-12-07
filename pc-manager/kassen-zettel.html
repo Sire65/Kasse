@@ -26,7 +26,7 @@
   .hinweis{background:var(--warnhell);border:1px solid #f5c98b;color:var(--warn);border-radius:10px;padding:12px 14px;margin:0 0 10px;line-height:1.4}
   .gut{background:var(--okhell);border:1px solid #a6dcbc;color:var(--ok);border-radius:10px;padding:12px 14px;margin:0 0 10px;font-weight:600}
   .raster{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
-  .kasse h2{margin:0 0 2px;font-size:1.2rem}
+  .kasse h2,.kasse-ausgabe h2{margin:0 0 2px;font-size:1.2rem}
   .zeile{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed #e4e7ec;font-size:.95rem}
   .zeile:last-of-type{border-bottom:0}
   .marke{font-weight:700;border-radius:999px;padding:1px 10px;font-size:.85rem;white-space:nowrap}
@@ -77,6 +77,9 @@
   </section>
 
   <section class="raster" id="kassen"></section>
+
+  <!-- KC-KASSE-AUSGABE-TABLET (07.12.2026): Zettel für Ausgabe-Tablets (zeigen die Bons zum Fertigmachen) -->
+  <section class="raster" id="ausgabe"></section>
 
   <section class="karte">
     <h2 style="margin-top:0;font-size:1.1rem">Damit die Zettel gültig bleiben</h2>
@@ -183,7 +186,29 @@
         + '</div></article>';
     }).join('');
 
-    el('boegen').innerHTML = kassen.filter(function (k) { return k.qrAdresse; }).map(function (k) {
+    var ag = z.ausgabe || null;
+    el('ausgabe').innerHTML = !ag || !z.aktiv ? '' : '<article class="karte kasse-ausgabe" data-id="' + AUSGABE + '">'
+      + '<h2>🍽️ Ausgabe-Tablet <span class="leise" style="font-weight:400">· zeigt die Bons zum Fertigmachen</span></h2>'
+      + '<div class="zeile"><span>Gerade verbunden</span><span>' + (ag.verbunden == null ? 'UNBEKANNT' : esc(ag.verbunden) + ' Tablet' + (ag.verbunden === 1 ? '' : 's')) + '</span></div>'
+      + '<div class="zeile"><span>QR-Zettel</span>' + zettelMarke(ag) + '</div>'
+      + '<div class="zeile"><span>Gedruckt</span><span>' + esc(ag.zettelGedrucktAm ? datum(ag.zettelGedrucktAm) : '–') + '</span></div>'
+      + '<p class="leise" style="margin:6px 0">Ein Zettel für alle Ausgabe-Tablets. Welche Kasse ein Tablet zeigt (eine oder alle), wählt man oben am Tablet.</p>'
+      + '<div class="knoepfe">'
+      + '<button type="button" class="haupt" data-drucke="' + AUSGABE + '"' + (ag.qrAdresse ? '' : ' disabled') + '>🖨 Zettel drucken</button>'
+      + '<button type="button" class="gefahr" data-ausgabe-erneuern="1">Schlüssel erneuern…</button>'
+      + '</div></article>';
+
+    el('boegen').innerHTML = (ag && ag.qrAdresse ? '<section class="bogen" data-bogen="' + AUSGABE + '">'
+        + '<h1>Ausgabe-Tablet</h1><div class="unter">Bons zum Fertigmachen</div>' + qrSvg(ag.qrAdresse)
+        + '<div class="schritte"><strong>Nur einmal pro Tablet nötig:</strong>'
+        + '<ol><li>Tablet mit dem <strong>Stand-WLAN</strong> verbinden. PC und Kassen-Fenster müssen laufen.</li>'
+        + '<li><strong>Kamera</strong> öffnen, diesen Code scannen, Link antippen – die Ausgabe öffnet sich.</li>'
+        + '<li>Oben <strong>„Kasse: …“</strong> antippen und wählen: alle Kassen oder eine bestimmte.</li>'
+        + '<li><strong>Teilen → „Zum Home-Bildschirm“</strong> (Android: ⋮ → „Zum Startbildschirm“). Ab dann nur noch das Symbol antippen.</li></ol></div>'
+        + '<div class="achtung">Nicht aushängen! Wer diesen Zettel fotografiert, sieht im Stand-WLAN die offenen Bons.</div>'
+        + '<div class="fuss">PC-Adresse ' + esc(z.lanAdresse) + ' · gedruckt am ' + esc(new Date().toLocaleDateString('de-DE'))
+        + '<br>Gilt, bis hier „Schlüssel erneuern“ gewählt wird oder der PC eine andere Adresse bekommt.</div></section>' : '')
+      + kassen.filter(function (k) { return k.qrAdresse; }).map(function (k) {
       return '<section class="bogen" data-bogen="' + esc(k.id) + '">'
         + '<h1>' + esc(k.id) + '</h1>'
         + '<div class="unter">' + esc(k.name && k.name !== k.id ? k.name : 'Tablet-Kasse') + '</div>'
@@ -200,6 +225,7 @@
     }).join('');
   }
 
+  var AUSGABE = 'AUSGABE-TABLET';
   function drucke(ids) {
     var boegen = document.querySelectorAll('.bogen');
     var anzahl = 0;
@@ -213,7 +239,11 @@
     // Erst nach Bestätigung merken: ein abgebrochener Druck darf nicht als „gültiger Zettel“ gelten.
     setTimeout(function () {
       if (window.confirm('Sind die Zettel für ' + ids.join(', ') + ' gut lesbar ausgedruckt?')) {
-        aktion('gedruckt', { ids: ids }).then(function (a) { if (a.ok) { zustand = a.daten; zeichne(); } else alert('Der Druck konnte nicht vermerkt werden.\n\n' + fehlerText(a)); })
+        var kassenIds = ids.filter(function (x) { return x !== AUSGABE; });
+        var schritte = [];
+        if (kassenIds.length) schritte.push(function () { return aktion('gedruckt', { ids: kassenIds }); });
+        if (ids.indexOf(AUSGABE) >= 0) schritte.push(function () { return aktion('ausgabe-gedruckt', {}); });
+        schritte.reduce(function (kette, schritt) { return kette.then(function (ok) { return ok === false ? false : schritt().then(function (a) { if (a.ok) { zustand = a.daten; zeichne(); return true; } alert('Der Druck konnte nicht vermerkt werden.\n\n' + fehlerText(a)); return false; }); }); }, Promise.resolve(true))
           .catch(function () { alert('Der Druck konnte nicht vermerkt werden.\n\n' + FEHLERTEXTE.kassen_start_nicht_verbunden); });
       }
     }, 300);
@@ -227,6 +257,15 @@
       zustand = a.daten; zeichne();
       if (window.confirm('Neuer Schlüssel für ' + id + ' ist aktiv. Jetzt den neuen Zettel drucken?')) drucke([id]);
     }).catch(function () { alert('Neuer Schlüssel für ' + id + ': keine Antwort.\n\n' + FEHLERTEXTE.kassen_start_nicht_verbunden + '\nDanach hier „Aktualisieren“ – dort steht, ob der neue Schlüssel aktiv ist.'); });
+  }
+
+  function ausgabeErneuern() {
+    if (!window.confirm('Neuen Schlüssel für Ausgabe-Tablets erzeugen?\n\nDer bisherige Ausgabe-Zettel wird SOFORT ungültig. Alle Ausgabe-Tablets müssen danach den neuen Zettel einmal scannen.')) return;
+    aktion('neuer-ausgabe-schluessel', {}).then(function (a) {
+      if (!a.ok) { alert('Neuer Ausgabe-Schlüssel konnte NICHT erzeugt werden – der alte Zettel gilt weiter.\n\n' + fehlerText(a)); return; }
+      zustand = a.daten; zeichne();
+      if (window.confirm('Neuer Ausgabe-Schlüssel ist aktiv. Jetzt den neuen Zettel drucken?')) drucke([AUSGABE]);
+    }).catch(function () { alert('Neuer Ausgabe-Schlüssel: keine Antwort.\n\n' + FEHLERTEXTE.kassen_start_nicht_verbunden); });
   }
 
   function lade() {
@@ -253,6 +292,7 @@
     else if (t.id === 'neuLaden') lade();
     else if (t.getAttribute('data-drucke')) drucke([t.getAttribute('data-drucke')]);
     else if (t.getAttribute('data-erneuere')) erneuere(t.getAttribute('data-erneuere'));
+    else if (t.getAttribute('data-ausgabe-erneuern')) ausgabeErneuern();
   });
   lade();
   window.KCKassenZettel = { lade: lade, zustand: function () { return zustand; } };

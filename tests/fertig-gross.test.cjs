@@ -12,7 +12,7 @@ const read = (x) => fs.readFileSync(path.join(W, x), 'utf8');
 const ANSICHTEN = process.env.NUR ? [[1024, 768]] : process.env.ALLE ? [[1024, 768], [1280, 800], [962, 601]] : [[1024, 768], [962, 601]]; // ALLE=1 auch 1280x800 (Knopfgröße dort per Hand geprüft)
 
 for (const d of ['pos', 'schulung/pos']) {
-  pr(`${d}: kc-fertigmachen.js?build=1.1.0 in Seite und Zwischenspeicher`, read(d + '/index.html').includes("'kc-fertigmachen.js?build=1.1.0'") && read(d + '/service-worker.js').includes('"./kc-fertigmachen.js?build=1.1.0"'));
+  pr(`${d}: kc-fertigmachen.js?build=1.2.0 in Seite und Zwischenspeicher`, read(d + '/index.html').includes("'kc-fertigmachen.js?build=1.2.0'") && read(d + '/service-worker.js').includes('"./kc-fertigmachen.js?build=1.2.0"'));
 }
 pr('Schulungs-Kopie identisch', read('pos/kc-fertigmachen.js') === read('schulung/pos/kc-fertigmachen.js'));
 pr('Abhaken im großen Fenster vorbereitet, aber nicht aktiv', /var HAEKCHEN_GROSS = false;/.test(read('pos/kc-fertigmachen.js')));

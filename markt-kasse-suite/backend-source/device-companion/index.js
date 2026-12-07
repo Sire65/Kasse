@@ -693,6 +693,24 @@ class DeviceCompanion {
         });
         return;
       }
+      // KC-KASSE-AUSGABE-TABLET (07.12.2026): Bon ans Ausgabe-Tablet, Abgleich und "ausgegeben" - sofort an den Manager
+      // weitergereicht (angemeldet mit der Kopplung dieser Kasse) und die Antwort ehrlich zurück. Kurze Zeitgrenze: die
+      // Kasse fragt nur nebenbei, Kassieren wartet nie darauf. Nicht erreichbar = "nicht verbunden", nie ein Fehler am Tablet.
+      if (req.method === 'POST' && req.url.split('?')[0] === '/kc-sync-ausgabe') {
+        let koerper = '';
+        req.on('data', (c) => { koerper += c; if (koerper.length > 32768) req.destroy(); });
+        req.on('end', async () => {
+          let daten;
+          try { daten = JSON.parse(koerper); } catch (e) { daten = null; }
+          if (!daten || !['bon', 'erledigt', 'abgleich'].includes(daten.aktion)) {
+            res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'payload_invalid' })); return;
+          }
+          const antwort = await this._ausgabeAnManager(daten);
+          res.writeHead(antwort ? 200 : 503, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(antwort || { error: 'manager_nicht_erreichbar' }));
+        });
+        return;
+      }
       // Eine Nummer aus dem Vorrat an die Kasse geben. Sie wird dabei sofort aus dem Vorrat
       // entfernt - lieber eine Nummer verlieren, wenn die Kasse danach abstuerzt, als
       // dieselbe Nummer zweimal fuer zwei verschiedene Gutscheine zu vergeben.
@@ -926,6 +944,35 @@ class DeviceCompanion {
         { 'X-KC-Credential': pinned.credentialId }, pinned.fingerprint);
       this._letzteLagMs = Date.now() - start; // für den NÄCHSTEN Herzschlag, echte Antwortzeit dieser Anfrage
     } catch (e) { /* bewusst ignoriert - siehe Funktionskommentar oben */ }
+  }
+
+  // KC-KASSE-AUSGABE-TABLET: eine Anfrage an die Ausgabe-Sammelstelle des Managers. null = nicht erreichbar/abgelehnt.
+  async _ausgabeAnManager(daten, zeitgrenzeMs = 4000) {
+    const pinned = this.pinned;
+    if (!pinned.credentialId) return null;
+    let uhr;
+    const zeitgrenze = () => new Promise((_, nein) => { uhr = setTimeout(() => nein(new Error('zeitueberschreitung')), zeitgrenzeMs); });
+    // Gleich nach dem Start kennt der Dienst die Adresse des Managers erst nach seinem ersten Sync (bis zu 15 s) -
+    // dann wie der Sync selbst suchen (nur eine Suche gleichzeitig), statt die ersten Bons als "nicht erreichbar" zu melden.
+    let target = this.knownManagerHost;
+    if (!target) {
+      if (!this._ausgabeSuche) {
+        this._ausgabeSuche = this.discoverPinnedManager().then((t) => { if (t && !this.knownManagerHost) this.knownManagerHost = t; return t; })
+          .catch(() => null).finally(() => { this._ausgabeSuche = null; });
+      }
+      try { target = await Promise.race([this._ausgabeSuche, zeitgrenze()]); } catch (e) { target = null; } finally { clearTimeout(uhr); }
+      if (!target) return null;
+    }
+    const nutzlast = { aktion: daten.aktion, bon: daten.bon, zeit: daten.zeit, teile: daten.teile, kasseName: daten.kasseName, offen: daten.offen };
+    try {
+      const antwort = await Promise.race([
+        this._request(target, 'POST', '/api/v1/ausgabe', nutzlast, { 'X-KC-Credential': pinned.credentialId }, pinned.fingerprint),
+        zeitgrenze(),
+      ]);
+      if (!antwort || antwort.error) return null;
+      const { apiVersion, ...rest } = antwort; // eslint-disable-line no-unused-vars
+      return rest;
+    } catch (e) { return null; } finally { clearTimeout(uhr); }
   }
 
   // Fragt beim Manager nach, ob eine Bargeldübergabe (Money Butler) für DIESE Kasse bereitliegt.
