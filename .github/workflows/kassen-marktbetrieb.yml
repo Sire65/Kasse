@@ -72,6 +72,7 @@ jobs:
           node tests/netz-spaeter-da.test.cjs
           node tests/pc-manager-auto-anmeldung-browser.test.cjs
           node tests/geraete-leiste.test.cjs
+          node tests/live-monitor-abschluss.test.cjs
           node tests/feierabend.test.cjs
           node tests/feierabend-browser.test.cjs
           node tests/kasse-statistik-browser.test.cjs

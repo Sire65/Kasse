@@ -40,6 +40,36 @@
   // die Adresse noch nicht (alte Version) oder ist man zu Hause, bleibt es null = unbekannt (nie „in Ordnung“, Regel 11).
   const GERAETE_URL = `http://${WS_HOST}:${WS_PORT}/stand-geraete`;
   let standGeraete = null;
+  // KC-PCM-ABSCHLUSS-LIVE (07.12.2026, Wunsch Hansi „Tagesabschluss an Kasse 1 usw. durchgeführt – im Live-Monitor am Stand-PC und zu Hause“):
+  // fertige Tagesabschlüsse aus /abschluesse/liste – am Stand vom Manager-Dienst, zu Hause derselbe Pfad über den Fernmodus-Spiegel (kc-fernmodus.js).
+  // Nur lesen, keine zweite Abschlussliste. Zugeordnet nach dem Markttag des Abschlusses (businessDate); der Markttag läuft wie beim Feierabend
+  // von 06:00 bis 06:00 - ein Abschluss nach Mitternacht gehört zum Vortag. Liste nicht abrufbar → „unbekannt“, nie „nicht gemacht“ (Regel 11).
+  const ABSCHLUSS_URL = `http://${WS_HOST}:${WS_PORT}/abschluesse/liste`;
+  const ABSCHLUSS_TAKT_MS = 60000, MARKTTAG_WECHSEL_STUNDE = 6;
+  let abschluesse = { liste: null, geholtUm: 0 }; // liste null = unbekannt
+  const zweistellig = (n) => String(n).padStart(2, '0');
+  function markttagHeute(jetzt) {
+    const d = new Date((jetzt || new Date()).getTime() - MARKTTAG_WECHSEL_STUNDE * 3600000);
+    return `${d.getFullYear()}-${zweistellig(d.getMonth() + 1)}-${zweistellig(d.getDate())}`;
+  }
+  async function holeAbschluesse() {
+    try {
+      const a = await fetch(ABSCHLUSS_URL, { cache: 'no-store' });
+      if (!a.ok) throw new Error('HTTP ' + a.status);
+      const d = await a.json();
+      abschluesse = { liste: Array.isArray(d && d.abschluesse) ? d.abschluesse : null, geholtUm: Date.now() };
+    } catch (e) { abschluesse = { liste: null, geholtUm: Date.now() }; }
+    try { renderStatusList(); } catch (e) { /* Anzeige darf den Monitor nie stoeren */ }
+  }
+  function abschlussHeute(registerId, jetzt) {
+    if (!Array.isArray(abschluesse.liste)) return { stand: 'unbekannt', text: 'Tagesabschluss: unbekannt', farbe: '#5b6572' };
+    const tag = markttagHeute(jetzt), gesucht = String(registerId).toLowerCase();
+    const l = abschluesse.liste.filter((a) => a && (!a.status || a.status === 'fertig') && String(a.registerId || '').toLowerCase() === gesucht
+      && a.businessDate === tag && !Number.isNaN(Date.parse(a.createdAt))).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
+    if (!l.length) return { stand: 'offen', text: 'Tagesabschluss noch nicht gemacht', farbe: '#5b6572' };
+    const uhr = new Date(l[0].createdAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    return { stand: 'fertig', text: `Tagesabschluss ✓ ${uhr}${l[0].operator ? ` (${l[0].operator})` : ''}${l.length > 1 ? ` · ${l.length}×` : ''}`, farbe: '#166534' };
+  }
   async function holeStandGeraete() {
     try {
       const a = await fetch(GERAETE_URL, { cache: 'no-store' });
@@ -105,6 +135,7 @@
       ${zeile('Verbindung', entry ? (jetzt - entry.lastSeenAt < 30000 ? '<span style="color:#166534;">Angemeldet</span>' : '<span style="color:#b91c1c;">Keine Verbindung</span>') : '<span style="color:#b91c1c;">Noch nie verbunden</span>')}
       ${entry ? zeile('Zuletzt gesehen', new Date(entry.lastSeenAt).toLocaleTimeString('de-DE')) : ''}
       ${verbindung ? zeile('Netzwerk-Port', verbindung.port) : ''}
+      ${(() => { const ab = abschlussHeute(registerId); return zeile('Tagesabschluss', `<span style="color:${ab.farbe};">📒 ${escLabel(ab.text.replace(/^Tagesabschluss:? ?/, '') || ab.text)}</span>`); })()}
       <button type="button" id="kcKasseninfoClose" style="margin-top:14px;width:100%;padding:10px;font-weight:900;border-radius:8px;border:none;background:#166534;color:#fff;">Schließen</button>
     `;
     overlay.appendChild(box);
@@ -137,7 +168,8 @@
           : entry ? 'Verbunden · zurzeit keine Meldungen' : 'Verbunden · noch keine Meldung';
         farbe = '#166534';
       }
-      return `<div style="padding:6px 10px;font-weight:700;">${escLabel(r.name || r.id)}: <span style="color:${farbe};">${text}</span></div>`;
+      const ab = abschlussHeute(r.id); // KC-PCM-ABSCHLUSS-LIVE
+      return `<div style="padding:6px 10px;font-weight:700;">${escLabel(r.name || r.id)}: <span style="color:${farbe};">${text}</span> <span data-kc-abschluss="${ab.stand}" style="color:${ab.farbe};white-space:nowrap;">· 📒 ${escLabel(ab.text)}</span></div>`;
     }).join('');
   }
 
@@ -317,6 +349,8 @@
   // bliebe eine tatsächlich getrennte Kasse fälschlich grün, bis zufällig wieder ein Ereignis kommt.
   holeKopplung();
   setInterval(holeKopplung, 5000);   // Verbindungsauskunft direkt beim Manager-Dienst
+  holeAbschluesse();
+  setInterval(holeAbschluesse, ABSCHLUSS_TAKT_MS); // KC-PCM-ABSCHLUSS-LIVE: fertige Tagesabschlüsse (zu Hause aus dem Spiegel)
   setInterval(() => { (global.registers || []).forEach((r) => updateStatusLed(r.id)); }, 5000);
   setInterval(renderLedGroups, 4000); // erkennt neu angelegte/gelöschte Kassen automatisch
 
@@ -563,10 +597,11 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
   global.KCLiveMonitor = {
-    version: '0.4.0',
+    version: '0.5.0',
     // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
     zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
-      fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete }),
+      fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete, abschluesse }),
+    abschlussHeute, // KC-PCM-ABSCHLUSS-LIVE: nur lesen
     zeigeKasseninfo,
   };
 })(window);
