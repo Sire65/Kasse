@@ -409,7 +409,7 @@ function kasseLaufen() {
         p('Am Stand (ohne fernmodus): Kopfzeile wie bisher „vom Mini-PC-Dienst“', /vom Mini-PC-Dienst · Stand/.test(S.html('2026-12-05')) && !/data-ksfern/.test(S.html('2026-12-05')));
       } finally { Date.now = echteJetzt; }
       p('Schulungs-Manager hat dasselbe Modul', lies('shared/kc-kassen-statistik.js') === lies('schulung/shared/kc-kassen-statistik.js'));
-      p('PC-Manager laedt Fernmodus 1.0.3', lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.4'));
+      p('PC-Manager laedt Fernmodus 1.0.3', lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.5'));
     }
 
     // ---------- 4. Schulungskasse, atomar ----------

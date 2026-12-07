@@ -70,6 +70,30 @@
     const uhr = new Date(l[0].createdAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
     return { stand: 'fertig', text: `Tagesabschluss ✓ ${uhr}${l[0].operator ? ` (${l[0].operator})` : ''}${l.length > 1 ? ` · ${l.length}×` : ''}`, farbe: '#166534' };
   }
+  // KC-PCM-BARGELD-TAGESSTAND (07.12.2026, Wunsch Hansi „Entnahme, Trinkgeld etc. auch anzeigen, dann brauche ich nicht auf den Tagesabschluss
+  // warten“): Summen je Kasse und Markttag aus /bargeld/tagesstand (Manager-Dienst; zu Hause derselbe Pfad aus dem Spiegel). Nur lesen.
+  // Alter Mini-PC ohne diese Adresse oder nicht erreichbar → „unbekannt“, nie „keine“ (Regel 11).
+  const BARGELD_URL = `http://${WS_HOST}:${WS_PORT}/bargeld/tagesstand`;
+  let bargeld = { tage: null, geholtUm: 0 }; // tage null = unbekannt
+  const euro = (n) => Number(n || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+  async function holeBargeld() {
+    try {
+      const a = await fetch(BARGELD_URL, { cache: 'no-store' });
+      if (!a.ok) throw new Error('HTTP ' + a.status);
+      const d = await a.json();
+      bargeld = { tage: d && d.tage && typeof d.tage === 'object' ? d.tage : null, geholtUm: Date.now() };
+    } catch (e) { bargeld = { tage: null, geholtUm: Date.now() }; }
+    try { renderStatusList(); } catch (e) { /* Anzeige darf den Monitor nie stoeren */ }
+  }
+  function bargeldHeute(registerId, jetzt) {
+    if (!bargeld.tage) return { stand: 'unbekannt', entnahmen: null, trinkgeld: null, text: 'Entnahmen/Trinkgeld: unbekannt', farbe: '#5b6572' };
+    const tag = bargeld.tage[markttagHeute(jetzt)] || {};
+    const k = tag[String(registerId).toUpperCase()] || null;
+    const entnahmen = k ? Number(k.entnahmen) || 0 : 0, trinkgeld = k ? Number(k.trinkgeld) || 0 : 0;
+    const nE = k ? k.entnahmenAnzahl || 0 : 0;
+    const text = `Entnahmen ${nE ? `${euro(entnahmen)} (${nE}×)` : 'keine'} · Trinkgeld ${k && k.trinkgeldAnzahl ? euro(trinkgeld) : 'keins'}`;
+    return { stand: k ? 'da' : 'leer', entnahmen, trinkgeld, text, farbe: '#1e3a8a' };
+  }
   async function holeStandGeraete() {
     try {
       const a = await fetch(GERAETE_URL, { cache: 'no-store' });
@@ -135,6 +159,8 @@
       ${zeile('Verbindung', entry ? (jetzt - entry.lastSeenAt < 30000 ? '<span style="color:#166534;">Angemeldet</span>' : '<span style="color:#b91c1c;">Keine Verbindung</span>') : '<span style="color:#b91c1c;">Noch nie verbunden</span>')}
       ${entry ? zeile('Zuletzt gesehen', new Date(entry.lastSeenAt).toLocaleTimeString('de-DE')) : ''}
       ${verbindung ? zeile('Netzwerk-Port', verbindung.port) : ''}
+      ${(() => { const bg = bargeldHeute(registerId); return bg.stand === 'unbekannt' ? zeile('Entnahmen / Trinkgeld', '<span style="color:#5b6572;">unbekannt</span>')
+        : zeile('Entnahmen (heute)', euro(bg.entnahmen)) + zeile('Trinkgeld (heute)', euro(bg.trinkgeld)); })()}
       ${(() => { const ab = abschlussHeute(registerId); return zeile('Tagesabschluss', `<span style="color:${ab.farbe};">📒 ${escLabel(ab.text.replace(/^Tagesabschluss:? ?/, '') || ab.text)}</span>`); })()}
       <button type="button" id="kcKasseninfoClose" style="margin-top:14px;width:100%;padding:10px;font-weight:900;border-radius:8px;border:none;background:#166534;color:#fff;">Schließen</button>
     `;
@@ -169,7 +195,8 @@
         farbe = '#166534';
       }
       const ab = abschlussHeute(r.id); // KC-PCM-ABSCHLUSS-LIVE
-      return `<div style="padding:6px 10px;font-weight:700;">${escLabel(r.name || r.id)}: <span style="color:${farbe};">${text}</span> <span data-kc-abschluss="${ab.stand}" style="color:${ab.farbe};white-space:nowrap;">· 📒 ${escLabel(ab.text)}</span></div>`;
+      const bg = bargeldHeute(r.id); // KC-PCM-BARGELD-TAGESSTAND
+      return `<div style="padding:6px 10px;font-weight:700;">${escLabel(r.name || r.id)}: <span style="color:${farbe};">${text}</span> <span data-kc-abschluss="${ab.stand}" style="color:${ab.farbe};white-space:nowrap;">· 📒 ${escLabel(ab.text)}</span> <span data-kc-bargeld="${bg.stand}" style="color:${bg.farbe};white-space:nowrap;">· 💶 ${escLabel(bg.text)}</span></div>`;
     }).join('');
   }
 
@@ -350,6 +377,8 @@
   holeKopplung();
   setInterval(holeKopplung, 5000);   // Verbindungsauskunft direkt beim Manager-Dienst
   holeAbschluesse();
+  holeBargeld();
+  setInterval(holeBargeld, ABSCHLUSS_TAKT_MS); // KC-PCM-BARGELD-TAGESSTAND: Entnahmen + Trinkgeld je Kasse
   setInterval(holeAbschluesse, ABSCHLUSS_TAKT_MS); // KC-PCM-ABSCHLUSS-LIVE: fertige Tagesabschlüsse (zu Hause aus dem Spiegel)
   setInterval(() => { (global.registers || []).forEach((r) => updateStatusLed(r.id)); }, 5000);
   setInterval(renderLedGroups, 4000); // erkennt neu angelegte/gelöschte Kassen automatisch
@@ -597,11 +626,12 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
   global.KCLiveMonitor = {
-    version: '0.5.0',
+    version: '0.6.0',
     // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
     zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
-      fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete, abschluesse }),
+      fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete, abschluesse, bargeld }),
     abschlussHeute, // KC-PCM-ABSCHLUSS-LIVE: nur lesen
+    bargeldHeute, // KC-PCM-BARGELD-TAGESSTAND: nur lesen
     zeigeKasseninfo,
   };
 })(window);

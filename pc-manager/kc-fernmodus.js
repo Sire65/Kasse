@@ -29,7 +29,7 @@
   const WS_LOKAL = /^wss?:\/\/(127\.0\.0\.1|localhost):47392\/live-monitor/i;
   const STAND_KEY = 'kc_fernmodus_stand_v1';
   const SPIEGEL = ['/kassen-verbindungen', '/sold-out-status-alle', '/abschluesse/liste', '/gutscheine/liste', '/zeiterfassung/liste',
-    '/cash-transfer-confirmations', '/gelduebergaben-bestaetigungen-abholen', '/bargeld/uebergaben', '/bargeld/protokolle',
+    '/cash-transfer-confirmations', '/gelduebergaben-bestaetigungen-abholen', '/bargeld/uebergaben', '/bargeld/protokolle', '/bargeld/tagesstand',
     '/verbindungsqualitaet', '/kassen/startprotokoll', '/live-event-log', '/stand-geraete'];
   const AUFTRAG = ['/master-data/push', '/dienstplan/push', '/sold-out-status/setzen', '/remote-command/queue', '/kassen/kopplung-widerrufen',
     '/api/v1/cash-transfer/queue', '/api/v1/finance-transfer/queue', '/bargeld/uebergabe', '/bargeld/protokoll', '/update/freigeben'];

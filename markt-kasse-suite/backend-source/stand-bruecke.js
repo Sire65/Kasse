@@ -35,6 +35,7 @@ const SPIEGEL = [
   ['/cash-transfer-confirmations', '/cash-transfer-confirmations'],
   ['/bargeld/uebergaben', '/bargeld/uebergaben'],
   ['/bargeld/protokolle', '/bargeld/protokolle'],
+  ['/bargeld/tagesstand', '/bargeld/tagesstand'], // KC-PCM-BARGELD-TAGESSTAND: Trinkgeld + Entnahmen je Kasse (nur Summen)
   // Antwortzeiten: ändern sich mit jedem Herzschlag - nur die letzten 100, nur alle 5 Minuten
   ['/verbindungsqualitaet', '/verbindungsqualitaet?limit=100', FUENF_MINUTEN],
   ['/kassen/startprotokoll', '/kassen/startprotokoll'],
