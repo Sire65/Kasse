@@ -27,6 +27,8 @@
 
   let statusMap = new Map(); // personId -> {farbe, present, openSince}
   let quelle = 'lokal'; // 'zentral' | 'lokal'
+  let letzteEreignisse = []; // 07.12.2026 „Wer ist da?“ (kc-wer-ist-da.js) liest dieselben Stempel – kein zusaetzlicher Abruf
+  let zentralStand = null;
   const listeners = [];
 
   const URL_TEAM_STATUS = (global.KCSyncConnection?.buildUrl('/kc-sync-team-status')) || 'http://127.0.0.1:47391/kc-sync-team-status';
@@ -76,9 +78,11 @@
       // mit 200; erst ein Netzwerkfehler (Companion selbst nicht erreichbar) loest den
       // Ruecksprung auf die rein lokalen Daten weiter unten aus.
       statusMap = baueStatus(events);
+      letzteEreignisse = events; zentralStand = Date.now();
       quelle = 'zentral';
     } catch (e) {
-      statusMap = baueStatus(localEvents());
+      letzteEreignisse = localEvents();
+      statusMap = baueStatus(letzteEreignisse);
       quelle = 'lokal';
     }
     melde();
@@ -87,6 +91,8 @@
   global.KCTeamPraesenz = {
     farbe: (personId) => statusMap.get(personId)?.farbe || 'rot',
     quelle: () => quelle,
+    ereignisse: () => letzteEreignisse.slice(),
+    stand: () => zentralStand,
     aktualisieren: aktualisiere,
     onUpdate: (fn) => { if (typeof fn === 'function') listeners.push(fn); },
   };

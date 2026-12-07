@@ -156,5 +156,11 @@
 
   setInterval(aktualisiere, POLL_MS);
 
-  global.KCDienstplanKasse = { oeffnen: oeffne, aktualisieren: aktualisiere };
+  // 07.12.2026 „Wer ist da?“ (kc-wer-ist-da.js) liest denselben Plan – kein zusaetzlicher Abruf
+  function standText() {
+    const q = quellStand ? new Date(quellStand) : null;
+    if (q && !Number.isNaN(q.getTime())) return `${q.toLocaleDateString('de-DE')} ${q.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`;
+    return letzterAbruf ? `abgerufen ${letzterAbruf.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr` : 'noch keine Verbindung';
+  }
+  global.KCDienstplanKasse = { oeffnen: oeffne, aktualisieren: aktualisiere, schichten: () => schichten.slice(), standText };
 })(window);

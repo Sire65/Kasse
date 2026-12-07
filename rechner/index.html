@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="kc-sync-status-leds.css">
   <link rel="stylesheet" href="kc-team-praesenz.css">
   <link rel="stylesheet" href="kc-dienstplan-kasse.css?build=0.3.0">
+  <link rel="stylesheet" href="kc-wer-ist-da.css?build=0.1.0">
   <link rel="stylesheet" href="kc-legacy-fallback.css?build=1.0.1">
   <link rel="stylesheet" href="kc-oberflaechen-anwenden.css?build=0.9.27">
   <!-- 30.09.2026: MUSS als erstes Skript laden - ergaenzt in alten Browsern (Samsung-Tablet) fehlende JS-Funktionen. -->
@@ -1069,7 +1070,15 @@
     </header>
     <div id="dienstplanListe" class="dienstplan-liste"></div>
     <small id="dienstplanStand" class="dienstplan-stand"></small>
+    <button type="button" id="werIstDaBtn" class="wer-ist-da-knopf">🧑‍🍳 Wer ist da?</button>
     <button value="close">Schließen</button>
+  </form>
+</dialog>
+
+<dialog id="werIstDaDialog">
+  <form method="dialog" class="dialog-card wid-karte">
+    <header class="wid-kopf"><h2>🧑‍🍳 Wer ist da?</h2><span><button type="button" id="werIstDaGrossBtn">⛶ Groß</button><button value="close">Schließen</button></span></header>
+    <div id="werIstDaInhalt"></div>
   </form>
 </dialog>
 
@@ -1575,8 +1584,9 @@
 <script src="time-clock-pos.js?build=stempel-v7"></script>
 <script src="kc-sync-status-leds.js?build=0.2.0"></script>
 <script src="kc-sync-live-event.js?build=0.7.0"></script>
-<script src="kc-team-praesenz.js?build=0.1.1"></script>
-<script src="kc-dienstplan-kasse.js?build=0.4.0"></script>
+<script src="kc-team-praesenz.js?build=0.1.2"></script>
+<script src="kc-dienstplan-kasse.js?build=0.5.0"></script>
+<script src="kc-wer-ist-da.js?build=0.1.0"></script>
 <script src="training-demo-bridge.js?build=0.30.0"></script>
 
   <div id="screenSaver" class="screen-saver" hidden role="button" tabindex="0" aria-label="Bildschirm gesperrt. Zum Entsperren berühren.">
