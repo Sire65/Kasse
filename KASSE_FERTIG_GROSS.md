@@ -24,6 +24,10 @@ Abhaken im großen Fenster **eingebaut, aber noch nicht aktiviert** · bei viele
   Mehrere offene Bons: „Bon 1 von 3“ mit ‹ ›. Unten „✓ AUSGEGEBEN“ (schließt diesen Bon) und „Schließen“ (Bon bleibt offen).
 - ••• MEHR: neuer Schalter „🍽️ Großes Fenster nach BAR: an/aus“ (Standard aus, nur auf diesem Gerät).
 - Die vorhandene Karte „Zum Fertigmachen“ über dem Warenkorb bleibt unverändert; beide zeigen dieselben offenen Bons.
+- Seit 07.12.2026 (`build=1.3.0`, KC-KASSE-FERTIG-KLEIN-SCHALTER): ••• MEHR „🍽️ Kleines Fenster über dem Warenkorb: an/aus“
+  (Standard an, nur auf diesem Gerät). Aus: keine Karte über dem Warenkorb und kein „🍽️ n offen“ – grüner Knopf, großes Fenster
+  und Ausgabe-Tablet bleiben. Wunsch-Einstellung des Betreibers: Zum Fertigmachen **an**, kleines Fenster **aus**,
+  Großes Fenster nach BAR **an**.
 - Ist „🍽️ Zum Fertigmachen“ unter MEHR ausgeschaltet, gibt es keine offenen Bons und damit auch keinen Spezialknopf.
 - Abhaken im großen Fenster: vorbereitet (`HAEKCHEN_GROSS` in `pos/kc-fertigmachen.js`), aktuell aus.
 

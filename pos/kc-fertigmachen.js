@@ -22,6 +22,11 @@
 // „📲 AN AUSGABE · n offen“ und das große Fenster geht nach BAR nicht von selbst auf; ohne Ausgabe-Tablet alles wie bisher.
 // „Ausgegeben“ an einer Stelle gilt auch an der anderen (Abgleich alle 4 s, solange Bons offen sind). Kassieren hängt nie
 // davon ab: alles läuft nebenbei, ohne Antwort gilt „nicht verbunden“. Übungs-Bons (Training/Schulung) gehen nie hinaus.
+//
+// KC-KASSE-FERTIG-KLEIN-SCHALTER (Wunsch Hansi 07.12.2026): Neuer Schalter unter ••• MEHR
+// „🍽️ Kleines Fenster über dem Warenkorb: an/aus“, Standard: an (wie bisher). Aus: die Karte über dem Warenkorb und der kleine
+// Knopf „🍽️ n offen“ erscheinen nicht mehr. Grüner Knopf, großes Fenster und Ausgabe-Tablet bleiben unberührt; die Bons werden
+// weiter gesammelt. „🍽️ Zum Fertigmachen: an/aus“ schaltet wie bisher alles ab.
 (function () {
   'use strict';
   var SPEICHER = 'kc_fertigmachen_v1', MAX_OFFEN = 15, MAX_ALTER_MS = 12 * 3600 * 1000;
@@ -30,10 +35,10 @@
   var TASTE_SPERRE_MS = 400, PULS_MS = 3000;
 
   function lesen() {
-    try { var d = JSON.parse(localStorage.getItem(SPEICHER) || '{}'); return { an: d.an !== false, grossAuto: d.grossAuto === true, offen: Array.isArray(d.offen) ? d.offen : [], erledigtMelden: Array.isArray(d.erledigtMelden) ? d.erledigtMelden : [] }; }
-    catch (e) { return { an: true, grossAuto: false, offen: [], erledigtMelden: [] }; }
+    try { var d = JSON.parse(localStorage.getItem(SPEICHER) || '{}'); return { an: d.an !== false, klein: d.klein !== false, grossAuto: d.grossAuto === true, offen: Array.isArray(d.offen) ? d.offen : [], erledigtMelden: Array.isArray(d.erledigtMelden) ? d.erledigtMelden : [] }; }
+    catch (e) { return { an: true, klein: true, grossAuto: false, offen: [], erledigtMelden: [] }; }
   }
-  function schreiben(d) { try { localStorage.setItem(SPEICHER, JSON.stringify({ an: d.an, grossAuto: d.grossAuto === true, offen: d.offen, erledigtMelden: (d.erledigtMelden || []).slice(-50) })); } catch (e) {} }
+  function schreiben(d) { try { localStorage.setItem(SPEICHER, JSON.stringify({ an: d.an, klein: d.klein !== false, grossAuto: d.grossAuto === true, offen: d.offen, erledigtMelden: (d.erledigtMelden || []).slice(-50) })); } catch (e) {} }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
   // Nur Ware, die ausgegeben werden muss – kein Pfand, kein Rabatt, kein Gutschein, keine Minus-Zeilen
@@ -142,7 +147,8 @@
     var klein = kleinPlatz();
     tasteAktualisieren(d.an ? offen : []);
     if (gross_offen()) grossZeichnen();
-    if (!d.an || !offen.length) { p.innerHTML = ''; p.hidden = true; if (klein) klein.hidden = true; return; }
+    // KC-KASSE-FERTIG-KLEIN-SCHALTER: kleines Fenster aus -> nur grüner Knopf / großes Fenster / Ausgabe-Tablet
+    if (!d.an || !d.klein || !offen.length) { p.innerHTML = ''; p.hidden = true; if (klein) klein.hidden = true; return; }
     var gross = warenkorbLeer() || auf;
     // Während ein neuer Verkauf läuft: nur ein kleiner Knopf in der Zeile „Pos. | Ges. | Pfand“ – nimmt dem Warenkorb und dem Mengenfenster keinen Platz
     if (klein) { klein.hidden = gross; klein.innerHTML = '🍽️ <b>' + offen.length + ' offen</b>'; }
@@ -374,7 +380,12 @@
     gb.title = 'Nach BAR das große Fenster zum Fertigmachen von selbst öffnen (nur auf diesem Gerät). Aus: nur über den grünen Knopf neben BAR.';
     gb.addEventListener('click', function (e) { e.preventDefault(); var d = lesen(); d.grossAuto = !d.grossAuto; schreiben(d); gb.textContent = grossSchalterText(); });
     g.appendChild(gb);
+    var kb = document.createElement('button'); kb.type = 'button'; kb.id = 'kcFertigKleinSchalter'; kb.textContent = kleinSchalterText();
+    kb.title = 'Die Karte über dem Warenkorb und den kleinen Knopf „🍽️ n offen“ zeigen (nur auf diesem Gerät). Aus: nur grüner Knopf, großes Fenster und Ausgabe-Tablet.';
+    kb.addEventListener('click', function (e) { e.preventDefault(); var d = lesen(); d.klein = !d.klein; schreiben(d); kb.textContent = kleinSchalterText(); auf = false; zeichnen(); });
+    g.appendChild(kb);
   }
+  function kleinSchalterText() { return '🍽️ Kleines Fenster über dem Warenkorb: ' + (lesen().klein ? 'an' : 'aus'); }
   function grossSchalterText() { return '🍽️ Großes Fenster nach BAR: ' + (lesen().grossAuto ? 'an' : 'aus'); }
   document.addEventListener('kc:sale-completed', function () {
     setTimeout(function () {

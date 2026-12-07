@@ -12,7 +12,7 @@ const read = (x) => fs.readFileSync(path.join(W, x), 'utf8');
 const ANSICHTEN = process.env.NUR ? [[1024, 768]] : process.env.ALLE ? [[1024, 768], [1280, 800], [962, 601]] : [[1024, 768], [962, 601]]; // ALLE=1 auch 1280x800 (Knopfgröße dort per Hand geprüft)
 
 for (const d of ['pos', 'schulung/pos']) {
-  pr(`${d}: kc-fertigmachen.js?build=1.2.0 in Seite und Zwischenspeicher`, read(d + '/index.html').includes("'kc-fertigmachen.js?build=1.2.0'") && read(d + '/service-worker.js').includes('"./kc-fertigmachen.js?build=1.2.0"'));
+  pr(`${d}: kc-fertigmachen.js?build=1.3.0 in Seite und Zwischenspeicher`, read(d + '/index.html').includes("'kc-fertigmachen.js?build=1.3.0'") && read(d + '/service-worker.js').includes('"./kc-fertigmachen.js?build=1.3.0"'));
 }
 pr('Schulungs-Kopie identisch', read('pos/kc-fertigmachen.js') === read('schulung/pos/kc-fertigmachen.js'));
 pr('Abhaken im großen Fenster vorbereitet, aber nicht aktiv', /var HAEKCHEN_GROSS = false;/.test(read('pos/kc-fertigmachen.js')));
@@ -132,6 +132,23 @@ const fuellen = (p, viele) => p.evaluate((viele) => {
       await p.evaluate(() => { document.getElementById('kcFertigGrossSchalter').click(); el('moreDialog').close(); });
       await fuellen(p, false); await tippen(p, touch, bar.x, bar.y); await p.waitForTimeout(700);
       pr(`${wie}: Schalter an → großes Fenster öffnet nach BAR von selbst`, !!(await fenster(p)));
+      // KC-KASSE-FERTIG-KLEIN-SCHALTER: Wunsch-Einstellung „klein aus, groß nach BAR an“
+      await p.evaluate(() => document.querySelector('#kcFertigGross [data-fg="zu"]').click());
+      const klein = () => p.evaluate(() => { const a = document.getElementById('kcFertigmachen'), k = document.getElementById('kcFertigKlein');
+        return { karte: !!(a && !a.hidden && a.textContent.trim()), knopf: !!(k && !k.hidden) }; });
+      const k5 = await klein();
+      pr(`${wie}: kleines Fenster zunächst an (Standard wie bisher)`, k5.karte, JSON.stringify(k5));
+      await p.evaluate(() => el('moreDialog').showModal()); await p.waitForTimeout(100);
+      const ksch = await p.evaluate(() => document.getElementById('kcFertigKleinSchalter')?.textContent || '');
+      pr(`${wie}: Schalter unter MEHR „Kleines Fenster über dem Warenkorb: an“`, /Kleines Fenster über dem Warenkorb: an/.test(ksch), ksch);
+      await p.evaluate(() => { document.getElementById('kcFertigKleinSchalter').click(); el('moreDialog').close(); });
+      const k6 = await klein(), kn6 = await knopf(p);
+      pr(`${wie}: klein aus → keine Karte über dem Warenkorb, grüner Knopf bleibt`, !k6.karte && !k6.knopf && kn6.modus, JSON.stringify(k6));
+      await fuellen(p, false); await p.waitForTimeout(300); const k7 = await klein();
+      pr(`${wie}: klein aus → auch beim nächsten Verkauf kein „🍽️ n offen“`, !k7.karte && !k7.knopf, JSON.stringify(k7));
+      await tippen(p, touch, bar.x, bar.y); await p.waitForTimeout(700);
+      pr(`${wie}: klein aus, groß an → großes Fenster öffnet nach BAR trotzdem`, !!(await fenster(p)));
+      pr(`${wie}: Einstellung bleibt gespeichert`, await p.evaluate(() => KCFertigmachen.lesen().klein === false && KCFertigmachen.lesen().grossAuto === true && KCFertigmachen.lesen().an === true));
       pr(`${wie}: keine Skriptfehler`, js.length === 0, js.slice(0, 2).join(' | '));
       await ctx.close();
     }

@@ -1,6 +1,10 @@
 # Übergabe: Ausgabe-Tablet (KC-KASSE-AUSGABE-TABLET)
 
-Stand: 07.12.2026 · Status: **Konzept entschieden, noch nicht umgesetzt** · Für einen neuen Chat / Entwickler.
+Stand: 07.12.2026 · Status: **umgesetzt (DEV)** – Punkte 1–3 mit PR #146 (`build=1.2.0`), Punkt 4 mit `build=1.3.0`.
+Offen ist nur noch die Sichtprüfung am Stand. Aktuelle Beschreibung: `KASSE_AUSGABE_TABLET.md`.
+
+Hinweis Punkt 1: Die Sammelstelle am Stand-PC hält die Bons nur im Arbeitsspeicher; nach einem Neustart des Stand-PCs
+melden die Kassen ihre offenen Bons beim nächsten Abgleich selbst nach (gleiche Wirkung wie „überlebt Neustart“).
 
 ## Ziel
 Ein zweites Tablet im WLAN am Stand zeigt die Bons zum Fertigmachen groß an. Am Kassen-Tablet kann sofort weiter
