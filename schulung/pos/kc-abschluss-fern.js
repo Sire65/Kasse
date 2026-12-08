@@ -15,13 +15,21 @@
 //  3. Abschluss = derselbe Tagesabschluss-Dialog (openClosingDialog → createClosing, Zählart „Beim Kassenwart“). KEIN
 //     Parallel-Core. Markttag wie beim Nachholen: Tag der Verkäufe (KCAbschlussMarkttag). Meldung über meldeAbschluss.
 //  4. Rückmeldungen als Live-Ereignis „abschluss_status“ (quelle "fern"): wartet · gemacht · abgelehnt · nichts_offen ·
-//     nicht_moeglich. Der PC-Manager zu Hause zeigt sie an (Regel 11: nichts wird als erledigt gezeigt, was nicht gemeldet ist).
+//     nicht_moeglich · am_geraet · am_geraet_gemacht. Der PC-Manager zu Hause zeigt sie an (Regel 11: nichts wird als
+//     erledigt gezeigt, was nicht gemeldet ist).
+//  5. Zusammenspiel mit dem Abschluss AM GERÄT (Konzept 08.12.2026, Hansi „Aber der Abschluss am Gerät sollte auch möglich
+//     sein“ – „Ja, einbauen“): Der Abschluss am Tablet bleibt unverändert. Im Fenster gibt es „🔢 Selbst am Gerät abschließen“
+//     (öffnet den normalen Tagesabschluss mit allen Zählarten). Ist der Tagesabschluss-Dialog offen – egal wie geöffnet –,
+//     ist das Fenster ausgeblendet und die Uhr steht. Entsteht dabei ein Abschluss, ist der Auftrag erledigt
+//     („am_geraet_gemacht“); wird abgebrochen, kommt das Fenster zurück und die Uhr läuft weiter.
+//     Ein von hier gemachter Abschluss trägt ausgeloest:"fern" (createClosing fragt ausloeser()); ohne Feld = am Gerät.
 (function (global) {
   'use strict';
   const doc = global.document;
   const WARTE_SEK = 180;
   const FERN_NOTIZ = 'Fern-Abschluss: vom Kassenwart von zu Hause ausgelöst (Zählung beim Kassenwart).';
-  let offen = null; // { uhr, rest }
+  let offen = null; // { uhr, rest, bekannt:Set, amGeraetGemeldet }
+  let ausloeserFern = false; // nur während createClosing() aus abschliessen()
 
   function kasse() {
     try { if (typeof state !== 'undefined' && state.master?.registerId) return state.master.registerId; } catch (e) { /* */ }
@@ -45,6 +53,20 @@
     catch (e) { return tag; }
   }
 
+  function abschlussIds() {
+    try { const k = kasse(); return JSON.parse(localStorage.getItem('kc_closings') || '[]').filter((c) => c && c.registerId === k).map((c) => c.closingId); }
+    catch (e) { return []; }
+  }
+  function neuerAbschluss(bekannt) {
+    try {
+      const k = kasse();
+      return JSON.parse(localStorage.getItem('kc_closings') || '[]').filter((c) => c && c.registerId === k && c.closingId && !bekannt.has(c.closingId)).pop() || null;
+    } catch (e) { return null; }
+  }
+  function dialogOffen() {
+    try { return !!doc.getElementById('closingDialog')?.open; } catch (e) { return false; }
+  }
+
   function schliesseFenster() {
     if (offen?.uhr) clearInterval(offen.uhr);
     offen = null;
@@ -62,10 +84,12 @@
       openClosingDialog();                                   // setzt Zählart „Beim Kassenwart“ und Markttag (Tag der Verkäufe)
       global.KCClosingCountUI?.setMode?.('defer');
       if (notiz) notiz.value = FERN_NOTIZ;
+      ausloeserFern = true;
       ergebnis = createClosing();                            // derselbe Abschluss wie am Stand, inkl. meldeAbschluss
     } catch (e) {
       ergebnis = null;
     } finally {
+      ausloeserFern = false;
       if (notiz) notiz.value = vorher;
       try { doc.getElementById('closingDialog')?.close?.(); } catch (e) { /* */ }
     }
@@ -96,11 +120,16 @@
           <button type="button" id="kcAbschlussFernSpaeter" style="flex:1;min-height:56px;border-radius:12px;border:2px solid #94a3b8;background:#fff;font-size:1.1rem;">Später</button>
           <button type="button" id="kcAbschlussFernJetzt" style="flex:1;min-height:56px;border-radius:12px;border:0;background:#0b6b3a;color:#fff;font-weight:700;font-size:1.1rem;">✅ Jetzt abschließen</button>
         </div>
+        <button type="button" id="kcAbschlussFernSelbst" style="width:100%;margin-top:10px;min-height:52px;border-radius:12px;border:2px solid #0b6b3a;background:#e8f5ee;color:#0b6b3a;font-weight:700;font-size:1.05rem;">🔢 Selbst am Gerät abschließen (mit Zählen)</button>
       </div>`;
     doc.body.appendChild(o);
     doc.getElementById('kcAbschlussFernJetzt').onclick = () => abschliessen();
     doc.getElementById('kcAbschlussFernSpaeter').onclick = () => { schliesseFenster(); melde('abgelehnt'); };
-    offen = { rest: Math.max(1, Number(global.KCAbschlussFern?.warteSek) || WARTE_SEK), uhr: null }; // warteSek nur für Tests
+    doc.getElementById('kcAbschlussFernSelbst').onclick = () => {
+      try { openClosingDialog(); } catch (e) { /* Dialog nicht verfügbar - Fenster bleibt */ }
+      takt();
+    };
+    offen = { rest: Math.max(1, Number(global.KCAbschlussFern?.warteSek) || WARTE_SEK), uhr: null, bekannt: new Set(abschlussIds()), amGeraetGemeldet: false }; // warteSek nur für Tests
     const zeichne = () => {
       const feld = doc.getElementById('kcAbschlussFernUhr');
       if (!feld || !offen) return;
@@ -109,13 +138,30 @@
         ? '⏸ Ein Bon ist offen – erst fertig kassieren, dann geht es weiter.'
         : `Ohne Antwort schließt die Kasse in ${m}:${sek} von selbst ab.`;
     };
-    zeichne();
-    offen.uhr = setInterval(() => {
+    // Ein Takt pro Sekunde: Abschluss am Gerät erkannt? Dialog offen? Sonst Uhr weiter (nur ohne offenen Bon).
+    function takt() {
       if (!offen) return;
+      const neu = neuerAbschluss(offen.bekannt);
+      if (neu) {
+        schliesseFenster();
+        melde('am_geraet_gemacht', { closingId: neu.closingId, businessDate: neu.businessDate, expectedCash: neu.expectedCash, transactionCount: neu.transactionCount });
+        return;
+      }
+      if (dialogOffen()) {
+        o.style.display = 'none';
+        if (!offen.amGeraetGemeldet) { offen.amGeraetGemeldet = true; melde('am_geraet'); }
+        return;
+      }
+      if (o.style.display === 'none') {
+        o.style.display = 'flex';
+        if (offen.amGeraetGemeldet) { offen.amGeraetGemeldet = false; melde('wartet', { expectedCash: s.expectedCash, transactionCount: s.tx.length, warteSek: offen.rest, grund: 'am_geraet_abgebrochen' }); }
+      }
       if (!bonOffen()) offen.rest -= 1;
       zeichne();
       if (offen.rest <= 0) abschliessen();
-    }, 1000);
+    }
+    zeichne();
+    offen.uhr = setInterval(takt, 1000);
   }
 
   function anfrage() {
@@ -128,5 +174,5 @@
     zeigeFenster(s);
   }
 
-  global.KCAbschlussFern = { anfrage, _abschliessen: abschliessen, WARTE_SEK };
+  global.KCAbschlussFern = { anfrage, _abschliessen: abschliessen, WARTE_SEK, ausloeser: () => (ausloeserFern ? 'fern' : null) };
 })(window);

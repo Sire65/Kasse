@@ -25,6 +25,9 @@ for(const d of ['pc-manager','schulung/pc-manager']){
   pruefe(d+': vorher Bestätigung mit Auswirkung (Regel 10), Befehl abschluss_fern',/global\.confirm/.test(j)&&/command: 'abschluss_fern'/.test(j)&&/Später/.test(j));
   pruefe(d+': ohne Rückmeldung nie „erledigt“ (Regel 11)',/Status unbekannt – nicht als erledigt werten/.test(j));
 }
+pruefe('Kasse: createClosing setzt ausgeloest:"fern" nur auf Anfrage des Fern-Moduls',['pos','schulung/pos'].every(d=>read(d+'/app.js').includes('if(window.KCAbschlussFern?.ausloeser?.()==="fern")payload.ausgeloest="fern"')&&read(d+'/index.html').includes('app.js?build=0.31.3.6-r91-abschluss-fern')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r91-abschluss-fern')));
+pruefe('Live-Monitor 0.7.1 zeigt „von zu Hause“',['pc-manager','schulung/pc-manager'].every(d=>read(d+'/kc-live-monitor.js').includes("l[0].ausgeloest === 'fern' ? ' · von zu Hause'")&&read(d+'/index.html').includes('kc-live-monitor.js?build=0.7.1')));
+pruefe('PC-Manager: Spalte „Wie“ und Rückmeldungen am Gerät',/<th>Wie<\/th>/.test(read('pc-manager/kc-abschluesse-manager.js'))&&/am_geraet_gemacht/.test(read('pc-manager/kc-abschluesse-manager.js')));
 pruefe('PC-Manager: beide Fassungen gleich',read('pc-manager/kc-abschluesse-manager.js')===read('schulung/pc-manager/kc-abschluesse-manager.js'));
 
 let chromium;try{({chromium}=require('playwright'))}catch(e){console.log('  Browserteil uebersprungen: Playwright nicht installiert');process.exit(fehler?1:0)}
@@ -81,6 +84,7 @@ const sichtbar=pg=>pg.evaluate(()=>!!document.getElementById('kcAbschlussFernOve
     let l=await abschluesse(pg),a=l.at(-1);m=await meldungen(pg);
     pruefe(seite+': „Jetzt abschließen“ → ein neuer Abschluss mit dem Verkauf',l.length===vorher+1&&a?.transactionCount===1&&a?.format==='KC_CASH_CLOSING',JSON.stringify({n:l.length,tc:a?.transactionCount}));
     pruefe(seite+': Zählung „Beim Kassenwart“, Notiz „Fern-Abschluss“',/Fern-Abschluss/.test(a?.note||'')&&(!a?.cashCount||/defer/.test(JSON.stringify(a.cashCount))),JSON.stringify(a?.cashCount||null).slice(0,120));
+    pruefe(seite+': von zu Hause gemacht → ausgeloest:"fern"',a?.ausgeloest==='fern');
     pruefe(seite+': Meldung „gemacht“ mit derselben closingId',m.at(-1)?.status==='gemacht'&&m.at(-1)?.closingId===a?.closingId);
     pruefe(seite+': Dialog wieder zu, Notizfeld leer',await pg.evaluate(()=>!document.querySelector('dialog[open]')&&!document.getElementById('closingNote').value));
 
@@ -93,6 +97,39 @@ const sichtbar=pg=>pg.evaluate(()=>!!document.getElementById('kcAbschlussFernOve
     await pg.evaluate(()=>{state.cart.length=0});await pg.waitForTimeout(3500);
     l=await abschluesse(pg);m=await meldungen(pg);
     pruefe(seite+': ohne Antwort und ohne offenen Bon → Kasse schließt selbst ab',l.length===vorher+2&&l.at(-1)?.transactionCount===1&&m.at(-1)?.status==='gemacht'&&!(await sichtbar(pg)));
+    await pg.evaluate(()=>{KCAbschlussFern.warteSek=undefined});
+
+    // 4b. Abschluss am Gerät bleibt unverändert: ohne Feld ausgeloest
+    await verkauf(pg,'geraet-1');
+    await pg.evaluate(()=>{openClosingDialog();createClosing()});await zu(pg);
+    l=await abschluesse(pg);
+    pruefe(seite+': Abschluss am Gerät wie bisher, ohne Feld ausgeloest',l.length===vorher+3&&!('ausgeloest' in l.at(-1))&&l.at(-1).transactionCount===1);
+
+    // 4c. „Selbst am Gerät abschließen“ → normaler Dialog, Fenster aus, Uhr steht; Abschluss → „am_geraet_gemacht“
+    await verkauf(pg,'geraet-2');
+    await pg.evaluate(()=>{KCAbschlussFern.warteSek=3});
+    await pg.evaluate(()=>KCAbschlussFern.anfrage());await pg.waitForTimeout(300);
+    await pg.click('#kcAbschlussFernSelbst');await pg.waitForTimeout(4500);
+    let z=await pg.evaluate(()=>({dlg:document.getElementById('closingDialog').open,ov:getComputedStyle(document.getElementById('kcAbschlussFernOverlay')).display}));
+    m=await meldungen(pg);
+    pruefe(seite+': „Selbst am Gerät“ öffnet den normalen Tagesabschluss, Fenster ausgeblendet, Uhr steht',z.dlg&&z.ov==='none'&&(await abschluesse(pg)).length===vorher+3,JSON.stringify(z));
+    pruefe(seite+': Rückmeldung „am_geraet“ nach Hause',m.at(-1)?.status==='am_geraet');
+    await pg.evaluate(()=>{KCClosingCountUI?.setMode?.('defer');createClosing()});await pg.waitForTimeout(1500);
+    l=await abschluesse(pg);m=await meldungen(pg);
+    pruefe(seite+': Abschluss am Gerät → „am_geraet_gemacht“, Fenster weg, ohne Feld ausgeloest',m.at(-1)?.status==='am_geraet_gemacht'&&m.at(-1)?.closingId===l.at(-1)?.closingId&&!(await sichtbar(pg))&&!('ausgeloest' in l.at(-1))&&l.length===vorher+4,JSON.stringify(m.at(-1)));
+    await zu(pg);
+
+    // 4d. Dialog am Gerät geöffnet und abgebrochen → Fenster kommt zurück, Uhr läuft weiter
+    await verkauf(pg,'geraet-3');
+    await pg.evaluate(()=>{KCAbschlussFern.warteSek=60});
+    await pg.evaluate(()=>KCAbschlussFern.anfrage());await pg.waitForTimeout(300);
+    await pg.evaluate(()=>openClosingDialog());await pg.waitForTimeout(1500);
+    const weg=await pg.evaluate(()=>getComputedStyle(document.getElementById('kcAbschlussFernOverlay')).display);
+    await zu(pg);await pg.waitForTimeout(1500);
+    z=await pg.evaluate(()=>({ov:getComputedStyle(document.getElementById('kcAbschlussFernOverlay')).display,uhr:document.getElementById('kcAbschlussFernUhr').textContent}));
+    m=await meldungen(pg);
+    pruefe(seite+': am Gerät abgebrochen → Fenster wieder da, Uhr läuft, Meldung „wartet“',weg==='none'&&z.ov==='flex'&&/von selbst ab/.test(z.uhr)&&m.at(-1)?.status==='wartet'&&m.at(-1)?.grund==='am_geraet_abgebrochen'&&(await abschluesse(pg)).length===vorher+4,JSON.stringify({weg,...z}));
+    await pg.click('#kcAbschlussFernSpaeter');
     await pg.evaluate(()=>{KCAbschlussFern.warteSek=undefined});
 
     // 5. Echter Weg: Fernbefehl über den Kassen-Companion

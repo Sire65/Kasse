@@ -1,7 +1,7 @@
 # Tagesabschluss von zu Hause auslösen
 
-Feature-ID: **KC-KASSE-ABSCHLUSS-FERN** · Stand 08.12.2026 · Kasse: `kc-abschluss-fern.js` 1.0.0, `kc-sync-remote-command.js` 1.2.0 ·
-PC-Manager: `kc-abschluesse-manager.js` 0.3.0
+Feature-ID: **KC-KASSE-ABSCHLUSS-FERN** · Stand 08.12.2026 · Kasse: `kc-abschluss-fern.js` 1.0.0, `kc-sync-remote-command.js` 1.2.0,
+`app.js` `0.31.3.6-r91-abschluss-fern` · PC-Manager: `kc-abschluesse-manager.js` 0.3.0, `kc-live-monitor.js` 0.7.1
 
 ## Anlass
 
@@ -32,6 +32,8 @@ PC-Manager (zu Hause im Fernmodus oder am Stand) → **Kassenabschluss** → Kar
 | ✅ Tagesabschluss gemacht | Der Abschluss ist fertig, mit Soll, Bons und Markttag. Er erscheint auch in der Liste darunter und im Live-Monitor. |
 | „Später“ gewählt | Am Stand wurde abgelehnt. Es wurde kein Abschluss gemacht. |
 | Nichts offen | Seit dem letzten Abschluss gab es an dieser Kasse weder Bons noch Wechselgeld. Es wird kein leerer Abschluss gemacht. |
+| wird am Gerät gemacht | Jemand am Stand hat „Selbst am Gerät abschließen“ gewählt oder den Tagesabschluss selbst geöffnet. Dann wird bis zu 30 Minuten gewartet. |
+| ✅ am Gerät gemacht | Der Abschluss wurde am Tablet gemacht, mit der dort gewählten Zählung. |
 | Nicht möglich | Gründe: Ein Bon ist offen, die Kasse hat das Update noch nicht, oder der Abschluss ist fehlgeschlagen. |
 | keine Rückmeldung nach 10 Minuten | Der Status ist **unbekannt** und gilt nicht als erledigt (Regel 11). Ist das Tablet an und im WLAN? |
 
@@ -53,6 +55,21 @@ Dazu läuft eine Uhr von 3 Minuten. Reagiert niemand, schließt die Kasse danach
 Stand. **Ist ein Bon offen, bleibt die Uhr stehen**, bis fertig kassiert ist.
 
 Danach steht in der Statuszeile der Kasse: „Tagesabschluss vom Kassenwart gemacht – Soll … Geld bitte in die Kassette.“
+
+## Abschluss am Gerät bleibt möglich
+
+Auf Hansis Wunsch („Aber der Abschluss am Gerät sollte auch möglich sein“) steht dazu dieses Konzept, umgesetzt am 08.12.2026.
+
+* **Unverändert:** Die Abschluss-Karte (QR), der Weg über Kassenfunktionen → Tagesabschluss, alle Zählarten und der Notweg.
+* **„🔢 Selbst am Gerät abschließen (mit Zählen)“** im Fenster öffnet den normalen Tagesabschluss.
+* **Ist der Tagesabschluss-Dialog offen** (egal wie geöffnet), ist das Fenster ausgeblendet und die Uhr steht.
+  * Entsteht dabei ein Abschluss, ist der Auftrag erledigt. Die Rückmeldung lautet „am Gerät gemacht“.
+  * Wird abgebrochen, kommt das Fenster zurück und die Uhr läuft weiter.
+* **Am Gerät schon abgeschlossen:** Ein späterer Auftrag von zu Hause meldet „nichts offen“. Es entsteht kein leerer Abschluss.
+* **Kennzeichnung:** Ein von zu Hause gemachter Abschluss trägt `ausgeloest: "fern"`. Ohne dieses Feld wurde der Abschluss am
+  Gerät gemacht. Alte Abschlüsse sind damit unverändert gültig.
+  * Der Live-Monitor zeigt „Tagesabschluss ✓ 21:30 · von zu Hause“.
+  * Der PC-Manager zeigt die Spalte „Wie“.
 
 ## Technik
 
@@ -84,6 +101,9 @@ nicht_moeglich. Zu Hause liest der PC-Manager sie aus den Stand-Ereignissen (`/l
 * „Später“
 * „Jetzt abschließen“
 * Selbst-Abschluss nach Ablauf der Uhr
+* Abschluss am Gerät ohne Kennzeichnung
+* „Selbst am Gerät abschließen“
+* Dialog am Gerät abgebrochen
 * Uhr steht bei offenem Bon
 * echter Fernbefehl über den Companion
 * PC-Manager: Rückfrage, Auftrag, Rückmeldung

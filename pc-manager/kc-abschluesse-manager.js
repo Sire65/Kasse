@@ -82,11 +82,12 @@
     if (!ziel) return;
     if (!liste.length) { ziel.innerHTML = '<p class="kcbs-leer">Noch nichts gemeldet.</p>'; return; }
     ziel.innerHTML = `<table class="kcbs-tabelle"><thead><tr>
-        <th>Zeitpunkt</th><th>Kasse</th><th>Erwartet</th><th>Barverkäufe</th>
+        <th>Zeitpunkt</th><th>Kasse</th><th>Wie</th><th>Erwartet</th><th>Barverkäufe</th>
         <th>Einlagen</th><th>Trinkgeld</th><th>Entnahmen</th><th>Bons</th></tr></thead><tbody>
       ${liste.map((a) => `<tr>
         <td>${esc(zeit(a.createdAt))}</td>
         <td>${esc(a.registerName || a.registerId || '')}</td>
+        <td>${a.ausgeloest === 'fern' ? '🏠 von zu Hause' : 'am Gerät'}</td>
         <td class="kcbs-zahl"><b>${geld(a.expectedCash)}</b></td>
         <td class="kcbs-zahl">${geld(a.cashSales)}</td>
         <td class="kcbs-zahl">${geld(a.cashIn)}</td>
@@ -127,6 +128,8 @@
     wartet: (e) => `Die Kasse fragt gerade nach (Soll ${geld(e.expectedCash)}, ${Number(e.transactionCount || 0)} Bons). Ohne Antwort schließt sie in etwa 3 Minuten selbst ab.`,
     gemacht: (e) => `✅ Tagesabschluss gemacht – Soll ${geld(e.expectedCash)}, ${Number(e.transactionCount || 0)} Bons, Markttag ${esc(e.businessDate || '')}.`,
     abgelehnt: () => 'Am Stand wurde „Später“ gewählt – kein Abschluss gemacht.',
+    am_geraet: () => 'Am Stand wird der Tagesabschluss gerade selbst am Gerät gemacht (mit Zählen) …',
+    am_geraet_gemacht: (e) => `✅ Tagesabschluss am Gerät gemacht – Soll ${geld(e.expectedCash)}, ${Number(e.transactionCount || 0)} Bons, Markttag ${esc(e.businessDate || '')}.`,
     nichts_offen: () => 'Nichts offen: seit dem letzten Abschluss gab es an dieser Kasse weder Bons noch Wechselgeld – kein Abschluss nötig.',
     nicht_moeglich: (e) => `Nicht möglich (${esc({ bon_offen: 'gerade ist ein Bon offen', kasse_veraltet: 'Kasse hat das Update noch nicht', modul_fehlt: 'Kasse hat das Update noch nicht', abschluss_fehlgeschlagen: 'Abschluss ist an der Kasse fehlgeschlagen', kein_stand: 'Kasse konnte ihren Stand nicht lesen' }[e.grund] || e.grund || 'unbekannt')}).`,
   };
@@ -171,13 +174,16 @@
       if (e && e.payload?.status !== letzter) {
         letzter = e.payload.status;
         const text = (FERN_TEXTE[letzter] || (() => `Rückmeldung: ${esc(letzter)}`))(e.payload);
-        stand(`${kasse}: ${text}`, letzter === 'gemacht' ? 'ok' : letzter === 'wartet' ? '' : 'warn');
-        if (letzter === 'gemacht') setTimeout(() => laden(), 2000);
-        if (letzter !== 'wartet') { clearInterval(fernUhr); fernUhr = null; }
+        const zwischen = letzter === 'wartet' || letzter === 'am_geraet';
+        const fertig = letzter === 'gemacht' || letzter === 'am_geraet_gemacht';
+        stand(`${kasse}: ${text}`, fertig ? 'ok' : zwischen ? '' : 'warn');
+        if (fertig) setTimeout(() => laden(), 2000);
+        if (!zwischen) { clearInterval(fernUhr); fernUhr = null; }
       }
-      if (fernUhr && Date.now() - start > 10 * 60000) {
+      // am Gerät wird gezählt – das darf dauern: dann 30 statt 10 Minuten warten
+      if (fernUhr && Date.now() - start > (letzter === 'am_geraet' ? 30 : 10) * 60000) {
         clearInterval(fernUhr); fernUhr = null;
-        stand(`${kasse}: keine Rückmeldung nach 10 Minuten. Ist das Tablet an und im WLAN vom Stand? Status unbekannt – nicht als erledigt werten.`, 'warn');
+        stand(`${kasse}: keine Rückmeldung (${letzter === 'am_geraet' ? 30 : 10} Minuten). Ist das Tablet an und im WLAN vom Stand? Status unbekannt – nicht als erledigt werten.`, 'warn');
       }
     }, 15000);
   }

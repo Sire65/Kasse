@@ -14,7 +14,7 @@ const read = (f) => fs.readFileSync(path.join(W, f), 'utf8');
 // ---------- 3. statisch ----------
 pruefe('Stand-Brücke spiegelt /bargeld/tagesstand', read('markt-kasse-suite/backend-source/stand-bruecke.js').includes("['/bargeld/tagesstand', '/bargeld/tagesstand']"));
 pruefe('Fernmodus liest /bargeld/tagesstand aus dem Spiegel', /const SPIEGEL = \[[^\]]*'\/bargeld\/tagesstand'/.test(read('pc-manager/kc-fernmodus.js')));
-for (const d of ['pc-manager', 'schulung/pc-manager']) pruefe(`${d}: Live-Monitor 0.7.0 geladen`, read(d + '/index.html').includes('kc-live-monitor.js?build=0.7.0'));
+for (const d of ['pc-manager', 'schulung/pc-manager']) pruefe(`${d}: Live-Monitor 0.7.1 geladen`, read(d + '/index.html').includes('kc-live-monitor.js?build=0.7.1'));
 pruefe('Live-Monitor in Schulung identisch', read('pc-manager/kc-live-monitor.js') === read('schulung/pc-manager/kc-live-monitor.js'));
 
 (async () => {
@@ -102,7 +102,7 @@ pruefe('Live-Monitor in Schulung identisch', read('pc-manager/kc-live-monitor.js
       });
       await seite.addInitScript(() => { try { localStorage.setItem('kcm_registers', JSON.stringify([{ id: 'KASSE-01', name: 'Kasse 1', active: true }, { id: 'KASSE-02', name: 'Kasse 2', active: true }])); } catch (e) { /* */ } });
       await seite.goto(`http://127.0.0.1:${port}/pc-manager/index.html`, { waitUntil: 'domcontentloaded' });
-      await seite.waitForFunction(() => window.KCLiveMonitor && window.KCLiveMonitor.version === '0.7.0', null, { timeout: 15000 });
+      await seite.waitForFunction(() => window.KCLiveMonitor && window.KCLiveMonitor.version === '0.7.1', null, { timeout: 15000 });
       await seite.waitForFunction(() => window.KCLiveMonitor.zustand().bargeld.geholtUm > 0, null, { timeout: 15000 });
       const z = await seite.evaluate(() => ({ k1: window.KCLiveMonitor.bargeldHeute('KASSE-01'), k2: window.KCLiveMonitor.bargeldHeute('KASSE-02') }));
       if (mitDaten) {
