@@ -112,6 +112,15 @@
         }
         // Bewusst ohne jede Anzeige an der Kasse: die Bedienung soll davon nichts merken.
       }
+      else if (daten.befehl === 'abschluss_fern') {
+        // KC-KASSE-ABSCHLUSS-FERN (08.12.2026, Hansi): Tagesabschluss von zu Hause AUSLÖSEN. Die Kasse fragt sichtbar nach
+        // und macht denselben Abschluss wie am Stand (kc-abschluss-fern.js). Fehlt das Modul (z. B. Bilderrechner ohne
+        // Speicherung), kommt ausdrücklich „nicht möglich“ zurück statt Schweigen (Regel 11).
+        if (global.KCAbschlussFern?.anfrage) global.KCAbschlussFern.anfrage();
+        else global.KCSyncLiveEvent?.send?.('abschluss_status', {
+          registerId: global.KCSyncConnection?.config?.registerId || null, status: 'nicht_moeglich', quelle: 'fern', grund: 'modul_fehlt',
+        });
+      }
     } catch (e) { /* Companion gerade nicht erreichbar - beim nächsten Versuch erneut prüfen */ }
   }
 
