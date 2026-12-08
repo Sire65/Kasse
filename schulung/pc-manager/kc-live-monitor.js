@@ -94,6 +94,43 @@
     const text = `Entnahmen ${nE ? `${euro(entnahmen)} (${nE}×)` : 'keine'} · Trinkgeld ${k && k.trinkgeldAnzahl ? euro(trinkgeld) : 'keins'}`;
     return { stand: k ? 'da' : 'leer', entnahmen, trinkgeld, text, farbe: '#1e3a8a' };
   }
+  // KC-PCM-WECHSELGELD-LIVE (08.12.2026, Wunsch Hansi „Bestätigung des Wechselgelds an der Kasse auch im Live-Monitor“):
+  // Bestätigte Übergaben aus /cash-transfer-confirmations (Manager-Dienst, bestehender Endpunkt; zu Hause derselbe Pfad aus dem Spiegel).
+  // Nur lesen. Zugeordnet nach dem Markttag der Übergabe (businessDate), sonst nach der Uhrzeit der Bestätigung (06:00–06:00).
+  // Nicht abrufbar → „unbekannt“, nie „nicht bestätigt“ (Regel 11). Gleiche Übergabe-ID zählt nur einmal.
+  const WECHSELGELD_URL = `http://${WS_HOST}:${WS_PORT}/cash-transfer-confirmations`;
+  const WECHSELGELD_FENSTER_MS = 3 * 86400000; // nur die letzten Tage abfragen – der Dienst liefert ohne „since“ nur die ältesten 200
+  let wechselgeld = { liste: null, geholtUm: 0 }; // liste null = unbekannt
+  async function holeWechselgeld() {
+    try {
+      const seit = new Date(Date.now() - WECHSELGELD_FENSTER_MS).toISOString();
+      const a = await fetch(`${WECHSELGELD_URL}?since=${encodeURIComponent(seit)}`, { cache: 'no-store' });
+      if (!a.ok) throw new Error('HTTP ' + a.status);
+      const d = await a.json();
+      wechselgeld = { liste: Array.isArray(d && d.bestaetigungen) ? d.bestaetigungen : null, geholtUm: Date.now() };
+    } catch (e) { wechselgeld = { liste: null, geholtUm: Date.now() }; }
+    try { renderStatusList(); } catch (e) { /* Anzeige darf den Monitor nie stoeren */ }
+  }
+  function wechselgeldHeute(registerId, jetzt) {
+    if (!Array.isArray(wechselgeld.liste)) return { stand: 'unbekannt', summe: null, anzahl: 0, text: 'Wechselgeld: unbekannt', farbe: '#5b6572' };
+    const tag = markttagHeute(jetzt), gesucht = String(registerId).toLowerCase(), gesehen = new Set();
+    const l = wechselgeld.liste.filter((b) => {
+      if (!b || String(b.registerId || '').toLowerCase() !== gesucht) return false;
+      const zeit = b.confirmedAt || b.receivedAt;
+      const bTag = /^\d{4}-\d{2}-\d{2}$/.test(String(b.businessDate || '')) ? b.businessDate : (Number.isNaN(Date.parse(zeit)) ? null : markttagHeute(new Date(zeit)));
+      if (bTag !== tag) return false;
+      const id = b.transferId || b.eventId;
+      if (id && gesehen.has(id)) return false;
+      if (id) gesehen.add(id);
+      return true;
+    }).sort((x, y) => String(y.confirmedAt || y.receivedAt).localeCompare(String(x.confirmedAt || x.receivedAt)));
+    if (!l.length) return { stand: 'offen', summe: 0, anzahl: 0, text: 'Wechselgeld noch nicht bestätigt', farbe: '#5b6572' };
+    const summe = Math.round(l.reduce((s, b) => s + (Number(b.amount) || 0), 0) * 100) / 100;
+    const z = Date.parse(l[0].confirmedAt || l[0].receivedAt);
+    const uhr = Number.isNaN(z) ? '' : new Date(z).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const zusatz = l.length > 1 ? ` (${l.length}×${uhr ? `, zuletzt ${uhr}` : ''})` : (uhr ? ` (${uhr})` : '');
+    return { stand: 'bestaetigt', summe, anzahl: l.length, text: `Wechselgeld ✓ ${euro(summe)}${zusatz}`, farbe: '#166534' };
+  }
   async function holeStandGeraete() {
     try {
       const a = await fetch(GERAETE_URL, { cache: 'no-store' });
@@ -161,6 +198,7 @@
       ${verbindung ? zeile('Netzwerk-Port', verbindung.port) : ''}
       ${(() => { const bg = bargeldHeute(registerId); return bg.stand === 'unbekannt' ? zeile('Entnahmen / Trinkgeld', '<span style="color:#5b6572;">unbekannt</span>')
         : zeile('Entnahmen (heute)', euro(bg.entnahmen)) + zeile('Trinkgeld (heute)', euro(bg.trinkgeld)); })()}
+      ${(() => { const wg = wechselgeldHeute(registerId); return zeile('Wechselgeld (heute)', `<span style="color:${wg.farbe};">🪙 ${escLabel(wg.text.replace(/^Wechselgeld:? ?/, '') || wg.text)}</span>`); })()}
       ${(() => { const ab = abschlussHeute(registerId); return zeile('Tagesabschluss', `<span style="color:${ab.farbe};">📒 ${escLabel(ab.text.replace(/^Tagesabschluss:? ?/, '') || ab.text)}</span>`); })()}
       <button type="button" id="kcKasseninfoClose" style="margin-top:14px;width:100%;padding:10px;font-weight:900;border-radius:8px;border:none;background:#166534;color:#fff;">Schließen</button>
     `;
@@ -196,7 +234,8 @@
       }
       const ab = abschlussHeute(r.id); // KC-PCM-ABSCHLUSS-LIVE
       const bg = bargeldHeute(r.id); // KC-PCM-BARGELD-TAGESSTAND
-      return `<div style="padding:6px 10px;font-weight:700;">${escLabel(r.name || r.id)}: <span style="color:${farbe};">${text}</span> <span data-kc-abschluss="${ab.stand}" style="color:${ab.farbe};white-space:nowrap;">· 📒 ${escLabel(ab.text)}</span> <span data-kc-bargeld="${bg.stand}" style="color:${bg.farbe};white-space:nowrap;">· 💶 ${escLabel(bg.text)}</span></div>`;
+      const wg = wechselgeldHeute(r.id); // KC-PCM-WECHSELGELD-LIVE
+      return `<div style="padding:6px 10px;font-weight:700;">${escLabel(r.name || r.id)}: <span style="color:${farbe};">${text}</span> <span data-kc-abschluss="${ab.stand}" style="color:${ab.farbe};white-space:nowrap;">· 📒 ${escLabel(ab.text)}</span> <span data-kc-bargeld="${bg.stand}" style="color:${bg.farbe};white-space:nowrap;">· 💶 ${escLabel(bg.text)}</span> <span data-kc-wechselgeld="${wg.stand}" style="color:${wg.farbe};white-space:nowrap;">· 🪙 ${escLabel(wg.text)}</span></div>`;
     }).join('');
   }
 
@@ -380,6 +419,8 @@
   holeBargeld();
   setInterval(holeBargeld, ABSCHLUSS_TAKT_MS); // KC-PCM-BARGELD-TAGESSTAND: Entnahmen + Trinkgeld je Kasse
   setInterval(holeAbschluesse, ABSCHLUSS_TAKT_MS); // KC-PCM-ABSCHLUSS-LIVE: fertige Tagesabschlüsse (zu Hause aus dem Spiegel)
+  holeWechselgeld();
+  setInterval(holeWechselgeld, ABSCHLUSS_TAKT_MS); // KC-PCM-WECHSELGELD-LIVE: Wechselgeld-Bestätigungen der Kassen
   setInterval(() => { (global.registers || []).forEach((r) => updateStatusLed(r.id)); }, 5000);
   setInterval(renderLedGroups, 4000); // erkennt neu angelegte/gelöschte Kassen automatisch
 
@@ -626,12 +667,13 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
   global.KCLiveMonitor = {
-    version: '0.6.0',
+    version: '0.7.0',
     // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
     zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
-      fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete, abschluesse, bargeld }),
+      fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete, abschluesse, bargeld, wechselgeld }),
     abschlussHeute, // KC-PCM-ABSCHLUSS-LIVE: nur lesen
     bargeldHeute, // KC-PCM-BARGELD-TAGESSTAND: nur lesen
+    wechselgeldHeute, // KC-PCM-WECHSELGELD-LIVE: nur lesen
     zeigeKasseninfo,
   };
 })(window);
