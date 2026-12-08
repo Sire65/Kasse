@@ -68,7 +68,7 @@
       && a.businessDate === tag && !Number.isNaN(Date.parse(a.createdAt))).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
     if (!l.length) return { stand: 'offen', text: 'Tagesabschluss noch nicht gemacht', farbe: '#5b6572' };
     const uhr = new Date(l[0].createdAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-    return { stand: 'fertig', text: `Tagesabschluss ✓ ${uhr}${l[0].operator ? ` (${l[0].operator})` : ''}${l.length > 1 ? ` · ${l.length}×` : ''}`, farbe: '#166534' };
+    return { stand: 'fertig', text: `Tagesabschluss ✓ ${uhr}${l[0].operator ? ` (${l[0].operator})` : ''}${l[0].ausgeloest === 'fern' ? ' · von zu Hause' : ''}${l.length > 1 ? ` · ${l.length}×` : ''}`, farbe: '#166534' };
   }
   // KC-PCM-BARGELD-TAGESSTAND (07.12.2026, Wunsch Hansi „Entnahme, Trinkgeld etc. auch anzeigen, dann brauche ich nicht auf den Tagesabschluss
   // warten“): Summen je Kasse und Markttag aus /bargeld/tagesstand (Manager-Dienst; zu Hause derselbe Pfad aus dem Spiegel). Nur lesen.
@@ -667,7 +667,7 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
   global.KCLiveMonitor = {
-    version: '0.7.0',
+    version: '0.7.1',
     // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
     zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
       fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete, abschluesse, bargeld, wechselgeld }),

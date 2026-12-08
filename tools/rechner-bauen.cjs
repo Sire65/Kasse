@@ -43,7 +43,8 @@ const NICHT_LADEN = Object.freeze([
   'kc-verkaufskurve.js',          // Auswertung gespeicherter Verkaeufe
   'kc-sync-cash-transfer.js',     // Bargeldübergaben vom Money Butler
   'kc-feierabend.js',             // Kassen-PC herunterfahren (gehört nicht in den Rechner)
-  'kc-finance-transfer-kasse.js'  // Gelduebergabe mit Bestaetigung
+  'kc-finance-transfer-kasse.js', // Gelduebergabe mit Bestaetigung
+  'kc-abschluss-fern.js'          // KC-KASSE-ABSCHLUSS-FERN: Tagesabschluss von zu Hause (Rechner speichert keine Verkaeufe)
 ]);
 const NICHT_LADEN_CSS = Object.freeze(['kc-verkaufskurve.css']);
 const ERSETZEN = Object.freeze({ 'kc-transaction-store.js': '../rechner/rechner-umsatzspeicher.js' });
