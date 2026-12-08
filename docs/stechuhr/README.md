@@ -8,7 +8,7 @@ Der PC-Manager bleibt gestartet und bei Supabase angemeldet. Das Konto braucht e
 
 Mitglieder öffnen die Uhr, scannen den Mitgliedsausweis oder geben den Geburtstag als TTMMJJ ein. Sie sehen Pseudonym, Richtung und Uhrzeit und bestätigen Kommen oder Gehen. Die Buchung wird zuerst auf dem Tablet gespeichert und anschließend über den gekoppelten Kassen-Companion an den Manager übertragen.
 
-Der Manager hält die Rohbuchung in SQLite. Solange sein Fenster mit gültiger Anmeldung geöffnet ist, stößt es alle 30 Sekunden den zentralen Abgleich an. Die Anmeldung wird nur für den jeweiligen Aufruf verwendet. Ein Neustart verliert die offenen Buchungen nicht. Ohne gültige Anmeldung bleiben sie offen.
+Der Manager hält die Rohbuchung in SQLite. Ist der PC als Stand angemeldet (stand-zugang.json, „Diesen PC als Stand anmelden“), überträgt der Manager-Dienst offene Buchungen seit 08.12.2026 selbst mit dem Stand-Zugang – ohne Fenster und ohne Personen-Anmeldung (siehe unten, KC-STAND-STEMPEL). Zusätzlich gilt wie bisher: Solange sein Fenster mit gültiger Anmeldung geöffnet ist, stößt es alle 30 Sekunden den zentralen Abgleich an. Die Anmeldung wird nur für den jeweiligen Aufruf verwendet. Ein Neustart verliert die offenen Buchungen nicht. Ohne gültige Anmeldung bleiben sie offen.
 
 Unter Zeiterfassung zeigt der PC-Manager offene Buchungen und fehlende zentrale Bestätigung. Fehlende Mitgliedsnummern bleiben zur Prüfung offen. Andere eindeutig zugeordnete Buchungen können weiter übertragen werden.
 
@@ -36,4 +36,16 @@ Die Übernahme in den Istplan erfolgt nach Prüfung durch den Planer. Erst die b
 - DP2 tools/test-common-stamp-inbox.mjs prüft unvollständige/später vollständige Paare, gemischte Quellen, Wiederholungen, geänderte Zeiten und Speichern vor Quittieren.
 - rollback-test.sql ist für psql vorgesehen. Es schließt die Probe mit ROLLBACK ab.
 
-Die automatische Übertragung benötigt den gestarteten Manager-Dienst und ein angemeldetes PC-Manager-Fenster. Die Abnahme auf der tatsächlich eingesetzten Hardware steht noch aus.
+Die automatische Übertragung benötigt den gestarteten Manager-Dienst und entweder den Stand-Zugang (seit 08.12.2026) oder ein angemeldetes PC-Manager-Fenster. Die Abnahme auf der tatsächlich eingesetzten Hardware steht noch aus.
+
+## KC-STAND-STEMPEL: Übertragung ohne Fenster (08.12.2026)
+
+Anlass: Am 08.12.2026 blieb eine Kommen-Buchung (15:00, KASSE-01) im Mini-PC liegen. Nach einem Neustart des PC-Managers um 14:35 fehlte das angemeldete Fenster; der Manager-Dienst hatte keinen eigenen Weg nach Supabase. Die Buchung wurde von Hand aus dem Stand-Spiegel nachgetragen (identische Buchungs-ID).
+
+- Der Manager-Dienst sendet offene Buchungen mit dem Stand-Zugang an `kc_stand_stempel_melden` (Stand-ID + Stand-Geheimnis, Prüfung über `kc_stand__pruefe`). Neue Stempelungen gehen nach ca. 1,5 s raus, sonst alle 30 s, solange etwas offen ist. Den gemeinsamen Anmeldestand holt er über `kc_stand_stempel_stand` (bei offenen Buchungen, sonst alle 5 Minuten).
+- Beide Wege (Dienst und Fenster) nutzen dieselbe Warteschlange und dieselben Quittungen. Quittiert wird nur, was Supabase ausdrücklich angenommen hat. Netz weg, falsches Geheimnis oder fehlende Funktion: Buchung bleibt gespeichert und wird erneut gesendet.
+- In der Datenbank gibt es einen Buchungskern (`kc_internal.kc_dp_stempel__buchen` / `__stand`), den beide Wege aufrufen. `kc_dp_stempel_kasse_melden` / `_stand` behalten ihre Planer-Prüfung, Verhalten unverändert. Die Buchungs-ID macht doppelte Lieferungen unschädlich.
+- Fehlt die Migration (z. B. Schulung), pausiert der Dienst den Stand-Weg eine Stunde; der Fenster-Weg funktioniert weiter.
+- Migration: `supabase/migrations/20261208_kc_stand_stempel.sql` (in Supabase eingespielt am 08.12.2026, vorher vollständig in einer zurückgerollten Transaktion geprüft). Rückweg: `docs/stechuhr/rueckweg-stand-stempel.sql`.
+- Test: `tests/time-clock-stand-transport.test.cjs` (Netz weg, fehlende Funktion, falsches Geheimnis, Neustart, Fenster und Dienst gleichzeitig, Sofort-Senden, Verdrahtung, Datenbank-Vertrag).
+- Wirksam am Stand nach Übernahme des Stand-Pakets (Neustart des Kassen-PCs bzw. Update-Freigabe).
