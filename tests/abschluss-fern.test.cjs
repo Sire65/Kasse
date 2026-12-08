@@ -12,6 +12,7 @@ for(const d of ['pos','schulung/pos']){
   pruefe(d+': Fernbefehl-Modul 1.2.0 in Seite und Zwischenspeicher',read(d+'/index.html').includes('kc-sync-remote-command.js?build=1.2.0')&&read(d+'/service-worker.js').includes('kc-sync-remote-command.js?build=1.2.0'));
   pruefe(d+': Schulung und echte Kasse nutzen dieselben Dateien',read(d+'/kc-abschluss-fern.js')===read('pos/kc-abschluss-fern.js')&&read(d+'/kc-sync-remote-command.js')===read('pos/kc-sync-remote-command.js'));
 }
+pruefe('Bilderrechner lädt den Fern-Abschluss nicht (meldet „nicht möglich“)',!read('rechner/index.html').includes('kc-abschluss-fern')&&!read('rechner/service-worker.js').includes('kc-abschluss-fern'));
 pruefe('Bilderrechner lädt dieselbe Fernbefehl-Fassung',read('rechner/index.html').includes('kc-sync-remote-command.js?build=1.2.0')&&read('rechner/service-worker.js').includes('kc-sync-remote-command.js?build=1.2.0'));
 const fb=read('pos/kc-sync-remote-command.js');
 pruefe('Fernbefehl „abschluss_fern“ ruft das Modul, sonst ausdrücklich „nicht möglich“',/daten\.befehl === 'abschluss_fern'/.test(fb)&&/KCAbschlussFern\.anfrage\(\)/.test(fb)&&/status: 'nicht_moeglich'/.test(fb));
