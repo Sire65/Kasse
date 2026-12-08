@@ -644,6 +644,14 @@ function offerCategoryNames(now=new Date()){
 const previousMaster=JSON.parse(localStorage.getItem("kc_master_v040")||localStorage.getItem("kc_master_v030")||"null")||{};
 const state={master:{...DEFAULTS,...previousMaster,...(window.KCSyncConnection?.config?.registerId?{registerId:window.KCSyncConnection.config.registerId}:{})},cart:[],cartStartedAt:null,activeCategory:"Getränke",given:0,cashSelections:[],discount:{percent:0,reason:"",note:"",keys:[]},keypadBuffer:"",lastAdded:null,selectedCartKey:null,operatorConfirmedForSale:previousMaster.requireOperatorConfirmation!==true,role:"cashier",scanBuffer:"",scanTimer:null,pendingProduct:null,groupIndex:0,articleIndex:0,groupEditMode:false,articleEditMode:false,productPage:0,lastSelectedProduct:null,workflowMode:null,keypadMode:"cash"};
 if(window.KCSyncConnection?.config?.registerId&&window.KCSyncConnection.config.registerId!==previousMaster.registerId)saveMaster();
+// KC-KASSE-NAME-AUS-KENNUNG (Wunsch Hansi 08.12.2026 „vorbelegen – es darf nix verwechselt werden“): Der Kassenname (Kopfzeile, Bon,
+// X-Bericht) stand ab Werk auf jedem Tablet auf „Kasse 1“ – auch auf KASSE-02. Er folgt jetzt der Kennung vom Kopplungs-Zettel:
+// KASSE-02 → „Kasse 2“. Nur Namen der Form „Kasse N“ (oder leer) werden angeglichen; ein eigener Name („Getränke“) bleibt.
+// Auswertungen zählen weiter nur nach registerId – der Name ist reine Anzeige, die Kennung wird hier nie geändert.
+function kcNameAusKennung(id){const m=/^KASSE-0*(\d+)$/i.exec(String(id||"").trim());return m?`Kasse ${Number(m[1])}`:null;}
+function kcKassennameAbgleichen(){const soll=kcNameAusKennung(state.master.registerId),ist=String(state.master.registerName||"").trim();
+  if(!soll||ist===soll||(ist&&!/^Kasse\s*0*\d+$/i.test(ist)))return false;state.master.registerName=soll;return true;}
+if(kcKassennameAbgleichen())saveMaster();
 window.__kcPinLockEnabled=state.master.pinLockEnabled!==false;
 const KC_EMBEDDED_TRAINING=new URLSearchParams(location.search).get("embeddedTraining")==="1";
 const DISPLAY_PROFILE_KEY="kc_pos_display_profile_v014";
@@ -2757,6 +2765,7 @@ el("saveTestSettings").onclick=e=>{
     healthMonitor:{enabled:el("healthEnabledSetting")?.checked!==false,level:el("healthLevelSetting")?.value||"normal",autoRushProtection:el("healthRushProtectionSetting")?.checked!==false},
     workspaceButtons:cloneData(workspaceDraft||workspaceConfig())
   });
+  kcKassennameAbgleichen(); // KC-KASSE-NAME-AUS-KENNUNG: „Kasse 1“ auf KASSE-02 wird beim Speichern zu „Kasse 2“
   state.operatorConfirmedForSale=state.master.requireOperatorConfirmation!==true;
   saveMaster();window.KCHealthCore?.saveSettings?.(state.master.healthMonitor||{});renderHeader();renderCategories();renderProducts();renderCart();
   // TSE-Relay (Entwicklung): Passwort nur bei Neueingabe ersetzen (Feld bleibt leer = unverändert), Takt an/aus.

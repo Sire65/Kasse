@@ -93,3 +93,4 @@ jobs:
           node tests/gutschein-teilzahlung.test.cjs
           node tests/gutschein-zurueck.test.cjs
           node tests/meldung-schliesst-selbst.test.cjs
+          node tests/kassenname-aus-kennung.test.cjs
