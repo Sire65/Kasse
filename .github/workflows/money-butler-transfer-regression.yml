@@ -10,6 +10,7 @@ on:
       - 'schulung/pos/**'
       - 'markt-kasse-suite/backend-source/manager-companion/**'
       - 'tests/money-butler-*.test.cjs'
+      - 'tests/finance-transfer-fenster-betrag.test.cjs'
       - '.github/workflows/money-butler-transfer-regression.yml'
   pull_request:
     branches: [ main ]
@@ -20,6 +21,7 @@ on:
       - 'schulung/pos/**'
       - 'markt-kasse-suite/backend-source/manager-companion/**'
       - 'tests/money-butler-*.test.cjs'
+      - 'tests/finance-transfer-fenster-betrag.test.cjs'
       - '.github/workflows/money-butler-transfer-regression.yml'
 
 jobs:
@@ -42,6 +44,8 @@ jobs:
         run: node tests/money-butler-finance-retry.test.cjs
       - name: Finance Später and Übernehmen
         run: node tests/money-butler-finance-spaeter.test.cjs
+      - name: Uebernahme-Fenster zeigt Anteil der Kasse (KC-KASSE-FINANCE-FENSTER-BETRAG)
+        run: node tests/finance-transfer-fenster-betrag.test.cjs
       - name: Confirmation push retry and dedup
         run: node tests/money-butler-push-dedup.test.cjs
       - name: PC Manager Money Butler integration
