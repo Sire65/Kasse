@@ -5536,6 +5536,14 @@ document.addEventListener("keydown",async e=>{if(["INPUT","TEXTAREA","SELECT"].i
     // Ein unbekannter Code sagt jetzt IMMER etwas - und nennt dabei, was tatsaechlich
     // angekommen ist. Das ist die schnellste Selbstauskunft bei einem falsch eingestellten
     // Scanner: steht dort Buchstabensalat statt der Nummer, stimmt sein Tastaturlayout nicht.
+    // KC-KASSE-ANMELDECODE-HINWEIS (08.12.2026, Hansi: „Am Stand wollten sie damit den Tagesabschluss machen. Bau die Meldung um.“):
+    // Der Anmeldecode der Kasse (Start-Adresse mit kcPort/kcToken vom Kassen-PC) ist hier kein Befehl. Statt „Code nicht erkannt“
+    // sagt die Kasse, was gemeint war. Der gelesene Code wird NICHT angezeigt - er enthält den Zugangsschlüssel (Regel 15).
+    // Buchstaben bleiben auch bei falschem Scanner-Layout gleich (kein y/z), Sonderzeichen nicht - daher nur auf die Namen prüfen.
+    if(/kc\W?(token|port|registerid)|pos.index\.html/i.test(code)){
+      showMessage("Das ist der Anmeldecode","\u{1F9FE}","Dieser Code meldet die Kasse an \u2013 damit wird kein Tagesabschluss gemacht.\n\n"
+        +"F\u00fcr den Tagesabschluss bitte die R\u00dcCKSEITE der Kassenkarte scannen.");
+      return}
     if(code.length>=3){
       // Sieht der gelesene Text nach vertauschtem Layout aus, wird das GESAGT statt angedeutet -
       // samt der Seite im Heft. Sonst bleibt es beim allgemeinen Hinweis.
