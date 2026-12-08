@@ -98,7 +98,7 @@
       <div style="background:#fff;border-radius:14px;padding:28px;max-width:400px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3);">
         <div style="font-size:2.6rem;">💶</div>
         <h2 style="margin:10px 0 6px;font-size:1.3rem;">Neue Kassenfüllung vom PC Manager</h2>
-        <p style="color:#475569;margin:0 0 4px;">${art}: <strong>${geld(betragFuerKasse(payload, global.state?.master?.registerId || payload.registerId))}</strong></p>
+        <p style="color:#475569;margin:0 0 4px;">${art}: <strong>${geld(betragFuerKasse(payload, aktuelleKasse(payload)))}</strong></p>
         <p style="color:#475569;margin:0 0 4px;">Für: <strong>${payload.registerId || aktuelleKasse(payload) || ''}</strong></p>
         <p style="color:#475569;margin:0 0 18px;">Datum: <strong>${datumFuerKasse(payload, heute) || ''}</strong></p>
         <div id="kcFinanceTransferArbeitet" style="display:none;margin:0 0 4px;">
