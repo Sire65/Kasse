@@ -19,7 +19,7 @@
 // unveraendert als recordedAt erhalten, die angepasste Zeit steht daneben als effectiveAt.
 (function (global) {
   'use strict';
-  const VERSION = '0.5.2', CONFIG_KEY = 'kc_time_clock_config_v1', PEOPLE_KEY = 'kc_time_clock_people_v1', EVENTS_KEY = 'kc_time_clock_events_v1';
+  const VERSION = '0.5.3', CONFIG_KEY = 'kc_time_clock_config_v1', PEOPLE_KEY = 'kc_time_clock_people_v1', EVENTS_KEY = 'kc_time_clock_events_v1';
   const core = global.KCTimeClockCore;
   if (!core) return;
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; } };
@@ -44,6 +44,7 @@
   let selected = null, source = 'id', erfasstAm = null, vorschlag = null;
   let schichtgrund = '';
   let stand = null;   // Buchungsstand der gescannten Person inkl. Vorschlag (KC-TC-RICHTUNGSWAHL)
+  let planVorschlag = null;   // KC-TC-PLANZEIT: per Knopf gesetzte Dienstzeit (sonst null)
   // Gruende beim GEHEN. Bewusst sechs Stueck in zwei Reihen - genug fuer den echten Betrieb,
   // wenig genug, dass man sie ohne Lesen trifft. Beim Kommen gibt es bewusst keine Gruende:
   // dort stimmt die gerundete Zeit fast immer, und jeder Knopf mehr macht das Fenster langsamer.
@@ -154,6 +155,71 @@
       });
     });
   }
+  // KC-TC-RAD-GLEICH-BUCHUNG (09.12.2026, Befund 04.12.): Scan 11:01 -> das Rad zeigte 11:00, gebucht wurde
+  // aber 11:01, solange niemand das Rad bewegte. JETZT gilt: gebucht wird, was das Rad zeigt (naechster
+  // 5-Minuten-Wert, aber NIE spaeter als der Scan - Regel vom 31.08.: keine Zeit vorschlagen, die noch nicht war;
+  // eine Buchung in der Zukunft wuerde sonst vor Buchungen aus der App einsortiert). Abstand hoechstens 4:59 Min.,
+  // also kein Korrekturgrund noetig. Die echte Scanzeit bleibt recordedAt. Weiterdrehen bleibt moeglich.
+  function aufRadRaster(zeitpunkt) {
+    const schritt = MINUTENSCHRITT * 60000, t = new Date(zeitpunkt).getTime();
+    const naechster = Math.round(t / schritt) * schritt;
+    return new Date(naechster > t ? Math.floor(t / schritt) * schritt : naechster);
+  }
+  // KC-TC-PLANZEIT (09.12.2026, Betreiber: "wer um 11:00 geplant ist und um 10:50 kommt, dreht auf 11:00"):
+  // Die geplante Dienstzeit wird NICHT automatisch eingestellt - es gibt nur einen Knopf "Auf Dienstbeginn
+  // 11:00 setzen" bzw. "Auf Dienstende ... setzen". Die Person entscheidet selbst; ohne Tipp bleibt die echte
+  // Zeit. Daten aus dem vorhandenen Dienstplan der Kasse (KCDienstplanKasse), kein eigener Abruf.
+  // Nur wenn: manuelle Zeit erlaubt, Name an dieser Kasse eindeutig, Schicht heute, hoechstens 30 Min. Abstand.
+  const PLAN_FENSTER_MIN = 30;
+  function planZeitFuer(kind) {
+    if (!selected || !erfasstAm || !config.allowManualTime) return null;
+    // Der Dienstplan kennt nur das Pseudonym (kc_core_pos_aliases) - dasselbe wie das Bedienerprofil.
+    // Ohne Profil (Anzeige = Mitgliedsnummer) gibt es keinen sicheren Abgleich -> kein Knopf.
+    const profil = profilZuMitgliedsnummer(selected.credential);
+    const name = String(profil?.name || '').trim().toLowerCase();
+    if (!name) return null;
+    const gleichnamig = bedienerprofile().filter(x => String(x?.name || '').trim().toLowerCase() === name
+      && String(x?.memberNo || '').trim() !== String(selected.credential || '').trim());
+    if (gleichnamig.length) return null;   // Verwechslung ausgeschlossen: gleiches Pseudonym zweimal -> kein Knopf
+    let schichten = [];
+    try { schichten = global.KCDienstplanKasse?.schichten?.() || []; } catch (_) { schichten = []; }
+    const scan = new Date(erfasstAm);
+    const tag = `${scan.getFullYear()}-${String(scan.getMonth() + 1).padStart(2, '0')}-${String(scan.getDate()).padStart(2, '0')}`;
+    let beste = null;
+    for (const s of schichten) {
+      if (!s || s.date !== tag || String(s.pseudonym || '').trim().toLowerCase() !== name) continue;
+      const m = /^(\d{1,2}):(\d{2})/.exec(String(kind === 'in' ? s.start : s.end) || '');
+      if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) continue;
+      const zeit = new Date(scan); zeit.setHours(Number(m[1]), Number(m[2]), 0, 0);
+      const abstand = Math.abs(zeit - scan) / 60000;
+      if (abstand <= PLAN_FENSTER_MIN && (!beste || abstand < beste.abstand)) beste = {zeit, abstand};
+    }
+    return beste ? beste.zeit : null;
+  }
+  function zeigePlanKnopf() {
+    const knopf = el('tcPosPlanZeit');
+    if (!knopf) return;
+    const kind = el('tcPosCommit')?.dataset.kind;
+    const plan = planZeitFuer(kind);
+    const gesetzt = !!(plan && planVorschlag && plan.getTime() === new Date(planVorschlag).getTime()
+      && new Date(vorschlag).getTime() === plan.getTime());
+    // Zeigt das Rad schon genau die Planzeit (ohne Tipp), braucht es keinen Knopf.
+    knopf.hidden = !plan || (!gesetzt && new Date(vorschlag).getTime() === plan.getTime());
+    if (knopf.hidden) return;
+    const art = kind === 'in' ? 'Dienstbeginn' : 'Dienstende';
+    knopf.textContent = gesetzt ? `✓ Auf ${art} ${uhr(plan)} gesetzt – zurück auf ${uhr(aufRadRaster(erfasstAm))}` : `Auf ${art} ${uhr(plan)} setzen`;
+    knopf.classList.toggle('aktiv', gesetzt);
+    knopf.dataset.plan = plan.toISOString();
+  }
+  function planKnopfGetippt() {
+    const knopf = el('tcPosPlanZeit');
+    if (!knopf || knopf.hidden || !knopf.dataset.plan) return;
+    if (knopf.classList.contains('aktiv')) { planVorschlag = null; vorschlag = aufRadRaster(erfasstAm); }
+    else { planVorschlag = new Date(knopf.dataset.plan); vorschlag = new Date(planVorschlag); }
+    zeigeRaeder();
+    zeigeZeit();
+  }
+
   function zeigeRaeder() {
     // 08.10.2026 (Gesamtpruefung): auf den gerundeten ZEITPUNKT runden - vorher wurde aus 14:58 die
     // Anzeige 14:00 (Minute auf 00, Stunde blieb 14), und wer das Rad bewegte, buchte eine Stunde zu frueh.
@@ -179,6 +245,7 @@
       knopf.textContent = `${richtung} um ${uhr(vorschlag)} buchen${schichtgrund ? ` · ${schichtgrund}` : ''}`;
       knopf.classList.toggle('tc-knopf-geht', knopf.dataset.kind === 'out');
     }
+    zeigePlanKnopf();
   }
 
   // ---- Gruende beim Gehen ----------------------------------------------------------------
@@ -211,6 +278,9 @@
   function korrekturgrund() {
     const abweichung = Math.abs(new Date(vorschlag) - new Date(erfasstAm)) / 60000;
     if (abweichung <= 5) return '';
+    if (planVorschlag && new Date(vorschlag).getTime() === new Date(planVorschlag).getTime()) {
+      return `Auf die geplante Dienstzeit gesetzt (erfasst ${uhr(erfasstAm)}).`;
+    }
     // 09.12.2026 (Befund Hansi: Maus 19:52 gescannt, gebucht 20:00 mit Vermerk „Automatisch … gerundet“ – das stimmte nicht):
     // vorgeschlagen wird seit 31.08. immer die erfasste Uhrzeit, jede Abweichung ist also von Hand eingestellt.
     // Der Vermerk sagt das jetzt ehrlich und nennt beide Zeiten (KC-TC-VERMERK-VON-HAND).
@@ -254,6 +324,7 @@
           <div class="tc-rad" id="tcPosMinute" role="listbox" aria-label="Minute" tabindex="0"></div>
         </div>
         <p id="tcPosZeitHinweis" class="tc-zeithinweis"></p>
+        <button type="button" id="tcPosPlanZeit" class="tc-planzeit" hidden></button>
         <div id="tcPosGruende" class="tc-gruende" hidden></div>
         <button type="button" id="tcPosCommit" class="tc-knopf-gross tc-knopf-buchen"></button>
         <button type="button" id="tcPosZurueck" class="tc-knopf-flach">Andere Person</button>
@@ -298,6 +369,7 @@
     }, true);
     el('tcPosIdentify').onclick = identify;
     el('tcPosZurueck').onclick = zurueckZuSchritt1;
+    el('tcPosPlanZeit').onclick = planKnopfGetippt;
     el('tcPosCommit').onclick = commit;
     // Umschalten von Hand: der Vorschlag hoert auf zu pulsieren, sobald jemand selbst waehlt.
     el('tcPosWahlIn').onclick = () => waehleRichtung('in', false);
@@ -331,7 +403,7 @@
   }
 
   function zurueckZuSchritt1() {
-    selected = null; erfasstAm = null; vorschlag = null; schichtgrund = ''; stand = null;
+    selected = null; erfasstAm = null; vorschlag = null; schichtgrund = ''; stand = null; planVorschlag = null;
     if (el('tcPosSchritt1')) el('tcPosSchritt1').hidden = false;
     if (el('tcPosSchritt2')) el('tcPosSchritt2').hidden = true;
     if (el('tcPosCredential')) { el('tcPosCredential').value = ''; el('tcPosCredential').setAttribute('inputmode', 'none'); el('tcPosCredential').focus(); }
@@ -427,7 +499,9 @@
        Standard, und wer die Uhr sieht, merkt den Unterschied sofort.
        JETZT: vorgeschlagen wird die erfasste Uhrzeit. Verstellen bleibt möglich
        (die beiden Räder), das war der eigentliche Zweck von allowManualTime. */
-    vorschlag = erfasstAm;
+    // 09.12.2026 KC-TC-RAD-GLEICH-BUCHUNG: der 5-Minuten-Wert, den das Rad zeigt (nie spaeter als der Scan).
+    vorschlag = aufRadRaster(erfasstAm);
+    planVorschlag = null;
 
     el('tcPosPseudonym').textContent = anzeigenameFuer(selected);
     el('tcPosCommit').disabled = false;
@@ -460,6 +534,10 @@
   }
   function waehleRichtung(kind, alsVorschlag) {
     if (!stand) return;
+    // Planzeit gilt nur fuer die Richtung, fuer die sie gesetzt wurde - beim Umschalten zurueck auf die echte Zeit.
+    if (planVorschlag && el('tcPosCommit').dataset.kind && el('tcPosCommit').dataset.kind !== kind) {
+      planVorschlag = null; vorschlag = aufRadRaster(erfasstAm); zeigeRaeder();
+    }
     const commitKnopf = el('tcPosCommit');
     commitKnopf.dataset.kind = kind;
     el('tcPosRichtung').textContent = kind === 'in' ? 'kommt' : 'geht';

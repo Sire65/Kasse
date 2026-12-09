@@ -30,6 +30,9 @@
 /* Uhrzeit mit vier Stellknoepfen. Feste Spaltenbreiten, damit die Zeit beim Verstellen nicht
    springt und man denselben Knopf mehrfach treffen kann, ohne hinzusehen. */
 .tc-zeithinweis{margin:0;text-align:center;font-size:.9rem;color:#64748b}
+/* KC-TC-PLANZEIT (09.12.2026): Knopf "Auf Dienstbeginn/-ende setzen" - nur auf Wunsch, nie automatisch */
+.tc-planzeit{width:100%;min-height:52px;padding:6px 10px;font-size:1rem;font-weight:800;border:2px solid #1d4ed8;border-radius:10px;background:#eff6ff;color:#1e3a8a;cursor:pointer}
+.tc-planzeit.aktiv{background:#1d4ed8;color:#fff}
 
 /* --- Uhrzeit-Drehfeld -------------------------------------------------------------------
    Zwei Rollen zum Drehen mit dem Finger, Stunde und Minute (5er-Schritte). Die Mitte ist durch
