@@ -68,6 +68,20 @@ async function lies(pg) {
   });
 }
 
+// Seit KS-01 liegt kassen-verbindungen.json nicht mehr im Repository (sie enthaelt
+// Zugangsschluessel) - sie entsteht erst beim Start des schwarzen Fensters. Der Test braucht
+// sie VON ANFANG AN: ohne sie kennt das Pruef­fenster die Adressen der Kassen nicht und kann
+// den Rueckstau von Kasse 1 gar nicht abfragen. Fehlt sie, wird eine Beispieldatei angelegt
+// und am Ende (auch bei Abbruch) wieder entfernt; eine vorhandene echte Datei bleibt unveraendert.
+const datei = path.join(WURZEL, 'pc-manager', 'kassen-verbindungen.json');
+const warDa = fs.existsSync(datei);
+const original = warDa ? fs.readFileSync(datei, 'utf-8') : null;
+const sicherung = original || JSON.stringify({ format: 2, erzeugtAm: '2026-09-04T15:30:00.000Z', webserverPort: 8090, lanAdresse: '192.0.2.2',
+  kassen: [{ id: 'KASSE-01', name: 'KASSE-01', port: 47500, token: 'beispiel-01' }, { id: 'KASSE-02', name: 'KASSE-02', port: 47501, token: 'beispiel-02' }] }, null, 2);
+function aufraeumen() { try { if (warDa) fs.writeFileSync(datei, original); else fs.rmSync(datei, { force: true }); } catch (e) { /* egal */ } }
+process.on('exit', aufraeumen);
+if (!warDa) fs.writeFileSync(datei, sicherung);
+
 (async () => {
   const web = http.createServer((q, r) => {
     const f = path.join(WURZEL, decodeURIComponent(q.url.split('?')[0]));
@@ -199,13 +213,7 @@ async function lies(pg) {
   // Ein Browser sagt zu jedem gescheiterten Verbindungsversuch "Failed to fetch" - er kann
   // "niemand da" nicht von "abgewiesen" unterscheiden. Das schwarze Fenster kann es und
   // schreibt es beim Start in kassen-verbindungen.json.
-  const datei = path.join(WURZEL, 'pc-manager', 'kassen-verbindungen.json');
-  // Seit KS-01 liegt die Datei nicht mehr im Repository (sie enthaelt Zugangsschluessel) - sie
-  // entsteht erst beim Start. Fehlt sie, wird fuer diesen Test eine Beispieldatei angelegt.
-  const warDa = fs.existsSync(datei);
-  const sicherung = warDa ? fs.readFileSync(datei, 'utf-8')
-    : JSON.stringify({ format: 2, erzeugtAm: '2026-09-04T15:30:00.000Z', webserverPort: 8090, lanAdresse: '192.0.2.2',
-        kassen: [{ id: 'KASSE-01', name: 'KASSE-01', port: 47500, token: 'beispiel-01' }, { id: 'KASSE-02', name: 'KASSE-02', port: 47501, token: 'beispiel-02' }] }, null, 2);
+  // Beispieldatei (bzw. die echte) wurde schon zu Beginn bereitgelegt, siehe oben.
   const inhalt = JSON.parse(sicherung);
   inhalt.liveKanal = { laeuft: false, gestartetUm: '2026-09-04T15:30:00.000Z',
     fehler: 'kc_sync_live_monitor_port_in_use: Port 47392 ist bereits belegt. Start abgebrochen, kein automatischer Portwechsel.' };
@@ -223,7 +231,7 @@ async function lies(pg) {
       !!mitBefund && mitBefund.zusatz.some((t) => /zuletzt gestartet/i.test(t)),
       (mitBefund?.zusatz || []).join(' | '));
   } finally {
-    if (warDa) fs.writeFileSync(datei, sicherung); else fs.rmSync(datei, { force: true });
+    fs.writeFileSync(datei, sicherung);
   }
 
   // ---- Die haeufigste Falle: der Manager wurde vom Tablet / ueber die WLAN-Adresse geoeffnet ----
