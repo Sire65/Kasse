@@ -4041,6 +4041,8 @@ html body #withdrawDialog #withdrawReasonButtons>.kc-grund-aushilfe{grid-column:
 @media(max-width:600px){html body #withdrawDialog #withdrawReasonButtons{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 #withdrawDialog [data-withdraw-reason="Direktbezahlung Aushilfe"]{background:#ad1457;color:#fff}
 #withdrawDialog.kc-modus-entnahme [data-withdraw-reason="Direktbezahlung Aushilfe"]{background:#ad1457!important}
+/* 2 Reihen statt 1: Gruende etwas flacher, damit Bon/Speichern wie vorher ohne Rollen sichtbar bleiben */
+html body #withdrawDialog.kc-modus-entnahme #withdrawReasonButtons>button{height:54px!important;min-height:0!important}
 /* Auswahlfenster "Welche Aushilfe?" */
 #aushilfeDialog{width:min(520px,calc(100vw - 32px))}
 #aushilfeDialog .kc-aushilfe-card{width:100%;max-width:none;text-align:center}
