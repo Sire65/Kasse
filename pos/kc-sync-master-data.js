@@ -54,7 +54,13 @@
         if (zt && zt.schema === 'KC_TIME_CLOCK_CONFIG_V1' && Array.isArray(zt.people) && zt.people.length) {
           try {
             const bisher = localStorage.getItem('kc_time_clock_zugaenge_stand_v1');
-            const stand = String(zt.packageId || '') + '|' + zt.people.length;
+            // 09.12.2026: Der Stand umfasst auch den gemeinsamen Stempelstand (sharedState). Vorher galt nur
+            // Paketkennung + Personenzahl - spaetere Stempel anderer Kassen kamen so nie an, und die Kasse
+            // schlug nach einem Kommen an Kasse 2 an Kasse 1 erneut Kommen vor.
+            const gemeinsam = JSON.stringify(Array.isArray(zt.sharedState) ? zt.sharedState : []);
+            let pruef = 5381;
+            for (let i = 0; i < gemeinsam.length; i++) pruef = ((pruef * 33) ^ gemeinsam.charCodeAt(i)) >>> 0;
+            const stand = String(zt.packageId || '') + '|' + zt.people.length + '|' + gemeinsam.length + '.' + pruef.toString(36);
             if (bisher !== stand) {
               localStorage.setItem('kc_time_clock_zugaenge_eingang_v1', JSON.stringify(zt));
               localStorage.setItem('kc_time_clock_zugaenge_stand_v1', stand);
