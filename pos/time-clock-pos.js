@@ -12,14 +12,14 @@
 // automatisch zum gebuchten Bediener; beim Ausstempeln faellt die Kasse auf "Team" zurueck
 // (falsch auf Team gebucht ist harmlos, falsch auf eine Person nicht).
 //
-// UHRZEIT: der Vorschlag wird auf die volle halbe Stunde gerundet - wer um 10:50 scannt, bekommt
-// 11:00 vorgeschlagen, wer um 16:05 geht, bekommt 16:00. Danebenliegend vier grosse Knoepfe
+// UHRZEIT: vorgeschlagen wird die erfasste Uhrzeit (seit 31.08.2026, frueher die volle halbe Stunde).
+// Wer sie verstellt, bekommt den Vermerk „Von Hand auf … gestellt (erfasst …)“ (KC-TC-VERMERK-VON-HAND). Danebenliegend vier grosse Knoepfe
 // (-15/-5/+5/+15) zum Nachstellen; bewusst Knoepfe statt Drehrad, das laesst sich am Stand mit
 // kalten Fingern zuverlaessiger treffen. Der tatsaechliche Scanzeitpunkt bleibt in jedem Fall
 // unveraendert als recordedAt erhalten, die angepasste Zeit steht daneben als effectiveAt.
 (function (global) {
   'use strict';
-  const VERSION = '0.5.1', CONFIG_KEY = 'kc_time_clock_config_v1', PEOPLE_KEY = 'kc_time_clock_people_v1', EVENTS_KEY = 'kc_time_clock_events_v1';
+  const VERSION = '0.5.2', CONFIG_KEY = 'kc_time_clock_config_v1', PEOPLE_KEY = 'kc_time_clock_people_v1', EVENTS_KEY = 'kc_time_clock_events_v1';
   const core = global.KCTimeClockCore;
   if (!core) return;
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; } catch { return fallback; } };
@@ -41,7 +41,7 @@
   ].map(([id,name,memberNo])=>({id,type:"member",displayName:name,credential:memberNo,active:true,role:"Mitglied"}));
   let config = read(CONFIG_KEY, {enabled:false,eventId:'WM-2026',allowBirthCode:true,allowManualTime:true});
   let people = read(PEOPLE_KEY, STANDARD_PERSONEN), events = read(EVENTS_KEY, []);
-  let selected = null, source = 'id', erfasstAm = null, vorschlag = null, gerundeterVorschlag = null;
+  let selected = null, source = 'id', erfasstAm = null, vorschlag = null;
   let schichtgrund = '';
   let stand = null;   // Buchungsstand der gescannten Person inkl. Vorschlag (KC-TC-RICHTUNGSWAHL)
   // Gruende beim GEHEN. Bewusst sechs Stueck in zwei Reihen - genug fuer den echten Betrieb,
@@ -211,10 +211,10 @@
   function korrekturgrund() {
     const abweichung = Math.abs(new Date(vorschlag) - new Date(erfasstAm)) / 60000;
     if (abweichung <= 5) return '';
-    const gerundet = gerundeterVorschlag && new Date(vorschlag).getTime() === new Date(gerundeterVorschlag).getTime();
-    return gerundet
-      ? `Automatisch auf die volle halbe Stunde gerundet (erfasst ${uhr(erfasstAm)}).`
-      : `An der Kasse angepasst (erfasst ${uhr(erfasstAm)}).`;
+    // 09.12.2026 (Befund Hansi: Maus 19:52 gescannt, gebucht 20:00 mit Vermerk „Automatisch … gerundet“ – das stimmte nicht):
+    // vorgeschlagen wird seit 31.08. immer die erfasste Uhrzeit, jede Abweichung ist also von Hand eingestellt.
+    // Der Vermerk sagt das jetzt ehrlich und nennt beide Zeiten (KC-TC-VERMERK-VON-HAND).
+    return `Von Hand auf ${uhr(vorschlag)} gestellt (erfasst ${uhr(erfasstAm)}).`;
   }
 
   // ---- Oberflaeche ----------------------------------------------------------------------
@@ -331,7 +331,7 @@
   }
 
   function zurueckZuSchritt1() {
-    selected = null; erfasstAm = null; vorschlag = null; gerundeterVorschlag = null; schichtgrund = ''; stand = null;
+    selected = null; erfasstAm = null; vorschlag = null; schichtgrund = ''; stand = null;
     if (el('tcPosSchritt1')) el('tcPosSchritt1').hidden = false;
     if (el('tcPosSchritt2')) el('tcPosSchritt2').hidden = true;
     if (el('tcPosCredential')) { el('tcPosCredential').value = ''; el('tcPosCredential').setAttribute('inputmode', 'none'); el('tcPosCredential').focus(); }
@@ -427,7 +427,6 @@
        Standard, und wer die Uhr sieht, merkt den Unterschied sofort.
        JETZT: vorgeschlagen wird die erfasste Uhrzeit. Verstellen bleibt möglich
        (die beiden Räder), das war der eigentliche Zweck von allowManualTime. */
-    gerundeterVorschlag = rundeAufHalbeStunde(erfasstAm);   // nur noch als Vergleichswert
     vorschlag = erfasstAm;
 
     el('tcPosPseudonym').textContent = anzeigenameFuer(selected);
