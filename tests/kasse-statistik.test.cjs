@@ -150,7 +150,12 @@ function kasseLaufen() {
       const weiter = () => { uhr += 1000; st.ereignis('heartbeat', 'KASSE-01', { antwortMs: 160 }, uhr); };
       const st = new KassenStatistik(db);
       const jetzt = Date.now();
-      st.ereignis('heartbeat', 'KASSE-01', { antwortMs: 150 }, jetzt - 60000);
+      // 10.12.2026: Lief der Test in der ersten Minute nach Mitternacht (Berliner Zeit), lag
+      // "vor 60 s" noch am Vortag -> zwei Tagessummen statt einer, die Pruefung schlug fehl
+      // (CI-Lauf 00:00:33). Das Lebenszeichen liegt deshalb nie vor dem Beginn des heutigen Tages.
+      const berlin = new Date(jetzt).toLocaleString('sv-SE', { timeZone: 'Europe/Berlin' }).split(' ')[1].split(':').map(Number);
+      const tagesbeginn = jetzt - ((berlin[0] * 3600 + berlin[1] * 60 + berlin[2]) * 1000 + new Date(jetzt).getMilliseconds());
+      st.ereignis('heartbeat', 'KASSE-01', { antwortMs: 150 }, Math.max(jetzt - 60000, tagesbeginn));
       st.tick(jetzt, { erzwingen: true });
       const aufrufe = [];
       let fehler = null;
