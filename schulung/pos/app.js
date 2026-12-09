@@ -4215,7 +4215,7 @@ function resetWithdrawalReceipt(){withdrawReceiptVomBedienerGesetzt=false;withdr
 // fremden Staenden: aus - dort gibt es meist keinen Beleg), und oben zur Orientierung der
 // ungefaehre Kassenbestand VOR der Entnahme (rein informativ, keine Eingabe).
 function openWithdrawal(){
-  el("withdrawAmount").value="";withdrawalAmountValue=0;el("withdrawNote").value="";withdrawalReason="";
+  el("withdrawAmount").value="";withdrawalAmountValue=0;el("withdrawNote").value="";withdrawalReason="";aushilfeZuruecksetzen();
   document.querySelectorAll("[data-withdraw-reason]").forEach(button=>button.classList.remove("active"));
   document.querySelectorAll("[data-withdraw-amount]").forEach(button=>button.classList.remove("active"));
   el("withdrawAmountAnzeige").hidden=true;el("withdrawAmountAnzeige").textContent="";
@@ -4266,7 +4266,30 @@ el("withdrawKeypadOk").onclick=()=>{
   el("withdrawAmountAnzeige").hidden=false;el("withdrawAmountAnzeige").textContent=`Eingegeben: ${money(cent/100)}`;
 };
 
-document.querySelectorAll("[data-withdraw-reason]").forEach(button=>button.onclick=()=>{bargeldentnahmeGrundSetzen(button);beschrifteWithdrawKnopf()});   /* 09.09.2026: Reklamation laeuft nicht mehr hierueber */
+// 09.12.2026 (Betreiber): "Direktbezahlung Aushilfe" - Aushilfe bekommt ihr Geld direkt aus der Kasse.
+// Nach dem Antippen des Grundes fragt ein eigenes Fenster, welche Aushilfe es ist. An der Kasse stehen
+// nur Pseudonyme (Klarnamen nie). Weitere Aushilfen: Mitgliedsnummer hier ergaenzen.
+const KC_AUSHILFEN_IDS=["kc-0016","kc-0018"];   // Maus, Simba
+const KC_AUSHILFE_GRUND="Direktbezahlung Aushilfe";
+let withdrawalAushilfe=null;
+function kcAushilfen(){return KC_AUSHILFEN_IDS.map(id=>KC_BEDIENERSTAMM.find(p=>p.id===id)).filter(Boolean)}
+function aushilfeKnopf(){return document.querySelector(`[data-withdraw-reason="${KC_AUSHILFE_GRUND}"]`)}
+function aushilfeBeschriften(){const k=aushilfeKnopf();if(!k)return;k.innerHTML=withdrawalAushilfe?`👛 DIREKTBEZAHLUNG<br>AUSHILFE · ${escapeHtml(String(withdrawalAushilfe.name).toUpperCase())}`:"👛 DIREKTBEZAHLUNG<br>AUSHILFE"}
+function aushilfeZuruecksetzen(){withdrawalAushilfe=null;aushilfeBeschriften()}
+function aushilfeWaehlen(button){
+  const dlg=el("aushilfeDialog"),liste=el("aushilfeAuswahl");
+  if(!dlg||!liste){withdrawalAushilfe=null;return}
+  liste.innerHTML=kcAushilfen().map(p=>`<button type="button" data-aushilfe-id="${escapeHtml(p.id)}" class="${withdrawalAushilfe?.id===p.id?"active":""}">${escapeHtml(p.name)}</button>`).join("");
+  liste.querySelectorAll("[data-aushilfe-id]").forEach(b=>b.onclick=()=>{const p=KC_BEDIENERSTAMM.find(x=>x.id===b.dataset.aushilfeId);withdrawalAushilfe=p?{id:p.id,name:p.name,memberNo:p.memberNo||null}:null;dlg.close("ok")});
+  dlg.onclose=()=>{
+    if(!withdrawalAushilfe){withdrawalReason="";button.classList.remove("active")}   // abgebrochen: Grund wieder abwaehlen
+    aushilfeBeschriften();
+    try{aktualisiereWithdrawBuchenKnopf()}catch(e){}
+    el("withdrawAmount").dispatchEvent(new Event("input"));
+  };
+  dlg.showModal();
+}
+document.querySelectorAll("[data-withdraw-reason]").forEach(button=>button.onclick=()=>{bargeldentnahmeGrundSetzen(button);beschrifteWithdrawKnopf();if(button.dataset.withdrawReason!==KC_AUSHILFE_GRUND)aushilfeZuruecksetzen();else setTimeout(()=>aushilfeWaehlen(button),0)});   /* 09.09.2026: Reklamation laeuft nicht mehr hierueber */
 document.querySelectorAll("[data-complaint-reason]").forEach(button=>button.onclick=()=>{complaintReason=complaintReason===button.dataset.complaintReason?"":button.dataset.complaintReason;document.querySelectorAll("[data-complaint-reason]").forEach(item=>item.classList.toggle("active",item.dataset.complaintReason===complaintReason))});
 el("complaintArticleSearch").oninput=renderComplaintArticles;
 el("complaintClearSelection").onclick=()=>{
@@ -4420,6 +4443,7 @@ el("saveWithdrawal").onclick=async()=>{
   const saveButton=el("saveWithdrawal");
   if(saveButton.disabled)return;
   if(!withdrawalReason)return setSystemHint("Bitte einen Entnahmegrund auswählen","warn");
+  if(withdrawalReason===KC_AUSHILFE_GRUND&&!withdrawalAushilfe)return setSystemHint("Bitte die Aushilfe auswählen","warn");
   if(withdrawalReason==="Reklamation"){
     const selected=[...complaintArticles.entries()].filter(([,qty])=>qty>0);
     if(!selected.length)return setSystemHint("Bitte mindestens einen Rückgabeartikel und dessen Menge auswählen","warn");
@@ -4446,6 +4470,7 @@ el("saveWithdrawal").onclick=async()=>{
       reason:withdrawalReason,note:safeText(el("withdrawNote").value,500),
       receiptAvailable:withdrawalReceiptAvailable,receiptAttachment:withdrawalReceiptAttachment,
       training:!!state.master.trainingMode,
+      aushilfe:withdrawalReason===KC_AUSHILFE_GRUND&&withdrawalAushilfe?{...withdrawalAushilfe}:null,
       complaint:withdrawalReason==="Reklamation"?{
         reason:complaintReason,reference:safeText(el("complaintBonReference").value,40)||null,
         articles:[...complaintArticles.entries()].map(([id,qty])=>{const product=PRODUCTS.find(item=>item.id===id);return{id,name:product?.name||id,qty,unitPrice:Number(product?.price||0),total:fromCents(toCents(Number(product?.price||0)*qty))}}),
@@ -4458,7 +4483,7 @@ el("saveWithdrawal").onclick=async()=>{
     kcSicherMeldenBeleg("entnahme",record);
     el("withdrawDialog").close();
     if(withdrawalReason==="Reklamation")resetComplaint();
-    setSystemHint(`${money(record.amount)} ${record.reason==="Reklamation"?`Reklamationsauszahlung · ${record.complaint.reason}`:`Entnahme · ${record.reason}`} gespeichert`,record.reason==="Reklamation"?"error":"ok"); // KC-KASSE-AUSZAHLUNG-ROT
+    setSystemHint(`${money(record.amount)} ${record.reason==="Reklamation"?`Reklamationsauszahlung · ${record.complaint.reason}`:`Entnahme · ${record.reason}${record.aushilfe?` · ${record.aushilfe.name}`:""}`} gespeichert`,record.reason==="Reklamation"?"error":"ok"); // KC-KASSE-AUSZAHLUNG-ROT
   }catch(err){
     console.error(err);
     setSystemHint(err?.message||"Entnahme konnte nicht gespeichert werden","error");

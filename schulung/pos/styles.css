@@ -4031,3 +4031,20 @@ body.kc-layout-neu:not(.kc-aufbau) .sales-area>.product-grid>.product-tile-wrap.
 #messageDialog.kc-auszahlung .dialog-card{border:4px solid #d82b2b!important;background:#fff0f0!important}
 #messageDialog.kc-auszahlung #messageTitle,#messageDialog.kc-auszahlung #messageValue{color:#c41717!important}
 #messageDialog.kc-auszahlung .primary-action{background:linear-gradient(#e53a34,#a51212)!important;color:#fff!important;border-color:#a51212!important}
+
+/* 09.12.2026 (Betreiber): Entnahme-Grund "Direktbezahlung Aushilfe".
+   Gruende fest in 4 Spalten / 2 Reihen; der Aushilfe-Knopf ist doppelt breit, so sind beide Reihen
+   voll und es entsteht keine weitere Zeile. Schmale Bildschirme: 2 Spalten, Aushilfe ganze Breite. */
+html body #withdrawDialog #withdrawReasonButtons{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+html body #withdrawDialog #withdrawReasonButtons>button[hidden]{display:none!important}
+html body #withdrawDialog #withdrawReasonButtons>.kc-grund-aushilfe{grid-column:span 2}
+@media(max-width:600px){html body #withdrawDialog #withdrawReasonButtons{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+#withdrawDialog [data-withdraw-reason="Direktbezahlung Aushilfe"]{background:#ad1457;color:#fff}
+#withdrawDialog.kc-modus-entnahme [data-withdraw-reason="Direktbezahlung Aushilfe"]{background:#ad1457!important}
+/* Auswahlfenster "Welche Aushilfe?" */
+#aushilfeDialog{width:min(520px,calc(100vw - 32px))}
+#aushilfeDialog .kc-aushilfe-card{width:100%;max-width:none;text-align:center}
+#aushilfeDialog .kc-aushilfe-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+#aushilfeDialog .kc-aushilfe-grid button{min-height:84px;border:0;border-radius:12px;background:#ad1457;color:#fff;font-size:1.5rem;font-weight:900;cursor:pointer}
+#aushilfeDialog .kc-aushilfe-grid button.active{outline:4px solid #111827;outline-offset:2px}
+#aushilfeDialog .dialog-actions{justify-content:center}
