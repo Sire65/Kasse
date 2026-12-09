@@ -2214,7 +2214,7 @@ function zeigeDigitalenBon(rec){
 // Erfolgreiche Buchungen unterbrechen keine weitere Bedienung. Fehler bleiben als Dialog sichtbar.
 function showMessageAuto(t,v,txt){setSystemHint(`${t}${v&&v!=="✓"?` · ${v}`:""} · ${txt}`,"ok");}
 
-function showMessage(t,v,txt,art){{const d=el("messageDialog");if(d){d._kcAuto=null;d.querySelectorAll(".kc-auto-zu").forEach(x=>x.remove());d.classList.toggle("kc-auszahlung",art==="auszahlung")}}el("messageTitle").textContent=t;el("messageValue").textContent=v;el("messageText").textContent=txt;el("messageDialog").showModal()} // KC-KASSE-AUSZAHLUNG-ROT (26.11.2026, Betreiber: „Auszahlungen sollen immer in Rot sein“): art "auszahlung" färbt das Fenster rot
+function showMessage(t,v,txt,art){{const d=el("messageDialog");if(d){d._kcAuto=null;d.querySelectorAll(".kc-auto-zu").forEach(x=>x.remove());d.classList.toggle("kc-auszahlung",art==="auszahlung"||art==="fehler")}}el("messageTitle").textContent=t;el("messageValue").textContent=v;el("messageText").textContent=txt;el("messageDialog").showModal()} // KC-KASSE-AUSZAHLUNG-ROT (26.11.2026, Betreiber: „Auszahlungen sollen immer in Rot sein“): art "auszahlung" färbt das Fenster rot
 // Betreiber: bei "Freie Zahlung" mitten in der Eingabe (Betrag getippt, aber OK noch nicht
 // gedrueckt) zeigte ein Tipp auf BAR/PERSONAL/etc. das allgemeine "Bitte zuerst Artikel
 // wählen" - fachlich richtig (der Warenkorb ist ja noch leer), aber irrefuehrend in genau
@@ -3937,14 +3937,16 @@ function openClosingDialog(){
   try{window.KCAbschlussMarkttag?.vorbereiten?.(s)}catch(e){/* Zusatz - der Abschluss darf daran nie scheitern */}
   el("closingCashIn").textContent=money(s.cashIn);el("closingCashSales").textContent=money(s.cashSales);el("closingCashTips").textContent=money(s.cashTips);el("closingCashOut").textContent=money(s.cashOut);el("closingExpected").textContent=money(s.expectedCash);if(el("closingAccountSales"))el("closingAccountSales").innerHTML=`${money(s.accountSales)}${s.accountBreakdown.length?`<small class="closing-konten">${s.accountBreakdown.map(k=>`${escapeHtml(k.name)}: ${money(k.amount)}`).join(" · ")}</small>`:""}`;if(el("closingTotalSales"))el("closingTotalSales").textContent=money(s.totalSales);if(el("closingStaffTotal"))el("closingStaffTotal").textContent=`${money(s.staffTotal)} (${s.staffCount} ${s.staffCount===1?"Vorgang":"Vorgänge"})`;if(el("closingHelperTotal"))el("closingHelperTotal").innerHTML=helferZeile(s);if(el("closingReceiptExpected"))el("closingReceiptExpected").textContent=`${s.receiptExpected} ${s.receiptExpected===1?"Beleg":"Belege"}`;el("closingPayload").value="";el("closingQrCanvas").classList.remove("ready");el("closingDialog").showModal();
 }
+let letzterAbschlussFehler="";
 function createClosing(){
+  letzterAbschlussFehler="";
   // KC-KASSE-ABSCHLUSS-MARKTTAG (06.12.2026): nachgeholter Abschluss -> gewaehlter Markttag (Tag der Verkaeufe), sonst heute wie bisher
   const heute=localBusinessDate();let businessDate=heute;
   try{const tag=window.KCAbschlussMarkttag?.gewaehlterTag?.();if(isBusinessDate(tag)&&tag<=heute)businessDate=tag}catch(e){businessDate=heute}
   const s=closingSnapshot(),createdAt=new Date().toISOString(),closingId=crypto.randomUUID();
   let cashCount=null;
   try{cashCount=window.KCClosingCountUI?.buildPayload?.({registerId:state.master.registerId,businessDate,closingId})||null}
-  catch(err){setSystemHint(err.message||String(err),"warn");return null}
+  catch(err){letzterAbschlussFehler=err.message||String(err);setSystemHint(letzterAbschlussFehler,"warn");return null}
   if(cashCount)cashCount.checksum=checksumObject(cashCount);
   const payload={format:"KC_CASH_CLOSING",version:4,closingId,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,businessDate,createdAt,periodStart:s.startAt,periodEnd:createdAt,cashIn:s.cashIn,cashSales:s.cashSales,cashTips:s.cashTips,cashOut:s.cashOut,expectedCash:s.expectedCash,voucherSalesCash:s.voucherSalesCash,voucherRedeemed:s.voucherRedeemed,staffTotal:s.staffTotal,staffCount:s.staffCount,helperTotal:s.helperTotal,helperCount:s.helperCount,helperBreakdown:s.helperBreakdown,accountSales:s.accountSales,accountBreakdown:s.accountBreakdown,totalSales:s.totalSales,transactionCount:s.tx.length,receiptExpected:s.receiptExpected,firstTransactionId:s.tx[0]?.transactionId||null,lastTransactionId:s.tx[s.tx.length-1]?.transactionId||null,note:el("closingNote").value.trim(),cashCount};
   if(businessDate!==heute){payload.closedOn=heute;payload.businessDateSource="markttag-wahl"}
@@ -3963,8 +3965,8 @@ function createClosing(){
   //
   // Nach aussen ist davon nichts zu sehen: kein Fenster, kein Knopf, und die Statuszeile sagt
   // nur "Sicherung" - kein Hinweis darauf, wohin das geht.
-  meldeAbschluss(payload);
-  setSystemHint(`Tagesabschluss ${payload.closingId.slice(0,8)} gespeichert${businessDate!==heute?` für Markttag ${displayBusinessDate(businessDate)}`:""}`);return {payload,code};
+  const meldung=meldeAbschluss(payload);
+  setSystemHint(`Tagesabschluss ${payload.closingId.slice(0,8)} gespeichert${businessDate!==heute?` für Markttag ${displayBusinessDate(businessDate)}`:""}`);return {payload,code,meldung};
 }
 // Abschluss sichern - still, ueber denselben zuverlaessigen Weg wie jeder Verkauf.
 // Klappt es gerade nicht (kein Netz, Companion aus), bleibt der Abschluss auf dem Geraet und
@@ -3999,7 +4001,33 @@ window.KCAbschlussSicherung={meldeAbschluss,sichereOffeneAbschluesse,
       &&String(c.createdAt||"").slice(0,10)===heute).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0]||null;
   }};
 window.KCClosingCountUI?.init?.();
-el("createClosingCode").onclick=createClosing;
+// KC-KASSE-ABSCHLUSS-RUECKMELDUNG (09.12.2026, Wunsch Hansi: „nach Tagesabschluss eine Erfolgsmeldung oder Fehlermeldung“):
+// Nach dem Tippen auf „Abschließen“ kommt immer ein Fenster: ❌ NICHT gespeichert (mit Grund) oder ✅ gespeichert, danach der
+// Stand der Übergabe an den PC-Manager (Regel 11: „übergeben“ erst nach Bestätigung, sonst „wartet“). Die schlichte Ansicht
+// (kc-abschluss-schnell.js) zeigt den Erfolg selbst im Abschluss-Fenster – dort hier nur die Fehlermeldung.
+// Der Fern-Abschluss (kc-abschluss-fern.js) ruft createClosing direkt auf und bleibt unverändert.
+function abschliessenMitRueckmeldung(){
+  let erg=null,grund="";
+  try{erg=createClosing()}catch(err){erg=null;grund=err?.message||String(err)}
+  if(!erg?.payload){
+    grund=grund||letzterAbschlussFehler||"unbekannter Fehler";
+    showMessage("Tagesabschluss","❌",`NICHT gespeichert: ${grund} Bitte korrigieren und noch einmal „Abschließen“ tippen. Die Verkäufe bleiben sicher auf dieser Kasse.`,"fehler");
+    return null;
+  }
+  if(el("closingDialog")?.classList.contains("kc-schnell"))return erg;
+  const p=erg.payload,tag=p.businessDate!==localBusinessDate()?` für Markttag ${displayBusinessDate(p.businessDate)}`:"";
+  const kopf=`Tagesabschluss gespeichert${tag}. Soll in der Kasse: ${money(p.expectedCash)} · ${p.transactionCount} ${p.transactionCount===1?"Vorgang":"Vorgänge"}`;
+  showMessage("Tagesabschluss","✅",`${kopf} ⏳ Wird an den PC-Manager (Mini-PC) übergeben …`);
+  const nochOffen=()=>el("messageDialog")?.open&&el("messageTitle")?.textContent==="Tagesabschluss"&&el("messageValue")?.textContent==="✅";
+  Promise.resolve(erg.meldung).catch(()=>false).then(ok=>{
+    if(!nochOffen())return;
+    el("messageText").textContent=ok
+      ?`${kopf} ✅ An den PC-Manager übergeben.`
+      :`${kopf} ⏳ Gerade keine Verbindung zum PC-Manager. Der Abschluss bleibt sicher auf dieser Kasse und geht von selbst raus, sobald die Verbindung wieder da ist. Notweg: Abschluss-Code / Zettel.`;
+  });
+  return erg;
+}
+el("createClosingCode").onclick=abschliessenMitRueckmeldung;
 el("copyClosingCode").onclick=async()=>{const code=el("closingPayload").value;if(!code)return setSystemHint("Zuerst Abschlusscode erzeugen","warn");try{await navigator.clipboard.writeText(code);setSystemHint("Abschlusscode kopiert")}catch{setSystemHint("Kopieren nicht möglich – bitte Datei speichern","warn")}};
 el("saveClosingFile").onclick=()=>{const code=el("closingPayload").value;if(!code)return setSystemHint("Zuerst Abschlusscode erzeugen","warn");downloadText(`${state.master.registerId}_Abschluss_${new Date().toISOString().slice(0,10)}.kcclosing`,code)};
 el("printClosingCode").onclick=()=>{const code=el("closingPayload").value;if(!code)return setSystemHint("Zuerst Abschlusscode erzeugen","warn");const image=el("closingQrCanvas").toDataURL("image/png"),s=closingSnapshot(),w=window.open("","_blank");w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Tagesabschluss</title><style>body{font-family:Arial;max-width:720px;margin:30px auto}img{width:280px;image-rendering:pixelated}dl{display:grid;grid-template-columns:1fr auto;gap:8px}dt,dd{border-bottom:1px solid #ddd;padding:6px}dd{font-weight:bold}</style></head><body><h1>Tagesabschluss ${state.master.registerName}</h1><p>${new Date().toLocaleString("de-DE")}</p><dl><dt>Anfangsbestand + Nachfüllungen</dt><dd>${money(s.cashIn)}</dd><dt>Barverkäufe</dt><dd>${money(s.cashSales)}</dd><dt>Bar-Trinkgeld / Aufrundung</dt><dd>${money(s.cashTips)}</dd><dt>Entnahmen</dt><dd>${money(s.cashOut)}</dd><dt>Erwarteter Bestand</dt><dd>${money(s.expectedCash)}</dd></dl><img src="${image}" alt="Abschluss-QR"><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()};
