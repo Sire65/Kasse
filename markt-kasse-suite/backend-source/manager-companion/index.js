@@ -194,9 +194,10 @@ class ManagerCompanion {
     } catch (err) {
       console.error('[KC Sync] mDNS-Ankündigung fehlgeschlagen, Manager bleibt trotzdem erreichbar (statische Ausweichadresse nötig):', err.message);
     }
-    this._timeClockCloudTimer = setInterval(() => this.timeClockCloud.flush(), 30000);
+    // KC-STAND-STEMPEL (08.12.2026): mit Stand-Zugang sendet der Dienst selbst; ohne Stand-Zugang wie bisher (Fenster-Weg).
+    this._timeClockCloudTimer = setInterval(() => this._stempelTakt(), 30000);
     this._timeClockCloudTimer.unref?.();
-    this.timeClockCloud.flush();
+    this._stempelTakt();
     this._verbindungsPruefTimer = setInterval(() => { this._pruefeVerbindungen(); this._statistikTick(); }, 5000);
     return { port: this.port, managerId: this.identity.managerId, fingerprint: this.identity.fingerprint };
   }
@@ -220,8 +221,45 @@ class ManagerCompanion {
     return token;
   }
 
+  // KC-STAND-STEMPEL (08.12.2026, Freigabe Hansi): Stechuhr-Buchungen gingen bisher nur über das geöffnete, bei Supabase
+  // angemeldete PC-Manager-Fenster nach Supabase (Anlass: am 08.12. blieb eine Kommen-Buchung nach einem Neustart liegen).
+  // Ist dieser PC als Stand angemeldet (stand-zugang.json), überträgt der Dienst offene Buchungen jetzt selbst mit dem
+  // Stand-Zugang. Dieselbe Warteschlange, dieselben Quittungen: quittiert wird nur, was Supabase angenommen hat; alles
+  // andere bleibt gespeichert und wird erneut gesendet. Der Fenster-Weg (/zeiterfassung/cloud-senden) bleibt unverändert.
+  _stempelTakt() {
+    try {
+      let zugang = null;
+      try { zugang = typeof this.standZugangQuelle === 'function' ? this.standZugangQuelle() : null; } catch (e) { zugang = null; }
+      const { standClockTransport } = require('./time-clock-stand-transport');
+      const weg = Date.now() < (this._standStempelPauseBis || 0) ? null : standClockTransport({ zugang });
+      // KC-STAND-STEMPEL-ANZEIGE: Zustand des Stand-Wegs für die Anzeige im PC-Manager
+      this.timeClockCloud.standWeg = weg ? 'aktiv' : (Date.now() < (this._standStempelPauseBis || 0) ? 'pausiert' : 'aus');
+      if (!weg) return this.timeClockCloud.flush(); // ohne Stand-Zugang: unverändert, wartet auf das Fenster
+      let offen = 0;
+      try { offen = this.timeClockCloud.pending().length; } catch (e) { offen = 1; } // im Zweifel senden
+      const standFaellig = Date.now() - (this._standStempelStandZuletzt || 0) >= 5 * 60 * 1000;
+      if (!offen && !standFaellig) return Promise.resolve(null); // nichts offen: Datenvolumen sparen
+      if (standFaellig) this._standStempelStandZuletzt = Date.now();
+      return this.timeClockCloud.flush({ send: weg.send, readState: weg.readState, weg: 'stand' }).then((r) => {
+        // Migration fehlt (z. B. Schulungsumgebung): eine Stunde Pause, solange gilt der Fenster-Weg wie bisher.
+        if (r && r.error && /kennt den Stand-Zugang noch nicht/.test(r.error)) { this._standStempelPauseBis = Date.now() + 60 * 60 * 1000; this.timeClockCloud.standWeg = 'pausiert'; }
+        return r;
+      });
+    } catch (e) {
+      return Promise.resolve(null);
+    }
+  }
+
+  // Neue Stempelung angekommen: kurz bündeln, dann sofort übertragen (nicht erst im 30-s-Takt).
+  _stempelBald() {
+    if (this._stempelBaldTimer) return;
+    this._stempelBaldTimer = setTimeout(() => { this._stempelBaldTimer = null; this._stempelTakt(); }, 1500);
+    this._stempelBaldTimer.unref?.();
+  }
+
   async stop() {
     clearInterval(this._timeClockCloudTimer);
+    if (this._stempelBaldTimer) { clearTimeout(this._stempelBaldTimer); this._stempelBaldTimer = null; }
     try { this.verkehr.stop(); } catch (e) { /* */ }
     await this.timeClockCloud.stop();
     if (this._verbindungsPruefTimer) clearInterval(this._verbindungsPruefTimer);
@@ -1061,6 +1099,7 @@ class ManagerCompanion {
               try { this.db.exec('ROLLBACK'); } catch (e2) { /* nichts zu verwerfen */ }
               throw fehler;
             }
+            if (angekommen.length) this._stempelBald();
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ ok: true, angekommen, gesamt: angekommen.length }));
           } catch (e) {
@@ -1467,6 +1506,7 @@ class ManagerCompanion {
           e.eventId || null, e.source || null, e.correctionReason || null,
           e.shiftReason || null, e.voidedAt || null, jetzt);
       }
+      this._stempelBald();
       return;
     }
 
