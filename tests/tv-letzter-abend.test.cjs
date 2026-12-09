@@ -1,6 +1,6 @@
 /* Schlussfolie „Danke und auf Wiedersehen“ nur am letzten Abend (04.12.2026, Betreiber: „Der 13.12.2026 ist der letzte
-   Abend. Die Folie soll so ab 17:00 Uhr erscheinen“). Echter Browser mit gestellter Uhr, eingebaute Präsentation:
-   Die Schlussfolie steht nur am 13.12.2026 ab 17:00 Uhr (deutsche Zeit) im Durchgang, sonst nie. ?finale=1 zeigt sie immer. */
+   Abend. Die Folie soll so ab 17:00 Uhr erscheinen“; 09.12.2026: „Ab 16.00 Uhr mit Feuerwerk und Lasershow“). Echter Browser mit gestellter Uhr, eingebaute Präsentation:
+   Die Schlussfolie steht nur am 13.12.2026 ab 16:00 Uhr (deutsche Zeit) im Durchgang, sonst nie. ?finale=1 zeigt sie immer. */
 'use strict';
 const pw = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const W = path.join(__dirname, '..');
@@ -10,7 +10,8 @@ let f = 0; const pr = (n, b, z = '') => { console.log(`${b ? '  OK  ' : 'FEHLER'
 const FAELLE = [
   ['04.12.2026 20:00 (heute, normaler Markttag)', '2026-12-04T19:00:00Z', '', false],
   ['12.12.2026 18:00 (Vorabend)', '2026-12-12T17:00:00Z', '', false],
-  ['13.12.2026 16:59 (letzter Tag, noch zu früh)', '2026-12-13T15:59:00Z', '', false],
+  ['13.12.2026 15:59 (letzter Tag, noch zu früh)', '2026-12-13T14:59:00Z', '', false],
+  ['13.12.2026 16:00 (letzter Abend, Beginn)', '2026-12-13T15:00:00Z', '', true],
   ['13.12.2026 17:00 (letzter Abend)', '2026-12-13T16:00:00Z', '', true],
   ['13.12.2026 23:30 (letzter Abend, spät)', '2026-12-13T22:30:00Z', '', true],
   ['14.12.2026 00:30 (danach)', '2026-12-13T23:30:00Z', '', false],
@@ -39,17 +40,17 @@ const FAELLE = [
       pr(`${name}: Schlussfolie ${soll ? 'erscheint' : 'erscheint nie'}`, soll ? r.schluss >= 3 && /Wiedersehen/.test(r.titel) : r.schluss === 0, `${r.schluss}× in 400 Folien${r.titel ? ' · ' + r.titel : ''}`);
       await c.close();
     }
-    { // läuft seit dem Nachmittag: um 17:00 kommt die Schlussfolie ab dem nächsten Durchgang von selbst dazu (ohne Neustart)
+    { // läuft seit dem Nachmittag: um 16:00 kommt die Schlussfolie ab dem nächsten Durchgang von selbst dazu (ohne Neustart)
       const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 720 }, timezoneId: 'Europe/Berlin' });
       await c.route('**/*', (r) => (r.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? r.continue() : r.abort()));
       const p = await c.newPage(); p.on('pageerror', (e) => js.push(e.message));
-      await p.clock.install({ time: new Date('2026-12-13T15:30:00Z') });
+      await p.clock.install({ time: new Date('2026-12-13T14:30:00Z') });
       await p.goto(`http://127.0.0.1:${PORT}/tv-player/weihnachtsmarkt-2026-version-a.html`); await p.waitForTimeout(1500);
       const zaehle = () => p.evaluate(() => { let n = 0; for (let k = 0; k < 400; k++) { document.getElementById('tvNext').click(); if (document.documentElement.classList.contains('kcSchluss')) n++; } return n; });
       const vorher = await zaehle();
-      await p.clock.setSystemTime(new Date('2026-12-13T16:01:00Z'));
+      await p.clock.setSystemTime(new Date('2026-12-13T15:01:00Z'));
       const nachher = await zaehle();
-      pr('läuft seit 16:30, ab 17:00 kommt die Schlussfolie ohne Neustart dazu', vorher === 0 && nachher >= 3, `vorher ${vorher}×, nachher ${nachher}×`);
+      pr('läuft seit 15:30, ab 16:00 kommt die Schlussfolie ohne Neustart dazu', vorher === 0 && nachher >= 3, `vorher ${vorher}×, nachher ${nachher}×`);
       await c.close();
     }
     pr('keine JS-Fehler', !js.length, js.join('|').slice(0, 200));
