@@ -77,11 +77,11 @@
       "runtimeRequired": true
     },
     "timeClockCore": {
-      "requiredVersion": "0.1.0",
+      "requiredVersion": "0.2.0",
       "label": "Studio TimeClockCore"
     },
     "timeClockManager": {
-      "requiredVersion": "0.4.1",
+      "requiredVersion": "0.5.1",
       "label": "Zeiterfassung im PC-Manager"
     },
     "timeClockDutyRosterAdapter": {
