@@ -25,7 +25,7 @@ for(const d of ['pc-manager','schulung/pc-manager']){
   pruefe(d+': vorher Bestätigung mit Auswirkung (Regel 10), Befehl abschluss_fern',/global\.confirm/.test(j)&&/command: 'abschluss_fern'/.test(j)&&/Später/.test(j));
   pruefe(d+': ohne Rückmeldung nie „erledigt“ (Regel 11)',/Status unbekannt – nicht als erledigt werten/.test(j));
 }
-pruefe('Kasse: createClosing setzt ausgeloest:"fern" nur auf Anfrage des Fern-Moduls',['pos','schulung/pos'].every(d=>read(d+'/app.js').includes('if(window.KCAbschlussFern?.ausloeser?.()==="fern")payload.ausgeloest="fern"')&&read(d+'/index.html').includes('app.js?build=0.31.3.6-r92-kassenname')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r92-kassenname')));
+pruefe('Kasse: createClosing setzt ausgeloest:"fern" nur auf Anfrage des Fern-Moduls',['pos','schulung/pos'].every(d=>read(d+'/app.js').includes('if(window.KCAbschlussFern?.ausloeser?.()==="fern")payload.ausgeloest="fern"')&&read(d+'/index.html').includes('app.js?build=0.31.3.6-r93-anmeldecode-hinweis')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r93-anmeldecode-hinweis')));
 pruefe('Live-Monitor 0.7.1 zeigt „von zu Hause“',['pc-manager','schulung/pc-manager'].every(d=>read(d+'/kc-live-monitor.js').includes("l[0].ausgeloest === 'fern' ? ' · von zu Hause'")&&read(d+'/index.html').includes('kc-live-monitor.js?build=0.7.1')));
 pruefe('PC-Manager: Spalte „Wie“ und Rückmeldungen am Gerät',/<th>Wie<\/th>/.test(read('pc-manager/kc-abschluesse-manager.js'))&&/am_geraet_gemacht/.test(read('pc-manager/kc-abschluesse-manager.js')));
 pruefe('PC-Manager: beide Fassungen gleich',read('pc-manager/kc-abschluesse-manager.js')===read('schulung/pc-manager/kc-abschluesse-manager.js'));
