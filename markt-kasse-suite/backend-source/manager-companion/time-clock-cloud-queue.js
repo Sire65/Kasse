@@ -13,6 +13,9 @@ class TimeClockCloudQueue {
     this.onStatus = onStatus;
     this.busy = null;
     this.lastError = null;
+    // KC-STAND-STEMPEL-ANZEIGE (09.12.2026): über welchen Weg zuletzt erfolgreich abgeglichen wurde und wann (Regel 11: sichtbar statt vermutet).
+    // standWeg setzt der Manager-Dienst: 'aktiv' (Stand-Zugang vorhanden), 'pausiert' (Datenbank kennt ihn nicht), 'aus' (kein Stand-Zugang).
+    this.lastOkAt = null; this.lastOkWeg = null; this.standWeg = null;
     db.exec('CREATE TABLE IF NOT EXISTS time_clock_cloud_receipts (event_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, acknowledged_at TEXT NOT NULL)');
   }
   pending() {
@@ -28,12 +31,17 @@ class TimeClockCloudQueue {
       return {event, fingerprint};
     }).filter(r => receipts.get(r.event.id) !== r.fingerprint);
   }
-  status() { return {pending:this.pending().length, sending:!!this.busy, error:this.lastError}; }
+  status() {
+    const offen = this.pending();
+    const aeltesteOffen = offen.reduce((m, r) => { const t = r.event.recordedAt || r.event.effectiveAt || null; return t && (!m || t < m) ? t : m; }, null);
+    return {pending:offen.length, sending:!!this.busy, error:this.lastError, oldestPendingAt:aeltesteOffen, lastOkAt:this.lastOkAt, lastOkWeg:this.lastOkWeg, standWeg:this.standWeg};
+  }
   async stop() { this.stopping=true; await this.busy; }
   flush(options = null) {
     if(this.stopping)return Promise.resolve({ok:false,acknowledged:0,error:'Der Manager-Dienst wird beendet. Buchungen bleiben gespeichert.'});
     if (this.busy) return options ? this.busy.then(() => this.flush(options)) : this.busy;
-    this.busy = this.drain(options?.send || this.send, options?.readState || this.readState).finally(() => {this.busy = null; this.onStatus(this.status());});
+    const weg = options?.weg || 'fenster';
+    this.busy = this.drain(options?.send || this.send, options?.readState || this.readState).then((r) => { if (r && r.ok) { this.lastOkAt = new Date().toISOString(); this.lastOkWeg = weg; } return r; }).finally(() => {this.busy = null; this.onStatus(this.status());});
     return this.busy;
   }
   async drain(send, readState) {

@@ -1,5 +1,26 @@
 (function () {
  'use strict';
+ // KC-STAND-STEMPEL-ANZEIGE (09.12.2026): Text aus dem Status des Manager-Dienstes. Zeigt den Übertragungsweg
+ // (Stand-Zugang des Mini-PCs oder angemeldetes Fenster), den letzten bestätigten Abgleich und wie lange die älteste
+ // Buchung schon offen ist. Fehlt eine Angabe (älterer Manager-Dienst), wird nichts behauptet (Regel 11).
+ const TC_OFFEN_WARN_MIN=10;
+ function tcUhr(iso){try{return new Date(iso).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Berlin'});}catch(_){return '';}}
+ function tcStatusText(data,signed,jetzt){
+  const teile=[];let warn=!!(data.pending||data.error);
+  const offenMin=data.oldestPendingAt?Math.floor((jetzt-Date.parse(data.oldestPendingAt))/60000):null;
+  if(!data.pending)teile.push('Alle hier gespeicherten Buchungen sind zentral bestätigt.');
+  else if(offenMin!==null&&offenMin>=TC_OFFEN_WARN_MIN)teile.push('⚠️ '+data.pending+' Buchung(en) lokal gesichert, die älteste seit '+offenMin+' Min. noch nicht zentral bestätigt.');
+  else teile.push(data.pending+' Buchung(en) lokal gesichert. Zentrale Übertragung steht noch aus.');
+  if(data.error)teile.push(data.error);
+  if(data.standWeg==='aktiv')teile.push('Übertragung: Mini-PC mit Stand-Zugang (ohne Anmeldung)'+(data.lastOkWeg==='stand'&&data.lastOkAt?' ✓ zuletzt '+tcUhr(data.lastOkAt):'')+'.');
+  else if(data.standWeg==='pausiert')teile.push('Übertragung über den Stand-Zugang pausiert (Datenbank kennt ihn noch nicht) – es gilt die Anmeldung im PC-Manager.');
+  else if(data.lastOkAt)teile.push('Zuletzt bestätigt '+tcUhr(data.lastOkAt)+(data.lastOkWeg==='fenster'?' (über die Anmeldung im PC-Manager)':'')+'.');
+  // Anmeldung nur verlangen, wenn kein Stand-Zugang da ist – sonst überträgt der Mini-PC selbst
+  if(!signed&&data.pending&&data.standWeg!=='aktiv')teile.push('Bitte oben rechts bei Supabase anmelden.');
+  return {text:teile.join(' '),warn};
+ }
+ if(typeof module!=='undefined'&&module.exports)module.exports={tcStatusText,TC_OFFEN_WARN_MIN};
+ if(typeof document==='undefined')return;
  let busy = false;
  async function refresh() {
   const panel = document.querySelector('[data-view-panel="timeclock"]');
@@ -24,10 +45,9 @@
    const data = await response.json();
    if (!response.ok && !Number.isInteger(data.pending))throw Error('Zentraler Abgleich derzeit nicht bestätigt.');
    if (!Number.isInteger(data.pending)) throw Error('Status fehlt');
-   status.textContent = data.pending ? data.pending+' Buchung(en) lokal gesichert. Zentrale Übertragung steht noch aus.' : 'Alle hier gespeicherten Buchungen sind zentral bestätigt.';
-   if (data.error) status.textContent = (data.pending ? data.pending+' Buchung(en) lokal gesichert. ' : '')+data.error;
-   if(!signed&&data.pending)status.textContent += ' Bitte oben rechts bei Supabase anmelden.';
-   status.className = data.pending || data.error ? 'tc-pos-message warn' : 'tc-pos-message';
+   const t=tcStatusText(data,signed,Date.now());
+   status.textContent = t.text;
+   status.className = t.warn ? 'tc-pos-message warn' : 'tc-pos-message';
   } catch (_) {
    status.textContent='Zentrale Übertragung derzeit nicht prüfbar. Bitte Manager-Dienst, Verbindung und Supabase-Anmeldung prüfen.';
    status.className='tc-pos-message warn';

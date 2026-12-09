@@ -215,6 +215,8 @@ async function main() {
   const standBruecke = new StandBruecke({ manager: mgr, datenOrdner, version: process.env.KC_PC_MANAGER_VERSION || null });
   // KC-PCM-LIVE-LEDS Stufe 3: Uploads nach Hause und Aufträge von zu Hause lassen die Mini-PC-LED flackern (nur Größe).
   standBruecke.verkehrMelden = (bytes) => { try { mgr.verkehr.notiere('mini-pc', bytes); } catch (e) { /* nachrangig */ } };
+  // KC-STAND-STEMPEL (08.12.2026): Stechuhr-Buchungen mit dem Stand-Zugang selbst übertragen (ohne PC-Manager-Fenster).
+  mgr.standZugangQuelle = () => standBruecke.zugang;
   // 4G-Datenverbrauch des Stand-Routers (nur wenn im PC-Manager eingerichtet) - geht mit der Stand-Brücke nach Hause.
   const routerZaehler = new RouterZaehler({ datenOrdner });
   standBruecke.routerZaehler = routerZaehler;
