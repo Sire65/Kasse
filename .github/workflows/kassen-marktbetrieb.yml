@@ -51,6 +51,7 @@ jobs:
           node tests/direkte-leitung.test.cjs
           node tests/time-clock-booking-browser.test.cjs
           node tests/time-clock-richtungswahl.test.cjs
+          node tests/stechuhr-gemeinsamer-stand.test.cjs
           node tests/time-clock-zurueckdrehen.test.cjs
           node tests/time-clock-planzeit.test.cjs
           node tests/marktbetrieb.test.cjs
