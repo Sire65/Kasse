@@ -1,6 +1,6 @@
 # Stempeluhr: Kommt/Geht-Wahl (Feature KC-TC-RICHTUNGSWAHL)
 
-Stand: 06.12.2026 · Status: **DEV** · Kern `time-clock-core` 0.2.0 · Kasse `time-clock-pos` 0.5.0 (`stempel-v7`, CSS `build=4`)
+Stand: 09.12.2026 · Status: **DEV** · Kern `time-clock-core` 0.2.0 · Kasse `time-clock-pos` 0.5.2 (`stempel-v8`, CSS `build=4`)
 
 ## Befund
 Am Markttag konnte sich ein Mitglied nicht einbuchen: Nach dem Scan stand „geht – angemeldet seit 14:15“, und auf Kommen ließ sich nicht umstellen.
@@ -32,3 +32,10 @@ Lösung: Die Kasse rechnet jetzt exakt wie der Kern. Der Korrekturgrund wird aut
 - [x] Bestehende Stempeluhr-Tests grün (Versionsangaben angepasst)
 - [x] Kasse, Schulung und Bilderrechner gleich (`node tools/rechner-bauen.cjs`), Offline-Listen mit neuen Fassungen
 - [ ] Sichtprüfung am Tablet vor dem nächsten Markttag
+
+## Vermerk bei verstellter Uhrzeit (KC-TC-VERMERK-VON-HAND, 09.12.2026)
+
+Befund Hansi 08.12.2026: Maus hat um 19:52 gescannt, gebucht wurde 20:00 mit dem Vermerk „Automatisch auf die volle halbe Stunde gerundet“.
+Das war irreführend: Seit 31.08.2026 schlägt die Kasse immer die erfasste Uhrzeit vor, gerundet wird nichts von selbst – 20:00 war von Hand eingestellt.
+Jetzt lautet der Vermerk bei mehr als 5 Minuten Abweichung immer **„Von Hand auf 20:00 gestellt (erfasst 19:52).“** Die echte Scan-Zeit bleibt wie bisher als `recordedAt` erhalten.
+Kasse 0.5.2 (`stempel-v8`), Schulung und Rechner nachgezogen. Test: `tests/time-clock-zurueckdrehen.test.cjs` (Fall 19:52 → 20:00).

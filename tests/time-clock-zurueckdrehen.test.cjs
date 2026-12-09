@@ -46,7 +46,12 @@ const fixture = '<!doctype html><meta charset="utf-8"><meta name="viewport" cont
     };
     // Genau der Befund: 20:35:20 gescannt, auf 20:30 zurueckgedreht
     let e = await fall('2026-12-06T20:35:20', '2026-12-06T12:00:00', null, 30, '20:30');
-    assert.match(e.correctionReason, /angepasst|gerundet/, 'Korrekturgrund wird automatisch gesetzt');
+    assert.equal(e.correctionReason, 'Von Hand auf 20:30 gestellt (erfasst 20:35).', 'Korrekturgrund wird automatisch und ehrlich gesetzt');
+    // 09.12.2026 Befund Maus (KC-TC-VERMERK-VON-HAND): 19:52 gescannt, von Hand auf 20:00 gestellt – nicht „automatisch gerundet“
+    e = await fall('2026-12-08T19:52:33', '2026-12-08T15:00:00', 20, 0, '20:00');
+    assert.equal(e.correctionReason, 'Von Hand auf 20:00 gestellt (erfasst 19:52).');
+    assert.ok(!/gerundet/.test(e.correctionReason), 'kein Vermerk „gerundet“ mehr');
+    assert.equal(new Date(e.recordedAt).getMinutes(), 52, 'echte Scan-Zeit bleibt erhalten');
     // Weiter zurueck, ueber die Stunde: 20:05:40 -> 19:55
     e = await fall('2026-12-06T20:05:40', '2026-12-06T12:00:00', 19, 55, '19:55');
     // Kommen ebenfalls rueckwaerts: 10:07:30 -> 10:00
@@ -55,6 +60,6 @@ const fixture = '<!doctype html><meta charset="utf-8"><meta name="viewport" cont
     e = await fall('2026-12-06T20:32:00', '2026-12-06T12:00:00', null, 30, '20:30');
     assert.equal(e.correctionReason, '');
     assert.deepEqual(errors, []);
-    console.log('PASS Zurueckdrehen: 20:35:20 -> 20:30, ueber die Stunde, Kommen, kleine Abweichung ohne Grund.');
+    console.log('PASS Zurueckdrehen: 20:35:20 -> 20:30, Vermerk von Hand (19:52 -> 20:00), ueber die Stunde, Kommen, kleine Abweichung ohne Grund.');
   } finally { await browser?.close(); await new Promise((r) => server.close(r)); }
 })().catch((e) => { console.error(e); process.exitCode = 1; });
