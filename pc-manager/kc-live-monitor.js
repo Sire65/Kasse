@@ -328,9 +328,9 @@
     //  2. Der Zeitstempel ging als "timestamp" raus; die Edge Function liest nur "sentAt"
     //     bzw. "measuredAt" und antwortete mit 400 invalid_envelope.
     // Zero-Cost: hoechstens ein Aufruf je Kasse alle 45 s (Kasse meldet alle 15-30 s; der
-    // System Check wertet bis 90 s als aktuell).
+    // System Check wertet bis 90 s als aktuell). Automatisierte Testlaeufe senden nichts.
     const bridgeId = kasseHeartbeatInstanceId(evt.payload);
-    if (evt.type === 'heartbeat' && bridgeId && global.KCSupabase?.istAngemeldet?.()) {
+    if (evt.type === 'heartbeat' && bridgeId && !global.navigator?.webdriver && global.KCSupabase?.istAngemeldet?.()) {
       const jetzt = Date.now();
       if (jetzt - (bridgeLastSent.get(bridgeId) || 0) >= BRIDGE_MIN_INTERVAL_MS) {
         bridgeLastSent.set(bridgeId, jetzt);

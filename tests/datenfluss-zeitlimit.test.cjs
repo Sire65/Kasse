@@ -6,7 +6,7 @@ for(const base of ['pc-manager','schulung/pc-manager']){
   const quelle=fs.readFileSync(path.join(W,base,'kc-datenfluss-melder.js'),'utf8');
   assert((quelle.match(/signal: zeitlimit\(\)/g)||[]).length===2,base+': beide Supabase-Aufrufe haben ein Zeitlimit');
   assert(/const ZEITLIMIT_MS = 8000;/.test(quelle),base+': Zeitlimit 8 s');
-  assert(fs.readFileSync(path.join(W,base,'index.html'),'utf8').includes('kc-datenfluss-melder.js?build=1.0.1'),base+': Buildkennung');
+  assert(fs.readFileSync(path.join(W,base,'index.html'),'utf8').includes('kc-datenfluss-melder.js?build=1.0.2'),base+': Buildkennung');
 }
 (async()=>{
   const quelle=fs.readFileSync(path.join(W,'pc-manager/kc-datenfluss-melder.js'),'utf8');

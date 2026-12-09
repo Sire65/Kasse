@@ -69,3 +69,29 @@ test('Brücke: Zero-Cost-Drossel höchstens alle 45 s je Kasse', () => {
   assert.match(monitor, /const BRIDGE_MIN_INTERVAL_MS = 45000;/);
   assert.match(bruecke, /jetzt - \(bridgeLastSent\.get\(bridgeId\) \|\| 0\) >= BRIDGE_MIN_INTERVAL_MS/);
 });
+
+// 09.12.2026: Automatisierte Testlaeufe (Playwright/CI) meldeten sich als immer neuer,
+// DEGRADED PC-Manager bei der produktiven Datenbank (ueber 700 Eintraege).
+test('Automatisierter Browser sendet weder Lebenszeichen noch Datenfluss nach außen', async () => {
+  const vm = await import('node:vm');
+  for (const webdriver of [true, false]) {
+    const aufrufe = [];
+    const fake = (url) => { aufrufe.push(String(url)); return Promise.resolve({ ok: true, status: 200 }); };
+    const timer = [];
+    const win = { fetch: fake, location: { href: 'http://localhost/', host: 'localhost' }, addEventListener() {}, KC_VERSION: 'test' };
+    win.window = win;
+    const ctx = { window: win, fetch: fake, localStorage: { getItem: () => null, setItem() {} }, crypto: { randomUUID: () => '00000000-0000' },
+      navigator: { onLine: true, webdriver }, document: { querySelector: () => null, documentElement: { dataset: {} } },
+      URL, JSON, Object, String, Math, Date, Promise, Error, AbortController, AbortSignal,
+      setInterval: () => 0, setTimeout: (f, ms) => { if (ms === 4000) timer.push(f); return 0; }, clearTimeout() {}, console };
+    vm.runInNewContext(flow, ctx);
+    await timer[0]();
+    const hb = aufrufe.filter((u) => u.includes('kicc-program-heartbeat')).length;
+    assert.equal(hb, webdriver ? 0 : 1, `webdriver=${webdriver}`);
+    if (webdriver) assert.match(win.KCDatenfluss.zustand().heartbeat.fehler, /Testlauf/);
+  }
+});
+
+test('Kassen-Brücke sendet aus automatisiertem Browser nichts', () => {
+  assert.match(bruecke, /!global\.navigator\?\.webdriver/);
+});
