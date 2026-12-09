@@ -553,7 +553,7 @@ const AUFNAHME = '<style>.kcAufnahmeWetter{color:#ffd76a!important;font-weight:7
 // Letzter Abend des Weihnachtsmarkts 2026 (Betreiber 04.12.2026): Schlussfolie „Danke und auf Wiedersehen“ mit Feuerwerk
 // und Lasershow nur an diesem Tag ab dieser Uhrzeit (deutsche Zeit). Zum Ausprobieren weiter: ?finale=1.
 const LETZTER_ABEND = '2026-12-13';
-const LETZTER_ABEND_AB_STUNDE = 17;
+const LETZTER_ABEND_AB_STUNDE = 16;   // 09.12.2026 Betreiber: ab 16:00 Uhr mit Feuerwerk und Lasershow (vorher 17)
 // Kein Umfrage-Ende mehr: Schlussfolie läuft weiter, kein „Fertig – zur Umfrage“-Knopf.
 const CODE_ERSETZUNGEN = [
   // in cycleQueue selbst (kein eigener Funktionsname): die Auswahl bleibt in sich geschlossen – tests/fernseher.test.cjs
