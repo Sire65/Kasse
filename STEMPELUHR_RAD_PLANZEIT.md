@@ -1,6 +1,6 @@
 # Stempeluhr: Rad = Buchung, Dienstzeit per Knopf
 
-Feature-IDs: **KC-TC-RAD-GLEICH-BUCHUNG**, **KC-TC-PLANZEIT** · 09.12.2026 · Kasse `time-clock-pos.js?build=stempel-v8`, `time-clock-pos.css?build=5`
+Feature-IDs: **KC-TC-RAD-GLEICH-BUCHUNG**, **KC-TC-PLANZEIT** · 09.12.2026 · Kasse `time-clock-pos.js?build=stempel-v9`, `time-clock-pos.css?build=5`
 Ersetzt PR #131 (der die Dienstzeit automatisch einstellte und nicht mehr zur Kommt/Geht-Wahl passte).
 
 ## Befund (04.12.2026)
@@ -12,7 +12,7 @@ Scan um 11:01 – das Rad zeigte 11:00, gebucht wurde 11:01, solange niemand das
    Abstand höchstens 4:59 Min. → kein Korrekturgrund. Die echte Scanzeit bleibt als `recordedAt` erhalten.
 2. **Knopf „Auf Dienstbeginn 11:00 setzen“ / „Auf Dienstende 20:00 setzen“** – nur auf Wunsch, **nie automatisch**.
    Ein zweiter Tipp nimmt es zurück. Umschalten Kommt/Geht nimmt die Planzeit ebenfalls zurück.
-   Korrekturgrund wird automatisch gesetzt: „Auf die geplante Dienstzeit gesetzt (erfasst 10:50).“
+   Korrekturgrund wird automatisch gesetzt: „Auf die geplante Dienstzeit gesetzt (erfasst 10:50).“ Wer das Rad selbst um mehr als 5 Minuten verstellt, bekommt wie seit #163 „Von Hand auf … gestellt (erfasst …)“.
    Der Knopf erscheint nur, wenn **alles** zutrifft:
    - manuelle Zeit an dieser Kasse erlaubt (`allowManualTime`),
    - die Person hat ein Bedienerprofil (Pseudonym) und **kein anderes Mitglied** hat dasselbe Pseudonym,
