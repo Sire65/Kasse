@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/kasse-192.png">
   <link rel="apple-touch-icon" href="icons/kasse-192.png">
-  <link rel="stylesheet" href="styles.css?build=0.31.3.6-r63">
+  <link rel="stylesheet" href="styles.css?build=0.31.3.6-r64-aushilfe">
   <link rel="stylesheet" href="../shared/kc-closing-count-ui.css?build=1.1.0">
   <link rel="stylesheet" href="pos-ui-profile-consumer.css">
   <link rel="stylesheet" href="event-program-display.css?build=0.4.0">
@@ -1299,6 +1299,9 @@
         <button type="button" data-withdraw-reason="Getränke Personal">🥤 GETRÄNKE<br>PERSONAL</button>
         <button type="button" data-withdraw-reason="WC-Geld">🚻 WC-GELD</button>
         <button type="button" data-withdraw-reason="Sonstiges">⋯ SONSTIGES</button>
+        <!-- 09.12.2026 (Betreiber): Aushilfe direkt aus der Kasse bezahlen - nach dem Antippen
+             fragt das Fenster #aushilfeDialog, welche Aushilfe das Geld bekommt. -->
+        <button type="button" data-withdraw-reason="Direktbezahlung Aushilfe" class="kc-grund-aushilfe">👛 DIREKTBEZAHLUNG<br>AUSHILFE</button>
         <button type="button" data-withdraw-reason="Reklamation" hidden>REKLAMATION</button>
       </div>
     </fieldset>
@@ -1342,6 +1345,15 @@
       <span id="withdrawReceiptStatus">Noch kein Beleg erfasst.</span>
     </div>
     <div class="dialog-actions"><button value="cancel">Abbrechen</button><button type="button" id="saveWithdrawal" class="primary-action">Entnahme speichern</button></div>
+  </form>
+</dialog>
+
+<dialog id="aushilfeDialog" aria-labelledby="aushilfeDialogTitel">
+  <form method="dialog" class="dialog-card kc-aushilfe-card">
+    <h2 id="aushilfeDialogTitel">Welche Aushilfe?</h2>
+    <p>Wer bekommt das Geld direkt aus der Kasse?</p>
+    <div id="aushilfeAuswahl" class="kc-aushilfe-grid"></div>
+    <div class="dialog-actions"><button value="cancel">Abbrechen</button></div>
   </form>
 </dialog>
 
@@ -1577,7 +1589,7 @@
     document.body.appendChild(s);
   }
   window.KCMasterDataSync.bereit.finally(() => {
-    ladeNacheinander(['images-v3.js?build=4-alt', 'app.js?build=0.31.3.6-r94-abschluss-rueckmeldung', 'kc-abschluss-schnell.js?build=1.0.0', 'kc-abschluss-markttag.js?build=1.0.0', '../shared/kc-happyhour.js?build=0.1.0', 'kc-happyhour-pos.js?build=0.1.0', 'kc-meldeweg.js?build=0.1.0', '../shared/kc-security-card.js?build=0.1.0', 'kc-security-card-pos.js?build=0.1.1', 'kc-zahl-zoom.js?build=0.2.0', 'kc-ansicht-umschalter.js?build=0.1.0', 'kc-startup-check.js?build=0.2.0', 'kc-pin-lock.js?build=0.2.0', 'kc-layout-neu.js?build=0.1.1', 'kc-erfassung-getrennt.js?build=0.5.0', 'kc-gutschein.js?build=0.2.3', 'kc-bedienung-farbig.js?build=0.1.3', 'kc-vorfuehrdaten.js?build=0.1.1', '../shared/kc-oberflaechen-format.js?build=0.1.0', 'kc-oberflaechen-pos.js?build=0.1.0', 'kc-oberflaechen-anwenden.js?build=0.9.20', 'kc-abschluss-erinnerung.js?build=1.2.0', 'kc-kopfzeile.js?build=0.3.0', 'kc-schulung.js?build=0.1.1', 'kc-schulungsvideos.js?build=0.3.1', 'kc-schulungsvideos-inhalt.js?build=0.3.2', 'kc-reklamation.js?build=0.3.0', 'kc-tse-relay.js?build=0.1.0', 'kc-fertigmachen.js?build=1.3.0']);
+    ladeNacheinander(['images-v3.js?build=4-alt', 'app.js?build=0.31.3.6-r95-aushilfe', 'kc-abschluss-schnell.js?build=1.0.0', 'kc-abschluss-markttag.js?build=1.0.0', '../shared/kc-happyhour.js?build=0.1.0', 'kc-happyhour-pos.js?build=0.1.0', 'kc-meldeweg.js?build=0.1.0', '../shared/kc-security-card.js?build=0.1.0', 'kc-security-card-pos.js?build=0.1.1', 'kc-zahl-zoom.js?build=0.2.0', 'kc-ansicht-umschalter.js?build=0.1.0', 'kc-startup-check.js?build=0.2.0', 'kc-pin-lock.js?build=0.2.0', 'kc-layout-neu.js?build=0.1.1', 'kc-erfassung-getrennt.js?build=0.5.0', 'kc-gutschein.js?build=0.2.3', 'kc-bedienung-farbig.js?build=0.1.3', 'kc-vorfuehrdaten.js?build=0.1.1', '../shared/kc-oberflaechen-format.js?build=0.1.0', 'kc-oberflaechen-pos.js?build=0.1.0', 'kc-oberflaechen-anwenden.js?build=0.9.20', 'kc-abschluss-erinnerung.js?build=1.2.0', 'kc-kopfzeile.js?build=0.3.0', 'kc-schulung.js?build=0.1.1', 'kc-schulungsvideos.js?build=0.3.1', 'kc-schulungsvideos-inhalt.js?build=0.3.2', 'kc-reklamation.js?build=0.3.0', 'kc-tse-relay.js?build=0.1.0', 'kc-fertigmachen.js?build=1.3.0']);
   });
 </script>
 <script src="pos-ui-profile-consumer.js?build=0.1.0"></script>
