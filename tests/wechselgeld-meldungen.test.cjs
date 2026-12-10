@@ -15,6 +15,7 @@ const kasse = read('pos/kc-finance-transfer-kasse.js');
 pruefe('Kasse: pos = Schulung', kasse === read('schulung/pos/kc-finance-transfer-kasse.js'));
 pruefe('Kasse: meldet Fenster erschienen', kasse.includes("meldeEinmal('wechselgeld_angezeigt'"));
 pruefe('Kasse: meldet Später', kasse.includes("meldeEinmal('wechselgeld_spaeter'"));
+pruefe('Kasse: Fenster pulsiert (und ruhig bei reduzierter Bewegung)', kasse.includes('class="kc-ft-puls"') && kasse.includes('@keyframes kcFtPuls') && kasse.includes('prefers-reduced-motion'));
 pruefe('Kasse: nur einmal je Übergabe (gemerkt)', kasse.includes("kc_wechselgeld_gemeldet_v1"));
 for (const d of ['pos', 'schulung/pos']) pruefe(`${d}: Kassen-Modul 1.3.0 geladen`, read(d + '/index.html').includes('kc-finance-transfer-kasse.js?build=1.3.0'));
 const lm = read('pc-manager/kc-live-monitor.js');
