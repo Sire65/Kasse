@@ -12,6 +12,7 @@ on:
       - 'tests/money-butler-*.test.cjs'
       - 'tests/finance-transfer-fenster-betrag.test.cjs'
       - 'tests/finance-uebergabe-erledigt.test.cjs'
+      - 'tests/finance-alle-kassen-bestaetigt.test.cjs'
       - 'supabase/functions/kc-finance-bridge/**'
       - 'supabase/migrations/**'
       - '.github/workflows/money-butler-transfer-regression.yml'
@@ -26,6 +27,7 @@ on:
       - 'tests/money-butler-*.test.cjs'
       - 'tests/finance-transfer-fenster-betrag.test.cjs'
       - 'tests/finance-uebergabe-erledigt.test.cjs'
+      - 'tests/finance-alle-kassen-bestaetigt.test.cjs'
       - 'supabase/functions/kc-finance-bridge/**'
       - 'supabase/migrations/**'
       - '.github/workflows/money-butler-transfer-regression.yml'
@@ -64,6 +66,8 @@ jobs:
         run: node tests/money-butler-zaehlfelder-leer.test.cjs
       - name: Alte Uebergaben als erledigt abhaken (KC-FINANCE-UEBERGABE-ERLEDIGT)
         run: node tests/finance-uebergabe-erledigt.test.cjs
+      - name: Geldkassette erst bestätigt, wenn alle Kassen bestätigt haben (KC-FINANCE-ALLE-KASSEN-BESTAETIGT)
+        run: node tests/finance-alle-kassen-bestaetigt.test.cjs
       - name: Money Butler syntax
         run: |
           node --check money-butler/app.js

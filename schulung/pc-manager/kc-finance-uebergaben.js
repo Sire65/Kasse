@@ -63,7 +63,23 @@
   async function listeLaden(manuell = false) { const fb = bridge(); if (!fb) return meldung('KC-Communication-Bausteine nicht geladen.', 'fehler'); try { const antwort = await fb.listCashTransfers({ statuses: ['pending_manager', 'manager_received', 'handed_to_register'], limit: 100 }); if (!antwort?.ok) throw new Error(antwort?.error || 'Unbekannter Fehler'); zeichneListe(antwort.items || []); if (manuell) meldung(`${(antwort.items || []).length} Geldübergabe(n) geladen.`, 'ok'); await bestaetigungenAbholenUndMelden(); } catch (err) { const m = String(err?.message || err); meldung(/401|unauth/i.test(m) ? 'Bitte oben rechts bei Supabase anmelden – sonst können Geldübergaben nicht angezeigt und weitergegeben werden.' : `Konnte nicht geladen werden: ${m}`, 'fehler'); } }
   async function uebernehmen(id) { const fb = bridge(); try { const antwort = await fb.markCashTransfer(id, 'manager_received'); if (!antwort?.ok) throw new Error(antwort?.error || 'Unbekannter Fehler'); meldung('Übergabe übernommen.', 'ok'); await listeLaden(); } catch (err) { meldung(`Konnte nicht übernommen werden: ${err.message}`, 'fehler'); } }
   async function freigeben(id, transfer) { if (!transfer) return; try { const antwort = await fetch('http://127.0.0.1:47392/api/v1/finance-transfer/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ registerLabel: transfer.register_id, transferId: transfer.correlation_id || `finance-${transfer.id}`, payload: { registerId: transfer.register_id, amount: transfer.amount, businessDate: transfer.business_date, financeTransferId: transfer.id } }) }); if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`); merkeFreigegeben(id); meldung(`An ${transfer.register_id} freigegeben.`, 'ok'); await listeLaden(); } catch (err) { meldung(`Manager-Dienst gerade nicht erreichbar (läuft das schwarze Fenster?): ${err.message}`, 'fehler'); } }
-  async function bestaetigungenAbholenUndMelden() { const fb = bridge(); if (!fb) return; try { const seit = localStorage.getItem(LETZTE_BESTAETIGUNG_KEY) || ''; const antwort = await fetch(`http://127.0.0.1:47392/gelduebergaben-bestaetigungen-abholen${seit ? `?seit=${encodeURIComponent(seit)}` : ''}`); if (!antwort.ok) return; const daten = await antwort.json(); localStorage.setItem(LETZTE_BESTAETIGUNG_KEY, daten.abgefragtUm || new Date().toISOString()); const bestaetigungen = Array.isArray(daten.bestaetigungen) ? daten.bestaetigungen : []; for (const b of bestaetigungen) { const antwortListe = await fb.listCashTransfers({ statuses: ['manager_received'], limit: 100 }).catch(() => null); const passend = antwortListe?.items?.find((t) => (t.correlation_id || `finance-${t.id}`) === String(b.transferId || '').split('#')[0]); if (passend) await fb.markCashTransfer(passend.id, 'handed_to_register').catch(() => {}); } } catch (e) {} }
+  async function bestaetigungenAbholenUndMelden() { const fb = bridge(); if (!fb) return; try { const seit = localStorage.getItem(LETZTE_BESTAETIGUNG_KEY) || ''; const antwort = await fetch(`http://127.0.0.1:47392/gelduebergaben-bestaetigungen-abholen${seit ? `?seit=${encodeURIComponent(seit)}` : ''}`); if (!antwort.ok) return; const daten = await antwort.json(); localStorage.setItem(LETZTE_BESTAETIGUNG_KEY, daten.abgefragtUm || new Date().toISOString()); const bestaetigungen = Array.isArray(daten.bestaetigungen) ? daten.bestaetigungen : []; for (const b of bestaetigungen) { const antwortListe = await fb.listCashTransfers({ statuses: ['manager_received'], limit: 100 }).catch(() => null); const passend = antwortListe?.items?.find((t) => (t.correlation_id || `finance-${t.id}`) === String(b.transferId || '').split('#')[0]); if (passend && await alleKassenBestaetigt(passend)) await fb.markCashTransfer(passend.id, 'handed_to_register').catch(() => {}); } } catch (e) {} }
+  // KC-FINANCE-ALLE-KASSEN-BESTAETIGT (10.12.2026, Fund Hansi: Kasse 1 hatte das Wechselgeld nicht bestätigt, die Übergabe stand trotzdem auf
+  // „✅ Von der Kasse bestätigt“ – gesetzt von der Bestätigung der Kasse 2): Eine Geldkassette für mehrere Kassen (scope split/shared) gilt erst
+  // als bestätigt, wenn JEDE Zielkasse bestätigt hat (Übergabe-ID „<id>#<Kasse>“). Geprüft an der vollständigen Bestätigungsliste des
+  // Manager-Dienstes seit Anlage der Übergabe. Nicht abrufbar → nicht bestätigt (Regel 11: unbekannt nie als OK). Einzelne Kasse wie bisher.
+  function zielKassen(t) { const p = t?.payload?.cashPayload || {}; return Array.isArray(p.registerIds) && (p.scope === 'split' || p.scope === 'shared') ? p.registerIds.map((k) => String(k).toUpperCase()) : []; }
+  async function alleKassenBestaetigt(t) {
+    const ziele = zielKassen(t); if (ziele.length < 2) return true;
+    try {
+      const seit = new Date(new Date(t.created_at || Date.now()).getTime() - 3600000).toISOString();
+      const antwort = await fetch(`http://127.0.0.1:47392/cash-transfer-confirmations?since=${encodeURIComponent(seit)}`); if (!antwort.ok) return false;
+      const liste = (await antwort.json())?.bestaetigungen; if (!Array.isArray(liste)) return false;
+      const basis = t.correlation_id || `finance-${t.id}`;
+      const bestaetigt = new Set(liste.filter((b) => String(b?.transferId || '').split('#')[0] === basis).map((b) => String(b.registerId || String(b.transferId).split('#')[1] || '').toUpperCase()));
+      return ziele.every((k) => bestaetigt.has(k));
+    } catch (e) { return false; }
+  }
   el('ftAktualisieren')?.addEventListener('click', () => listeLaden(true));
   document.querySelectorAll('[data-view="cashprep"]').forEach((b) => b.addEventListener('click', () => setTimeout(() => listeLaden(false), 150)));
   // KC-RT-PROGRAMME (11.10.2026): Steht die direkte Leitung, meldet jede neue Übergabe sich selbst
@@ -71,5 +87,5 @@
   let zuletztGeladen = 0;
   const laden = (manuell) => { zuletztGeladen = Date.now(); return listeLaden(manuell); };
   setInterval(() => { if (global.KCDirekteLeitungManager?.steht?.() && Date.now() - zuletztGeladen < 120000) return; laden(false); }, 30000);
-  global.KCFinanceUebergaben = { listeLaden: laden, istErledigbar, zeichneListe };
+  global.KCFinanceUebergaben = { listeLaden: laden, istErledigbar, zeichneListe, alleKassenBestaetigt, bestaetigungenAbholenUndMelden };
 })(window);
