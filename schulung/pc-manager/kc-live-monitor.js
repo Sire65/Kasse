@@ -247,11 +247,20 @@
     }).join('');
   }
 
+  // KC-PCM-LIVE-EINFACH (10.12.2026, Befund Hansi am Stand-PC: „jede Buchung 2 x im Live Monitor“): beim Wiederverbinden
+  // (z. B. Bildschirm wieder an) konnte die alte Verbindung noch im Schließen sein; ihr spätes onclose startete eine
+  // ZWEITE neue Verbindung, während die erste neue offen blieb - danach kam jedes Ereignis doppelt an. Jetzt gilt nur die
+  // jeweils neueste Verbindung: die alte wird abgehängt und geschlossen, Nachrichten und onclose alter Verbindungen
+  // zählen nicht mehr. Zusätzlich trägt die Liste kein Ereignis zweimal ein (siehe istSchonDa).
   function connect() {
+    let s;
     try {
-      ws = new WebSocket(`ws://${WS_HOST}:${WS_PORT}/live-monitor`);
+      s = new WebSocket(`ws://${WS_HOST}:${WS_PORT}/live-monitor`);
     } catch (e) { scheduleReconnect(); return; }
-    ws.onmessage = (msg) => {
+    const alt = ws; ws = s;
+    if (alt && alt !== s) { try { alt.onmessage = null; alt.onclose = null; alt.onerror = null; alt.close(); } catch (e) { /* schon zu */ } }
+    s.onmessage = (msg) => {
+      if (s !== ws) return; // alte Verbindung: nichts mehr annehmen
       let evt = null;
       try { evt = JSON.parse(msg.data); } catch (e) { return; /* fehlerhafte Nachricht ignorieren */ }
       // KC-PCM-LIVE-LEDS Stufe 3: Verkehrspaket des Mini-PCs (Gerät/Zeit/Größe) - nur für die Geräte-Leiste, kein Ereignis,
@@ -261,8 +270,8 @@
       try { global.KCGeraeteLeiste?.verkehr?.(evt, String(msg.data || '').length); } catch (e) { /* Leiste darf den Monitor nie stoeren */ }
       try { handleEvent(evt); } catch (e) { /* fehlerhafte Nachricht ignorieren */ }
     };
-    ws.onclose = scheduleReconnect;
-    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+    s.onclose = () => { if (s === ws) scheduleReconnect(); };
+    s.onerror = () => { try { s.close(); } catch (e) {} };
   }
   function scheduleReconnect() {
     if (reconnectTimer) return;
@@ -298,7 +307,7 @@
       flashActivityLed(registerId);
       updateStatusLed(registerId);
     }
-    if (evt.type !== 'heartbeat') {
+    if (evt.type !== 'heartbeat' && !istSchonDa(evt)) {
       eventBuffer.unshift(evt);
       sortiereNeuesteZuerst();
       if (eventBuffer.length > MAX_BUFFER) eventBuffer.length = MAX_BUFFER;
@@ -506,6 +515,17 @@
     const t = roh ? new Date(roh).getTime() : NaN;
     return Number.isFinite(t) ? t : null;
   }
+  // KC-PCM-LIVE-EINFACH: dasselbe Ereignis (gleiche Art, gleicher Eingang beim Manager, gleicher Inhalt) nur einmal.
+  // Der Eingangszeitpunkt (receivedAt) kommt vom Manager-Dienst und ist live und im Verlauf derselbe.
+  function ereignisSchluessel(e) {
+    let inhalt = ''; try { inhalt = JSON.stringify(e.payload ?? null); } catch (x) { inhalt = ''; }
+    return `${e.type}|${e.receivedAt || ''}|${inhalt}`;
+  }
+  function istSchonDa(e) {
+    if (!e || !e.receivedAt) return false; // ohne Eingangszeit nicht sicher vergleichbar - lieber zeigen als verschlucken
+    const k = ereignisSchluessel(e);
+    return eventBuffer.some((x) => x && x.receivedAt === e.receivedAt && ereignisSchluessel(x) === k);
+  }
   function sortiereNeuesteZuerst() {
     eventBuffer.sort((a, b) => {
       const za = zeitpunktVon(a); const zb = zeitpunktVon(b);
@@ -530,7 +550,8 @@
       // NICHT mehr umdrehen: der Manager liefert bereits neueste zuerst. Einsortiert wird
       // ueber sortiereNeuesteZuerst() - dadurch landet die Vorgeschichte auch dann richtig,
       // wenn waehrend des Nachladens schon live etwas hereinkam.
-      eventBuffer.push(...(daten.events || []));
+      // KC-PCM-LIVE-EINFACH: was während des Nachladens schon live kam, nicht ein zweites Mal
+      eventBuffer.push(...(daten.events || []).filter((e) => e && !istSchonDa(e)));
       sortiereNeuesteZuerst();
       if (eventBuffer.length > MAX_BUFFER) eventBuffer.length = MAX_BUFFER;
       updateCounter();
@@ -692,7 +713,7 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
   global.KCLiveMonitor = {
-    version: '0.7.2',
+    version: '0.7.3',
     // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
     zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
       fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete, abschluesse, bargeld, wechselgeld }),
