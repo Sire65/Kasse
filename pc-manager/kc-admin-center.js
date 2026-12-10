@@ -18,6 +18,37 @@
     }
   }
 
+  // KC-KASSE-NACHRICHT (Wunsch Hansi 10.12.2026): Nachricht an eine oder alle Kassen über denselben Fernbefehl-Weg (auch im Fernmodus)
+  const NACHRICHT_VORLAGEN = ['Bitte ans Abmelden denken (Zeiterfassung)', 'Bitte heute Abend den PC herunterfahren', 'Bitte Tagesabschluss machen',
+    'Bitte das Wechselgeld übernehmen', 'Bitte kurz beim Kassenwart melden'];
+  const escHtml = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function nachrichtBefehl(text, jetzt = new Date()) {
+    const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (!t) return null;
+    return 'nachricht:' + JSON.stringify({ id: 'n-' + jetzt.getTime().toString(36) + '-' + Math.random().toString(36).slice(2, 6), text: t, um: jetzt.toISOString() });
+  }
+  async function sendeNachricht(kassenIds) {
+    const feld = document.getElementById('kcAdminNachrichtText'), erg = document.getElementById('kcAdminNachrichtErgebnis');
+    const befehl = nachrichtBefehl(feld?.value);
+    if (!befehl) { erg.innerHTML = '<span style="color:#b45309;">Bitte einen Text eingeben oder eine Vorlage antippen.</span>'; return; }
+    const wahl = document.getElementById('kcAdminNachrichtKasse')?.value;
+    const ziele = wahl ? [wahl] : kassenIds;
+    erg.textContent = 'Wird gesendet …';
+    const fehler = [];
+    for (const id of ziele) {
+      try {
+        const a = await fetch(`http://${WS_HOST}:${WS_PORT}/remote-command/queue`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ registerId: id, command: befehl }), signal: AbortSignal.timeout(45000) });
+        if (!a.ok) throw new Error(String(a.status));
+      } catch (e) { fehler.push(id); }
+    }
+    erg.innerHTML = fehler.length
+      ? `<span style="color:#b91c1c;">✗ Nicht gesendet an ${escHtml(fehler.join(', '))} – läuft der Manager bzw. ist der Stand erreichbar?</span>`
+      : `<span style="color:#166534;">✓ Gesendet an ${escHtml(ziele.join(', '))}. „Gelesen“ erscheint im Live-Monitor.</span>`;
+    if (!fehler.length && feld) feld.value = '';
+  }
+  global.KCAdminNachricht = { nachrichtBefehl, VORLAGEN: NACHRICHT_VORLAGEN };
+
   function artikelListe() {
     try { return JSON.parse(localStorage.getItem('kcm_articles') || '[]'); } catch (e) { return []; }
   }
@@ -49,6 +80,17 @@
     const ausverkauftListe = await ladeAusverkauftListe();
     const ausverkauftIds = new Set(ausverkauftListe.map((a) => a.articleId));
     ziel.innerHTML = `
+      <div class="kc-dash-card" style="width:auto;" id="kcAdminNachrichtKarte">
+        <div class="kc-dash-card-head"><b>💬 Nachricht an die Kassen</b></div>
+        <p style="color:#666;font-size:.9rem;margin-top:0;">Erscheint an der Kasse, sobald dort gerade nicht kassiert wird – mit „✓ Gelesen“. Wer gelesen hat, steht im Live-Monitor.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">${NACHRICHT_VORLAGEN.map((t) => `<button type="button" class="kc-admin-nachricht-vorlage">${escHtml(t)}</button>`).join('')}</div>
+        <textarea id="kcAdminNachrichtText" maxlength="200" rows="2" style="width:100%;box-sizing:border-box;font-size:1rem;" placeholder="Eigener Text (höchstens 200 Zeichen)"></textarea>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;">
+          <label>An <select id="kcAdminNachrichtKasse"><option value="">alle Kassen</option>${kassenIds.map((id) => `<option value="${escHtml(id)}">${escHtml(id)}</option>`).join('')}</select></label>
+          <button type="button" id="kcAdminNachrichtSenden" style="background:#166534;color:#fff;border:none;font-weight:700;">💬 Senden</button>
+          <span id="kcAdminNachrichtErgebnis" style="font-size:.9rem;"></span>
+        </div>
+      </div>
       <div class="kc-dash-card" style="width:auto;">
         <div class="kc-dash-card-head"><b>🚫 Ausverkauft</b></div>
         <p style="color:#666;font-size:.9rem;margin-top:0;">Wirkt auf allen Kassen innerhalb von etwa 15 Sekunden - genau wie an der Kasse selbst.</p>
@@ -144,6 +186,11 @@
     };
     ziel.querySelector('#kcAdminSammelSperren')?.addEventListener('click', () => sammel(true));
     ziel.querySelector('#kcAdminSammelFrei')?.addEventListener('click', () => sammel(false));
+
+    ziel.querySelectorAll('.kc-admin-nachricht-vorlage').forEach((btn) => {
+      btn.onclick = () => { const t = document.getElementById('kcAdminNachrichtText'); if (t) { t.value = btn.textContent; t.focus(); } };
+    });
+    ziel.querySelector('#kcAdminNachrichtSenden')?.addEventListener('click', () => sendeNachricht(kassenIds));
 
     ziel.querySelectorAll('.kc-admin-reload-btn').forEach((btn) => {
       btn.onclick = () => sendeBefehl(btn.dataset.register, 'reload_stammdaten', btn.nextElementSibling);

@@ -35,6 +35,7 @@ const FEATURE_ID = 'RECHNER-001';
 
 // Module der Kasse, die im Rechner NICHT geladen werden (Dateiname ohne ?build=).
 const NICHT_LADEN = Object.freeze([
+  'kc-kassen-nachricht.js',       // Nachricht vom Kassenwart (braucht den Mini-PC)
   'kc-tse-relay.js',              // TSE-Signatur von Verkaeufen
   'kc-gutschein.js',              // Gutscheine verkaufen/einloesen
   'kc-reklamation.js',            // Reklamation mit Auszahlung

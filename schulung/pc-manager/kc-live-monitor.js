@@ -478,7 +478,7 @@
       <div class="kc-live-status-list" id="kcLiveStatusList" style="margin-bottom:14px;"></div>
       <div class="kc-live-monitor-toolbar">
         <label>Kasse<select id="kcLiveFilterRegister"><option value="">Alle Kassen</option></select></label>
-        <label>Art<select id="kcLiveFilterType"><option value="">Alle</option><option value="sale">Verkauf</option><option value="staff">Kommen/Gehen</option><option value="connection_lost">Verbindung verloren</option><option value="connection_regained">Verbindung wiederhergestellt</option><option value="screen_off">Bildschirm aus (Standby)</option><option value="screen_on">Bildschirm wieder an</option><option value="sold_out_changed">Ausverkauft-Änderung</option><option value="wechselgeld_geschickt">Wechselgeld geschickt</option><option value="wechselgeld_angezeigt">Wechselgeld-Fenster erschienen</option><option value="wechselgeld_spaeter">Wechselgeld auf „Später“</option><option value="wechselgeld_bestaetigt">Wechselgeld bestätigt</option></select></label>
+        <label>Art<select id="kcLiveFilterType"><option value="">Alle</option><option value="sale">Verkauf</option><option value="staff">Kommen/Gehen</option><option value="connection_lost">Verbindung verloren</option><option value="connection_regained">Verbindung wiederhergestellt</option><option value="screen_off">Bildschirm aus (Standby)</option><option value="screen_on">Bildschirm wieder an</option><option value="sold_out_changed">Ausverkauft-Änderung</option><option value="wechselgeld_geschickt">Wechselgeld geschickt</option><option value="wechselgeld_angezeigt">Wechselgeld-Fenster erschienen</option><option value="wechselgeld_spaeter">Wechselgeld auf „Später“</option><option value="wechselgeld_bestaetigt">Wechselgeld bestätigt</option><option value="nachricht_gesendet">Nachricht gesendet</option><option value="nachricht_angezeigt">Nachricht angezeigt</option><option value="nachricht_bestaetigt">Nachricht gelesen</option></select></label>
         <label>Bediener/Person<input id="kcLiveFilterOperator" type="text" placeholder="Name"></label>
         <label>Betrag von<input id="kcLiveFilterAmountMin" type="number" step="0.01"></label>
         <label>Betrag bis<input id="kcLiveFilterAmountMax" type="number" step="0.01"></label>
@@ -636,6 +636,13 @@
     wechselgeld_spaeter: ['⏸', 'Wechselgeld auf „Später“ gesetzt – noch nicht bestätigt', 'kc-live-row-storno'],
     wechselgeld_bestaetigt: ['✅', 'Wechselgeld bestätigt', 'kc-live-row-staff']
   };
+  // KC-KASSE-NACHRICHT: Nachricht vom Kassenwart an eine Kasse (gesendet → an der Kasse angezeigt → gelesen)
+  const NACHRICHT_TEXTE = {
+    nachricht_gesendet: ['💬', 'Nachricht gesendet', 'kc-live-row-staff'],
+    nachricht_angezeigt: ['👀', 'Nachricht an der Kasse angezeigt', 'kc-live-row-staff'],
+    nachricht_bestaetigt: ['✅', 'Nachricht gelesen', 'kc-live-row-staff'],
+    nachricht_status: ['⚠️', 'Nachricht konnte an der Kasse nicht angezeigt werden (Kasse-Update fehlt)', 'kc-live-row-storno']
+  };
   function wechselgeldZeile(evt, time, registerLabel) {
     const p = evt.payload || {};
     const [icon, text, klasse] = WECHSELGELD_TEXTE[evt.type];
@@ -662,6 +669,10 @@
       return `<div class="kc-live-row kc-live-row-staff"><time>${time}</time><span>${escLabel(registerLabel)}</span><span></span><span>${evt.type === 'screen_off' ? '🌙 Bildschirm aus (Standby)' : '☀️ Bildschirm wieder an'}</span><span></span></div>`;
     }
     if (WECHSELGELD_TEXTE[evt.type]) return wechselgeldZeile(evt, time, registerLabel);
+    if (NACHRICHT_TEXTE[evt.type]) { // KC-KASSE-NACHRICHT
+      const [icon, text, klasse] = NACHRICHT_TEXTE[evt.type];
+      return `<div class="kc-live-row ${klasse}"><time>${time}</time><span>${escLabel(registerLabel)}</span><span></span><span>${icon} ${escLabel(text)}${p.text ? `: „${escLabel(String(p.text).slice(0, 200))}“` : ''}</span><span></span></div>`;
+    }
     if (evt.type === 'sold_out_changed') {
       let artikelName = p.articleId;
       try { artikelName = (JSON.parse(localStorage.getItem('kcm_articles') || '[]').find((a) => a.id === p.articleId) || {}).name || p.articleId; } catch (e) { /* Fallback: Artikel-ID anzeigen */ }

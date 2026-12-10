@@ -65,9 +65,9 @@ pruefe('bestätigt: genau einmal (Wiederholung meldet nichts)', best.length === 
 const b1 = JSON.parse(best[0]?.payload || '{}');
 pruefe('bestätigt: Kasse, Betrag, Übergabe, Zeit', best[0]?.register_id === 'KASSE-01' && b1.betrag === 560 && b1.transferId === 'abc#KASSE-01' && b1.bestaetigtUm === '2026-12-10T10:01:57.000Z', JSON.stringify(b1));
 
-const zuletzt = dienst.db.prepare(`SELECT register_id FROM live_event_log WHERE type NOT IN ('wechselgeld_geschickt', 'wechselgeld_bestaetigt') GROUP BY register_id`).all();
+const zuletzt = dienst.db.prepare(`SELECT register_id FROM live_event_log WHERE type NOT IN ('wechselgeld_geschickt', 'wechselgeld_bestaetigt', 'nachricht_gesendet') GROUP BY register_id`).all();
 pruefe('Mini-PC-Meldungen zählen nicht als „zuletzt gesehen“', zuletzt.length === 0, JSON.stringify(zuletzt));
-pruefe('Abfrage „zuletzt gesehen“ im Dienst nimmt sie aus', read('markt-kasse-suite/backend-source/manager-companion/index.js').includes("WHERE type NOT IN ('wechselgeld_geschickt', 'wechselgeld_bestaetigt') GROUP BY register_id"));
+pruefe('Abfrage „zuletzt gesehen“ im Dienst nimmt sie aus', read('markt-kasse-suite/backend-source/manager-companion/index.js').includes("WHERE type NOT IN ('wechselgeld_geschickt', 'wechselgeld_bestaetigt', 'nachricht_gesendet') GROUP BY register_id"));
 
 console.log(fehler ? `\n${fehler} FEHLER` : '\nWechselgeld-Meldungen: alles OK');
 process.exit(fehler ? 1 : 0);
