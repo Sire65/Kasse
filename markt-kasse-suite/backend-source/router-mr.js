@@ -6,6 +6,12 @@
 // 2) /cgi/login mit verschlüsseltem "admin\nPasswort", 3) Startseite liefert das Sitzungs-Token,
 // 4) Abfragen an /cgi_gdpr, 5) Abmelden (sonst bleibt der Router für den Browser gesperrt).
 // Das Passwort bleibt im Speicher dieses Programms; es wird nirgends protokolliert oder verschickt.
+//
+// KC-ROUTER-JSON-FIRMWARE (09.12.2026, Befund am Stand-PC): der Archer MR200 am Stand antwortet auf
+// /cgi/getParm mit JSON ({"ee":"010001","nn":"…","seq":"…","ret":0}) statt mit "var ee=…;". Beide
+// Formate werden gelesen, ebenso "$.ret=0;" und {"ret":0}. Signatur wie in der Weboberfläche der
+// MR-Reihe: "key=…&iv=…&h=…&s=…", RSA ohne Polsterung in Blöcken der Schlüssellänge (vorher
+// "k=/i=" mit PKCS#1 - das kennt die MR-Firmware nicht).
 const http = require('http');
 const crypto = require('crypto');
 
@@ -13,6 +19,30 @@ const GET = 1, CGI = 8;
 
 function zufallsZiffern(n) { let s = ''; while (s.length < n) s += String(crypto.randomInt(0, 10)); return s; }
 function b64url(hex) { return Buffer.from(hex.length % 2 ? '0' + hex : hex, 'hex').toString('base64url'); }
+
+// Antwort von /cgi/getParm: klassisch 'var ee="…";' oder (neuere Firmware) ein JSON-Objekt.
+function leseSchluessel(text) {
+  const t = String(text || '');
+  const alt = (n) => (t.match(new RegExp(`var ${n}\\s*=\\s*"([^"]*)"`)) || [])[1];
+  let ee = alt('ee'), nn = alt('nn'), seq = alt('seq');
+  if (!(ee && nn && seq)) {
+    const a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a >= 0 && b > a) {
+      try { const j = JSON.parse(t.slice(a, b + 1)); ee = j.ee; nn = j.nn; seq = j.seq; } catch (e) { /* kein JSON */ }
+    }
+  }
+  ee = ee === undefined || ee === null ? '' : String(ee).trim();
+  nn = nn === undefined || nn === null ? '' : String(nn).trim();
+  seq = seq === undefined || seq === null ? '' : String(seq).trim();
+  if (!/^[0-9a-f]+$/i.test(ee) || !/^[0-9a-f]+$/i.test(nn) || !/^\d+$/.test(seq)) return null;
+  return { ee, nn, seq };
+}
+// Rückgabecode: "$.ret=0;" (klassisch) oder "ret":0 (JSON-Firmware, auch in "[cgi]0\n{"ret":0}").
+function leseRet(text) {
+  const t = String(text || '');
+  const m = t.match(/\$\.ret\s*=\s*(-?\d+)/) || t.match(/"ret"\s*:\s*"?(-?\d+)"?/);
+  return m ? m[1] : undefined;
+}
 
 class TpLinkMr {
   constructor({ adresse = '192.168.1.1', benutzer = 'admin', passwort, protokoll = () => {}, zeitlimitMs = 8000 } = {}) {
@@ -24,7 +54,7 @@ class TpLinkMr {
 
   _anfrage(methode, pfad, { koerper = null, kopf = {} } = {}) {
     return new Promise((ok, fehler) => {
-      const headers = { Referer: `http://${this.adresse}/`, ...kopf };
+      const headers = { Accept: '*/*', 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', Referer: `http://${this.adresse}/`, ...kopf };
       if (this.cookie) headers.Cookie = this.cookie;
       if (koerper !== null) { headers['Content-Type'] = 'text/plain'; headers['Content-Length'] = Buffer.byteLength(koerper); }
       const req = http.request({ host: this.adresse, port: 80, method: methode, path: pfad, headers, timeout: this.zeitlimitMs }, (res) => {
@@ -52,30 +82,35 @@ class TpLinkMr {
   }
   _rsa(text) {
     const key = crypto.createPublicKey({ key: { kty: 'RSA', n: b64url(this.nn), e: b64url(this.ee) }, format: 'jwk' });
-    const block = Math.floor(this.nn.length / 2) - 11;   // PKCS#1 v1.5: Schlüssellänge in Byte minus 11
+    // Wie die Weboberfläche der MR-Reihe: ohne Polsterung, Blöcke so lang wie der Schlüssel,
+    // der letzte Block hinten mit Null-Bytes aufgefüllt. Signaturtext ist reines ASCII.
+    const block = Math.ceil(this.nn.replace(/^0+/, '').length / 2);
+    const roh = Buffer.from(text, 'utf8');
     let aus = '';
-    for (let i = 0; i < text.length; i += block) {
-      aus += crypto.publicEncrypt({ key, padding: crypto.constants.RSA_PKCS1_PADDING }, Buffer.from(text.slice(i, i + block), 'utf8')).toString('hex');
+    for (let i = 0; i < roh.length; i += block) {
+      const stueck = Buffer.alloc(block, 0);
+      roh.copy(stueck, 0, i, Math.min(i + block, roh.length));
+      aus += crypto.publicEncrypt({ key, padding: crypto.constants.RSA_NO_PADDING }, stueck).toString('hex').padStart(block * 2, '0');
     }
     return aus;
   }
   _paket(klartext, istLogin) {
     const data = this._aesVerschluesseln(klartext);
     const s = Number(this.seq) + data.length;
-    const sign = this._rsa(istLogin ? `k=${this.aesKey}&i=${this.aesIv}&h=${this.hash}&s=${s}` : `h=${this.hash}&s=${s}`);
+    const sign = this._rsa(istLogin ? `key=${this.aesKey}&iv=${this.aesIv}&h=${this.hash}&s=${s}` : `h=${this.hash}&s=${s}`);
     return { data, sign };
   }
 
   async anmelden() {
     const p = await this._anfrage('POST', '/cgi/getParm');
     this.protokoll(`getParm: HTTP ${p.status}, ${p.text.length} Zeichen`);
-    const such = (n) => (p.text.match(new RegExp(`var ${n}\\s*=\\s*"([^"]*)"`)) || [])[1];
-    this.ee = such('ee'); this.nn = such('nn'); this.seq = such('seq');
-    if (!this.ee || !this.nn || !this.seq) throw new Error('Router-Schlüssel nicht gefunden (anderes Router-Modell oder andere Firmware). Antwort-Anfang: ' + p.text.slice(0, 160).replace(/\s+/g, ' '));
+    const schluessel = leseSchluessel(p.text);
+    if (!schluessel) throw new Error('Router-Schlüssel nicht gefunden (anderes Router-Modell oder andere Firmware). Antwort-Anfang: ' + p.text.slice(0, 160).replace(/\s+/g, ' '));
+    this.ee = schluessel.ee; this.nn = schluessel.nn; this.seq = schluessel.seq;
     this.protokoll(`RSA-Schlüssel: ${this.nn.length * 4} Bit, seq vorhanden`);
     const { data, sign } = this._paket(`${this.benutzer}\n${this.passwort}`, true);
-    const l = await this._anfrage('POST', `/cgi/login?data=${encodeURIComponent(data)}&sign=${sign}&Action=1&LoginStatus=0`);
-    const ret = (l.text.match(/\$\.ret\s*=\s*(-?\d+)/) || [])[1];
+    const l = await this._anfrage('POST', `/cgi/login?data=${encodeURIComponent(data)}&sign=${sign}&Action=1&LoginStatus=0&isMobile=0&_=${Date.now()}`);
+    const ret = leseRet(l.text);
     this.protokoll(`login: HTTP ${l.status}, ret=${ret}`);
     if (ret === undefined) throw new Error('Anmeldung: unerwartete Antwort. Anfang: ' + l.text.slice(0, 160).replace(/\s+/g, ' '));
     if (ret !== '0') {
@@ -133,4 +168,4 @@ class TpLinkMr {
   }
 }
 
-module.exports = { TpLinkMr, zufallsZiffern };
+module.exports = { TpLinkMr, zufallsZiffern, leseSchluessel, leseRet };

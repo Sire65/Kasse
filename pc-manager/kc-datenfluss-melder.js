@@ -17,6 +17,12 @@
   const MELDE_INTERVALL_MS = 10000;
   const HEARTBEAT_INTERVALL_MS = 30000;
   const INSTANZ_KEY = 'kc_manager_datenfluss_instanz_v1';
+  // 09.12.2026 (KC System Check: ueber 700 "kc-pc-manager"-Eintraege mit immer neuer
+  // Kennung, fast alle DEGRADED): Automatisierte Testlaeufe (Playwright/CI, auch lokal)
+  // oeffnen den PC-Manager mit leerem Browser-Speicher und meldeten sich bei der
+  // PRODUKTIVEN Datenbank als neuer PC-Manager - ohne Manager-Dienst, daher DEGRADED.
+  // Ein automatisierter Browser (navigator.webdriver) meldet deshalb nichts nach aussen.
+  const AUTOMATISIERT = typeof navigator !== 'undefined' && navigator.webdriver === true;
 
   const zaehler = Object.create(null);
   let geaendert = false;
@@ -110,6 +116,7 @@
   }
 
   async function broadcast() {
+    if (AUTOMATISIERT) return;
     if (!geaendert) return;
     geaendert = false;
     const liste = meldungen();
@@ -134,6 +141,7 @@
     return managerZuletztOk >= managerZuletztFehler;
   }
   async function heartbeat() {
+    if (AUTOMATISIERT) { letzterHeartbeat = { ok: null, zeit: Date.now(), fehler: 'Testlauf: nicht gesendet' }; return; }
     const gemessen = new Date().toISOString(), verbunden = managerVerbunden(), fehler = Object.values(zaehler).reduce((n, z) => n + Object.values(z).reduce((m, k) => m + k.fehler, 0), 0);
     const hb = {
       schema: 'kicc.program-heartbeat.v1', programId: HEARTBEAT_PROGRAMM, instanceId: instanz(), deviceId: `program:${HEARTBEAT_PROGRAMM}:${instanz()}`,

@@ -44,6 +44,8 @@ const NICHT_LADEN = Object.freeze([
   'kc-sync-cash-transfer.js',     // Bargeldübergaben vom Money Butler
   'kc-feierabend.js',             // Kassen-PC herunterfahren (gehört nicht in den Rechner)
   'kc-finance-transfer-kasse.js', // Gelduebergabe mit Bestaetigung
+  'kc-kamera-scan.js',            // KC-KASSE-KAMERA-SCAN: Ersatz fuer den Handscanner (Rechner hat keine Scanner-Codes)
+  'jsQR.js',                      // dazu: QR-Leser (nur fuer kc-kamera-scan.js)
   'kc-abschluss-fern.js'          // KC-KASSE-ABSCHLUSS-FERN: Tagesabschluss von zu Hause (Rechner speichert keine Verkaeufe)
 ]);
 const NICHT_LADEN_CSS = Object.freeze(['kc-verkaufskurve.css']);

@@ -170,6 +170,14 @@
 
   let ws = null, reconnectTimer = null;
   const perRegister = new Map(); // registerId -> {lastSeenAt, lastActivityAt}
+  // Bruecke Kasse -> KC System Check (kicc-program-heartbeat), siehe handleEvent.
+  const BRIDGE_MIN_INTERVAL_MS = 45000;
+  const bridgeLastSent = new Map(); // instanceId -> letzter Sendezeitpunkt
+  function kasseHeartbeatInstanceId(payload) {
+    const roh = String(payload?.instanceId || payload?.registerId || '').trim().toLowerCase();
+    const id = roh.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
+    return id || null;
+  }
   const eventBuffer = [];
   let listView = null;
 
@@ -311,18 +319,35 @@
     // Zeitstempel, einen ONLINE-Status und einen je Aufruf einmaligen Nonce (Zufallswert) -
     // ohne die drei liesse sich der Heartbeat zwar empfangen, aber nicht sicher als echte,
     // neue, dieser Kasse zuzuordnende Bewegung verbuchen.
-    if (evt.type === 'heartbeat' && evt.payload?.instanceId && global.KCSupabase?.istAngemeldet?.()) {
-      global.KCSupabase.rufeEdgeFunktionAuf('kicc-program-heartbeat', {
-        programId: 'kc-bilderkasse',
-        instanceId: evt.payload.instanceId,
-        registerId: evt.payload.registerId || null,
-        status: 'ONLINE',
-        timestamp: new Date().toISOString(),
-        nonce: (global.crypto || crypto).randomUUID(),
-        trafficTx: Number(evt.payload.trafficTx || 0),
-        queueDepth: evt.payload.queueDepth ?? null,
-        version: evt.payload.version || null,
-      }).catch(() => { /* bewusst ignoriert - reine Anzeige-Weiterleitung, siehe oben */ });
+    // 09.12.2026 (KC System Check zeigte trotz laufender Kassen "Kasse 1/2: Telemetrie
+    // vorbereitet"; in kicc_program_heartbeats stand nie ein kc-bilderkasse-Eintrag). Zwei
+    // Fehler in dieser Bruecke:
+    //  1. Das Lebenszeichen der Kasse (pos/kc-sync-live-event.js) enthaelt KEINE instanceId,
+    //     nur die registerId ("KASSE-01"). Die Bedingung "nur mit instanceId" liess deshalb nie
+    //     etwas durch. Jetzt: instanceId der Kasse, sonst die Kassen-Kennung (kasse-01).
+    //  2. Der Zeitstempel ging als "timestamp" raus; die Edge Function liest nur "sentAt"
+    //     bzw. "measuredAt" und antwortete mit 400 invalid_envelope.
+    // Zero-Cost: hoechstens ein Aufruf je Kasse alle 45 s (Kasse meldet alle 15-30 s; der
+    // System Check wertet bis 90 s als aktuell). Automatisierte Testlaeufe senden nichts.
+    const bridgeId = kasseHeartbeatInstanceId(evt.payload);
+    if (evt.type === 'heartbeat' && bridgeId && !global.navigator?.webdriver && global.KCSupabase?.istAngemeldet?.()) {
+      const jetzt = Date.now();
+      if (jetzt - (bridgeLastSent.get(bridgeId) || 0) >= BRIDGE_MIN_INTERVAL_MS) {
+        bridgeLastSent.set(bridgeId, jetzt);
+        const sentAt = new Date(jetzt).toISOString();
+        global.KCSupabase.rufeEdgeFunktionAuf('kicc-program-heartbeat', {
+          programId: 'kc-bilderkasse',
+          instanceId: bridgeId,
+          registerId: evt.payload.registerId || null,
+          status: 'ONLINE',
+          sentAt,
+          measuredAt: sentAt,
+          nonce: (global.crypto || crypto).randomUUID(),
+          trafficTx: Number(evt.payload.trafficTx || 0),
+          queueDepth: evt.payload.queueDepth ?? null,
+          version: evt.payload.version || null,
+        }).catch(() => { bridgeLastSent.delete(bridgeId); /* bewusst ignoriert - reine Anzeige-Weiterleitung, siehe oben */ });
+      }
     }
   }
 
@@ -667,7 +692,7 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
   global.KCLiveMonitor = {
-    version: '0.7.1',
+    version: '0.7.2',
     // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
     zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
       fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete, abschluesse, bargeld, wechselgeld }),
