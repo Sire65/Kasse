@@ -18,7 +18,14 @@ for(const d of ['pos','schulung/pos']){
   const app=read(d+'/app.js');
   pruefe(d+': Haken erst nach dem Speichern, gleich nach dem Kassenton',/sicher\(\(\)=>playCompletedSaleSound\(\),"Ton"\);\n\s*sicher\(\(\)=>kcGruenerHakenZeigen\(\),"Grüner Haken"\);/.test(app));
   pruefe(d+': Knopf im Mehr-Fenster',read(d+'/index.html').includes('data-action="haken"')&&app.includes('if(action==="haken")return leaveMore(kcGruenerHakenEinstellungenOeffnen);'));
-  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r96-gruener-haken')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r96-gruener-haken'));
+  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r97-haken-ueberall')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r97-haken-ueberall'));
+}
+for(const d of ['pos','schulung/pos']){
+  const app=read(d+'/app.js'),rek=read(d+'/kc-reklamation.js');
+  pruefe(d+': Haken bei Trinkgeld (Fenster und direkt)',/Trinkgeld gespeichert`\);\n\s*kcGruenerHakenZeigen\("Trinkgeld"\);/.test(app)&&/kcGruenerHakenZeigen\("Trinkgeld"\);\n\s*return setSystemHint\(`\$\{money\(betrag\)\} Trinkgeld sofort verbucht`/.test(app));
+  pruefe(d+': Haken bei Entnahme/Reklamationsauszahlung',app.includes('kcGruenerHakenZeigen(record.reason==="Reklamation"?"Reklamationsauszahlung":"Entnahme");'));
+  pruefe(d+': Haken bei Reklamation Ersatz/ohne Ausgleich',rek.includes("if (ergebnis !== 'auszahlung' && window.KCGruenerHaken) window.KCGruenerHaken.zeigen('Reklamation');"));
+  pruefe(d+': Verkauf weiter nur bei Ton aus',app.includes('if(!einstellung.an||(!was&&!kcKassentonIstAus()))return false;'));
 }
 const block=p=>read(p).match(/\/\/ KC-KASSE-GRUENER-HAKEN[\s\S]*?window\.KCGruenerHaken=[^\n]*\n/)[0];
 pruefe('Kasse und Schulung: gleicher Haken-Code',block('pos/app.js')===block('schulung/pos/app.js'));
@@ -110,11 +117,26 @@ const ton=(pg,an)=>pg.evaluate(a=>window.KCSoundCore.setEnabled(a),an);
     await pg.evaluate(()=>localStorage.setItem('kc_gruener_haken_v1','kaputt'));
     pruefe(seite+': kaputter Speicher -> Standard',(await pg.evaluate(()=>window.KCGruenerHaken.einstellungen().an))===true);
 
+    // 8. KC-KASSE-GRUENER-HAKEN-UEBERALL: Trinkgeld direkt -> Haken auch bei Ton AN (dort gibt es keinen Kassenton)
+    await pg.evaluate(()=>{localStorage.removeItem('kc_gruener_haken_v1');window.KCGruenerHaken.speichern({an:true,sekunden:1.5})});
+    await ton(pg,true);await zu(pg);await pg.waitForTimeout(400);
+    const tipsVorher=await pg.evaluate(()=>tipRecords().length);
+    await pg.evaluate(()=>{state.cart=[];setGiven(2);document.getElementById('tipBtn').click()});await pg.waitForTimeout(150);
+    pruefe(seite+': Trinkgeld direkt gespeichert',(await pg.evaluate(()=>tipRecords().length))===tipsVorher+1);
+    h=await haken(pg);
+    pruefe(seite+': Trinkgeld: grüner Haken auch bei Ton an',h.da);
+    pruefe(seite+': Trinkgeld: Haken sagt, was gespeichert ist',(await pg.getAttribute('#kcGruenerHaken','aria-label'))==='Trinkgeld gespeichert');
+    await pg.waitForTimeout(2100);
+    await pg.evaluate(()=>window.KCGruenerHaken.speichern({an:false}));
+    await pg.evaluate(()=>{setGiven(1);document.getElementById('tipBtn').click()});await pg.waitForTimeout(150);
+    pruefe(seite+': Trinkgeld bei ausgeschaltetem Haken: kein Haken',!(await haken(pg)).da);
+    await pg.evaluate(()=>window.KCGruenerHaken.speichern({an:true}));
+
     await ton(pg,true);
     pruefe(seite+': keine Seitenfehler',errs.length===0,errs.slice(0,2).join(' | '));
     await pg.close();
   }
   await browser.close();server.close();
-  console.log(fehler?`\n${fehler} FEHLER`:'\nGrüner Haken nach dem Verkauf (KC-KASSE-GRUENER-HAKEN): alles grün.');
+  console.log(fehler?`\n${fehler} FEHLER`:'\nGrüner Haken nach Verkauf, Trinkgeld, Entnahme, Reklamation (KC-KASSE-GRUENER-HAKEN): alles grün.');
   process.exit(fehler?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});
