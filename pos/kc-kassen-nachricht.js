@@ -44,7 +44,7 @@
   function zeige(n) {
     const o = document.createElement('div');
     o.id = 'kcKassenNachricht';
-    o.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.75);z-index:999997;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,sans-serif;';
+    o.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;inset:0;background:rgba(15,23,42,.75);z-index:999997;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,sans-serif;';
     o.innerHTML = '<div class="kc-kn-puls" style="background:#fff;border-radius:14px;padding:28px;max-width:440px;width:100%;text-align:center;">'
       + '<div style="font-size:2.4rem;">💬</div><div style="font-weight:800;font-size:1.15rem;margin:6px 0 4px;">Nachricht vom Kassenwart</div>'
       + '<div class="kc-kn-text" style="font-size:1.3rem;line-height:1.35;margin:14px 0 22px;white-space:pre-wrap;"></div>'

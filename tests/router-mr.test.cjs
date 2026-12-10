@@ -23,10 +23,12 @@ const aes = (k, iv, b64) => { const d = crypto.createDecipheriv('aes-128-cbc', B
 const aesZu = (k, iv, t) => { const c = crypto.createCipheriv('aes-128-cbc', Buffer.from(k), Buffer.from(iv)); return Buffer.concat([c.update(t), c.final()]).toString('base64'); };
 const md5 = (s) => crypto.createHash('md5').update(s).digest('hex');
 
+let STOERUNG = false;   // 10.12.2026: Stand-Router antwortete zeitweise mit HTTP 500
 const server = http.createServer((req, res) => {
   const teile = []; req.on('data', (c) => teile.push(c)); req.on('end', () => {
     const url = new URL(req.url, 'http://x'); const body = Buffer.concat(teile).toString();
     angefragt.push(url.pathname);
+    if (url.pathname === '/cgi/getParm' && STOERUNG) { res.statusCode = 500; return res.end('<html><head><title>500 Internal Server Error</title></head><body><center><h1>500 Internal Server Error</h1></center></body></html>'); }
     if (url.pathname === '/cgi/getParm') return res.end(FIRMWARE === 'json'
       ? JSON.stringify({ ee: EE, nn: NN, userSetting: 1, seq: SEQ, ret: 0 })
       : `var ee="${EE}";\nvar nn="${NN}";\nvar seq="${SEQ}";\n$.ret=0;`);
@@ -77,6 +79,12 @@ const server = http.createServer((req, res) => {
   ok(/Passwort falsch/.test(falsch || ''), 'Falsches Passwort: klare Meldung', falsch);
   ok(!JSON.stringify(angefragt).includes(PASS), 'Passwort nie im Klartext in Adressen');
   }
+  // Router gestört (HTTP 500 beim Schlüssel holen): klare, vorübergehende Meldung statt „anderes Router-Modell“
+  STOERUNG = true; let st = null; try { await neu(PASS).anmelden(); } catch (e) { st = e; } STOERUNG = false;
+  ok(st && st.voruebergehend === true && /Router gerade gestört/.test(st.message) && !/anderes Router-Modell/.test(st.message), 'HTTP 500: „Router gerade gestört“, vorübergehend markiert', st && st.message);
+  ok(st && /nicht am Passwort/.test(st.message), 'HTTP 500: sagt, dass es nicht am Passwort liegt');
+  let wieder = null; try { const r2 = neu(PASS); await r2.anmelden(); wieder = r2.token; await r2.abmelden(); } catch (e) { wieder = e.message; }
+  ok(wieder === 'tok-42', 'Nach der Störung klappt die Anmeldung wieder', wieder);
   // Format-Erkennung einzeln (genau die Antwort vom Stand-MR200, gekürzt)
   const stand = leseSchluessel('{"ee":"010001","nn":"C6A259F18FDF8EDD85A798B28398B6ECE3A6F34639C98A94E4A0842DCB3962CCEC50307B314B7E41AE3C1E687A2DACF353","userSetting":1,"seq":"123","ret":0}');
   ok(stand && stand.ee === '010001' && stand.seq === '123', 'JSON-Antwort vom Stand-Router wird gelesen');

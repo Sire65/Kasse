@@ -11,14 +11,17 @@ const { TpLinkMr } = require('./router-mr');
 
 const TAKT_MS = 15 * 60 * 1000;
 const ERSTER_VERSUCH_MS = 20 * 1000;
+// Nach einer voruebergehenden Stoerung (Router beschaeftigt, andere Anmeldung offen) EIN zusaetzlicher
+// Versuch nach einer Minute - nicht oefter, damit der Router nicht mit Anmeldungen bedraengt wird.
+const NOCHMAL_MS = 60 * 1000;
 
 class RouterZaehler {
-  constructor({ datenOrdner, log = console.log, Router = TpLinkMr, takt = TAKT_MS } = {}) {
+  constructor({ datenOrdner, log = console.log, Router = TpLinkMr, takt = TAKT_MS, nochmal = NOCHMAL_MS } = {}) {
     this.datei = path.join(datenOrdner, 'router-zugang.json');
-    this.log = log; this.Router = Router; this.takt = takt;
+    this.log = log; this.Router = Router; this.takt = takt; this.nochmal = nochmal;
     this.letzter = null;   // { gesamtBytes, aktuellBytes, limitBytes, limitAktiv, signal, anbieter, zeit }
     this.fehler = null;    // { text, zeit }
-    this._timer = null; this._laeuft = false;
+    this._timer = null; this._laeuft = false; this._nochmalTimer = null;
   }
 
   _zugang() { try { return JSON.parse(fs.readFileSync(this.datei, 'utf8')); } catch (e) { return null; } }
@@ -35,16 +38,24 @@ class RouterZaehler {
     } finally { try { await r.abmelden(); } catch (e) { /* */ } }
   }
 
-  async jetztLesen() {
+  async jetztLesen({ wiederholung = false } = {}) {
     const z = this._zugang();
     if (!z || !z.passwort || this._laeuft) return this.status();
     this._laeuft = true;
+    clearTimeout(this._nochmalTimer); this._nochmalTimer = null;
     try {
       this.letzter = await this._lesen(z);
       this.fehler = null;
     } catch (e) {
-      this.fehler = { text: String(e && e.message || e), zeit: new Date().toISOString() };
+      const voruebergehend = !!(e && e.voruebergehend);
+      // "seit" bleibt bei anhaltender Stoerung die Zeit des ERSTEN Fehlschlags.
+      const seit = this.fehler && this.fehler.voruebergehend === voruebergehend ? this.fehler.seit : new Date().toISOString();
+      this.fehler = { text: String(e && e.message || e), zeit: new Date().toISOString(), seit, voruebergehend };
       this.log(`[Router] Datenzähler nicht lesbar: ${this.fehler.text}`);
+      if (voruebergehend && !wiederholung && this.nochmal > 0) {
+        this._nochmalTimer = setTimeout(() => this.jetztLesen({ wiederholung: true }), this.nochmal);
+        if (this._nochmalTimer.unref) this._nochmalTimer.unref();
+      }
     } finally { this._laeuft = false; }
     return this.status();
   }
@@ -89,7 +100,8 @@ class RouterZaehler {
     const l = s.letzter || {};
     return { gesamtBytes: l.gesamtBytes ?? null, aktuellBytes: l.aktuellBytes ?? null, volumenGB: s.volumenGB,
       limitBytes: l.limitAktiv ? l.limitBytes : null, signal: l.signal ?? null, anbieter: l.anbieter || null,
-      zeit: l.zeit || null, fehler: s.fehler ? s.fehler.text : null };
+      zeit: l.zeit || null, fehler: s.fehler ? s.fehler.text : null,
+      fehlerSeit: s.fehler ? s.fehler.seit || s.fehler.zeit : null, stoerung: !!(s.fehler && s.fehler.voruebergehend) };
   }
 
   start() {
@@ -97,7 +109,7 @@ class RouterZaehler {
     const erst = setTimeout(() => this.jetztLesen(), ERSTER_VERSUCH_MS); if (erst.unref) erst.unref();
     this._timer = setInterval(() => this.jetztLesen(), this.takt); if (this._timer.unref) this._timer.unref();
   }
-  stop() { if (this._timer) clearInterval(this._timer); this._timer = null; }
+  stop() { if (this._timer) clearInterval(this._timer); this._timer = null; clearTimeout(this._nochmalTimer); this._nochmalTimer = null; }
 }
 
 module.exports = { RouterZaehler };
