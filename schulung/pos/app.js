@@ -2235,8 +2235,9 @@ function kcHakenElement(){
   document.body.appendChild(node);
   return node;
 }
-function kcHakenAnzeigen(sekunden){
+function kcHakenAnzeigen(sekunden,was=""){
   const node=kcHakenElement();
+  node.setAttribute("aria-label",was?`${was} gespeichert`:"Verkauf erfolgreich");
   clearTimeout(kcHakenTimer);
   node.classList.remove("weg");node.classList.add("sichtbar");
   // Ueber Meldungsfenster legen: die liegen in der obersten Ebene, ein Popover kommt danach darueber.
@@ -2247,11 +2248,15 @@ function kcHakenAnzeigen(sekunden){
     kcHakenTimer=setTimeout(()=>{node.classList.remove("sichtbar","weg");try{node.hidePopover?.()}catch(_){}},260);
   },ms);
 }
-function kcGruenerHakenZeigen(){
+// KC-KASSE-GRUENER-HAKEN-UEBERALL (10.12.2026, Betreiber: "Mach, dass der grüne Haken auch bei Trinkgeld usw.
+// kommt, wo bisher keine Meldung kommt"): Trinkgeld (Fenster und direkt), Entnahme/Auszahlung und Reklamation
+// zeigten nur die kleine Meldungszeile. Diese Buchungen haben auch keinen Kassenton - darum erscheint der Haken
+// dort IMMER (solange er eingeschaltet ist), nicht nur bei ausgeschaltetem Ton. Verkaeufe: unveraendert.
+function kcGruenerHakenZeigen(was=""){
   const einstellung=kcHakenEinstellungen();
-  if(!einstellung.an||!kcKassentonIstAus())return false;
+  if(!einstellung.an||(!was&&!kcKassentonIstAus()))return false;
   // Erst nach dem Meldungsfenster des Verkaufs einblenden, damit der Haken obenauf liegt.
-  setTimeout(()=>{try{kcHakenAnzeigen(einstellung.sekunden)}catch(err){console.warn("Grüner Haken",err)}},0);
+  setTimeout(()=>{try{kcHakenAnzeigen(einstellung.sekunden,was)}catch(err){console.warn("Grüner Haken",err)}},0);
   return true;
 }
 function kcGruenerHakenEinstellungenOeffnen(){
@@ -2261,7 +2266,7 @@ function kcGruenerHakenEinstellungenOeffnen(){
     dialog.innerHTML=`<form method="dialog" class="dialog-card">
       <button type="button" class="dialog-close-x" data-haken="zu" aria-label="Schließen" title="Schließen">×</button>
       <h2>✅ Grüner Haken nach dem Verkauf</h2>
-      <p>Erscheint nur, wenn der Kassenton (🔊) <strong>aus</strong> ist – als stille Bestätigung, dass der Verkauf gespeichert ist.</p>
+      <p>Nach einem <strong>Verkauf</strong> erscheint er, wenn der Kassenton (🔊) <strong>aus</strong> ist – als stille Bestätigung. Bei <strong>Trinkgeld, Entnahme und Reklamation</strong> (dort gibt es keinen Kassenton) erscheint er immer.</p>
       <p id="kcHakenTonStand" style="font-weight:700"></p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">
         <button type="button" data-haken="an" style="min-height:52px;padding:0 18px;border-radius:7px;font-weight:900">Haken EIN</button>
@@ -2306,7 +2311,7 @@ function kcHakenDialogZeichnen(){
     b.style.cssText=b.style.cssText.replace(/background:[^;]*;?|color:[^;]*;?/g,"")+";"+farbe(aktiv);
   });
   const stand=dialog.querySelector("#kcHakenTonStand");
-  if(stand)stand.textContent=!e.an?"Der Haken ist ausgeschaltet.":kcKassentonIstAus()?"Kassenton ist gerade AUS → der Haken erscheint nach jedem Verkauf.":"Kassenton ist gerade AN → der Haken erscheint erst, wenn der Ton ausgeschaltet wird.";
+  if(stand)stand.textContent=!e.an?"Der Haken ist ausgeschaltet.":kcKassentonIstAus()?"Kassenton ist gerade AUS → der Haken erscheint nach jedem Verkauf.":"Kassenton ist gerade AN → nach Verkäufen kein Haken (der Ton bestätigt), bei Trinkgeld, Entnahme und Reklamation schon.";
 }
 window.KCGruenerHaken=Object.freeze({einstellungen:kcHakenEinstellungen,speichern:kcHakenSpeichern,zeigen:kcGruenerHakenZeigen,oeffnen:kcGruenerHakenEinstellungenOeffnen});
 async function completeSale(method,{type="sale",silent=false,changeTarget=null,directSettlement=false,payoutHandledWithoutCash=false,helperGroup=null}={}){
@@ -4635,6 +4640,7 @@ el("saveWithdrawal").onclick=async()=>{
     el("withdrawDialog").close();
     if(withdrawalReason==="Reklamation")resetComplaint();
     setSystemHint(`${money(record.amount)} ${record.reason==="Reklamation"?`Reklamationsauszahlung · ${record.complaint.reason}`:`Entnahme · ${record.reason}${record.aushilfe?` · ${record.aushilfe.name}`:""}`} gespeichert`,record.reason==="Reklamation"?"error":"ok"); // KC-KASSE-AUSZAHLUNG-ROT
+    kcGruenerHakenZeigen(record.reason==="Reklamation"?"Reklamationsauszahlung":"Entnahme");
   }catch(err){
     console.error(err);
     setSystemHint(err?.message||"Entnahme konnte nicht gespeichert werden","error");
@@ -5111,6 +5117,7 @@ function saveManualTip(amount){
   setGiven(0);state.keypadBuffer="";
   el("tipDialog").close();
   setSystemHint(`${money(record.amount)} Trinkgeld gespeichert`);
+  kcGruenerHakenZeigen("Trinkgeld");
 }
 // 10.09.2026 (Betreiber: "Fenster nur im Notfall bzw. wenn was unklar ist, was sich aus dem
 // gerade gemachten Ablauf nicht erkennen laesst"): der Trinkgeld-Knopf erkennt jetzt zwei
@@ -5145,6 +5152,7 @@ el("tipBtn").onclick=()=>{
     const record=saveTipRecord(betrag,"manual-direct",bon,state.cart.length?"Direkt erfasster Trinkgeldbetrag bei offenem Bon":"Trinkgeld ohne offenen Verkaufsbon");
     if(!record)return setSystemHint("Trinkgeld konnte nicht gespeichert werden","warn");
     setGiven(0);state.keypadBuffer="";renderKeypadDisplay();
+    kcGruenerHakenZeigen("Trinkgeld");
     return setSystemHint(`${money(betrag)} Trinkgeld sofort verbucht`,"success","ein");
   }
   // Bei offenem Bon darf ein bereits erfasster Zahlbetrag nicht versehentlich komplett als

@@ -256,6 +256,8 @@
       // erwartet und nichts von selbst schon abgeschlossen wurde.
       try { setSystemHint(text, 'ok'); } catch (e) { /* egal */ }
       try { notify('success', text, 'reklamation', 5000); } catch (e) { /* egal */ }
+      // KC-KASSE-GRUENER-HAKEN-UEBERALL: Ersatz/ohne Ausgleich sind fertig gebucht -> grüner Haken. Auszahlung erst nach dem Kassieren (Verkauf).
+      try { if (ergebnis !== 'auszahlung' && window.KCGruenerHaken) window.KCGruenerHaken.zeigen('Reklamation'); } catch (e) { /* egal */ }
     } catch (err) {
       // Buchung gescheitert: übernommene Bon-Zeilen zurück in den Bon, nichts geht verloren.
       if (bonVorher) { try { state.cart = bonVorher; renderCart(); } catch (e) { /* */ } }
