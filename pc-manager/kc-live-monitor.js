@@ -292,7 +292,9 @@
 
   function handleEvent(evt) {
     const registerId = evt.payload?.registerId;
-    if (registerId) {
+    // KC-WECHSELGELD-MELDUNGEN: "geschickt"/"bestaetigt" meldet der Mini-PC selbst (quelle mini-pc) -
+    // das ist kein Lebenszeichen der Kasse und darf ihre LED/Status nicht auffrischen.
+    if (registerId && evt.payload?.quelle !== 'mini-pc') {
       // Datenfluss-Melder (kc-datenfluss-melder.js): Kasse -> PC-Manager mitzählen, falls geladen
       try { global.KCDatenfluss?.kasse(registerId, evt); } catch (e) { /* Zählung darf den Monitor nie stören */ }
       const entry = perRegister.get(registerId) || {};
@@ -476,7 +478,7 @@
       <div class="kc-live-status-list" id="kcLiveStatusList" style="margin-bottom:14px;"></div>
       <div class="kc-live-monitor-toolbar">
         <label>Kasse<select id="kcLiveFilterRegister"><option value="">Alle Kassen</option></select></label>
-        <label>Art<select id="kcLiveFilterType"><option value="">Alle</option><option value="sale">Verkauf</option><option value="staff">Kommen/Gehen</option><option value="connection_lost">Verbindung verloren</option><option value="connection_regained">Verbindung wiederhergestellt</option><option value="screen_off">Bildschirm aus (Standby)</option><option value="screen_on">Bildschirm wieder an</option><option value="sold_out_changed">Ausverkauft-Änderung</option></select></label>
+        <label>Art<select id="kcLiveFilterType"><option value="">Alle</option><option value="sale">Verkauf</option><option value="staff">Kommen/Gehen</option><option value="connection_lost">Verbindung verloren</option><option value="connection_regained">Verbindung wiederhergestellt</option><option value="screen_off">Bildschirm aus (Standby)</option><option value="screen_on">Bildschirm wieder an</option><option value="sold_out_changed">Ausverkauft-Änderung</option><option value="wechselgeld_geschickt">Wechselgeld geschickt</option><option value="wechselgeld_angezeigt">Wechselgeld-Fenster erschienen</option><option value="wechselgeld_spaeter">Wechselgeld auf „Später“</option><option value="wechselgeld_bestaetigt">Wechselgeld bestätigt</option></select></label>
         <label>Bediener/Person<input id="kcLiveFilterOperator" type="text" placeholder="Name"></label>
         <label>Betrag von<input id="kcLiveFilterAmountMin" type="number" step="0.01"></label>
         <label>Betrag bis<input id="kcLiveFilterAmountMax" type="number" step="0.01"></label>
@@ -626,6 +628,21 @@
     if (!rows.length) { list.innerHTML = '<p class="kc-live-empty">Keine Ereignisse für diese Filter.</p>'; return; }
     list.innerHTML = rows.map(renderRow).join('');
   }
+  // KC-WECHSELGELD-MELDUNGEN: Weg des Wechselgelds in der Auflistung sichtbar machen
+  // (geschickt vom Mini-PC -> Fenster an der Kasse erschienen -> ggf. "Später" -> bestätigt).
+  const WECHSELGELD_TEXTE = {
+    wechselgeld_geschickt: ['📤', 'Wechselgeld an die Kasse geschickt', 'kc-live-row-staff'],
+    wechselgeld_angezeigt: ['📥', 'Wechselgeld-Fenster an der Kasse erschienen', 'kc-live-row-staff'],
+    wechselgeld_spaeter: ['⏸', 'Wechselgeld auf „Später“ gesetzt – noch nicht bestätigt', 'kc-live-row-storno'],
+    wechselgeld_bestaetigt: ['✅', 'Wechselgeld bestätigt', 'kc-live-row-staff']
+  };
+  function wechselgeldZeile(evt, time, registerLabel) {
+    const p = evt.payload || {};
+    const [icon, text, klasse] = WECHSELGELD_TEXTE[evt.type];
+    const betrag = typeof p.betrag === 'number' && isFinite(p.betrag) ? ' ' + p.betrag.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' }) : '';
+    const art = p.art === 'topup' ? ' (Nachschub)' : '';
+    return `<div class="kc-live-row ${klasse}"><time>${time}</time><span>${escLabel(registerLabel)}</span><span></span><span>${icon} ${escLabel(text)}${escLabel(betrag)}${escLabel(art)}</span><span></span></div>`;
+  }
   function renderRow(evt) {
     const p = evt.payload || {};
     const time = new Date(evt.receivedAt || Date.now()).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -644,6 +661,7 @@
     if (evt.type === 'screen_off' || evt.type === 'screen_on') { // KASSE-STANDBY: Bildschirm des Tablets aus/an - kein Verbindungsabbruch
       return `<div class="kc-live-row kc-live-row-staff"><time>${time}</time><span>${escLabel(registerLabel)}</span><span></span><span>${evt.type === 'screen_off' ? '🌙 Bildschirm aus (Standby)' : '☀️ Bildschirm wieder an'}</span><span></span></div>`;
     }
+    if (WECHSELGELD_TEXTE[evt.type]) return wechselgeldZeile(evt, time, registerLabel);
     if (evt.type === 'sold_out_changed') {
       let artikelName = p.articleId;
       try { artikelName = (JSON.parse(localStorage.getItem('kcm_articles') || '[]').find((a) => a.id === p.articleId) || {}).name || p.articleId; } catch (e) { /* Fallback: Artikel-ID anzeigen */ }
@@ -713,7 +731,7 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
   global.KCLiveMonitor = {
-    version: '0.7.3',
+    version: '0.7.4',
     // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
     zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
       fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete, abschluesse, bargeld, wechselgeld }),

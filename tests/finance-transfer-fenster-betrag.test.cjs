@@ -15,7 +15,7 @@ for (const base of ['pos', 'schulung/pos']) {
   pruefe(`${base}: kein global.state mehr in der Betragsanzeige`, !/betragFuerKasse\(payload, global\.state/.test(js));
   const html = fs.readFileSync(path.join(W, base, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(W, base, 'service-worker.js'), 'utf8');
-  pruefe(`${base}: Build 1.2.1 geladen und vorgehalten`, html.includes('kc-finance-transfer-kasse.js?build=1.2.1') && sw.includes('./kc-finance-transfer-kasse.js?build=1.2.1'));
+  pruefe(`${base}: Build 1.2.1 geladen und vorgehalten`, html.includes('kc-finance-transfer-kasse.js?build=1.3.0') && sw.includes('./kc-finance-transfer-kasse.js?build=1.3.0'));
 }
 
 (async () => {

@@ -83,6 +83,20 @@
     return id;
   }
 
+  // KC-KASSE-WECHSELGELD-MELDUNGEN (10.12.2026, Wunsch Hansi „in der Auflistung auch das Bestätigen bzw. den Empfang von Wechselgeld sehen – in der Club App
+  // und im Live-Monitor“): Die Kasse meldet einmal je Übergabe, dass das Fenster erschienen ist (und ob „Später“ getippt wurde) – als Live-Ereignis,
+  // derselbe Weg wie Kommen/Gehen. „Geschickt“ und „bestätigt“ meldet der Mini-PC selbst. Nur Kasse, Betrag, Art und Übergabe-ID – nie eine Freigabe.
+  const GEMELDET_KEY = 'kc_wechselgeld_gemeldet_v1';
+  function meldeEinmal(art, transferId, payload) {
+    try {
+      const schluessel = `${art}|${transferId}`, l = JSON.parse(localStorage.getItem(GEMELDET_KEY) || '[]');
+      if (l.includes(schluessel)) return;
+      l.push(schluessel); localStorage.setItem(GEMELDET_KEY, JSON.stringify(l.slice(-200)));
+      const id = aktuelleKasse(payload);
+      global.KCSyncLiveEvent?.send?.(art, { registerId: id, betrag: betragFuerKasse(payload, id), art: payload?.type === 'topup' ? 'topup' : 'opening',
+        transferId: String(transferId).slice(0, 140), businessDate: datumFuerKasse(payload) || null });
+    } catch (e) { /* Meldung ist nachrangig – die Übergabe selbst nie stören */ }
+  }
   function zeigeMeldung(transferId, payload) {
     if (document.getElementById('kcFinanceTransferOverlay')) return; // schon eine offen
     const heute = typeof localBusinessDate === 'function' ? localBusinessDate() : null;
@@ -115,7 +129,9 @@
       </div>
     `;
     document.documentElement.appendChild(overlay);
+    meldeEinmal('wechselgeld_angezeigt', transferId, payload);
     document.getElementById('kcFinanceTransferSpaeter').addEventListener('click', () => {
+      meldeEinmal('wechselgeld_spaeter', transferId, payload);
       overlay.remove();
       wartendeUebergabe = null;
       // Bewusst NICHT bestaetigt - der Eintrag bleibt beim naechsten Takt erneut sichtbar
