@@ -37,7 +37,10 @@
     return `<div style="font-weight:700;color:${farbe};font-size:1.05rem">📶 4G-Verbrauch: ${gbText(r.gesamtBytes)}${vol ? ` von ${vol.toLocaleString('de-DE')} GB` : ''}${anteil != null ? ` (${anteil} %)` : ''}</div>`
       + (anteil != null ? `<div style="height:8px;border-radius:5px;background:#e2e8f0;margin:6px 0;overflow:hidden"><div style="height:100%;width:${anteil}%;background:${farbe}"></div></div>` : '')
       + `<div class="hint" style="font-size:.85rem">${r.zeit ? `Stand ${esc(new Date(r.zeit).toLocaleString('de-DE'))}` : 'noch nicht gelesen'}${r.anbieter ? ` · ${esc(r.anbieter)}` : ''}${anteil != null && anteil >= 80 ? ' · <strong>Volumen fast aufgebraucht – nachbuchen!</strong>' : ''}</div>`
-      + (r.fehler ? `<div style="color:#b42318;margin-top:4px">Router zuletzt nicht lesbar: ${esc(r.fehler)}</div>` : '');
+      + (r.fehler ? (r.stoerung
+        // Voruebergehende Stoerung (10.12.2026): orange statt rot, der Wert oben ist der letzte gute (Regel 11: mit Uhrzeit).
+        ? `<div style="color:#b45309;margin-top:4px">⚠ Router gerade gestört${r.fehlerSeit ? ` (seit ${esc(new Date(r.fehlerSeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }))} Uhr)` : ''} – der Wert oben ist der letzte erfolgreich gelesene${r.zeit ? ` (${esc(new Date(r.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }))} Uhr)` : ''}. Neuer Versuch läuft automatisch alle 15 Minuten.<br><span class="hint">Bleibt es länger so: Ist jemand auf der Router-Seite (192.168.1.1 oder TP-Link-App) angemeldet? Dort abmelden – sonst den Router einmal aus- und einschalten.</span></div>`
+        : `<div style="color:#b42318;margin-top:4px">Router zuletzt nicht lesbar: ${esc(r.fehler)}</div>`) : '');
   }
   async function zeichneRouter(modus) {
     const ort = el('kcSbRouter'); if (!ort) return;
@@ -75,7 +78,7 @@
       };
       return;
     }
-    ort.innerHTML = verbrauchHtml({ ...(d.letzter || {}), volumenGB: d.volumenGB, fehler: d.fehler ? d.fehler.text : null })
+    ort.innerHTML = verbrauchHtml({ ...(d.letzter || {}), volumenGB: d.volumenGB, fehler: d.fehler ? d.fehler.text : null, stoerung: !!(d.fehler && d.fehler.voruebergehend), fehlerSeit: d.fehler ? d.fehler.seit || d.fehler.zeit : null })
       + '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" id="kcRtJetzt">Jetzt aktualisieren</button><button type="button" id="kcRtVolAendern">Datenvolumen ändern</button><button type="button" id="kcRtNeu">Router-Passwort neu eintragen</button></div>';
     el('kcRtJetzt').onclick = async () => { el('kcRtJetzt').disabled = true; el('kcRtJetzt').textContent = '⏳ wird gelesen …'; await lokal('router-jetzt', 'POST', {}); zeichneRouter('lokal'); };
     el('kcRtVolAendern').onclick = async () => { const v = prompt('Datenvolumen des Tarifs in GB:', d.volumenGB || 100); if (v) { await lokal('router-volumen', 'POST', { volumenGB: v }); zeichneRouter('lokal'); } };

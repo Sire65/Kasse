@@ -44,6 +44,16 @@ function leseRet(text) {
   return m ? m[1] : undefined;
 }
 
+// 10.12.2026 (Beleg Stand): Der Router antwortete zeitweise mit "500 Internal Server Error". Die alte
+// Meldung sprach dann von "anderes Router-Modell" - falsch und beunruhigend. Ein 5xx ist eine
+// Stoerung des Routers selbst (beschaeftigt oder eine andere Anmeldung offen): voruebergehend markiert,
+// der Zaehler versucht es von selbst erneut und zeigt den letzten guten Wert weiter mit Uhrzeit.
+function stoerung(schritt, status) {
+  const e = new Error(`Router gerade gestört (${schritt}: Antwort ${status}) – liegt am Router, nicht am Passwort. Neuer Versuch läuft automatisch.`);
+  e.voruebergehend = true;
+  return e;
+}
+
 class TpLinkMr {
   constructor({ adresse = '192.168.1.1', benutzer = 'admin', passwort, protokoll = () => {}, zeitlimitMs = 8000 } = {}) {
     this.adresse = adresse; this.benutzer = benutzer; this.passwort = String(passwort || '');
@@ -104,20 +114,25 @@ class TpLinkMr {
   async anmelden() {
     const p = await this._anfrage('POST', '/cgi/getParm');
     this.protokoll(`getParm: HTTP ${p.status}, ${p.text.length} Zeichen`);
+    if (p.status >= 500) throw stoerung('Schlüssel', p.status);
     const schluessel = leseSchluessel(p.text);
     if (!schluessel) throw new Error('Router-Schlüssel nicht gefunden (anderes Router-Modell oder andere Firmware). Antwort-Anfang: ' + p.text.slice(0, 160).replace(/\s+/g, ' '));
     this.ee = schluessel.ee; this.nn = schluessel.nn; this.seq = schluessel.seq;
     this.protokoll(`RSA-Schlüssel: ${this.nn.length * 4} Bit, seq vorhanden`);
     const { data, sign } = this._paket(`${this.benutzer}\n${this.passwort}`, true);
     const l = await this._anfrage('POST', `/cgi/login?data=${encodeURIComponent(data)}&sign=${sign}&Action=1&LoginStatus=0&isMobile=0&_=${Date.now()}`);
+    if (l.status >= 500) throw stoerung('Anmeldung', l.status);
     const ret = leseRet(l.text);
     this.protokoll(`login: HTTP ${l.status}, ret=${ret}`);
     if (ret === undefined) throw new Error('Anmeldung: unerwartete Antwort. Anfang: ' + l.text.slice(0, 160).replace(/\s+/g, ' '));
     if (ret !== '0') {
       const grund = { 71233: 'Passwort falsch', 71234: 'zu viele Versuche – kurz warten', 71235: 'bereits jemand anderes angemeldet (Router-Oberfläche im Browser abmelden)' }[ret] || `Fehlercode ${ret}`;
-      throw new Error('Anmeldung am Router abgelehnt: ' + grund);
+      const e = new Error('Anmeldung am Router abgelehnt: ' + grund);
+      if (ret === '71234' || ret === '71235') e.voruebergehend = true;
+      throw e;
     }
     const start = await this._anfrage('GET', '/');
+    if (start.status >= 500) throw stoerung('Startseite', start.status);
     this.token = (start.text.match(/var token\s*=\s*"([^"]+)"/) || [])[1] || '';
     this.protokoll(`Startseite: HTTP ${start.status}, Token ${this.token ? 'gefunden' : 'NICHT gefunden'}`);
     if (!this.token) throw new Error('Anmeldung ok, aber kein Sitzungs-Token auf der Startseite gefunden.');
@@ -132,6 +147,7 @@ class TpLinkMr {
     let klar;
     try { klar = this._aesEntschluesseln(r.text); } catch (e) { klar = r.text; }
     this.protokoll(`cgi_gdpr: HTTP ${r.status}, ${klar.length} Zeichen`);
+    if (r.status >= 500) throw stoerung('Abfrage', r.status);
     return { status: r.status, text: klar, werte: TpLinkMr.zerlege(klar) };
   }
 
@@ -168,4 +184,4 @@ class TpLinkMr {
   }
 }
 
-module.exports = { TpLinkMr, zufallsZiffern, leseSchluessel, leseRet };
+module.exports = { TpLinkMr, zufallsZiffern, leseSchluessel, leseRet, stoerung };

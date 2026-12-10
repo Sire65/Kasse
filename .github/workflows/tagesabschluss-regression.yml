@@ -35,7 +35,7 @@ on:
 
 jobs:
   tagesabschluss-tuev:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # fest: ubuntu-latest (26.04) hat die Schriftpakete fuer "playwright install --with-deps" nicht
     steps:
       - name: Kasse auschecken
         uses: actions/checkout@v4

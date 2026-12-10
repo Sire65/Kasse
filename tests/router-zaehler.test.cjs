@@ -23,6 +23,28 @@ class FakeRouter {
   const { StandBruecke } = require('../markt-kasse-suite/backend-source/stand-bruecke.js');
   const sb = Object.create(StandBruecke.prototype); sb.version = 't'; sb.manager = {}; sb.zustand = { rueckstand: 0 }; sb.routerZaehler = z;
   ok(sb._info().router && sb._info().router.gesamtBytes === 2144000000, 'Stand-Brücke meldet den 4G-Verbrauch nach Hause');
+  // Vorübergehende Störung (Router antwortet 500): letzter guter Wert bleibt mit Uhrzeit, orange „gestört“, EIN Zusatzversuch
+  const { stoerung } = require('../markt-kasse-suite/backend-source/router-mr.js');
+  let versuche = 0, stoerungAn = true;
+  class GestoerterRouter extends FakeRouter { async anmelden() { versuche++; if (stoerungAn) throw stoerung('Schlüssel', 500); } }
+  const zg = new RouterZaehler({ datenOrdner: ordner, Router: GestoerterRouter, log: () => {}, nochmal: 80 });
+  zg.letzter = { ...z.status().letzter }; const guteZeit = zg.letzter.zeit;
+  await zg.jetztLesen();
+  let kg = zg.kurz();
+  ok(kg.stoerung === true && /Router gerade gestört/.test(kg.fehler) && kg.fehlerSeit, 'Störung: als vorübergehend gemeldet, mit „seit“', JSON.stringify({ s: kg.stoerung, f: kg.fehler }));
+  ok(kg.gesamtBytes === 2144000000 && kg.zeit === guteZeit, 'Störung: letzter guter Wert bleibt mit seiner Uhrzeit');
+  const seit1 = kg.fehlerSeit;
+  await new Promise((r) => setTimeout(r, 200));
+  ok(versuche === 2, 'Störung: genau EIN Zusatzversuch nach kurzer Zeit (nicht öfter)', versuche);
+  ok(zg.kurz().fehlerSeit === seit1, 'Anhaltende Störung: „seit“ bleibt die Zeit des ersten Fehlschlags');
+  stoerungAn = false; await zg.jetztLesen();
+  ok(zg.kurz().fehler === null && zg.kurz().stoerung === false && zg.kurz().zeit !== guteZeit, 'Nach der Störung: neuer Wert, Meldung weg');
+  // Dauerhafter Fehler (Passwort falsch) bleibt rot, ohne Zusatzversuch
+  class FalschRouter extends FakeRouter { async anmelden() { versuche++; throw new Error('Anmeldung am Router abgelehnt: Passwort falsch'); } }
+  const zf = new RouterZaehler({ datenOrdner: ordner, Router: FalschRouter, log: () => {}, nochmal: 80 });
+  versuche = 0; await zf.jetztLesen(); await new Promise((r) => setTimeout(r, 200));
+  ok(zf.kurz().stoerung === false && /Passwort falsch/.test(zf.kurz().fehler) && versuche === 1, 'Passwort falsch: keine „Störung“, kein Zusatzversuch');
+  zg.stop(); zf.stop();
   z.volumenSetzen(50); ok(z.kurz().volumenGB === 50, 'Datenvolumen änderbar');
   z.entfernen(); ok(!z.eingerichtet() && !fs.existsSync(path.join(ordner, 'router-zugang.json')), 'Entfernen löscht das gespeicherte Passwort');
   z.stop(); fs.rmSync(ordner, { recursive: true, force: true });

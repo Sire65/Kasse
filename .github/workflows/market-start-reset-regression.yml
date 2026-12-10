@@ -35,7 +35,7 @@ on:
 
 jobs:
   reset-regression:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # fest: ubuntu-latest (26.04) hat die Schriftpakete fuer "playwright install --with-deps" nicht
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

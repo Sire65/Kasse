@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   rechner:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # fest: ubuntu-latest (26.04) hat die Schriftpakete fuer "playwright install --with-deps" nicht
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
