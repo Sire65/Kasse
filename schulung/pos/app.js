@@ -2220,7 +2220,7 @@ function kcHakenElement(){
   if(node)return node;
   if(!document.getElementById("kcGruenerHakenStil")){
     const stil=document.createElement("style");stil.id="kcGruenerHakenStil";
-    stil.textContent=`#kcGruenerHaken{position:fixed;inset:0;margin:auto;width:min(62vmin,420px);height:min(62vmin,420px);border:0;padding:0;background:transparent;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:2147483000;overflow:visible}
+    stil.textContent=`#kcGruenerHaken{position:fixed;top:0;right:0;bottom:0;left:0;margin:auto;width:min(62vmin,420px);height:min(62vmin,420px);border:0;padding:0;background:transparent;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:2147483000;overflow:visible}
 #kcGruenerHaken.sichtbar{display:flex}
 #kcGruenerHaken .kc-haken-kreis{width:100%;height:100%;border-radius:50%;background:#16a34a;box-shadow:0 0 0 12px rgba(22,163,74,.25),0 18px 50px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;animation:kcHakenRein .18s ease-out}
 #kcGruenerHaken svg{width:62%;height:62%}
