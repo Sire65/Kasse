@@ -9,11 +9,11 @@ const read=p=>fs.readFileSync(path.join(W,p),'utf8');
 // --- statisch ---
 for(const d of ['pos','schulung/pos']){
   pruefe(d+': Modul in Seite und Zwischenspeicher (atomar)',read(d+'/index.html').includes('<script src="kc-abschluss-fern.js?build=1.0.0"></script>')&&read(d+'/service-worker.js').includes('"./kc-abschluss-fern.js?build=1.0.0"'));
-  pruefe(d+': Fernbefehl-Modul 1.2.0 in Seite und Zwischenspeicher',read(d+'/index.html').includes('kc-sync-remote-command.js?build=1.2.0')&&read(d+'/service-worker.js').includes('kc-sync-remote-command.js?build=1.2.0'));
+  pruefe(d+': Fernbefehl-Modul 1.2.0 in Seite und Zwischenspeicher',read(d+'/index.html').includes('kc-sync-remote-command.js?build=1.3.0')&&read(d+'/service-worker.js').includes('kc-sync-remote-command.js?build=1.3.0'));
   pruefe(d+': Schulung und echte Kasse nutzen dieselben Dateien',read(d+'/kc-abschluss-fern.js')===read('pos/kc-abschluss-fern.js')&&read(d+'/kc-sync-remote-command.js')===read('pos/kc-sync-remote-command.js'));
 }
 pruefe('Bilderrechner lädt den Fern-Abschluss nicht (meldet „nicht möglich“)',!read('rechner/index.html').includes('kc-abschluss-fern')&&!read('rechner/service-worker.js').includes('kc-abschluss-fern'));
-pruefe('Bilderrechner lädt dieselbe Fernbefehl-Fassung',read('rechner/index.html').includes('kc-sync-remote-command.js?build=1.2.0')&&read('rechner/service-worker.js').includes('kc-sync-remote-command.js?build=1.2.0'));
+pruefe('Bilderrechner lädt dieselbe Fernbefehl-Fassung',read('rechner/index.html').includes('kc-sync-remote-command.js?build=1.3.0')&&read('rechner/service-worker.js').includes('kc-sync-remote-command.js?build=1.3.0'));
 const fb=read('pos/kc-sync-remote-command.js');
 pruefe('Fernbefehl „abschluss_fern“ ruft das Modul, sonst ausdrücklich „nicht möglich“',/daten\.befehl === 'abschluss_fern'/.test(fb)&&/KCAbschlussFern\.anfrage\(\)/.test(fb)&&/status: 'nicht_moeglich'/.test(fb));
 pruefe('„abschluss_melden“ baut weiterhin nie einen Abschluss (Regel 1)',/Auf Anfrage wird ein FERTIGER Abschluss erneut gesichert - aber NIE einer gebaut\./.test(fb));
@@ -26,7 +26,7 @@ for(const d of ['pc-manager','schulung/pc-manager']){
   pruefe(d+': ohne Rückmeldung nie „erledigt“ (Regel 11)',/Status unbekannt – nicht als erledigt werten/.test(j));
 }
 pruefe('Kasse: createClosing setzt ausgeloest:"fern" nur auf Anfrage des Fern-Moduls',['pos','schulung/pos'].every(d=>read(d+'/app.js').includes('if(window.KCAbschlussFern?.ausloeser?.()==="fern")payload.ausgeloest="fern"')&&read(d+'/index.html').includes('app.js?build=0.31.3.6-r97-haken-ueberall')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r97-haken-ueberall')));
-pruefe('Live-Monitor 0.7.3 zeigt „von zu Hause“',['pc-manager','schulung/pc-manager'].every(d=>read(d+'/kc-live-monitor.js').includes("l[0].ausgeloest === 'fern' ? ' · von zu Hause'")&&read(d+'/index.html').includes('kc-live-monitor.js?build=0.7.3')));
+pruefe('Live-Monitor 0.7.4 zeigt „von zu Hause“',['pc-manager','schulung/pc-manager'].every(d=>read(d+'/kc-live-monitor.js').includes("l[0].ausgeloest === 'fern' ? ' · von zu Hause'")&&read(d+'/index.html').includes('kc-live-monitor.js?build=0.7.4')));
 pruefe('PC-Manager: Spalte „Wie“ und Rückmeldungen am Gerät',/<th>Wie<\/th>/.test(read('pc-manager/kc-abschluesse-manager.js'))&&/am_geraet_gemacht/.test(read('pc-manager/kc-abschluesse-manager.js')));
 pruefe('PC-Manager: beide Fassungen gleich',read('pc-manager/kc-abschluesse-manager.js')===read('schulung/pc-manager/kc-abschluesse-manager.js'));
 

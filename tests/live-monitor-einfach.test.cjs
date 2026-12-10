@@ -13,8 +13,8 @@ const pruefe = (n, b, z = '') => { console.log(`${b ? '  OK  ' : 'FEHLER'}  ${n}
 // --- statisch ---
 const lm = read('pc-manager/kc-live-monitor.js');
 pruefe('Schulung und echter PC-Manager nutzen denselben Live-Monitor', read('schulung/pc-manager/kc-live-monitor.js') === lm);
-pruefe('Version 0.7.3', lm.includes("version: '0.7.3'"));
-for (const d of ['pc-manager', 'schulung/pc-manager']) pruefe(`${d}: Build 0.7.3 in der Seite`, read(d + '/index.html').includes('kc-live-monitor.js?build=0.7.3'));
+pruefe('Version 0.7.4', lm.includes("version: '0.7.4'"));
+for (const d of ['pc-manager', 'schulung/pc-manager']) pruefe(`${d}: Build 0.7.4 in der Seite`, read(d + '/index.html').includes('kc-live-monitor.js?build=0.7.4'));
 pruefe('alte Verbindung wird abgehängt, nur die neueste darf neu verbinden', lm.includes("s.onclose = () => { if (s === ws) scheduleReconnect(); };") && lm.includes('if (s !== ws) return;'));
 
 (async () => {
@@ -59,7 +59,7 @@ pruefe('alte Verbindung wird abgehängt, nur die neueste darf neu verbinden', lm
       window.__offen = () => window.__ws.filter((w) => w.url.includes('/live-monitor') && w.readyState === 1).length;
     });
     await seite.goto(`http://127.0.0.1:${port}/pc-manager/index.html`, { waitUntil: 'domcontentloaded' });
-    await seite.waitForFunction(() => window.KCLiveMonitor && window.KCLiveMonitor.version === '0.7.3', null, { timeout: 15000 });
+    await seite.waitForFunction(() => window.KCLiveMonitor && window.KCLiveMonitor.version === '0.7.4', null, { timeout: 15000 });
     await seite.waitForFunction(() => window.__offen() === 1, null, { timeout: 10000 });
     // Live-Monitor-Seite öffnen (lädt den Verlauf)
     await seite.evaluate(() => document.querySelector('.nav[data-view="live-monitor"]')?.click());

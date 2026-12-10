@@ -46,6 +46,28 @@ function waehleFinanceUebergabe(rows, heute) {
   }
   return null;
 }
+// KC-KASSE-WECHSELGELD-MELDUNGEN (10.12.2026, Wunsch Hansi „in der Auflistung auch das Bestätigen bzw. den Empfang von Wechselgeld sehen –
+// in der Club App und im Live-Monitor“): Betrag einer Geldübergabe für EINE Kasse – dieselbe Rechnung wie an der Kasse (kc-finance-transfer-kasse.js
+// betragFuerKasse): Geldkassette (scope split) → nur der Anteil dieser Kasse, sonst amount/total. Unklar → null (nie ein geratener Betrag).
+function wechselgeldBetrag(payload, registerId) {
+  if (!payload || typeof payload !== 'object') return null;
+  if (payload.scope !== 'split') { const b = Number(payload.amount ?? payload.total); return Number.isFinite(b) ? Math.round(b * 100) / 100 : null; }
+  const teilung = payload.split, id = String(registerId || '').toUpperCase();
+  const ziele = Array.isArray(payload.registerIds) ? payload.registerIds.map((k) => String(k).toUpperCase()) : [];
+  if (!teilung || !ziele.includes(id)) return null;
+  const erste = id === String(teilung.ersteKasse || '').toUpperCase();
+  let summe = 0;
+  for (const [rawWert, rawGesamt] of Object.entries(payload.looseBreakdown || {})) {
+    const wert = Number(rawWert), gesamt = Math.max(0, Number(rawGesamt) || 0), beiErster = Math.min(Math.max(0, Number(teilung.lose?.[rawWert]) || 0), gesamt);
+    summe += (erste ? beiErster : gesamt - beiErster) * wert;
+  }
+  for (const [rawWert, rolle] of Object.entries(payload.coinRolls || {})) {
+    const wert = Number(rawWert), gesamt = Math.max(0, Number(rolle?.rolls) || 0), proRolle = Math.max(0, Number(rolle?.coinsPerRoll) || 0);
+    const beiErster = Math.min(Math.max(0, Number(teilung.rollen?.[rawWert]) || 0), gesamt);
+    summe += (erste ? beiErster : gesamt - beiErster) * proRolle * wert;
+  }
+  return Number.isFinite(summe) ? +summe.toFixed(2) : null;
+}
 // KC-PCM-BARGELD-TAGESSTAND (Wunsch Hansi 07.12.2026: „Entnahme, Trinkgeld etc. auch anzeigen, dann brauche ich nicht auf den
 // Tagesabschluss warten“): Summen je Kasse und Markttag aus den Trinkgeld- und Entnahme-Meldungen, die seit 26.11.2026 über den
 // sicheren Weg ankommen (received_events, type 'sale' mit kcArt, KC-MANAGER-TRINKGELD-ENTNAHME). Nur lesen, nur Summen und
@@ -561,7 +583,7 @@ class ManagerCompanion {
     // Meldeweg wie Verkauf/Abschluss/Zeiterfassung/Gutschein - keine neue Datenlogik.
     const ALLOWED_TYPES = new Set(['sale', 'void', 'closing', 'time_clock', 'voucher', 'cash_transfer_confirmed']);
 
-    const acknowledged = [], duplicates = [], rejected = [];
+    const acknowledged = [], duplicates = [], rejected = [], neueWechselgeldBestaetigungen = [];
     const insertEvent = this.db.prepare(
       'INSERT INTO received_events (event_id, device_instance_id, sequence_number, type, payload, received_at) VALUES (?, ?, ?, ?, ?, ?)'
     );
@@ -623,6 +645,7 @@ class ManagerCompanion {
         // die Kasse haengt bewusst NICHT daran, sonst wuerde sie ewig nachmelden.
         try { this._uebernehmeFachereignis(ev); }
         catch (fachFehler) { /* Auswertungssicht ist nachrangig, die Buchung selbst steht */ }
+        if (ev.type === 'cash_transfer_confirmed') neueWechselgeldBestaetigungen.push(ev.payload || {}); // KC-KASSE-WECHSELGELD-MELDUNGEN
         highestSeen = Math.max(highestSeen, ev.sequenceNumber);
         acknowledged.push(ev.eventId);
       }
@@ -641,6 +664,13 @@ class ManagerCompanion {
     } catch (err) {
       this.db.exec('ROLLBACK');
       return this._json(res, 500, { error: 'internal_error', message: err.message });
+    }
+    // KC-KASSE-WECHSELGELD-MELDUNGEN: jede NEU gespeicherte Empfangsbestätigung (nicht Wiederholungen) als Meldung „Wechselgeld bestätigt“
+    for (const b of neueWechselgeldBestaetigungen) {
+      const kasse = String(b.registerId || String(b.transferId || '').split('#')[1] || '').toUpperCase().slice(0, 40);
+      const betrag = Number(b.amount);
+      if (kasse) this._protokolliereMiniPc('wechselgeld_bestaetigt', kasse, { betrag: Number.isFinite(betrag) ? Math.round(betrag * 100) / 100 : null,
+        transferId: String(b.transferId || '').slice(0, 140), businessDate: b.businessDate || null, bestaetigtUm: b.confirmedAt || null });
     }
 
     if (this._dropNextResponse) { this._dropNextResponse = false; req.socket.destroy(); return; }
@@ -757,6 +787,12 @@ class ManagerCompanion {
             if (!daten.registerId || !daten.command) throw new Error('payload_invalid');
             this.db.prepare('INSERT INTO remote_commands (register_id, command, created_at) VALUES (?, ?, ?)')
               .run(daten.registerId, daten.command, new Date().toISOString());
+            // KC-KASSE-NACHRICHT: Nachricht an eine Kasse auch in Live-Monitor/Protokoll („gesendet“; gelesen meldet die Kasse selbst)
+            if (String(daten.command).startsWith('nachricht:')) {
+              let n = {}; try { n = JSON.parse(String(daten.command).slice(10)) || {}; } catch (e) { n = {}; }
+              this._protokolliereMiniPc('nachricht_gesendet', String(daten.registerId).toUpperCase().slice(0, 40),
+                { nachrichtId: String(n.id || '').slice(0, 60), text: String(n.text || '').slice(0, 200) });
+            }
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ eingereiht: true }));
           } catch (e) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'payload_invalid' })); }
@@ -792,10 +828,12 @@ class ManagerCompanion {
           FROM credentials ORDER BY issued_at DESC
         `).all();
         // Letzte Meldung je Kasse aus dem Ereignisprotokoll - fuer "zuletzt gesehen".
+        // KC-KASSE-WECHSELGELD-MELDUNGEN: die vom Mini-PC selbst erzeugten Wechselgeld-/Nachricht-Meldungen zaehlen nicht als Meldung der Kasse.
         let letzte = [];
         try {
           letzte = this.db.prepare(`
-            SELECT register_id, MAX(received_at) AS zuletzt FROM live_event_log GROUP BY register_id
+            SELECT register_id, MAX(received_at) AS zuletzt FROM live_event_log
+            WHERE type NOT IN ('wechselgeld_geschickt', 'wechselgeld_bestaetigt', 'nachricht_gesendet') GROUP BY register_id
           `).all();
         } catch (e) { /* Protokoll evtl. leer - dann gibt es nur den Kopplungszustand */ }
         const zuletztNach = Object.fromEntries(letzte.map((z) => [z.register_id, z.zuletzt]));
@@ -1737,6 +1775,17 @@ class ManagerCompanion {
     this._kassenImStandby.add(registerId);
   }
 
+  // KC-KASSE-WECHSELGELD-MELDUNGEN / KC-KASSE-NACHRICHT: vom Mini-PC selbst erzeugte Meldung zu einer Kasse (Wechselgeld geschickt/bestätigt, Nachricht gesendet) – Live-Monitor + Protokoll (→ Stand-Brücke →
+  // Club App). Zählt bewusst NICHT als Lebenszeichen der Kasse (kein _markKasseGesehen, keine Verbindungsstatistik). quelle 'mini-pc' zur Unterscheidung.
+  _protokolliereMiniPc(type, registerId, daten) {
+    const ereignis = { type, deviceInstanceId: null, receivedAt: new Date().toISOString(), payload: { registerId, quelle: 'mini-pc', ...(daten || {}) } };
+    try { this.broadcastLiveEvent(ereignis); } catch (e) { /* Anzeige nachrangig */ }
+    try {
+      this.db.prepare('INSERT INTO live_event_log (type, register_id, payload, received_at) VALUES (?, ?, ?, ?)')
+        .run(type, registerId, JSON.stringify(ereignis.payload), ereignis.receivedAt);
+    } catch (e) { /* Verlaufsspeicherung ist nachrangig */ }
+  }
+
   _protokolliereVerbindungsEreignis(type, registerId) {
     const ereignis = { type, deviceInstanceId: null, receivedAt: new Date().toISOString(), payload: { registerId } };
     this.broadcastLiveEvent(ereignis);
@@ -2111,6 +2160,10 @@ class ManagerCompanion {
       this.db.prepare(
         'INSERT INTO finance_bridge_transfers (transfer_id, register_label, payload, created_at, delivered) VALUES (?, ?, ?, ?, 0)'
       ).run(body.transferId, body.registerLabel.trim().toLowerCase(), JSON.stringify(body.payload), new Date().toISOString());
+      // KC-KASSE-WECHSELGELD-MELDUNGEN: neu in der Warteschlange = „an die Kasse geschickt“ (ein zweites Ablegen derselben Übergabe meldet nichts)
+      const kasse = body.registerLabel.trim().toUpperCase();
+      this._protokolliereMiniPc('wechselgeld_geschickt', kasse, { betrag: wechselgeldBetrag(body.payload, kasse), art: body.payload.type === 'topup' ? 'topup' : 'opening',
+        transferId: body.transferId.slice(0, 140), businessDate: body.payload.businessDate || body.payload.effectiveDate || null });
     } catch (e) {
       // dieselbe transferId nochmal abgelegt (z.B. Doppelklick auf "freigeben") - kein Fehler.
       if (!String(e.message || '').includes('UNIQUE')) return this._json(res, 500, { error: 'queue_write_failed' });
@@ -2422,4 +2475,4 @@ class ManagerCompanion {
   }
 }
 
-module.exports = { ManagerCompanion, normalisiereAkku, waehleFinanceUebergabe, geschaeftstagBerlin, bargeldTagesstand };
+module.exports = { ManagerCompanion, normalisiereAkku, waehleFinanceUebergabe, geschaeftstagBerlin, bargeldTagesstand, wechselgeldBetrag };

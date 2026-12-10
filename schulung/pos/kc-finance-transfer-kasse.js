@@ -83,6 +83,21 @@
     return id;
   }
 
+  // KC-KASSE-WECHSELGELD-MELDUNGEN (10.12.2026, Wunsch Hansi „in der Auflistung auch das Bestätigen bzw. den Empfang von Wechselgeld sehen – in der Club App
+  // und im Live-Monitor“): Die Kasse meldet einmal je Übergabe, dass das Fenster erschienen ist (und ob „Später“ getippt wurde) – als Live-Ereignis,
+  // derselbe Weg wie Kommen/Gehen. „Geschickt“ und „bestätigt“ meldet der Mini-PC selbst. Nur Kasse, Betrag, Art und Übergabe-ID – nie eine Freigabe.
+  // KC-KASSE-WECHSELGELD-PULS (10.12.2026): das Wechselgeld-Fenster pulsiert (nur Aussehen, keine Logik).
+  const GEMELDET_KEY = 'kc_wechselgeld_gemeldet_v1';
+  function meldeEinmal(art, transferId, payload) {
+    try {
+      const schluessel = `${art}|${transferId}`, l = JSON.parse(localStorage.getItem(GEMELDET_KEY) || '[]');
+      if (l.includes(schluessel)) return;
+      l.push(schluessel); localStorage.setItem(GEMELDET_KEY, JSON.stringify(l.slice(-200)));
+      const id = aktuelleKasse(payload);
+      global.KCSyncLiveEvent?.send?.(art, { registerId: id, betrag: betragFuerKasse(payload, id), art: payload?.type === 'topup' ? 'topup' : 'opening',
+        transferId: String(transferId).slice(0, 140), businessDate: datumFuerKasse(payload) || null });
+    } catch (e) { /* Meldung ist nachrangig – die Übergabe selbst nie stören */ }
+  }
   function zeigeMeldung(transferId, payload) {
     if (document.getElementById('kcFinanceTransferOverlay')) return; // schon eine offen
     const heute = typeof localBusinessDate === 'function' ? localBusinessDate() : null;
@@ -95,7 +110,7 @@
     overlay.id = 'kcFinanceTransferOverlay';
     overlay.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;inset:0;background:rgba(15,23,42,.75);z-index:999998;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,sans-serif;';
     overlay.innerHTML = `
-      <div style="background:#fff;border-radius:14px;padding:28px;max-width:400px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3);">
+      <div class="kc-ft-puls" style="background:#fff;border-radius:14px;padding:28px;max-width:400px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.3);">
         <div style="font-size:2.6rem;">💶</div>
         <h2 style="margin:10px 0 6px;font-size:1.3rem;">Neue Kassenfüllung vom PC Manager</h2>
         <p style="color:#475569;margin:0 0 4px;">${art}: <strong>${geld(betragFuerKasse(payload, aktuelleKasse(payload)))}</strong></p>
@@ -107,7 +122,7 @@
           </div>
           <p id="kcFinanceTransferArbeitetText" style="margin:10px 0 0;color:#166534;font-weight:600;">Geld wird gebucht und dem Kassenwart bestätigt …</p>
         </div>
-        <style>@keyframes kcFtLauf{0%{left:-40%}100%{left:100%}}</style>
+        <style>@keyframes kcFtLauf{0%{left:-40%}100%{left:100%}}@keyframes kcFtPuls{0%,100%{box-shadow:0 0 0 0 rgba(22,101,52,.75),0 20px 60px rgba(0,0,0,.3)}50%{box-shadow:0 0 0 18px rgba(22,101,52,0),0 20px 60px rgba(0,0,0,.3)}}.kc-ft-puls{animation:kcFtPuls 1.4s ease-out infinite}#kcFinanceTransferUebernehmen{animation:kcFtPuls 1.4s ease-out infinite}@media (prefers-reduced-motion:reduce){.kc-ft-puls,#kcFinanceTransferUebernehmen{animation:none}}</style>
         <div id="kcFinanceTransferKnoepfe" style="display:flex;gap:10px;justify-content:center;">
           <button type="button" id="kcFinanceTransferSpaeter" style="padding:12px 18px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;font-size:1rem;">Später</button>
           <button type="button" id="kcFinanceTransferUebernehmen" style="padding:12px 22px;border-radius:8px;border:0;background:#166534;color:#fff;font-weight:700;font-size:1rem;">Übernehmen</button>
@@ -115,7 +130,9 @@
       </div>
     `;
     document.documentElement.appendChild(overlay);
+    meldeEinmal('wechselgeld_angezeigt', transferId, payload);
     document.getElementById('kcFinanceTransferSpaeter').addEventListener('click', () => {
+      meldeEinmal('wechselgeld_spaeter', transferId, payload);
       overlay.remove();
       wartendeUebergabe = null;
       // Bewusst NICHT bestaetigt - der Eintrag bleibt beim naechsten Takt erneut sichtbar

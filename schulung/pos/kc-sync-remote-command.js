@@ -112,6 +112,12 @@
         }
         // Bewusst ohne jede Anzeige an der Kasse: die Bedienung soll davon nichts merken.
       }
+      else if (String(daten.befehl || '').startsWith('nachricht:')) {
+        // KC-KASSE-NACHRICHT (10.12.2026, Hansi): Nachricht vom Kassenwart mit „✓ Gelesen“ (kc-kassen-nachricht.js). Fehlt das
+        // Modul, kommt ausdrücklich „nicht möglich“ zurück statt Schweigen (Regel 11).
+        if (!global.KCKassenNachricht?.empfange?.(daten.befehl)) global.KCSyncLiveEvent?.send?.('nachricht_status', {
+          registerId: global.KCSyncConnection?.config?.registerId || null, status: 'nicht_moeglich' });
+      }
       else if (daten.befehl === 'abschluss_fern') {
         // KC-KASSE-ABSCHLUSS-FERN (08.12.2026, Hansi): Tagesabschluss von zu Hause AUSLÖSEN. Die Kasse fragt sichtbar nach
         // und macht denselben Abschluss wie am Stand (kc-abschluss-fern.js). Fehlt das Modul (z. B. Bilderrechner ohne
