@@ -14,7 +14,7 @@ for(const d of ['pos','schulung/pos']){
   pruefe(d+': Speichern ohne Aushilfe gesperrt',js.includes('if(withdrawalReason===KC_AUSHILFE_GRUND&&!withdrawalAushilfe)return setSystemHint'));
   pruefe(d+': Entnahme speichert die Aushilfe',js.includes('aushilfe:withdrawalReason===KC_AUSHILFE_GRUND&&withdrawalAushilfe?{...withdrawalAushilfe}:null'));
   pruefe(d+': Gruende 4 Spalten, Aushilfe doppelt breit',css.includes('grid-template-columns:repeat(4,minmax(0,1fr))!important')&&css.includes('.kc-grund-aushilfe{grid-column:span 2}'));
-  pruefe(d+': neue app.js in Seite und Zwischenspeicher',html.includes('app.js?build=0.31.3.6-r95-aushilfe')&&sw.includes('"./app.js?build=0.31.3.6-r95-aushilfe"'));
+  pruefe(d+': neue app.js in Seite und Zwischenspeicher',html.includes('app.js?build=0.31.3.6-r96-gruener-haken')&&sw.includes('"./app.js?build=0.31.3.6-r96-gruener-haken"'));
 }
 pruefe('PC-Manager: Entnahmeliste nennt die Aushilfe',read('pc-manager/app.js').includes('item.aushilfe?.name'));
 process.exit(fehler?1:0);

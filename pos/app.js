@@ -2059,6 +2059,128 @@ function playCompletedSaleSound(){
 }
 
 function canonicalTransaction(row){const copy=cloneData(row);delete copy.recordHash;return JSON.stringify(copy)}
+// KC-KASSE-GRUENER-HAKEN (10.12.2026, Betreiber): Ist der Kassenton (Lautsprecher-Knopf 🔊) aus,
+// fehlt am Stand die hoerbare Bestaetigung, dass der Verkauf durch ist. Dann erscheint nach jedem
+// gespeicherten Verkauf kurz ein grosser gruener Haken. Ist der Ton an, bleibt alles wie bisher.
+// Einschalten/Ausschalten und Einblendezeit: Mehr -> "✅ Grüner Haken". Rein lokal am Tablet,
+// keine Auswirkung auf Buchung, Bon oder Abschluss. Der Haken faengt keine Beruehrung ab.
+const KC_HAKEN_SCHLUESSEL="kc_gruener_haken_v1";
+const KC_HAKEN_ZEITEN=[0.5,1,1.5,2,3,5];
+const KC_HAKEN_STANDARD={an:true,sekunden:1.5};
+function kcHakenEinstellungen(){
+  try{
+    const roh=JSON.parse(localStorage.getItem(KC_HAKEN_SCHLUESSEL)||"{}")||{};
+    const sekunden=KC_HAKEN_ZEITEN.includes(Number(roh.sekunden))?Number(roh.sekunden):KC_HAKEN_STANDARD.sekunden;
+    return {an:roh.an!==false,sekunden};
+  }catch(_){return {...KC_HAKEN_STANDARD}}
+}
+function kcHakenSpeichern(patch){
+  const neu={...kcHakenEinstellungen(),...patch};
+  try{localStorage.setItem(KC_HAKEN_SCHLUESSEL,JSON.stringify(neu))}catch(_){}
+  return neu;
+}
+function kcKassentonIstAus(){
+  const ton=window.KCSoundCore;
+  if(!ton)return false;
+  if(ton.isEnabled?.()===false)return true;
+  const lautstaerke=Number(ton.read?.().volume);
+  return Number.isFinite(lautstaerke)&&lautstaerke<=0;
+}
+let kcHakenTimer=null;
+function kcHakenElement(){
+  let node=document.getElementById("kcGruenerHaken");
+  if(node)return node;
+  if(!document.getElementById("kcGruenerHakenStil")){
+    const stil=document.createElement("style");stil.id="kcGruenerHakenStil";
+    stil.textContent=`#kcGruenerHaken{position:fixed;inset:0;margin:auto;width:min(62vmin,420px);height:min(62vmin,420px);border:0;padding:0;background:transparent;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:2147483000;overflow:visible}
+#kcGruenerHaken.sichtbar{display:flex}
+#kcGruenerHaken .kc-haken-kreis{width:100%;height:100%;border-radius:50%;background:#16a34a;box-shadow:0 0 0 12px rgba(22,163,74,.25),0 18px 50px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;animation:kcHakenRein .18s ease-out}
+#kcGruenerHaken svg{width:62%;height:62%}
+#kcGruenerHaken.weg .kc-haken-kreis{opacity:0;transform:scale(.9);transition:opacity .25s,transform .25s}
+@keyframes kcHakenRein{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}`;
+    document.head.appendChild(stil);
+  }
+  node=document.createElement("div");
+  node.id="kcGruenerHaken";node.setAttribute("role","status");node.setAttribute("aria-label","Verkauf erfolgreich");
+  if("popover" in node)node.setAttribute("popover","manual");
+  node.innerHTML=`<div class="kc-haken-kreis"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M22 53 L42 72 L79 31" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
+  document.body.appendChild(node);
+  return node;
+}
+function kcHakenAnzeigen(sekunden){
+  const node=kcHakenElement();
+  clearTimeout(kcHakenTimer);
+  node.classList.remove("weg");node.classList.add("sichtbar");
+  // Ueber Meldungsfenster legen: die liegen in der obersten Ebene, ein Popover kommt danach darueber.
+  try{if(node.hidePopover&&node.matches(":popover-open"))node.hidePopover();node.showPopover?.()}catch(_){}
+  const ms=Math.max(300,Math.round(Number(sekunden||1.5)*1000));
+  kcHakenTimer=setTimeout(()=>{
+    node.classList.add("weg");
+    kcHakenTimer=setTimeout(()=>{node.classList.remove("sichtbar","weg");try{node.hidePopover?.()}catch(_){}},260);
+  },ms);
+}
+function kcGruenerHakenZeigen(){
+  const einstellung=kcHakenEinstellungen();
+  if(!einstellung.an||!kcKassentonIstAus())return false;
+  // Erst nach dem Meldungsfenster des Verkaufs einblenden, damit der Haken obenauf liegt.
+  setTimeout(()=>{try{kcHakenAnzeigen(einstellung.sekunden)}catch(err){console.warn("Grüner Haken",err)}},0);
+  return true;
+}
+function kcGruenerHakenEinstellungenOeffnen(){
+  let dialog=document.getElementById("kcHakenDialog");
+  if(!dialog){
+    dialog=document.createElement("dialog");dialog.id="kcHakenDialog";
+    dialog.innerHTML=`<form method="dialog" class="dialog-card">
+      <button type="button" class="dialog-close-x" data-haken="zu" aria-label="Schließen" title="Schließen">×</button>
+      <h2>✅ Grüner Haken nach dem Verkauf</h2>
+      <p>Erscheint nur, wenn der Kassenton (🔊) <strong>aus</strong> ist – als stille Bestätigung, dass der Verkauf gespeichert ist.</p>
+      <p id="kcHakenTonStand" style="font-weight:700"></p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">
+        <button type="button" data-haken="an" style="min-height:52px;padding:0 18px;border-radius:7px;font-weight:900">Haken EIN</button>
+        <button type="button" data-haken="aus" style="min-height:52px;padding:0 18px;border-radius:7px;font-weight:900">Haken AUS</button>
+      </div>
+      <p style="margin:12px 0 6px;font-weight:700">Einblendezeit</p>
+      <div id="kcHakenZeiten" style="display:flex;gap:8px;flex-wrap:wrap">${KC_HAKEN_ZEITEN.map(s=>`<button type="button" data-sekunden="${s}" style="min-height:52px;min-width:70px;border-radius:7px;font-weight:900">${String(s).replace(".",",")} s</button>`).join("")}</div>
+      <div class="dialog-actions" style="margin-top:16px">
+        <button type="button" data-haken="probe">Vorschau zeigen</button>
+        <button value="close" class="primary-action">Fertig</button>
+      </div>
+    </form>`;
+    document.body.appendChild(dialog);
+    dialog.addEventListener("click",ereignis=>{
+      const knopf=ereignis.target.closest("button");if(!knopf)return;
+      if(knopf.dataset.haken==="zu")return dialog.close();
+      if(knopf.dataset.haken==="an")kcHakenSpeichern({an:true});
+      if(knopf.dataset.haken==="aus")kcHakenSpeichern({an:false});
+      if(knopf.dataset.sekunden)kcHakenSpeichern({sekunden:Number(knopf.dataset.sekunden)});
+      if(knopf.dataset.haken==="probe")kcHakenAnzeigen(kcHakenEinstellungen().sekunden);
+      kcHakenDialogZeichnen();
+    });
+  }
+  kcHakenDialogZeichnen();
+  dialog.showModal();
+}
+function kcHakenKnopfBeschriften(){
+  const knopf=document.querySelector('.more-grid button[data-action="haken"]');
+  if(knopf)knopf.textContent=kcHakenEinstellungen().an?"✅ Grüner Haken: an":"✅ Grüner Haken: aus";
+}
+function kcHakenDialogZeichnen(){
+  kcHakenKnopfBeschriften();
+  const dialog=document.getElementById("kcHakenDialog");if(!dialog)return;
+  const e=kcHakenEinstellungen();
+  const farbe=(aktiv)=>aktiv?"background:#16a34a;color:#fff":"background:#e7e9ec;color:#111";
+  dialog.querySelectorAll("[data-haken='an'],[data-haken='aus']").forEach(b=>{
+    const aktiv=(b.dataset.haken==="an")===e.an;b.setAttribute("aria-pressed",String(aktiv));
+    b.style.cssText=b.style.cssText.replace(/background:[^;]*;?|color:[^;]*;?/g,"")+";"+farbe(aktiv);
+  });
+  dialog.querySelectorAll("[data-sekunden]").forEach(b=>{
+    const aktiv=Number(b.dataset.sekunden)===e.sekunden;b.setAttribute("aria-pressed",String(aktiv));
+    b.style.cssText=b.style.cssText.replace(/background:[^;]*;?|color:[^;]*;?/g,"")+";"+farbe(aktiv);
+  });
+  const stand=dialog.querySelector("#kcHakenTonStand");
+  if(stand)stand.textContent=!e.an?"Der Haken ist ausgeschaltet.":kcKassentonIstAus()?"Kassenton ist gerade AUS → der Haken erscheint nach jedem Verkauf.":"Kassenton ist gerade AN → der Haken erscheint erst, wenn der Ton ausgeschaltet wird.";
+}
+window.KCGruenerHaken=Object.freeze({einstellungen:kcHakenEinstellungen,speichern:kcHakenSpeichern,zeigen:kcGruenerHakenZeigen,oeffnen:kcGruenerHakenEinstellungenOeffnen});
 async function completeSale(method,{type="sale",silent=false,changeTarget=null,directSettlement=false,payoutHandledWithoutCash=false,helperGroup=null}={}){
   if(state.saleInProgress)return false;
   if(!state.cart.length)return keinBonMeldung();
@@ -2099,6 +2221,7 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
     // Live-Monitor-Kanal mit echter Wiederholungslogik bei Fehlschlag (siehe kc-sync-live-event.js).
     sicher(()=>{if(!training)kcSicherMelden(rec)},"Nachreichen");
     sicher(()=>playCompletedSaleSound(),"Ton");
+    sicher(()=>kcGruenerHakenZeigen(),"Grüner Haken");
     if(training)sicher(()=>localStorage.setItem("kc_training_next_bon_v018",String(trainingCounter+1)),"Trainingsnummer");else{state.master.nextBon++;sicher(()=>saveMaster(),"Bonnummer speichern")}
     resetDiscount();state.cart=[];state.cartStartedAt=null;state.lastAdded=null;state.selectedCartKey=null;state.given=0;state.cashSelections=[];state.keypadBuffer="";quantityUndoStack.length=0;updateQuantityUndoButton();if(state.master.requireOperatorConfirmation===true)state.operatorConfirmedForSale=false;
     try{
@@ -5189,6 +5312,7 @@ el("withdrawDialogCloseX")?.addEventListener("click",()=>el("withdrawDialog")?.c
 
 el("applyDisplaySettings").onclick=applyDisplaySettings;
 function leaveMore(action){el("moreDialog").close();setTimeout(action,20)}
+kcHakenKnopfBeschriften();
 document.querySelectorAll('.more-grid button[data-action]').forEach(button=>button.onclick=()=>{
   const action=button.dataset.action;
   // Wertmarke: der Knopf ist bewusst schon vorhanden, damit der Platz im Bedienablauf steht -
@@ -5214,6 +5338,7 @@ document.querySelectorAll('.more-grid button[data-action]').forEach(button=>butt
   if(action==="central")return leaveMore(()=>openService());
   if(action==="opening")return leaveMore(()=>el("openingAssistantBtn").click());
   if(action==="xbericht")return leaveMore(openXBerichtDialog);
+  if(action==="haken")return leaveMore(kcGruenerHakenEinstellungenOeffnen);
   if(action==="closing")return leaveMore(openClosingDialog);
   if(action==="cashdeposit")return leaveMore(()=>el("cashDepositDialog").showModal());
   if(action==="withdraw")return leaveMore(openWithdrawal);
