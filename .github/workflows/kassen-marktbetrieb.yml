@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   betrieb:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # fest: ubuntu-latest (26.04) hat die Schriftpakete fuer "playwright install --with-deps" nicht
     timeout-minutes: 30 # 01.12.2026: 9–11,5 Min., bei 12 knapp abgebrochen · 06.12.2026: inzwischen ~18 Min. (Scroll- und Fertigmachen-Tests), bei 20 abgebrochen · 07.12.2026: + ~1,5 Min. Ausgabe-Tablet
     steps:
       - uses: actions/checkout@v4
