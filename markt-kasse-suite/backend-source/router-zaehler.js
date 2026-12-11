@@ -1,5 +1,5 @@
 'use strict';
-// 4G-Datenverbrauch am Stand: liest alle 15 Minuten den Zähler des TP-Link-Routers (Archer MR200)
+// 4G-Datenverbrauch am Stand: liest einmal pro Stunde den Zähler des TP-Link-Routers (Archer MR200)
 // und stellt ihn der Stand-Brücke zur Verfügung - zu Hause erscheint er dann im PC-Manager.
 //
 // Einrichtung EINMAL im PC-Manager am Mini-PC („Verbindung prüfen“ → Router-Passwort → Speichern
@@ -9,11 +9,14 @@ const fs = require('fs');
 const path = require('path');
 const { TpLinkMr } = require('./router-mr');
 
-const TAKT_MS = 15 * 60 * 1000;
+// 11.12.2026 (Betreiber): nur noch einmal pro Stunde statt alle 15 Minuten. Der Verbrauch aendert sich langsam, und
+// jede Abfrage ist eine Anmeldung am Router - die Router-Oberflaeche hing am 10.12. ab 18:15 Uhr bis zum Neustart.
+const TAKT_MS = 60 * 60 * 1000;
 const ERSTER_VERSUCH_MS = 20 * 1000;
-// Nach einer voruebergehenden Stoerung (Router beschaeftigt, andere Anmeldung offen) EIN zusaetzlicher
-// Versuch nach einer Minute - nicht oefter, damit der Router nicht mit Anmeldungen bedraengt wird.
-const NOCHMAL_MS = 60 * 1000;
+// Zusatzversuch nach einer voruebergehenden Stoerung: seit 11.12.2026 AUS (0) - der Router soll nicht mit
+// zusaetzlichen Anmeldungen bedraengt werden; der naechste Versuch kommt mit dem stuendlichen Takt.
+// (Mit nochmal > 0 im Konstruktor weiterhin moeglich: genau EIN Zusatzversuch.)
+const NOCHMAL_MS = 0;
 
 class RouterZaehler {
   constructor({ datenOrdner, log = console.log, Router = TpLinkMr, takt = TAKT_MS, nochmal = NOCHMAL_MS } = {}) {
@@ -112,4 +115,4 @@ class RouterZaehler {
   stop() { if (this._timer) clearInterval(this._timer); this._timer = null; clearTimeout(this._nochmalTimer); this._nochmalTimer = null; }
 }
 
-module.exports = { RouterZaehler };
+module.exports = { RouterZaehler, TAKT_MS, NOCHMAL_MS };

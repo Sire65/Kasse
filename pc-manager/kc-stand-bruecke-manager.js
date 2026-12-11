@@ -39,7 +39,7 @@
       + `<div class="hint" style="font-size:.85rem">${r.zeit ? `Stand ${esc(new Date(r.zeit).toLocaleString('de-DE'))}` : 'noch nicht gelesen'}${r.anbieter ? ` · ${esc(r.anbieter)}` : ''}${anteil != null && anteil >= 80 ? ' · <strong>Volumen fast aufgebraucht – nachbuchen!</strong>' : ''}</div>`
       + (r.fehler ? (r.stoerung
         // Voruebergehende Stoerung (10.12.2026): orange statt rot, der Wert oben ist der letzte gute (Regel 11: mit Uhrzeit).
-        ? `<div style="color:#b45309;margin-top:4px">⚠ Router gerade gestört${r.fehlerSeit ? ` (seit ${esc(new Date(r.fehlerSeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }))} Uhr)` : ''} – der Wert oben ist der letzte erfolgreich gelesene${r.zeit ? ` (${esc(new Date(r.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }))} Uhr)` : ''}. Neuer Versuch läuft automatisch alle 15 Minuten.<br><span class="hint">Bleibt es länger so: Ist jemand auf der Router-Seite (192.168.1.1 oder TP-Link-App) angemeldet? Dort abmelden – sonst den Router einmal aus- und einschalten.</span></div>`
+        ? `<div style="color:#b45309;margin-top:4px">⚠ Router gerade gestört${r.fehlerSeit ? ` (seit ${esc(new Date(r.fehlerSeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }))} Uhr)` : ''} – der Wert oben ist der letzte erfolgreich gelesene${r.zeit ? ` (${esc(new Date(r.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }))} Uhr)` : ''}. Neuer Versuch automatisch einmal pro Stunde (oder „Jetzt aktualisieren“).<br><span class="hint">Bleibt es länger so: Ist jemand auf der Router-Seite (192.168.1.1 oder TP-Link-App) angemeldet? Dort abmelden – sonst den Router einmal aus- und einschalten.</span></div>`
         : `<div style="color:#b42318;margin-top:4px">Router zuletzt nicht lesbar: ${esc(r.fehler)}</div>`) : '');
   }
   async function zeichneRouter(modus) {
@@ -55,7 +55,7 @@
     const d = s.daten;
     if (!d.eingerichtet) {
       ort.innerHTML = '<div style="font-weight:700">📶 4G-Verbrauch anzeigen (einmalig einrichten)</div>'
-        + '<div class="hint" style="margin:4px 0 8px">Der PC liest dann alle 15 Minuten den Zähler des TP-Link-Routers und zeigt ihn hier und zu Hause an. Das Passwort bleibt nur auf diesem PC.</div>'
+        + '<div class="hint" style="margin:4px 0 8px">Der PC liest dann einmal pro Stunde den Zähler des TP-Link-Routers und zeigt ihn hier und zu Hause an. Das Passwort bleibt nur auf diesem PC.</div>'
         + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">'
         + '<label>Router-Admin-Passwort<br><input type="password" id="kcRtPass" autocomplete="off" style="min-width:200px"></label>'
         + '<label>Datenvolumen (GB)<br><input type="number" id="kcRtVol" value="100" min="1" style="width:90px"></label>'
