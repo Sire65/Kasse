@@ -18,6 +18,8 @@ Befund Hansi: „Kamera … keine Fehlermeldung, einfach keine Reaktion.“ Das 
 schräg, unscharf in 4000×3000). Wahrscheinliche Ursache: Android lädt die Kasse neu, während die Kamera-App offen ist – das Foto geht verloren.
 - Die Kasse merkt sich den Kamera-Versuch. Nach so einem Neustart (innerhalb von 5 Minuten) kommt, sobald die Kasse bedienbar ist, die Meldung
   „Kamera: Foto ist nicht angekommen“ mit dem sicheren Weg.
+- **Kurzanleitung vor der Kamera** (Nachtrag Hansi: „Ich habe die Kamera nur drübergehalten, kein Foto gemacht“): „Code ins Bild halten → Auslöser
+  drücken → mit ✓ / OK bestätigen. Nur drüberhalten reicht nicht.“ Dann „📷 Kamera öffnen“ oder „Abbrechen“. Ohne Hinweis auf den Tagesabschluss.
 - Neuer Knopf **„🖼️ Foto wählen“** (MEHR, hinter „📷 Kamera“): ein vorher mit der normalen Kamera-App gemachtes Foto auswählen – gleiche Erkennung.
 - Kommt kein Foto zurück: Meldung „Kein Foto bekommen“ statt Stille.
 

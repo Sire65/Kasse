@@ -25,7 +25,8 @@ const foto=(pg,text)=>pg.evaluate(t=>{const q=document.createElement('canvas');q
   g.fillStyle='#fff';g.fillRect(560,360,480,480);if(t)g.drawImage(q,600,400,400,400);return c.toDataURL('image/jpeg',0.85).split(',')[1]},text);
 async function kamera(pg,bild){
   await pg.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.getElementById('moreDialog').showModal()});
-  const [wahl]=await Promise.all([pg.waitForEvent('filechooser'),pg.click('#kcKameraBtn')]);
+  await pg.click('#kcKameraBtn');await pg.waitForSelector('#kcKameraAnleitung');
+  const [wahl]=await Promise.all([pg.waitForEvent('filechooser'),pg.click('#kcKameraLos')]);
   await wahl.setFiles({name:'foto.jpg',mimeType:'image/jpeg',buffer:Buffer.from(bild,'base64')});
   await pg.waitForTimeout(1800);
 }
@@ -58,6 +59,14 @@ async function kamera(pg,bild){
     await kamera(pg,await foto(pg,'http://192.168.1.103:8090/pos/index.html?kcPort=47501&kcToken=Geheim123&kcRegisterId=KASSE-02'));
     m=await meldung(pg);
     pruefe(seite+': Anmeldecode per Kamera → derselbe Hinweis wie beim Scanner',m?.t==='Das ist der Anmeldecode',JSON.stringify(m));
+    // 3b. 1.1.0: Kurzanleitung vor der Kamera („Auslöser drücken“), Abbrechen öffnet keine Kamera
+    await pg.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.getElementById('moreDialog').showModal()});
+    await pg.click('#kcKameraBtn');
+    const anl=await pg.evaluate(()=>document.getElementById('kcKameraAnleitung')?.textContent||'');
+    pruefe(seite+': Kurzanleitung „Auslöser drücken … mit ✓ / OK bestätigen“, ohne Hinweis auf den Tagesabschluss',/Auslöser drücken/.test(anl)&&/OK/.test(anl)&&/Nur drüberhalten reicht nicht/.test(anl)&&!/abschluss/i.test(anl),anl);
+    let kam=false;const hor=()=>{kam=true};pg.on('filechooser',hor);
+    await pg.click('#kcKameraZurueck');await pg.waitForTimeout(400);pg.off('filechooser',hor);
+    pruefe(seite+': Abbrechen schließt die Anleitung, keine Kamera',!kam&&await pg.evaluate(()=>!document.getElementById('kcKameraAnleitung')));
     // 4. 1.1.0 KC-KASSE-KAMERA-ROBUST: echtes Handyfoto – Karte klein im großen Bild, leicht schräg, etwas unscharf
     const echt=await pg.evaluate(()=>{const q=document.createElement('canvas');q.width=q.height=220;window.KCQrCode.zeichne(q,'CMD-TAGESABSCHLUSS');
       const c=document.createElement('canvas');c.width=4000;c.height=3000;const g=c.getContext('2d');g.fillStyle='#8a8378';g.fillRect(0,0,4000,3000);

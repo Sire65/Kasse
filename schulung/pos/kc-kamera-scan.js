@@ -105,6 +105,25 @@
     setTimeout(() => alsScan(code), 30);
   }
 
+  // 1.1.0: Kurzanleitung vor der Kamera (Befund Hansi 11.12.2026: „Ich habe die Kamera nur drübergehalten, kein Foto gemacht.“ –
+  // ein Live-Lesen geht über http nicht, es braucht ein Foto). „Kamera öffnen“ ist selbst ein Tipp, darum darf die Kamera danach starten.
+  function anleitung() {
+    if ($('kcKameraAnleitung')) return;
+    try { const m = $('moreDialog'); if (m && m.open) m.close(); } catch (e) { /* egal */ }
+    const o = doc.createElement('div'); o.id = 'kcKameraAnleitung'; o.setAttribute('role', 'dialog');
+    o.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:99991;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.6);padding:16px';
+    o.innerHTML = '<div style="background:#fff;border-radius:16px;padding:22px 26px;max-width:440px;font:16px/1.45 Arial,sans-serif;color:#111827">'
+      + '<div style="font:800 21px Arial,sans-serif;margin-bottom:10px">\u{1F4F7} So geht\u2019s</div>'
+      + '<ol style="margin:0 0 16px 20px;padding:0"><li>Code ins Bild halten</li><li><b>Auslöser drücken</b> – also wirklich ein Foto machen</li>'
+      + '<li>Foto mit <b>\u2713 / OK</b> bestätigen</li></ol>'
+      + '<div style="color:#4b5563;font-size:14px;margin-bottom:16px">Nur drüberhalten reicht nicht – die Kasse liest den Code aus dem Foto.</div>'
+      + '<div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" id="kcKameraZurueck" style="padding:12px 16px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;font-size:16px">Abbrechen</button>'
+      + '<button type="button" id="kcKameraLos" style="padding:12px 20px;border-radius:10px;border:0;background:#166534;color:#fff;font-weight:800;font-size:16px">\u{1F4F7} Kamera öffnen</button></div></div>';
+    doc.body.appendChild(o);
+    $('kcKameraZurueck').addEventListener('click', () => o.remove());
+    $('kcKameraLos').addEventListener('click', () => { o.remove(); oeffnen(false); });
+  }
+
   function oeffnen(ausGalerie) {
     if (aktiv) return;
     const id = ausGalerie ? 'kcKameraGalerie' : 'kcKameraEingabe';
@@ -140,7 +159,7 @@
     if (!g) { g = doc.createElement('button'); g.type = 'button'; g.id = 'kcKameraGalerieBtn'; g.textContent = '\u{1F5BC}\u{FE0F} Foto wählen'; b.after(g); }
     if (b.dataset.kcKamera) return;
     b.dataset.kcKamera = '1';
-    b.addEventListener('click', (e) => { e.preventDefault(); oeffnen(false); });
+    b.addEventListener('click', (e) => { e.preventDefault(); anleitung(); });
     g.addEventListener('click', (e) => { e.preventDefault(); oeffnen(true); });
     nachNeustartPruefen();
   }
@@ -163,6 +182,6 @@
     }, 2000);
   }
 
-  global.KCKameraScan = { oeffnen, lies, alsScan, verarbeite, BUILD: '1.1.0' };
+  global.KCKameraScan = { oeffnen, anleitung, lies, alsScan, verarbeite, BUILD: '1.1.0' };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', einbauen); else einbauen();
 })(window);
