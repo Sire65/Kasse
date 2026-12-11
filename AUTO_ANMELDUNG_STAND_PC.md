@@ -68,7 +68,7 @@ startet alles sofort, und alles, was Netz braucht, versucht es selbst erneut:
 | Update-Prüfung beim Start | 4 Versuche, dann Start mit der vorhandenen Version | beim nächsten Start |
 | Stand-Brücke (Buchungen nach Hause) | „gestört – wird nachgereicht“ | holt alles nach |
 | PC-Manager-Anmeldung bei Supabase | Ampel gelb | **neu:** alle 30 s neuer Versuch, dann grün |
-| 4G-Zähler | „Router nicht lesbar“ | beim nächsten Lesen (15 min) |
+| 4G-Zähler | „Router nicht lesbar“ | beim nächsten Lesen (stündlich) |
 
 **Am Router einmal prüfen** (Weboberfläche `192.168.1.1`):
 * **SIM-PIN** ausgeschaltet oder im Router gespeichert. Sonst baut er nach Strom-aus keine Verbindung auf.

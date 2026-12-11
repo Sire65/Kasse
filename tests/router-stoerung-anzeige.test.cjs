@@ -21,5 +21,5 @@ const alt = v({ ...basis, fehler: 'irgendwas' });
 ok(/#b42318;margin-top/.test(alt), 'Alter Stand ohne „stoerung“-Feld: Anzeige wie bisher (rot)');
 const gut = v(basis);
 ok(!/gestört|nicht lesbar/.test(gut), 'Ohne Fehler: keine Meldung');
-ok(fs.readFileSync(path.join(__dirname, '../pc-manager/index.html'), 'utf8').includes('kc-stand-bruecke-manager.js?build=1.2.0'), 'PC-Manager lädt die neue Fassung (build 1.2.0)');
+ok(fs.readFileSync(path.join(__dirname, '../pc-manager/index.html'), 'utf8').includes('kc-stand-bruecke-manager.js?build=1.3.0'), 'PC-Manager lädt die neue Fassung (build 1.3.0)');
 console.log(fehler ? `\n${fehler} FEHLER` : '\nRouter-Störung im PC-Manager: alles bestanden'); process.exit(fehler ? 1 : 0);
