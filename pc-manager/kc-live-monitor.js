@@ -643,6 +643,12 @@
     nachricht_bestaetigt: ['✅', 'Nachricht gelesen', 'kc-live-row-staff'],
     nachricht_status: ['⚠️', 'Nachricht konnte an der Kasse nicht angezeigt werden (Kasse-Update fehlt)', 'kc-live-row-storno']
   };
+  // KC-KASSE-MITGLIEDER-NACHRICHT (11.12.2026): persönliche Nachricht – ohne Text, dafür an wen bzw. wer gelesen hat (Pseudonym)
+  function nachrichtPersoenlich(typ, p) {
+    if (!p || !p.persoenlich) return '';
+    if (typ === 'nachricht_gesendet') return escLabel(p.empfaenger === 'alle' ? ' · persönlich an alle, die sich anmelden' : ` · persönlich an ${p.empfaenger || '?'} Mitglied(er)`);
+    return p.fuer ? escLabel(' · für ' + String(p.fuer).slice(0, 60)) : '';
+  }
   function wechselgeldZeile(evt, time, registerLabel) {
     const p = evt.payload || {};
     const [icon, text, klasse] = WECHSELGELD_TEXTE[evt.type];
@@ -671,7 +677,7 @@
     if (WECHSELGELD_TEXTE[evt.type]) return wechselgeldZeile(evt, time, registerLabel);
     if (NACHRICHT_TEXTE[evt.type]) { // KC-KASSE-NACHRICHT
       const [icon, text, klasse] = NACHRICHT_TEXTE[evt.type];
-      return `<div class="kc-live-row ${klasse}"><time>${time}</time><span>${escLabel(registerLabel)}</span><span></span><span>${icon} ${escLabel(text)}${p.text ? `: „${escLabel(String(p.text).slice(0, 200))}“` : ''}</span><span></span></div>`;
+      return `<div class="kc-live-row ${klasse}"><time>${time}</time><span>${escLabel(registerLabel)}</span><span></span><span>${icon} ${escLabel(text)}${p.text ? `: „${escLabel(String(p.text).slice(0, 200))}“` : ''}${nachrichtPersoenlich(evt.type, p)}</span><span></span></div>`;
     }
     if (evt.type === 'sold_out_changed') {
       let artikelName = p.articleId;
@@ -742,7 +748,7 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
   global.KCLiveMonitor = {
-    version: '0.7.4',
+    version: '0.7.5',
     // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
     zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
       fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete, abschluesse, bargeld, wechselgeld }),

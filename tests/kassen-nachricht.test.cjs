@@ -11,13 +11,13 @@ let fehler = 0; const pruefe = (n, b, z = '') => { console.log(`${b ? '  OK  ' :
 const modul = read('pos/kc-kassen-nachricht.js');
 pruefe('Modul: Kasse = Schulung', modul === read('schulung/pos/kc-kassen-nachricht.js'));
 for (const d of ['pos', 'schulung/pos']) {
-  pruefe(`${d}: Modul + Fernbefehl 1.3.0 geladen`, read(d + '/index.html').includes('kc-kassen-nachricht.js?build=1.0.0') && read(d + '/index.html').includes('kc-sync-remote-command.js?build=1.3.0'));
-  pruefe(`${d}: Modul offline verfügbar`, read(d + '/service-worker.js').includes('"./kc-kassen-nachricht.js?build=1.0.0"'));
+  pruefe(`${d}: Modul + Fernbefehl 1.3.0 geladen`, read(d + '/index.html').includes('kc-kassen-nachricht.js?build=1.1.0') && read(d + '/index.html').includes('kc-sync-remote-command.js?build=1.4.0'));
+  pruefe(`${d}: Modul offline verfügbar`, read(d + '/service-worker.js').includes('"./kc-kassen-nachricht.js?build=1.1.0"'));
   pruefe(`${d}: Fernbefehl „nachricht:“ geht an das Modul, sonst „nicht möglich“`, /startsWith\('nachricht:'\)[\s\S]{0,400}KCKassenNachricht\?\.empfange\?\.\(daten\.befehl\)[\s\S]{0,200}'nachricht_status'/.test(read(d + '/kc-sync-remote-command.js')));
 }
 pruefe('Rechner lädt das Modul nicht', read('tools/rechner-bauen.cjs').includes("'kc-kassen-nachricht.js',") && !read('rechner/index.html').includes('kc-kassen-nachricht.js'));
 const ac = read('pc-manager/kc-admin-center.js');
-pruefe('PC-Manager: Admin-Center gleich in Schulung, neu geladen', ac === read('schulung/pc-manager/kc-admin-center.js') && ['pc-manager', 'schulung/pc-manager'].every((d) => read(d + '/index.html').includes('kc-admin-center.js?build=1.1.0')));
+pruefe('PC-Manager: Admin-Center gleich in Schulung, neu geladen', ac === read('schulung/pc-manager/kc-admin-center.js') && ['pc-manager', 'schulung/pc-manager'].every((d) => read(d + '/index.html').includes('kc-admin-center.js?build=1.2.0')));
 pruefe('PC-Manager: Vorlagen Abmelden / PC herunterfahren', ac.includes("'Bitte ans Abmelden denken (Zeiterfassung)'") && ac.includes("'Bitte heute Abend den PC herunterfahren'"));
 const lm = read('pc-manager/kc-live-monitor.js');
 for (const t of ['nachricht_gesendet', 'nachricht_angezeigt', 'nachricht_bestaetigt']) pruefe(`Live-Monitor: Zeile und Filter ${t}`, lm.includes(`${t}: [`) && lm.includes(`<option value="${t}">`));

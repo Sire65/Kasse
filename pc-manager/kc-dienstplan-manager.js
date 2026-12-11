@@ -17,6 +17,7 @@
   // (falls der Manager-Dienst am Stand neu aufgesetzt wurde).
   const ERNEUT_SENDEN_MS = 60 * 60000;
   let zuletztGesendet = null; // { fingerabdruck, zeit }
+  let letzteSchichten = []; // zuletzt geholter Plan (Pseudonym, Datum, Bereich) – für Nachrichten an „Heute im Dienst“
 
   async function holeUndVeroeffentliche(optionen = {}) {
     if (!global.KCSupabase?.istAngemeldet?.()) return { ok: false, grund: 'nicht_angemeldet' };
@@ -42,6 +43,7 @@
       // Ohne bekanntes Pseudonym (z.B. eine dp2-Aushilfe ohne eigenen Kassen-Zugang) NICHT an
       // die Kasse weitergeben - sonst muesste dort eine leere/anonyme Zeile erscheinen.
       .filter((z) => z.pseudonym);
+    letzteSchichten = schichten; // KC-KASSE-MITGLIEDER-NACHRICHT: Gruppen „Heute im Dienst“ im Admin-Center (nur Pseudonyme)
     const serverStand = (Array.isArray(plan) ? plan : [])
       .map((z) => z.updated_at || z.published_at)
       .filter(Boolean)
@@ -73,7 +75,7 @@
     }, Math.max(1, minuten) * 60000);
   }
 
-  global.KCDienstplanManager = { holeUndVeroeffentliche, starteAutoAbgleich };
+  global.KCDienstplanManager = { holeUndVeroeffentliche, starteAutoAbgleich, letzteSchichten: () => letzteSchichten.slice() };
 
   const start = () => {
     starteAutoAbgleich();

@@ -790,8 +790,12 @@ class ManagerCompanion {
             // KC-KASSE-NACHRICHT: Nachricht an eine Kasse auch in Live-Monitor/Protokoll („gesendet“; gelesen meldet die Kasse selbst)
             if (String(daten.command).startsWith('nachricht:')) {
               let n = {}; try { n = JSON.parse(String(daten.command).slice(10)) || {}; } catch (e) { n = {}; }
-              this._protokolliereMiniPc('nachricht_gesendet', String(daten.registerId).toUpperCase().slice(0, 40),
-                { nachrichtId: String(n.id || '').slice(0, 60), text: String(n.text || '').slice(0, 200) });
+              // KC-KASSE-MITGLIEDER-NACHRICHT (11.12.2026): persönliche Nachricht (Feld „an“) OHNE Text ins Protokoll – das Protokoll sehen
+              // auch Live-Monitor und Club-App „Kassen live“; dort steht nur, dass und an wie viele sie ging.
+              this._protokolliereMiniPc('nachricht_gesendet', String(daten.registerId).toUpperCase().slice(0, 40), n.an && typeof n.an === 'object'
+                ? { nachrichtId: String(n.id || '').slice(0, 60), persoenlich: true, empfaenger: n.an.alle === true ? 'alle'
+                  : String((Array.isArray(n.an.nr) ? n.an.nr.length : 0) + (Array.isArray(n.an.ps) ? n.an.ps.length : 0)) }
+                : { nachrichtId: String(n.id || '').slice(0, 60), text: String(n.text || '').slice(0, 200) });
             }
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ eingereiht: true }));
@@ -1676,6 +1680,9 @@ class ManagerCompanion {
         `).run(ereignis.payload.articleId, ereignis.payload.soldOut ? 1 : 0, ereignis.receivedAt, ereignis.payload.registerId || null);
       } catch (e) { /* nachrangig, Live-Anzeige/Kassenbedienung nie beeinträchtigen */ }
     }
+    // KC-KASSE-MITGLIEDER-NACHRICHT (11.12.2026): persönliche Nachricht an EINER Kasse gelesen → den anderen Kassen, die sie bekommen
+    // haben, Bescheid geben, damit sie dort nicht noch einmal erscheint.
+    if (ereignis.type === 'nachricht_bestaetigt' && ereignis.payload.persoenlich) this._nachrichtGelesenVerteilen(ereignis.payload);
     // KASSE-AKKU-LIVE (04.12.2026): Akkustand aus dem Lebenszeichen je Kopplung merken (nur im
     // Speicher - das naechste Lebenszeichen kommt nach 15-30 s). /kassen-verbindungen gibt ihn aus.
     if (ereignis.type === 'heartbeat') this._merkeAkku(auth.row.credential_id, ereignis.payload.akku, ereignis.receivedAt);
@@ -1777,6 +1784,28 @@ class ManagerCompanion {
 
   // KC-KASSE-WECHSELGELD-MELDUNGEN / KC-KASSE-NACHRICHT: vom Mini-PC selbst erzeugte Meldung zu einer Kasse (Wechselgeld geschickt/bestätigt, Nachricht gesendet) – Live-Monitor + Protokoll (→ Stand-Brücke →
   // Club App). Zählt bewusst NICHT als Lebenszeichen der Kasse (kein _markKasseGesehen, keine Verbindungsstatistik). quelle 'mini-pc' zur Unterscheidung.
+  // KC-KASSE-MITGLIEDER-NACHRICHT: „nachricht_gelesen:{id,k}“ an jede andere Kasse, die dieselbe Nachricht (Kennung) bekommen hat.
+  // Nur Kennung + Schlüssel (Mitgliedsnummer bzw. „ps:<pseudonym>“) – kein Text. Fehler sind nachrangig (schlimmstenfalls erscheint
+  // die Nachricht an der anderen Kasse noch einmal).
+  _nachrichtGelesenVerteilen(payload) {
+    try {
+      const id = String(payload.nachrichtId || '').slice(0, 60), k = String(payload.schluessel || '').slice(0, 64);
+      const von = String(payload.registerId || '').toLowerCase();
+      if (!/^[A-Za-z0-9._:-]+$/.test(id) || !k) return 0;
+      const zeilen = this.db.prepare("SELECT DISTINCT register_id FROM remote_commands WHERE command LIKE 'nachricht:%' AND instr(command, ?) > 0")
+        .all('"id":"' + id + '"');
+      const befehl = 'nachricht_gelesen:' + JSON.stringify({ id, k });
+      const jetzt = new Date().toISOString();
+      let n = 0;
+      for (const z of zeilen) {
+        if (String(z.register_id || '').toLowerCase() === von) continue;
+        this.db.prepare('INSERT INTO remote_commands (register_id, command, created_at) VALUES (?, ?, ?)').run(z.register_id, befehl, jetzt);
+        n++;
+      }
+      return n;
+    } catch (e) { return 0; }
+  }
+
   _protokolliereMiniPc(type, registerId, daten) {
     const ereignis = { type, deviceInstanceId: null, receivedAt: new Date().toISOString(), payload: { registerId, quelle: 'mini-pc', ...(daten || {}) } };
     try { this.broadcastLiveEvent(ereignis); } catch (e) { /* Anzeige nachrangig */ }
