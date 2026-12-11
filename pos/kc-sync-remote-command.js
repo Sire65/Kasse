@@ -112,6 +112,11 @@
         }
         // Bewusst ohne jede Anzeige an der Kasse: die Bedienung soll davon nichts merken.
       }
+      else if (String(daten.befehl || '').startsWith('nachricht_gelesen:')) {
+        // KC-KASSE-MITGLIEDER-NACHRICHT (11.12.2026, Hansi): persönliche Nachricht wurde an einer ANDEREN Kasse gelesen – hier nicht noch einmal zeigen.
+        // Bewusst VOR „nachricht:“ geprüft (gleicher Wortanfang). Fehlt das Modul, ist nichts zu tun (dann gibt es hier auch keine persönliche Nachricht).
+        global.KCKassenNachricht?.gelesenAnderswo?.(daten.befehl);
+      }
       else if (String(daten.befehl || '').startsWith('nachricht:')) {
         // KC-KASSE-NACHRICHT (10.12.2026, Hansi): Nachricht vom Kassenwart mit „✓ Gelesen“ (kc-kassen-nachricht.js). Fehlt das
         // Modul, kommt ausdrücklich „nicht möglich“ zurück statt Schweigen (Regel 11).

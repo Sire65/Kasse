@@ -22,17 +22,95 @@
   const NACHRICHT_VORLAGEN = ['Bitte ans Abmelden denken (Zeiterfassung)', 'Bitte heute Abend den PC herunterfahren', 'Bitte Tagesabschluss machen',
     'Bitte das Wechselgeld übernehmen', 'Bitte kurz beim Kassenwart melden'];
   const escHtml = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  function nachrichtBefehl(text, jetzt = new Date()) {
+  // KC-KASSE-MITGLIEDER-NACHRICHT (Wunsch Hansi 11.12.2026): optional an Mitglieder – erscheint erst, wenn sich der Empfänger an einer
+  // Kasse anmeldet. opt = { an: {alle:true} | {nr:[KC-…], ps:[Pseudonym…]}, tage: 0 (= heute) … 14, von: 'Kassenwart' }.
+  // Ohne opt.an genau wie bisher (Nachricht an die Kasse). Konzept: KONZEPT_MITGLIEDER_NACHRICHT.md.
+  function nachrichtBefehl(text, jetzt = new Date(), opt = null) {
     const t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200);
     if (!t) return null;
-    return 'nachricht:' + JSON.stringify({ id: 'n-' + jetzt.getTime().toString(36) + '-' + Math.random().toString(36).slice(2, 6), text: t, um: jetzt.toISOString() });
+    const d = { id: 'n-' + jetzt.getTime().toString(36) + '-' + Math.random().toString(36).slice(2, 6), text: t, um: jetzt.toISOString() };
+    if (opt && opt.an) {
+      const an = opt.an.alle === true ? { alle: true } : {};
+      if (!an.alle) {
+        const nr = [...new Set((opt.an.nr || []).map((x) => String(x || '').trim().toUpperCase()).filter((x) => /^KC-\d{3,5}$/.test(x)))];
+        const ps = [...new Set((opt.an.ps || []).map((x) => String(x || '').replace(/\s+/g, ' ').trim()).filter(Boolean))];
+        if (nr.length) an.nr = nr;
+        if (ps.length) an.ps = ps;
+        if (!nr.length && !ps.length) return null; // niemand ausgewählt → nichts senden (nie still „an alle“)
+      }
+      d.an = an;
+      d.von = String(opt.von || 'Kassenwart').replace(/\s+/g, ' ').trim().slice(0, 40);
+      d.bis = bisZeitpunkt(opt.tage, jetzt).toISOString();
+    }
+    return 'nachricht:' + JSON.stringify(d);
   }
+  // „heute“ (0) = bis 23:59 Uhr; sonst N Tage ab jetzt (1…14, Standard 7)
+  function bisZeitpunkt(tage, jetzt = new Date()) {
+    const n = Number(tage);
+    if (n === 0) { const e = new Date(jetzt.getTime()); e.setHours(23, 59, 59, 0); return e; }
+    const tg = Number.isFinite(n) && n >= 1 ? Math.min(14, Math.round(n)) : 7;
+    return new Date(jetzt.getTime() + tg * 864e5);
+  }
+
+  // ---------- Empfänger für Mitglieder-Nachrichten (nur im PC-Manager; zur Kasse gehen nur Nummern/Pseudonyme) ----------
+  const GRUPPEN_KEY = 'kcm_nachricht_gruppen_v1';
+  const wahl = { art: 'kasse', alle: false, personen: new Set(), tage: 7 };
+  const nrAus = (v) => { const m = String(v || '').toUpperCase().match(/KC-\d{3,5}/); return m ? m[0] : ''; };
+  const schluesselVon = (p) => p.nr || 'ps:' + String(p.ps || '').toLowerCase();
+  function empfaengerListe() {
+    // Quelle: dieselbe Personenliste, die auch an die Kassen geht (Zeiterfassung im PC-Manager) – ausgenommene Personen fehlen dort schon.
+    let leute = [];
+    try { leute = global.KCTimeClockManager?.kassenPaket?.()?.people || []; } catch (e) { leute = []; }
+    const klar = global.KCMitgliedsdaten || {};
+    const aus = [], gesehen = new Set();
+    for (const x of leute) {
+      if (!x || x.active === false) continue;
+      const p = { nr: nrAus(x.credential) || nrAus(x.id), ps: String(x.displayName || '').trim(), art: x.type === 'helper' ? 'helfer' : 'mitglied' };
+      if (!p.nr && !p.ps) continue;
+      p.klar = p.nr && klar[p.nr]?.name ? String(klar[p.nr].name) : '';
+      p.key = schluesselVon(p);
+      if (gesehen.has(p.key)) continue;
+      gesehen.add(p.key); aus.push(p);
+    }
+    return aus.sort((a, b) => (a.ps || a.nr).localeCompare(b.ps || b.nr, 'de'));
+  }
+  const heuteIso = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  function gespeicherteGruppen() { try { const g = JSON.parse(localStorage.getItem(GRUPPEN_KEY) || '[]'); return Array.isArray(g) ? g : []; } catch (e) { return []; } }
+  function speichereGruppen(g) { try { localStorage.setItem(GRUPPEN_KEY, JSON.stringify(g.slice(0, 30))); } catch (e) { /* nachrangig */ } }
+  // Gruppen: Art (Mitglied/Helfer), heute laut Dienstplan (gesamt und je Bereich), eigene gespeicherte Auswahl
+  function gruppenListe(leute) {
+    const g = [];
+    const art = (a, name, symbol) => { const k = leute.filter((p) => p.art === a).map((p) => p.key); if (k.length) g.push({ id: 'art:' + a, name, symbol, keys: k }); };
+    art('mitglied', 'Vereinsmitglieder', '🧑‍🍳'); art('helfer', 'Helfer / Aushilfen', '🤝');
+    let schichten = [];
+    try { schichten = global.KCDienstplanManager?.letzteSchichten?.() || []; } catch (e) { schichten = []; }
+    const heute = schichten.filter((z) => z && z.date === heuteIso() && z.pseudonym);
+    const keysFuer = (zeilen) => [...new Set(zeilen.map((z) => { const ps = String(z.pseudonym).trim(), p = leute.find((x) => x.ps.toLowerCase() === ps.toLowerCase()); return p ? p.key : 'ps:' + ps.toLowerCase(); }))];
+    if (heute.length) {
+      g.push({ id: 'dienst:heute', name: 'Heute im Dienst', symbol: '📅', keys: keysFuer(heute) });
+      const bereiche = [...new Set(heute.map((z) => String(z.area || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+      for (const b of bereiche) g.push({ id: 'dienst:' + b, name: 'Heute · ' + b, symbol: '📍', keys: keysFuer(heute.filter((z) => String(z.area || '').trim() === b)) });
+    }
+    for (const e of gespeicherteGruppen()) if (e && e.name && Array.isArray(e.keys) && e.keys.length) g.push({ id: 'eigen:' + e.name, name: e.name, symbol: '⭐', keys: e.keys, eigen: true });
+    return g;
+  }
+  // Auswahl → „an“ für den Befehl (Mitgliedsnummer, wo bekannt; sonst Pseudonym)
+  function anAusWahl() {
+    if (wahl.alle) return { alle: true };
+    const nr = [], ps = [];
+    for (const k of wahl.personen) { if (k.startsWith('ps:')) ps.push(k.slice(3)); else nr.push(k); }
+    return { nr, ps };
+  }
+
   async function sendeNachricht(kassenIds) {
     const feld = document.getElementById('kcAdminNachrichtText'), erg = document.getElementById('kcAdminNachrichtErgebnis');
-    const befehl = nachrichtBefehl(feld?.value);
+    const anMitglieder = wahl.art === 'mitglieder';
+    if (anMitglieder && !wahl.alle && !wahl.personen.size) { erg.innerHTML = '<span style="color:#b45309;">Bitte „Alle“, eine Gruppe oder einzelne Mitglieder auswählen.</span>'; return; }
+    const befehl = nachrichtBefehl(feld?.value, new Date(), anMitglieder ? { an: anAusWahl(), tage: wahl.tage, von: 'Kassenwart' } : null);
     if (!befehl) { erg.innerHTML = '<span style="color:#b45309;">Bitte einen Text eingeben oder eine Vorlage antippen.</span>'; return; }
-    const wahl = document.getElementById('kcAdminNachrichtKasse')?.value;
-    const ziele = wahl ? [wahl] : kassenIds;
+    // Persönliche Nachricht an ALLE Kassen – der Empfänger kann sich an jeder anmelden; gelesen an einer → die anderen erfahren es vom Mini-PC.
+    const wahlKasse = document.getElementById('kcAdminNachrichtKasse')?.value;
+    const ziele = anMitglieder ? kassenIds : (wahlKasse ? [wahlKasse] : kassenIds);
     erg.textContent = 'Wird gesendet …';
     const fehler = [];
     for (const id of ziele) {
@@ -42,12 +120,75 @@
         if (!a.ok) throw new Error(String(a.status));
       } catch (e) { fehler.push(id); }
     }
+    const wer = anMitglieder ? (wahl.alle ? 'alle, die sich an einer Kasse anmelden' : `${wahl.personen.size} Mitglied${wahl.personen.size === 1 ? '' : 'er'} (beim Anmelden)`) : ziele.join(', ');
     erg.innerHTML = fehler.length
       ? `<span style="color:#b91c1c;">✗ Nicht gesendet an ${escHtml(fehler.join(', '))} – läuft der Manager bzw. ist der Stand erreichbar?</span>`
-      : `<span style="color:#166534;">✓ Gesendet an ${escHtml(ziele.join(', '))}. „Gelesen“ erscheint im Live-Monitor.</span>`;
+      : `<span style="color:#166534;">✓ Gesendet an ${escHtml(wer)}. „Gelesen“ erscheint im Live-Monitor.</span>`;
     if (!fehler.length && feld) feld.value = '';
   }
-  global.KCAdminNachricht = { nachrichtBefehl, VORLAGEN: NACHRICHT_VORLAGEN };
+  // HTML der Empfänger-Auswahl (eigene Funktion, damit sie nach jedem Antippen neu gezeichnet werden kann)
+  function empfaengerHtml() {
+    const leute = empfaengerListe(), gruppen = gruppenListe(leute);
+    const chip = (an, attr, inhalt) => `<button type="button" ${attr} style="border-radius:999px;padding:4px 10px;border:1px solid ${an ? '#166534' : '#cbd5e1'};background:${an ? '#dcfce7' : '#fff'};">${inhalt}</button>`;
+    const alleIn = (keys) => keys.length && keys.every((k) => wahl.personen.has(k));
+    return `
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;">
+        ${chip(wahl.alle, 'data-kcn-alle', '👥 Alle, die sich anmelden')}
+        ${gruppen.map((g) => chip(!wahl.alle && alleIn(g.keys), `data-kcn-gruppe="${escHtml(g.id)}"`, `${g.symbol} ${escHtml(g.name)} <small>(${g.keys.length})</small>`)
+          + (g.eigen ? `<button type="button" data-kcn-gruppe-weg="${escHtml(g.name)}" title="Gruppe löschen" style="padding:2px 6px;">✕</button>` : '')).join('')}
+      </div>
+      ${wahl.alle ? '<p style="color:#166534;font-size:.9rem;margin:4px 0;">Jeder, der sich an einer Kasse anmeldet (nicht „Team“), sieht sie einmal.</p>' : `
+      <div style="max-height:220px;overflow-y:auto;border:1px solid #e5e7eb;border-radius:8px;padding:4px 8px;">
+        ${leute.length ? leute.map((p) => `<label style="display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer;">
+          <input type="checkbox" data-kcn-person="${escHtml(p.key)}" ${wahl.personen.has(p.key) ? 'checked' : ''}>
+          <span><b>${escHtml(p.ps || p.nr)}</b>${p.nr ? ` · ${escHtml(p.nr)}` : ''}${p.klar ? ` · <span style="color:#64748b;">${escHtml(p.klar)}</span>` : ''}${p.art === 'helfer' ? ' · Helfer' : ''}</span></label>`).join('')
+          : '<p class="kc-live-empty">Keine Personen – bitte in der Zeiterfassung die Personenliste übernehmen.</p>'}
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap;font-size:.9rem;">
+        <span>${wahl.personen.size} ausgewählt</span>
+        <button type="button" data-kcn-keiner>Auswahl leeren</button>
+        <button type="button" data-kcn-speichern ${wahl.personen.size ? '' : 'disabled'}>⭐ Auswahl als Gruppe speichern</button>
+      </div>`}
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;">
+        <label>Wartet <select data-kcn-tage>${[[0, 'nur heute'], [1, '1 Tag'], [3, '3 Tage'], [7, '7 Tage'], [14, '14 Tage']].map(([v, t]) => `<option value="${v}" ${wahl.tage === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        <span style="color:#64748b;font-size:.85rem;">danach verschwindet sie still, auch ungelesen.</span>
+      </div>
+      <p style="color:#b45309;font-size:.85rem;margin:6px 0 0;">Erscheint groß am Kassenbildschirm – bitte nichts Vertrauliches schreiben. An der Kasse steht nur das Pseudonym.</p>`;
+  }
+  function empfaengerZeichnen(kassenIds) {
+    const box = document.getElementById('kcAdminNachrichtMitglieder');
+    const kasseZeile = document.getElementById('kcAdminNachrichtKasseZeile');
+    if (kasseZeile) kasseZeile.style.display = wahl.art === 'kasse' ? '' : 'none';
+    if (!box) return;
+    box.style.display = wahl.art === 'mitglieder' ? '' : 'none';
+    if (wahl.art !== 'mitglieder') return;
+    const oben = box.querySelector('div[style*="overflow-y"]')?.scrollTop || 0;
+    box.innerHTML = empfaengerHtml();
+    const liste = box.querySelector('div[style*="overflow-y"]'); if (liste) liste.scrollTop = oben;
+    const neu = () => empfaengerZeichnen(kassenIds);
+    box.querySelector('[data-kcn-alle]')?.addEventListener('click', () => { wahl.alle = !wahl.alle; neu(); });
+    const gruppen = gruppenListe(empfaengerListe());
+    box.querySelectorAll('[data-kcn-gruppe]').forEach((b) => b.addEventListener('click', () => {
+      const g = gruppen.find((x) => x.id === b.dataset.kcnGruppe); if (!g) return;
+      wahl.alle = false;
+      const ganz = g.keys.every((k) => wahl.personen.has(k));
+      g.keys.forEach((k) => (ganz ? wahl.personen.delete(k) : wahl.personen.add(k)));
+      neu();
+    }));
+    box.querySelectorAll('[data-kcn-gruppe-weg]').forEach((b) => b.addEventListener('click', () => {
+      if (!confirm(`Gruppe „${b.dataset.kcnGruppeWeg}“ löschen? (Die Personen bleiben unberührt.)`)) return;
+      speichereGruppen(gespeicherteGruppen().filter((x) => x.name !== b.dataset.kcnGruppeWeg)); neu();
+    }));
+    box.querySelectorAll('[data-kcn-person]').forEach((c) => c.addEventListener('change', () => { (c.checked ? wahl.personen.add(c.dataset.kcnPerson) : wahl.personen.delete(c.dataset.kcnPerson)); neu(); }));
+    box.querySelector('[data-kcn-keiner]')?.addEventListener('click', () => { wahl.personen.clear(); neu(); });
+    box.querySelector('[data-kcn-speichern]')?.addEventListener('click', () => {
+      const name = String(prompt('Name der Gruppe (z. B. „Ausschank“, „Aufbau-Team“):') || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (!name) return;
+      speichereGruppen([...gespeicherteGruppen().filter((x) => x.name !== name), { name, keys: [...wahl.personen] }]); neu();
+    });
+    box.querySelector('[data-kcn-tage]')?.addEventListener('change', (ev) => { wahl.tage = Number(ev.target.value); });
+  }
+  global.KCAdminNachricht = { nachrichtBefehl, bisZeitpunkt, empfaengerListe, gruppenListe, anAusWahl, wahl, VORLAGEN: NACHRICHT_VORLAGEN };
 
   function artikelListe() {
     try { return JSON.parse(localStorage.getItem('kcm_articles') || '[]'); } catch (e) { return []; }
@@ -81,12 +222,17 @@
     const ausverkauftIds = new Set(ausverkauftListe.map((a) => a.articleId));
     ziel.innerHTML = `
       <div class="kc-dash-card" style="width:auto;" id="kcAdminNachrichtKarte">
-        <div class="kc-dash-card-head"><b>💬 Nachricht an die Kassen</b></div>
+        <div class="kc-dash-card-head"><b>💬 Nachricht an die Kassen und an Mitglieder</b></div>
         <p style="color:#666;font-size:.9rem;margin-top:0;">Erscheint an der Kasse, sobald dort gerade nicht kassiert wird – mit „✓ Gelesen“. Wer gelesen hat, steht im Live-Monitor.</p>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px;">
+          <label style="cursor:pointer;"><input type="radio" name="kcAdminNachrichtArt" value="kasse" ${wahl.art === 'kasse' ? 'checked' : ''}> 🖥️ An die Kasse – sofort</label>
+          <label style="cursor:pointer;"><input type="radio" name="kcAdminNachrichtArt" value="mitglieder" ${wahl.art === 'mitglieder' ? 'checked' : ''}> 👤 An Mitglieder – wenn sie sich an der Kasse anmelden</label>
+        </div>
         <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">${NACHRICHT_VORLAGEN.map((t) => `<button type="button" class="kc-admin-nachricht-vorlage">${escHtml(t)}</button>`).join('')}</div>
         <textarea id="kcAdminNachrichtText" maxlength="200" rows="2" style="width:100%;box-sizing:border-box;font-size:1rem;" placeholder="Eigener Text (höchstens 200 Zeichen)"></textarea>
+        <div id="kcAdminNachrichtMitglieder" style="display:none;"></div>
         <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap;">
-          <label>An <select id="kcAdminNachrichtKasse"><option value="">alle Kassen</option>${kassenIds.map((id) => `<option value="${escHtml(id)}">${escHtml(id)}</option>`).join('')}</select></label>
+          <label id="kcAdminNachrichtKasseZeile">An <select id="kcAdminNachrichtKasse"><option value="">alle Kassen</option>${kassenIds.map((id) => `<option value="${escHtml(id)}">${escHtml(id)}</option>`).join('')}</select></label>
           <button type="button" id="kcAdminNachrichtSenden" style="background:#166534;color:#fff;border:none;font-weight:700;">💬 Senden</button>
           <span id="kcAdminNachrichtErgebnis" style="font-size:.9rem;"></span>
         </div>
@@ -191,6 +337,8 @@
       btn.onclick = () => { const t = document.getElementById('kcAdminNachrichtText'); if (t) { t.value = btn.textContent; t.focus(); } };
     });
     ziel.querySelector('#kcAdminNachrichtSenden')?.addEventListener('click', () => sendeNachricht(kassenIds));
+    ziel.querySelectorAll('input[name="kcAdminNachrichtArt"]').forEach((r) => r.addEventListener('change', () => { if (r.checked) { wahl.art = r.value; empfaengerZeichnen(kassenIds); } }));
+    empfaengerZeichnen(kassenIds);
 
     ziel.querySelectorAll('.kc-admin-reload-btn').forEach((btn) => {
       btn.onclick = () => sendeBefehl(btn.dataset.register, 'reload_stammdaten', btn.nextElementSibling);
