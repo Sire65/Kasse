@@ -19,7 +19,13 @@
   const doc = global.document;
   const $ = (id) => doc.getElementById(id);
   const JSQR = 'vendor/jsQR.js?build=1.4.0';
+  // 1.1.0 KC-KASSE-KAMERA-ROBUST (11.12.2026, Hansi: „Kamera … hat den Tagesabschluss-Code nicht gelesen. Es kam keine Fehlermeldung,
+  // einfach keine Reaktion.“): Die Kasse merkt sich den Kamera-Versuch. Lädt das Tablet die Kasse neu, während die Kamera-App offen ist
+  // (Android tut das bei wenig Speicher – das Foto ist dann weg), sagt die Kasse danach, was passiert ist und wie es sicher geht.
+  // Kommt kein Foto zurück, gibt es ebenfalls eine Meldung. Neu: „🖼️ Foto wählen“ – ein vorher mit der Kamera-App gemachtes Foto.
+  const VERSUCH = 'kc_kamera_versuch_v1', VERSUCH_MS = 5 * 60000;
   let jsqrLaden = null, aktiv = false;
+  const versuchMerken = (an) => { try { if (an) localStorage.setItem(VERSUCH, String(Date.now())); else localStorage.removeItem(VERSUCH); } catch (e) { /* egal */ } };
 
   function meldung(titel, text) {
     try { global.showMessage(titel, '\u{1F4F7}', text); } catch (e) { global.alert(titel + '\n\n' + text); }
@@ -99,26 +105,29 @@
     setTimeout(() => alsScan(code), 30);
   }
 
-  function oeffnen() {
+  function oeffnen(ausGalerie) {
     if (aktiv) return;
-    let inp = $('kcKameraEingabe');
+    const id = ausGalerie ? 'kcKameraGalerie' : 'kcKameraEingabe';
+    let inp = $(id);
     if (!inp) {
-      inp = doc.createElement('input'); inp.type = 'file'; inp.id = 'kcKameraEingabe';
-      inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
+      inp = doc.createElement('input'); inp.type = 'file'; inp.id = id;
+      inp.accept = 'image/*'; if (!ausGalerie) inp.setAttribute('capture', 'environment');
       inp.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';
       inp.addEventListener('change', () => {
-        const f = inp.files && inp.files[0]; aktiv = false;
+        const f = inp.files && inp.files[0]; aktiv = false; versuchMerken(false);
         inp.value = ''; try { inp.blur(); } catch (e) { /* egal */ }
+        if (!f) { meldung('Kein Foto bekommen', 'Die Kasse hat kein Foto erhalten.\n\nBitte noch einmal versuchen – oder das Foto zuerst mit der Kamera-App machen und dann unter MEHR → „🖼️ Foto wählen“ nehmen.'); return; }
         verarbeite(f);
       });
       doc.body.appendChild(inp);
     }
+    versuchMerken(true);
     try { const m = $('moreDialog'); if (m && m.open) m.close(); } catch (e) { /* egal */ }
     ladeJsqr().catch(() => { /* wird beim Lesen erneut versucht */ });
     inp.click();                                            // muss direkt im Tipp passieren, sonst blockt der Browser die Kamera
   }
 
-  // Knopf „📷 Kamera“ unter MEHR – bewusst neutral benannt (Wunsch Hansi), steht hinter dem Währungsrechner.
+  // Knöpfe „📷 Kamera“ und „🖼️ Foto wählen“ unter MEHR – bewusst neutral benannt (Wunsch Hansi), hinter dem Währungsrechner.
   function einbauen() {
     let b = $('kcKameraBtn');
     if (!b) {
@@ -127,11 +136,33 @@
       const nach = grid.querySelector('[data-action="currency"]');
       if (nach && nach.nextSibling) grid.insertBefore(b, nach.nextSibling); else grid.appendChild(b);
     }
+    let g = $('kcKameraGalerieBtn');
+    if (!g) { g = doc.createElement('button'); g.type = 'button'; g.id = 'kcKameraGalerieBtn'; g.textContent = '\u{1F5BC}\u{FE0F} Foto wählen'; b.after(g); }
     if (b.dataset.kcKamera) return;
     b.dataset.kcKamera = '1';
-    b.addEventListener('click', (e) => { e.preventDefault(); oeffnen(); });
+    b.addEventListener('click', (e) => { e.preventDefault(); oeffnen(false); });
+    g.addEventListener('click', (e) => { e.preventDefault(); oeffnen(true); });
+    nachNeustartPruefen();
+  }
+  // Wurde die Kasse neu geladen, während die Kamera offen war? Dann ist das Foto verloren – sagen, statt still zu bleiben (Regel 11).
+  function nachNeustartPruefen() {
+    let um = 0; try { um = Number(localStorage.getItem(VERSUCH)) || 0; } catch (e) { um = 0; }
+    if (!um) return;
+    versuchMerken(false);
+    if (Date.now() - um > VERSUCH_MS) return;
+    let n = 0, frei = 0;
+    const bereit = () => { const gate = $('fullscreenGate');
+      return !doc.querySelector('#kcPinLockOverlay,#kcStartkarteOverlay,dialog[open]') && (!gate || gate.hidden); };
+    const t = setInterval(() => { // erst zeigen, wenn die Kasse bedienbar ist (Start, PIN, kein Fenster offen) – höchstens 10 Minuten warten
+      frei = bereit() ? frei + 1 : 0;
+      if (++n > 300) return clearInterval(t);
+      if (frei >= 2) {
+        clearInterval(t);
+        meldung('Kamera: Foto ist nicht angekommen', 'Das Tablet hat die Kasse neu geladen, während die Kamera offen war – dabei ist das Foto verloren gegangen.\n\nSo geht es sicher:\n1. Den Code mit der normalen Kamera-App fotografieren.\n2. Hier MEHR → „🖼️ Foto wählen“ und das Foto antippen.');
+      }
+    }, 2000);
   }
 
-  global.KCKameraScan = { oeffnen, lies, alsScan, verarbeite, BUILD: '1.0.0' };
+  global.KCKameraScan = { oeffnen, lies, alsScan, verarbeite, BUILD: '1.1.0' };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', einbauen); else einbauen();
 })(window);

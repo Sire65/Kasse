@@ -8,9 +8,9 @@ const read=p=>fs.readFileSync(path.join(W,p),'utf8');
 pruefe('Kasse und Schulung haben dasselbe Kamera-Modul',read('pos/kc-kamera-scan.js')===read('schulung/pos/kc-kamera-scan.js'));
 pruefe('QR-Leser jsQR mit Lizenz beigelegt (Apache-2.0, kostenlos)',read('pos/vendor/jsQR.js').includes('Apache License 2.0')&&/Apache License/.test(read('pos/vendor/jsQR.LICENSE'))&&read('pos/vendor/jsQR.js')===read('schulung/pos/vendor/jsQR.js'));
 for(const d of ['pos','schulung/pos']){
-  pruefe(d+': Modul eingebunden',read(d+'/index.html').includes('<script src="kc-kamera-scan.js?build=1.0.0"></script>'));
+  pruefe(d+': Modul eingebunden',read(d+'/index.html').includes('<script src="kc-kamera-scan.js?build=1.1.0"></script>'));
   const sw=read(d+'/service-worker.js');
-  pruefe(d+': Modul und QR-Leser offline gespeichert',sw.includes('"./kc-kamera-scan.js?build=1.0.0"')&&sw.includes('"./vendor/jsQR.js?build=1.4.0"'));
+  pruefe(d+': Modul und QR-Leser offline gespeichert',sw.includes('"./kc-kamera-scan.js?build=1.1.0"')&&sw.includes('"./vendor/jsQR.js?build=1.4.0"'));
 }
 pruefe('Rechner: kein Kamera-Knopf',!/kamera|jsQR/i.test(read('rechner/index.html')+read('rechner/service-worker.js')));
 let chromium;try{({chromium}=require('playwright'))}catch(e){console.log('  Browserteil uebersprungen');process.exit(fehler?1:0)}
@@ -58,6 +58,37 @@ async function kamera(pg,bild){
     await kamera(pg,await foto(pg,'http://192.168.1.103:8090/pos/index.html?kcPort=47501&kcToken=Geheim123&kcRegisterId=KASSE-02'));
     m=await meldung(pg);
     pruefe(seite+': Anmeldecode per Kamera → derselbe Hinweis wie beim Scanner',m?.t==='Das ist der Anmeldecode',JSON.stringify(m));
+    // 4. 1.1.0 KC-KASSE-KAMERA-ROBUST: echtes Handyfoto – Karte klein im großen Bild, leicht schräg, etwas unscharf
+    const echt=await pg.evaluate(()=>{const q=document.createElement('canvas');q.width=q.height=220;window.KCQrCode.zeichne(q,'CMD-TAGESABSCHLUSS');
+      const c=document.createElement('canvas');c.width=4000;c.height=3000;const g=c.getContext('2d');g.fillStyle='#8a8378';g.fillRect(0,0,4000,3000);
+      g.save();g.translate(2600,1300);g.rotate(0.12);g.fillStyle='#f4f1ea';g.fillRect(-170,-240,340,480);g.filter='blur(1.5px)';g.drawImage(q,-110,-110,220,220);g.restore();
+      return c.toDataURL('image/jpeg',0.8).split(',')[1]});
+    await pg.evaluate(()=>document.getElementById('closingDialog')?.close?.());
+    await kamera(pg,echt);await pg.waitForTimeout(2500);
+    pruefe(seite+': echtes Handyfoto (Code klein, schräg, unscharf) öffnet den Tagesabschluss',await pg.evaluate(()=>!!document.getElementById('closingDialog')?.open),JSON.stringify(await meldung(pg)));
+    await pg.evaluate(()=>{document.getElementById('closingDialog')?.close?.();document.getElementById('messageDialog')?.close?.()});
+    // 5. „🖼️ Foto wählen“: ohne Kamera-Zwang (Galerie), gleiche Erkennung
+    const gk=await pg.evaluate(()=>{const b=document.getElementById('kcKameraGalerieBtn');return b?{t:b.textContent.trim(),nachKamera:b.previousElementSibling?.id==='kcKameraBtn'}:null});
+    pruefe(seite+': Knopf „🖼️ Foto wählen“ direkt hinter „📷 Kamera“',gk&&gk.t==='\u{1F5BC}\u{FE0F} Foto wählen'&&gk.nachKamera,JSON.stringify(gk));
+    await pg.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.getElementById('moreDialog').showModal()});
+    const [wahl2]=await Promise.all([pg.waitForEvent('filechooser'),pg.click('#kcKameraGalerieBtn')]);
+    await wahl2.setFiles({name:'foto.jpg',mimeType:'image/jpeg',buffer:Buffer.from(await foto(pg,'CMD-TAGESABSCHLUSS'),'base64')});await pg.waitForTimeout(1800);
+    pruefe(seite+': Foto aus der Galerie öffnet den Tagesabschluss, ohne Kamera-Zwang',await pg.evaluate(()=>!!document.getElementById('closingDialog')?.open&&!document.getElementById('kcKameraGalerie').hasAttribute('capture')));
+    await pg.evaluate(()=>document.getElementById('closingDialog')?.close?.());
+    // 6. Kein Foto zurück → Meldung statt Stille
+    await pg.evaluate(()=>{const i=document.getElementById('kcKameraEingabe');i.dispatchEvent(new Event('change'))});await pg.waitForTimeout(300);
+    m=await meldung(pg);
+    pruefe(seite+': kein Foto zurückbekommen → „Kein Foto bekommen“',m?.t==='Kein Foto bekommen',JSON.stringify(m));
+    await pg.evaluate(()=>document.getElementById('messageDialog')?.close?.());
+    // 7. Kasse wird neu geladen, während die Kamera offen ist (Android) → nach dem Neustart eine Erklärung
+    await pg.evaluate(()=>localStorage.setItem('kc_kamera_versuch_v1',String(Date.now()-20000)));
+    await pg.reload();await pg.waitForTimeout(3500);
+    const st=pg.getByText('KASSE STARTEN',{exact:true});if(await st.count())await st.first().click();
+    for(let i=0;i<20&&!(await pg.locator('#kcPinLockOverlay').count());i++)await pg.waitForTimeout(300);
+    if(await pg.locator('#kcPinLockOverlay').count()){for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');}
+    let mm=null;for(let i=0;i<15&&!(mm&&mm.t.startsWith('Kamera:'));i++){await pg.waitForTimeout(500);mm=await meldung(pg);}
+    pruefe(seite+': nach Neustart mitten im Kamera-Versuch → Erklärung mit „Foto wählen“',mm?.t==='Kamera: Foto ist nicht angekommen'&&/Foto wählen/.test(mm.x),JSON.stringify(mm));
+    pruefe(seite+': Erklärung nur einmal (Merker gelöscht)',await pg.evaluate(()=>localStorage.getItem('kc_kamera_versuch_v1')===null));
     pruefe(seite+': keine Seitenfehler',!errs.length,errs.join(' | ').slice(0,200));
     await pg.close();
   }
