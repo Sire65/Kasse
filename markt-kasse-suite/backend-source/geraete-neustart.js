@@ -66,9 +66,13 @@ class GeraeteNeustart {
     const a = AKTIONEN[aktion];
     const zeit = new Date(this.jetzt()).toISOString();
     if (!a) return { ok: false, status: 400, fehler: 'aktion_unbekannt', aktion, zeit };
-    if (nurHarmlos && !a.harmlos) return { ok: false, status: 403, fehler: 'nur_am_stand', aktion, zeit };
     const kasse = a.geraet === 'kasse' ? String(ziel || '').trim().toUpperCase().slice(0, 40) : null;
     if (a.geraet === 'kasse' && !/^[A-Z0-9][A-Z0-9_-]{0,39}$/.test(kasse)) return { ok: false, status: 400, fehler: 'kasse_fehlt', aktion, zeit };
+    if (nurHarmlos && !a.harmlos) {
+      // Abgelehnter Versuch von zu Hause wird ebenfalls protokolliert (Regel 10: Audit)
+      this._schreibe({ zeit, aktion, geraet: kasse ? `kasse:${kasse}` : a.geraet, von: von === 'zuhause' ? 'zuhause' : 'stand', ok: false, fehler: 'nur_am_stand' });
+      return { ok: false, status: 403, fehler: 'nur_am_stand', aktion, zeit };
+    }
     const schluessel = `${aktion}|${kasse || ''}`;
     const vorher = this._zuletzt.get(schluessel);
     if (vorher && this.jetzt() - vorher < SPERRFRIST_MS) {

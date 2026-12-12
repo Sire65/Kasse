@@ -13,7 +13,7 @@ let ok = 0, rot = 0;
 const p = (n, b, z = '') => { b ? ok++ : rot++; console.log(`${b ? '  OK  ' : 'FEHLER'}  ${n}${z ? '   [' + z + ']' : ''}`); };
 const lies = (d) => fs.readFileSync(path.join(WURZEL, d), 'utf8');
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
-function fertig() { console.log(`\nNeustart-Knöpfe Geräte-LEDs (KC-PCM-LED-DETAILS Stufe 2): ${ok}/${ok + rot} bestanden`); process.exit(rot ? 1 : 0); }
+function fertig() { console.log(`\nNeustart-Knöpfe Geräte-LEDs (KC-PCM-LED-DETAILS Stufe 2+3): ${ok}/${ok + rot} bestanden`); process.exit(rot ? 1 : 0); }
 
 (async () => {
   // ---------------------------------------------------------------- 1. Baustein GeraeteNeustart
@@ -55,7 +55,7 @@ function fertig() { console.log(`\nNeustart-Knöpfe Geräte-LEDs (KC-PCM-LED-DET
   e = await gn.ausfuehren({ aktion: 'kasse-neu-laden', ziel: 'KASSE-01', nurHarmlos: true, von: 'zuhause' });
   p('Nur-harmlos-Modus (für zu Hause): Kasse neu laden abgelehnt (403 nur_am_stand)', !e.ok && e.status === 403 && e.fehler === 'nur_am_stand');
   const prot = gn.protokoll(50);
-  p('Protokoll: jeder Versuch eine Zeile, neueste zuerst, mit Gerät, wer und Ergebnis', prot.length === 7 && prot[0].aktion === 'kasse-neu-laden' && prot[0].geraet === 'kasse:KASSE-01' && prot[0].von === 'stand'
+  p('Protokoll: jeder Versuch eine Zeile, neueste zuerst, mit Gerät, wer und Ergebnis', prot.length === 8 && prot[0].von === 'zuhause' && prot[0].fehler === 'nur_am_stand' && prot[1].aktion === 'kasse-neu-laden' && prot[1].geraet === 'kasse:KASSE-01' && prot[1].von === 'stand'
     && prot.some((x) => x.ok === false && x.fehler === 'kasse_unbekannt'), String(prot.length));
   p('Protokoll: nur Technik – keine Beträge, keine Adressen', !/geheim|€|betrag|total/i.test(fs.readFileSync(path.join(ordner, 'geraete-neustarts.jsonl'), 'utf8')));
   const ohne = new GeraeteNeustart({ datenOrdner: ordner, quellen: () => { throw new ReferenceError('noch nicht angelegt'); }, log: () => {} });
@@ -149,6 +149,44 @@ function fertig() { console.log(`\nNeustart-Knöpfe Geräte-LEDs (KC-PCM-LED-DET
     try { mc._liveMonitorServer?.close?.(); } catch (x) { /* */ }
   }
 
+  // ---------------------------------------------------------------- 4b. Stufe 3: harmlose Knöpfe von zu Hause (Auftragsweg der Stand-Brücke)
+  {
+    const sbJs = require(path.join(B, 'stand-bruecke.js'));
+    p('Stand-Brücke: /geraete/neustart-harmlos ist erlaubter Auftragspfad (und nur dieser neue)', sbJs.AUFTRAG_PFADE.has('/geraete/neustart-harmlos') && !sbJs.AUFTRAG_PFADE.has('/geraete/neustart'));
+    const mig = lies('supabase/migrations/20261212_kc_stand_auftrag_geraete_neustart.sql');
+    const liste = (t) => (t.match(/select array\[([\s\S]*?)\]/) || [, ''])[1].match(/'[^']+'/g).map((x) => x.slice(1, -1));
+    const vorher = liste(lies('supabase/migrations/20261123_kc_stand_update_freigabe.sql')), jetztL = liste(mig);
+    p('Migration: alle bisherigen Auftragspfade bleiben, genau einer kommt dazu', vorher.every((x) => jetztL.includes(x)) && jetztL.length === vorher.length + 1 && jetztL.includes('/geraete/neustart-harmlos'));
+    p('Migration: Datenbank-Liste = Liste der Stand-Brücke', jetztL.length === sbJs.AUFTRAG_PFADE.size && jetztL.every((x) => sbJs.AUFTRAG_PFADE.has(x)));
+    p('Migration: keine neue Tabelle, Rechte wieder entzogen', !/create table/i.test(mig) && /revoke all on function public\.kc_stand__auftrag_pfade\(\) from public, anon, authenticated/.test(mig));
+    const { ManagerCompanion } = require(path.join(B, 'manager-companion'));
+    const mc = new ManagerCompanion({ dbPath: ':memory:' });
+    const PORT = 47397;
+    mc._setupLiveMonitor(PORT);
+    await warte(300);
+    const fernAufrufe = [];
+    mc.geraeteNeustart = new GeraeteNeustart({ datenOrdner: fs.mkdtempSync(path.join(os.tmpdir(), 'kc-neustart-fern-')), log: () => {},
+      quellen: () => ({ manager: mc, routerZaehler: { eingerichtet: () => true, jetztLesen: async () => { fernAufrufe.push('router'); return { letzter: { zeit: new Date().toISOString() } }; } },
+        kassenStart: { dienstNeuStarten: async () => { fernAufrufe.push('dienst'); return {}; } } }) });
+    // genau der Aufruf, den die Stand-Brücke für einen Auftrag von zu Hause macht
+    let r = await sbJs.lokal(PORT, 'POST', '/geraete/neustart-harmlos', { aktion: 'router-abfragen' });
+    p('Auftrag von zu Hause (Stand-Brücke → Manager-Dienst): Router neu abfragen ausgeführt', r.status === 200 && r.json?.ok === true && fernAufrufe.includes('router'), String(r.status));
+    r = await sbJs.lokal(PORT, 'POST', '/geraete/neustart-harmlos', { aktion: 'kassen-dienst-neustart', ziel: 'KASSE-01' });
+    p('Von zu Hause: Kassen-Verbindung neu starten abgelehnt (403 nur_am_stand), nichts gestartet', r.status === 403 && r.json?.fehler === 'nur_am_stand' && !fernAufrufe.includes('dienst'));
+    r = await sbJs.lokal(PORT, 'POST', '/geraete/neustart-harmlos', { aktion: 'kasse-neu-laden', ziel: 'KASSE-01' });
+    p('Von zu Hause: Kasse neu laden abgelehnt, kein Fernbefehl eingereiht', r.status === 403 && mc.db.prepare("SELECT COUNT(*) AS n FROM remote_commands").get().n === 0);
+    const mitOrigin = await new Promise((res) => {
+      const q = http.request({ host: '127.0.0.1', port: PORT, path: '/geraete/neustart-harmlos', method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://127.0.0.1:8090' } }, (x) => { x.resume(); x.on('end', () => res(x.statusCode)); });
+      q.end('{"aktion":"router-abfragen"}');
+    });
+    p('Browser (mit Origin-Kopf, auch vom eigenen PC) kann diesen Weg nicht nutzen → 403', mitOrigin === 403);
+    const pr = mc.geraeteNeustart.protokoll(10);
+    p('Protokoll: Aufträge von zu Hause als „zuhause“ vermerkt, abgelehnte auch', pr.length === 3 && pr.every((x) => x.von === 'zuhause') && pr.filter((x) => x.ok).length === 1 && pr.filter((x) => x.fehler === 'nur_am_stand').length === 2, JSON.stringify(pr.map((x) => x.aktion + ':' + x.ok)));
+    const fm = lies('pc-manager/kc-fernmodus.js');
+    p('Fernmodus: Hinweistext für den neuen Auftrag, Build 1.0.6', fm.includes("'/geraete/neustart-harmlos': 'Neustart-Knopf'") && lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.6'));
+    try { mc._liveMonitorServer?.close?.(); } catch (x) { /* */ }
+  }
+
   // ---------------------------------------------------------------- 5. Kasse: neu_laden nur in der Ruhepause
   {
     const rc = lies('pos/kc-sync-remote-command.js');
@@ -184,9 +222,16 @@ function fertig() { console.log(`\nNeustart-Knöpfe Geräte-LEDs (KC-PCM-LED-DET
     p('Mini-PC alles gut → beide Knöpfe grau mit Grund', info.knoepfe.length === 2 && info.knoepfe.every((k) => !k.aktiv && k.grund));
     info = GI.miniPcInfo({ z: sg({ eingerichtet: true, verbunden: true, haengt: true, letzterErfolg: iso(jetzt - 900000), rueckstand: 7 }, { zeit: iso(jetzt - 3 * 3600000) }), zustand: gruen, seit: null, jetzt });
     p('Senden hängt / Router lange nicht gelesen → beide Knöpfe aktiv', info.knoepfe.every((k) => k.aktiv));
-    const fern = sg({ eingerichtet: true, haengt: true }, null); fern.fernmodus = true;
+    const fern = sg({ eingerichtet: true, haengt: true }, { zeit: iso(jetzt - 3 * 3600000) }); fern.fernmodus = true;
     info = GI.miniPcInfo({ z: fern, zustand: gruen, seit: null, jetzt });
-    p('Zu Hause (Fernmodus) → Knöpfe in Stufe 2 noch gesperrt („nur am Stand“)', info.knoepfe.every((k) => !k.aktiv && /nur am Stand/.test(k.grund)));
+    p('Zu Hause ohne Fernmodus-Baustein → Knöpfe grau („von zu Hause nicht verfügbar“)', info.knoepfe.every((k) => !k.aktiv && /nicht verfügbar/.test(k.grund)));
+    ctxGi.window.KCFernmodus = { auftrag: async () => null };
+    info = GI.miniPcInfo({ z: fern, zustand: gruen, seit: null, jetzt });
+    p('Stufe 3: zu Hause sind die harmlosen Mini-PC-Knöpfe aktiv (Hinweis: kommt nur an, wenn der Mini-PC Aufträge abholt)', info.knoepfe.every((k) => k.aktiv) && /Aufträge abholt/.test(info.knoepfe[0].was));
+    const zkFern = { dienstErreichbar: true, fernmodus: true, kassen: [{ kasse: 'KASSE-01', gekoppelt: true }], perRegister: new Map(), lebenszeichen: [] };
+    info = GI.kasseInfo({ z: zkFern, zustand: { farbe: 'rot', wort: 'weg', hinweis: '' }, seit: null, registerId: 'KASSE-01', name: 'Kasse 1', jetzt });
+    p('Stufe 3: Kassen-Knöpfe bleiben zu Hause grau („nur am Stand“)', info.knoepfe.every((k) => !k.aktiv && k.grund === 'nur am Stand'));
+    delete ctxGi.window.KCFernmodus;
     const zk = (farbe) => ({ dienstErreichbar: true, kassen: [{ kasse: 'KASSE-01', gekoppelt: true }], perRegister: new Map(), lebenszeichen: [] });
     info = GI.kasseInfo({ z: zk(), zustand: { farbe: 'gruen', wort: 'verbunden', hinweis: '' }, seit: null, registerId: 'KASSE-01', name: 'Kasse 1', jetzt });
     p('Kasse verbunden → keine aktiven Neustart-Knöpfe', info.knoepfe.length === 2 && info.knoepfe.every((k) => !k.aktiv));
@@ -205,7 +250,7 @@ function fertig() { console.log(`\nNeustart-Knöpfe Geräte-LEDs (KC-PCM-LED-DET
     const quelle = lies('pc-manager/kc-geraete-info.js');
     p('Kein Neustart des ganzen schwarzen Fensters, kein Update-Freigeben', !/update\/freigeben|neustart-alles|process\.exit/.test(quelle));
     p('pc-manager und schulung/pc-manager gleich (js + css)', quelle === lies('schulung/pc-manager/kc-geraete-info.js') && lies('pc-manager/kc-geraete-info.css') === lies('schulung/pc-manager/kc-geraete-info.css'));
-    p('Build kc-geraete-info 1.1.0 in beiden PC-Managern', ['pc-manager/index.html', 'schulung/pc-manager/index.html'].every((d) => lies(d).includes('kc-geraete-info.js?build=1.1.0') && lies(d).includes('kc-geraete-info.css?build=1.1.0')) && GI.version === '1.1.0');
+    p('Build kc-geraete-info 1.2.0 in beiden PC-Managern', ['pc-manager/index.html', 'schulung/pc-manager/index.html'].every((d) => lies(d).includes('kc-geraete-info.js?build=1.2.0') && lies(d).includes('kc-geraete-info.css?build=1.2.0')) && GI.version === '1.2.0');
   }
 
   // ---------------------------------------------------------------- 7. im Browser: Rückfrage, Ausführen, Nachkontrolle, Protokoll
@@ -234,7 +279,9 @@ function fertig() { console.log(`\nNeustart-Knöpfe Geräte-LEDs (KC-PCM-LED-DET
     const herkunft = q.headers.origin; if (herkunft) r.setHeader('Access-Control-Allow-Origin', herkunft);
     const j = (o, s = 200) => { r.writeHead(s, { 'Content-Type': 'application/json' }); r.end(JSON.stringify(o)); };
     if (q.method === 'OPTIONS') { r.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS'); r.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-KC-Aktion'); r.writeHead(204); return r.end(); }
+    if (q.url.startsWith('/test/router-gelesen')) { STAND.miniPc.router = { ...STAND.miniPc.router, zeit: new Date().toISOString(), fehler: null }; return j({ ok: true }); }
     if (q.url.startsWith('/geraete/neustart-protokoll')) return j({ eintraege: gnB.protokoll(50) });
+    if (q.url.startsWith('/geraete/neustart') && q.method === 'POST' && q.headers['x-kc-test-fern']) schritte.push('direkt:');
     if (q.url.startsWith('/geraete/neustart') && q.method === 'POST') {
       if (q.headers['x-kc-aktion'] !== '1') return j({ error: 'herkunft_abgelehnt' }, 403);
       let t = ''; q.on('data', (c) => t += c); q.on('end', async () => { const d = JSON.parse(t || '{}'); const erg = await gnB.ausfuehren({ aktion: d.aktion, ziel: d.ziel, von: 'stand' }); j(erg, erg.status || 200); });
@@ -298,7 +345,7 @@ function fertig() { console.log(`\nNeustart-Knöpfe Geräte-LEDs (KC-PCM-LED-DET
     await pg.click('#kcGeraeteInfo [data-gi="ja"]');
     await pg.waitForTimeout(800);
     p('Kassen-Verbindung von KASSE-02 neu gestartet', schritte.includes('dienst:KASSE-02'), schritte.join(','));
-    await pg.evaluate(() => { const echt = Date.now.bind(Date); Date.now = () => echt() + 61000; });
+    await pg.evaluate(() => { const echt = Date.now.bind(Date); window.__echtNow = echt; Date.now = () => echt() + 61000; });
     await pg.waitForTimeout(2600);
     const k2 = await pg.evaluate(() => ({ phase: document.querySelector('#kcGeraeteInfo .kc-gi-lauf')?.dataset.phase, text: document.querySelector('#kcGeraeteInfo .kc-gi-box')?.innerText || '' }));
     p('Nach 60 s noch rot → „hat nicht geholfen“ + nächster Schritt', k2.phase === 'fehlgeschlagen' && /hat nicht geholfen/.test(k2.text) && /Nächster Schritt/.test(k2.text), k2.phase);
@@ -308,6 +355,38 @@ function fertig() { console.log(`\nNeustart-Knöpfe Geräte-LEDs (KC-PCM-LED-DET
     await pg.waitForTimeout(600);
     const sperre = await pg.evaluate(() => ({ phase: document.querySelector('#kcGeraeteInfo .kc-gi-lauf')?.dataset.phase, text: document.querySelector('#kcGeraeteInfo .kc-gi-lauf')?.innerText || '' }));
     p('Sofort nochmal → vom Mini-PC abgelehnt („Gerade erst ausgeführt“), kein zweiter Neustart', sperre.phase === 'abgelehnt' && /Gerade erst/.test(sperre.text) && schritte.filter((x) => x === 'dienst:KASSE-02').length === 1, sperre.text);
+    await pg.click('#kcGeraeteInfo [data-gi="zu"]');
+
+    // Stufe 3: zu Hause (Fernmodus) – Router lange nicht gelesen → „Router neu abfragen“ über den Auftragsweg
+    await pg.evaluate(() => { Date.now = window.__echtNow; });
+    await pg.evaluate(() => {
+      const M = window.KCLiveMonitor, orig = M.zustand.bind(M);
+      M.zustand = () => ({ ...orig(), fernmodus: true });
+      window.__auftraege = [];
+      window.KCFernmodus = { auftrag: async (pfad, daten) => { window.__auftraege.push({ pfad, daten }); await fetch('http://127.0.0.1:47392/test/router-gelesen', { method: 'POST' }).catch(() => {});
+        return new Response(JSON.stringify({ ok: true, ergebnis: { gelesen: true } }), { status: 200, headers: { 'Content-Type': 'application/json' } }); } };
+    });
+    STAND.miniPc.router = { gesamtBytes: 1073741824, volumenGB: 100, zeit: new Date(Date.now() - 3 * 3600000).toISOString() };
+    await pg.waitForTimeout(6000);
+    await pg.click('#kcGeraeteLeiste [data-schluessel="mini-pc"]');
+    await pg.waitForTimeout(500);
+    const knF = await pg.evaluate(() => [...document.querySelectorAll('#kcGeraeteInfo [data-gi="knopf"]')].map((k) => ({ t: k.innerText, an: !k.disabled })));
+    p('Zu Hause: „Router neu abfragen“ aktiv (über 2 Std. alt)', knF[1] && knF[1].an, JSON.stringify(knF));
+    await pg.click('#kcGeraeteInfo [data-gi="knopf"][data-i="1"]');
+    await pg.click('#kcGeraeteInfo [data-gi="ja"]');
+    await pg.waitForTimeout(500);
+    const auf = await pg.evaluate(() => window.__auftraege);
+    p('Zu Hause: Auftrag /geraete/neustart-harmlos {aktion: router-abfragen} über KCFernmodus.auftrag', auf.length === 1 && auf[0].pfad === '/geraete/neustart-harmlos' && auf[0].daten.aktion === 'router-abfragen', JSON.stringify(auf));
+    p('Zu Hause: kein direkter Aufruf des Mini-PC-Dienstes', !schritte.some((x) => x.startsWith('direkt:')));
+    await pg.waitForTimeout(7000);
+    const fernL = await pg.evaluate(() => ({ phase: document.querySelector('#kcGeraeteInfo .kc-gi-lauf')?.dataset.phase, text: document.querySelector('#kcGeraeteInfo .kc-gi-lauf')?.innerText || '' }));
+    p('Zu Hause: Nachkontrolle mit gespiegelten Werten → „geholfen“', fernL.phase === 'ok', JSON.stringify(fernL));
+    await pg.click('#kcGeraeteInfo [data-gi="zu"]');
+    await pg.click('#kcGeraeteLeiste [data-schluessel="kasse:kasse-02"]');
+    await pg.waitForTimeout(400);
+    const knK = await pg.evaluate(() => [...document.querySelectorAll('#kcGeraeteInfo [data-gi="knopf"]')].map((k) => ({ t: k.innerText, an: !k.disabled })));
+    p('Zu Hause: Kassen-Knöpfe grau „nur am Stand“', knK.length === 2 && knK.every((k) => !k.an && /nur am Stand/.test(k.t)), JSON.stringify(knK));
+    await pg.screenshot({ path: path.join(os.tmpdir(), 'kc-geraete-neustart-zuhause.png') });
     p('keine Skriptfehler', fehler.length === 0, fehler.join(' | ') || 'keine');
   } catch (x) { p('Browserteil ohne Ausnahme', false, x.message); }
   finally {

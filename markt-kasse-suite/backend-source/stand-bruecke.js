@@ -47,7 +47,10 @@ const SPIEGEL = [
 ];
 const AUFTRAG_PFADE = new Set(['/master-data/push', '/dienstplan/push', '/sold-out-status/setzen', '/remote-command/queue',
   '/kassen/kopplung-widerrufen', '/api/v1/cash-transfer/queue', '/api/v1/finance-transfer/queue', '/bargeld/uebergabe', '/bargeld/protokoll',
-  '/fernseher/tv-paket', '/fernseher/tv-programm', '/update/freigeben']);
+  '/fernseher/tv-paket', '/fernseher/tv-programm', '/update/freigeben',
+  // KC-PCM-LED-DETAILS Stufe 3: harmlose Neustart-Knöpfe von zu Hause (Senden anstoßen, Router abfragen, Präsentation neu starten).
+  // Der Manager-Dienst nimmt dort NUR diese drei an (nurHarmlos) – Kassen-Neustarts gehen nur am Stand.
+  '/geraete/neustart-harmlos']);
 const MAX_SPIEGEL_BYTES = 2 * 1024 * 1024;
 
 function schreibeAtomar(datei, inhalt) {

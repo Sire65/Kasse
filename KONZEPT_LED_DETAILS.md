@@ -128,7 +128,32 @@ Knopfregeln, Browser: Rückfrage → Ausführen → „geholfen“ bzw. nach 60 
 **DoD Stufe 2:** Tests grün in CI · pos/schulung-pos und beide PC-Manager gleich · Builds erhöht · Doku · Mini-PC-Update gibt der Betreiber
 selbst frei (Marktsperre bis 14.12.).
 
-## Stufe 3 (geplant) – von zu Hause
+## Stufe 3 (umgesetzt, 12.12.2026) – harmlose Knöpfe von zu Hause
 
-Nur die harmlosen Knöpfe laufen über den Auftragsweg der Stand-Brücke: Senden anstoßen, Router abfragen, Präsentation neu starten. Ihre Pfade
-kommen in `AUFTRAG_PFADE`. Die Werte stehen mit ihrem Alter da.
+Zu Hause (PC-Manager im Fernmodus) sind nur die harmlosen Knöpfe aktiv: „Senden nach Hause neu anstoßen“, „Router neu abfragen“,
+„Präsentation neu starten“. Die Kassen-Knöpfe bleiben grau („nur am Stand“). Die Werte stehen wie in Stufe 1 mit ihrem Alter da.
+
+Weg eines Klicks zu Hause:
+
+1. Rückfrage wie am Stand (Gerätename groß).
+2. `KCFernmodus.auftrag('/geraete/neustart-harmlos', {aktion, ziel})` → Supabase `kc_stand_auftrag_anlegen` (Pfad in
+   `kc_stand__auftrag_pfade()`, Migration `20261212_kc_stand_auftrag_geraete_neustart.sql`).
+3. Die Stand-Brücke holt den Auftrag ab (Pfad steht in `AUFTRAG_PFADE`) und ruft am Mini-PC `POST /geraete/neustart-harmlos`.
+   Diese Route nimmt nur Loopback-Aufrufe OHNE Origin-Kopf an (ein Browser schickt bei POST immer einen – so kann keine Webseite diesen Weg
+   nutzen) und führt nur harmlose Aktionen aus (`nurHarmlos`). Kassen-Aktionen → 403 `nur_am_stand`, auch das wird protokolliert.
+4. Protokoll am Mini-PC mit „von zu Hause“. Die Liste im Fenster gibt es nur am Stand (sie wird nicht gespiegelt).
+5. Nachkontrolle zu Hause: 60 s + 60 s für den Spiegel (die Werte kommen über die Stand-Brücke verzögert), Bezug ist der Klick mit
+   10 s Spielraum für eine abweichende Uhr am Stand. Meldet sich der Stand nicht, bleibt der Auftrag „unterwegs“ und wird ausgeführt,
+   sobald der Mini-PC wieder online ist (nichts doppelt senden).
+
+Ehrlich: Hängt das Senden ganz, kommt auch der Auftrag „Senden anstoßen“ von zu Hause nicht an (gleicher Weg). Das steht im Knopftext.
+
+Voraussetzungen (sonst sagt das Fenster klar, warum es nicht geht):
+- Migration `20261212_kc_stand_auftrag_geraete_neustart.sql` in Supabase eingespielt – sonst „Von zu Hause noch nicht freigeschaltet“.
+- Mini-PC-Update am Stand (gibt der Betreiber selbst frei, Marktsperre bis 14.12.) – sonst „Mini-PC-Update nötig“.
+
+Builds: `kc-geraete-info` 1.2.0 (beide PC-Manager), `kc-fernmodus` 1.0.6 (nur pc-manager; die Schulung hat keinen Fernmodus).
+Test: `tests/geraete-neustart.test.cjs` Abschnitt 4b und Browserteil „zu Hause“.
+
+**DoD Stufe 3:** Tests grün in CI · Builds erhöht · Doku · Migration liegt bei (Datenbankliste = Liste der Stand-Brücke, geprüft) ·
+Mini-PC-Update gibt der Betreiber frei.
