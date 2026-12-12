@@ -109,14 +109,25 @@
       el('kcSbAnmelden').onclick = anmelden;
       return;
     }
-    const zustand = d.verbunden === true ? '<span style="color:#167447;font-weight:700">verbunden</span>'
-      : d.verbunden === false ? '<span style="color:#b42318;font-weight:700">gestört – wird nachgereicht</span>' : 'wird geprüft';
-    inhalt.innerHTML = `Stand <strong>„${esc(d.standName)}“</strong> · Verbindung nach Hause: ${zustand}`
-      + (d.rueckstand ? ` · ${d.rueckstand} Ereignis(se) warten` : '')
-      + (d.letzterErfolg ? ` · zuletzt gesendet ${esc(new Date(d.letzterErfolg).toLocaleTimeString('de-DE'))}` : '')
-      + (d.meldung ? `<div class="warnung" style="margin-top:8px;color:#b42318"><strong>${esc(d.meldung.titel)}</strong><br>Ursache: ${esc(d.meldung.ursache)}<ol style="margin:4px 0 0 18px">${(d.meldung.loesung || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>` : '');
+    inhalt.innerHTML = standStatusHtml(d);
     knoepfe.innerHTML = '<button type="button" class="danger" id="kcSbAbmelden">Stand abmelden</button>';
     el('kcSbAbmelden').onclick = () => abmelden(d.standId);
+  }
+
+  // Statuszeile „Verbindung nach Hause“. KC-STAND-BRUECKE-WAECHTER (12.12.2026): Meldet der Dienst „haengt“ (seit
+  // Minuten kein Sendeversuch), steht nie „verbunden“ da, sondern eine rote Warnung (Regel 11: Unbekanntes nie als OK).
+  function standStatusHtml(d) {
+    const uhr = (iso) => esc(new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
+    const zustand = d.haengt ? '<span style="color:#b42318;font-weight:700">hängt – wird neu angestoßen</span>'
+      : d.verbunden === true ? '<span style="color:#167447;font-weight:700">verbunden</span>'
+      : d.verbunden === false ? '<span style="color:#b42318;font-weight:700">gestört – wird nachgereicht</span>' : 'wird geprüft';
+    return `Stand <strong>„${esc(d.standName)}“</strong> · Verbindung nach Hause: ${zustand}`
+      + (d.rueckstand ? ` · ${d.rueckstand} Ereignis(se) warten` : '')
+      + (d.letzterErfolg ? ` · zuletzt gesendet ${esc(new Date(d.letzterErfolg).toLocaleTimeString('de-DE'))}` : '')
+      + (d.haengt ? `<div class="warnung" style="margin-top:8px;color:#b42318"><strong>⚠ Seit ${d.letzterVersuch ? uhr(d.letzterVersuch) + ' Uhr' : 'dem Start'} wurde nichts mehr nach Hause gesendet.</strong><br>`
+        + 'Am Stand wird normal weiter kassiert, nichts geht verloren. Das Senden wird automatisch neu angestoßen.'
+        + '<ol style="margin:4px 0 0 18px"><li>2–3 Minuten warten.</li><li>Steht die Meldung dann noch da: schwarzes Fenster schließen und „KC Kasse starten“ neu öffnen – danach wird alles nachgereicht.</li></ol></div>' : '')
+      + (d.meldung ? `<div class="warnung" style="margin-top:8px;color:#b42318"><strong>${esc(d.meldung.titel)}</strong><br>Ursache: ${esc(d.meldung.ursache)}<ol style="margin:4px 0 0 18px">${(d.meldung.loesung || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol></div>` : '');
   }
 
   // ---------- Programm-Version und Updates (Selbst-Update, Marktsperre) ----------
@@ -191,5 +202,5 @@
 
   function init() { zeichne(); setInterval(() => { if (document.querySelector('[data-view-panel="verbindung"]:not([hidden])')) zeichne(); }, 10000); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-  global.KCStandBrueckeManager = { zeichne, anmelden, zeichneRouter, verbrauchHtml, zeichneUpdate, updateHtml };
+  global.KCStandBrueckeManager = { zeichne, anmelden, zeichneRouter, verbrauchHtml, zeichneUpdate, updateHtml, standStatusHtml };
 })(window);
