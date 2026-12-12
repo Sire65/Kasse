@@ -17,6 +17,10 @@
 // Stufe 4 (06.12.2026): zu Hause (Fernmodus) werden die Meldungen mit ihren echten Zeitabständen nachgespielt („verzögert“),
 // der Fernseher kommt aus dem Spiegel, und ist der Stand älter als 120 s, wird die Leiste gedimmt und „veraltet“ angezeigt.
 //
+// KC-PCM-LED-DETAILS (12.12.2026): Ein Klick auf eine LED öffnet das Infofenster (kc-geraete-info.js) – für Mini-PC, Kassen und
+// Fernseher. Dafür merkt sich die Leiste, seit wann jedes Gerät seine aktuelle Farbe hat (seitWann). Ohne das Infofenster
+// (älterer Stand) bleibt der bisherige Klick: Kasse -> Kasseninfo.
+//
 // KEIN Parallel-Core: Alle Daten kommen aus dem vorhandenen Live-Monitor (kc-live-monitor.js): Kopplungsauskunft und
 // Lebenszeichen des Manager-Dienstes (/kassen-verbindungen, zu Hause der Spiegel der Stand-Brücke) und die Meldungen der
 // Live-Monitor-Leitung. Hier wird nur entschieden, welche Farbe eine LED hat, und gezeichnet.
@@ -28,7 +32,7 @@
 // Regel 4: Die Kassen kommen aus der Kassenverwaltung (window.registers), keine fest eingebauten Geräte.
 (function (global) {
   'use strict';
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   const FRISCH_SEK = 45;              // Lebenszeichen alle 15 s – wie „Verbindung prüfen“ (kc-verbindung-pruefen.js)
   const TV_FRISCH_SEK = 75;           // der Fernseher fragt alle 30 s nach – zweimal verpasst ist eine Störung
   const TV_FRISCH_FERN_SEK = 150;     // zu Hause kommt die Abfragezeit über den Spiegel (alle 30 s + Zwischenspeicher)
@@ -242,10 +246,22 @@
     }
     return liste;
   }
+  // KC-PCM-LED-DETAILS: seit wann hat ein Gerät seine aktuelle Farbe? { farbe, seit (ms), beobachtetAb (ms) }. Beim ersten Blick
+  // ist der Beginn unbekannt - dann gilt „seit mindestens“ (erstesMal = true), nie eine erfundene Uhrzeit.
+  const seitKarte = new Map();
+  const geladenUm = Date.now();
+  function merkeSeit(schluessel, farbe, jetzt = Date.now()) {
+    const alt = seitKarte.get(schluessel);
+    // Der Wechsel von „prüft …“ (noch keine Antwort) auf den ersten echten Zustand ist kein Beginn - der bleibt unbekannt.
+    if (!alt || alt.farbe !== farbe) seitKarte.set(schluessel, { farbe, seit: jetzt, erstesMal: !alt || (alt.erstesMal && alt.farbe === 'pruefen') });
+    return seitKarte.get(schluessel);
+  }
+  function seitWann(schluessel) { const s = seitKarte.get(schluessel); return s ? { ...s, geladenUm } : null; }
   function fuellen(ziel, liste) {
     liste.forEach((g) => {
       const knoten = ziel.querySelector(`.kc-gl-geraet[data-schluessel="${g.schluessel}"]`); if (!knoten) return;
       const z = zustandVon(g);
+      merkeSeit(g.schluessel, z.farbe);
       const led = knoten.querySelector('.kc-gl-status');
       const klasse = 'kc-gl-led kc-gl-status kc-gl-' + z.farbe;
       if (led.className !== klasse) led.className = klasse;          // nur bei Änderung – sonst würde das Blinken neu starten
@@ -286,6 +302,7 @@
     if (ev.target.closest('.kc-gl-mehr')) { doc.querySelector('.nav[data-view="live-monitor"]')?.click(); return; }
     const knoten = ev.target.closest('.kc-gl-geraet'); if (!knoten) return;
     const g = geraete().find((x) => x.schluessel === knoten.dataset.schluessel);
+    if (g && global.KCGeraeteInfo?.oeffne) { global.KCGeraeteInfo.oeffne(g.schluessel); return; }   // KC-PCM-LED-DETAILS
     if (g?.art === 'kasse' && global.KCLiveMonitor?.zeigeKasseninfo) global.KCLiveMonitor.zeigeKasseninfo(g.registerId);
     else if (ev.currentTarget.id === 'kcGeraeteLeisteKlein') doc.querySelector('.nav[data-view="live-monitor"]')?.click();
   }
@@ -313,5 +330,6 @@
     const los = () => { aktualisieren(); setInterval(aktualisieren, 2000); };
     if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', los); else los();
   }
-  global.KCGeraeteLeiste = { version: VERSION, aktualisieren, verkehr, verkehrPaket, kasseZustand, miniPcZustand, fernseherZustand };
+  global.KCGeraeteLeiste = { version: VERSION, aktualisieren, verkehr, verkehrPaket, kasseZustand, miniPcZustand, fernseherZustand,
+    geraete, zustandVon, seitWann, merkeSeit, dauer };
 })(typeof window !== 'undefined' ? window : globalThis);

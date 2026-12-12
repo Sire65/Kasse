@@ -11,9 +11,9 @@ const read = (f) => fs.readFileSync(path.join(W, f), 'utf8');
 
 // ---------- 1. statisch ----------
 const lm = read('pc-manager/kc-live-monitor.js');
-pruefe('Live-Monitor 0.8.0', lm.includes("version: '0.8.0'"));
+pruefe('Live-Monitor 0.8.0', lm.includes("version: '0.9.0'"));
 pruefe('Live-Monitor in Schulung identisch', lm === read('schulung/pc-manager/kc-live-monitor.js'));
-for (const d of ['pc-manager', 'schulung/pc-manager']) pruefe(`${d}: Build 0.7.5 in der Seite`, read(d + '/index.html').includes('kc-live-monitor.js?build=0.8.0'));
+for (const d of ['pc-manager', 'schulung/pc-manager']) pruefe(`${d}: Build 0.7.5 in der Seite`, read(d + '/index.html').includes('kc-live-monitor.js?build=0.9.0'));
 pruefe('Stand-Brücke spiegelt /cash-transfer-confirmations', read('markt-kasse-suite/backend-source/stand-bruecke.js').includes("['/cash-transfer-confirmations', '/cash-transfer-confirmations']"));
 pruefe('Fernmodus liest /cash-transfer-confirmations aus dem Spiegel', /const SPIEGEL = \[[^\]]*'\/cash-transfer-confirmations'/.test(read('pc-manager/kc-fernmodus.js')));
 pruefe('Live-Monitor schreibt nichts an den Dienst (nur GET)', !/WECHSELGELD_URL[^\n]*method:\s*'(POST|PUT|DELETE)'/.test(lm));
@@ -84,7 +84,7 @@ pruefe('Live-Monitor schreibt nichts an den Dienst (nur GET)', !/WECHSELGELD_URL
       });
       await seite.addInitScript(() => { try { localStorage.setItem('kcm_registers', JSON.stringify([{ id: 'KASSE-01', name: 'Kasse 1', active: true }, { id: 'KASSE-02', name: 'Kasse 2', active: true }, { id: 'KASSE-03', name: 'Kasse 3', active: true }])); } catch (e) { /* */ } });
       await seite.goto(`http://127.0.0.1:${port}/pc-manager/index.html`, { waitUntil: 'domcontentloaded' });
-      await seite.waitForFunction(() => window.KCLiveMonitor && window.KCLiveMonitor.version === '0.8.0', null, { timeout: 15000 });
+      await seite.waitForFunction(() => window.KCLiveMonitor && window.KCLiveMonitor.version === '0.9.0', null, { timeout: 15000 });
       await seite.waitForFunction(() => window.KCLiveMonitor.zustand().wechselgeld.geholtUm > 0, null, { timeout: 15000 });
       const z = await seite.evaluate(() => ['KASSE-01', 'KASSE-02', 'KASSE-03'].map((k) => window.KCLiveMonitor.wechselgeldHeute(k)));
       if (fall === 'daten') {

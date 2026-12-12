@@ -310,6 +310,13 @@
       if (evt.payload?.operator) entry.operator = evt.payload.operator;
       if (evt.type === 'heartbeat') entry.training = !!evt.payload?.training; // KC-PCM-LIVE-LEDS: Wartung (Trainingsmodus) = blau
       if (evt.type === 'heartbeat') entry.update = !!evt.payload?.update;     // KC-PCM-LIVE-LEDS Stufe 2: Update wartet auf Ruhepause = blau
+      // KC-PCM-LED-DETAILS (12.12.2026): Werte für das Infofenster der Geräte-Leiste – nur Technik (Akku, Antwortzeit, Version).
+      if (evt.type === 'heartbeat') {
+        if (evt.payload?.akku && typeof evt.payload.akku === 'object') entry.akku = { ...evt.payload.akku };
+        if (typeof evt.payload?.antwortMs === 'number' && Number.isFinite(evt.payload.antwortMs)) { entry.antwortMs = evt.payload.antwortMs; entry.antwortUm = Date.now(); }
+        if (evt.payload?.version) entry.version = String(evt.payload.version).slice(0, 40);
+        entry.lebenszeichenUm = Date.now();
+      }
       perRegister.set(registerId, entry);
       flashActivityLed(registerId);
       updateStatusLed(registerId);
@@ -752,8 +759,19 @@
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+  // KC-PCM-LED-DETAILS: Uhrzeit der letzten Buchung einer Kasse aus dem Ereignisstrom - nur der Zeitpunkt (ms), kein Betrag, kein Bon.
+  function letzteBuchung(registerId) {
+    const gesucht = String(registerId || '').toLowerCase();
+    let neueste = null;
+    for (const e of eventBuffer) {
+      if (!e || e.type !== 'sale' || String(e.payload?.registerId || '').toLowerCase() !== gesucht) continue;
+      const z = zeitpunktVon(e);
+      if (z !== null && (neueste === null || z > neueste)) neueste = z;
+    }
+    return neueste;
+  }
   global.KCLiveMonitor = {
-    version: '0.8.0',
+    version: '0.9.0',
     // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
     zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
       fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete, abschluesse, bargeld, wechselgeld }),
@@ -761,5 +779,6 @@
     bargeldHeute, // KC-PCM-BARGELD-TAGESSTAND: nur lesen
     wechselgeldHeute, // KC-PCM-WECHSELGELD-LIVE: nur lesen
     zeigeKasseninfo,
+    letzteBuchung, // KC-PCM-LED-DETAILS: nur die Uhrzeit
   };
 })(window);

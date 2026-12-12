@@ -352,6 +352,10 @@ class Fernseher {
       vomNutzerGeschlossen: !!this._vomNutzerGeschlossen,  // Fernsehbild bewusst geschlossen – bleibt zu
       zuletztAbruf: Number.isNaN(abrufMs) ? null : new Date(abrufMs).toISOString(),
       zuletztAbrufVorSek: Number.isNaN(abrufMs) ? null : Math.max(0, Math.round((jetzt - abrufMs) / 1000)),
+      // KC-PCM-LED-DETAILS: auf welchem Bildschirm die Präsentation läuft (Name + Auflösung laut Windows) und wie viele
+      // Bildschirme der Wächter zuletzt gesehen hat (2 oder mehr = Fernseher erkannt). Unbekannt = null.
+      bildschirm: this.zustand.laeuft && this.zustand.ziel && this.zustand.ziel !== 'unbekannt' ? String(this.zustand.ziel).slice(0, 120) : null,
+      bildschirme: Number.isInteger(this.zustand.bildschirme) && this.zustand.bildschirme > 0 ? this.zustand.bildschirme : null,
     };
   }
 

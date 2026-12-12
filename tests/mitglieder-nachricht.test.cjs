@@ -24,7 +24,7 @@ pruefe('Admin-Center 1.2.0 in beiden PC-Managern, gleich', ac === read('schulung
 pruefe('Admin-Center: Wahl „An die Kasse“ / „An Mitglieder“', ac.includes('value="kasse"') && ac.includes('value="mitglieder"') && ac.includes('Alle, die sich anmelden'));
 pruefe('Dienstplan-Brücke gibt den letzten Plan heraus (nur Pseudonyme)', read('pc-manager/kc-dienstplan-manager.js').includes('letzteSchichten: () => letzteSchichten.slice()'));
 const lm = read('pc-manager/kc-live-monitor.js');
-pruefe('Live-Monitor 0.8.0: persönliche Nachricht ohne Text, „für <Pseudonym>“', lm.includes("version: '0.8.0'") && lm.includes('function nachrichtPersoenlich') && lm === read('schulung/pc-manager/kc-live-monitor.js'));
+pruefe('Live-Monitor 0.8.0: persönliche Nachricht ohne Text, „für <Pseudonym>“', lm.includes("version: '0.9.0'") && lm.includes('function nachrichtPersoenlich') && lm === read('schulung/pc-manager/kc-live-monitor.js'));
 const mc = read('markt-kasse-suite/backend-source/manager-companion/index.js');
 pruefe('Manager-Dienst: Gelesen wird nach Live-Meldung verteilt', /ereignis\.type === 'nachricht_bestaetigt' && ereignis\.payload\.persoenlich\) this\._nachrichtGelesenVerteilen/.test(mc));
 const wf = read('.github/workflows/kassen-marktbetrieb.yml');
