@@ -18,7 +18,7 @@ for(const d of ['pos','schulung/pos']){
   const app=read(d+'/app.js');
   pruefe(d+': Haken erst nach dem Speichern, gleich nach dem Kassenton',/sicher\(\(\)=>playCompletedSaleSound\(\),"Ton"\);\n\s*sicher\(\(\)=>kcGruenerHakenZeigen\(\),"Grüner Haken"\);/.test(app));
   pruefe(d+': Knopf im Mehr-Fenster',read(d+'/index.html').includes('data-action="haken"')&&app.includes('if(action==="haken")return leaveMore(kcGruenerHakenEinstellungenOeffnen);'));
-  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r97-haken-ueberall')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r97-haken-ueberall'));
+  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r98-abschluss-pruefung')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r98-abschluss-pruefung'));
 }
 for(const d of ['pos','schulung/pos']){
   const app=read(d+'/app.js'),rek=read(d+'/kc-reklamation.js');
@@ -48,6 +48,9 @@ const ton=(pg,an)=>pg.evaluate(a=>window.KCSoundCore.setEnabled(a),an);
   const browser=await chromium.launch();
   for(const seite of ['pos','schulung/pos']){
     const pg=await browser.newPage({viewport:{width:1280,height:800}});
+    // KC-KASSE-ABSCHLUSS-PRUEFUNG: Dieser Test prüft etwas anderes und schließt absichtlich mehrmals kurz hintereinander ab.
+    // Die Plausibilitätsprüfung (eigener Test tests/abschluss-pruefung.test.cjs) meldet hier deshalb nichts.
+    await pg.addInitScript(()=>{let v;Object.defineProperty(window,'KCAbschlussPruefung',{configurable:true,get:()=>v,set:x=>{v=x&&Object.assign({},x,{pruefe:()=>[]})}})});
     const errs=[];pg.on('pageerror',e=>errs.push(e.message));
     await pg.route(u=>!/^http:\/\/127\.0\.0\.1:8798\//.test(u.href),r=>r.abort());
     await pg.goto(`http://127.0.0.1:8798/${seite}/index.html`);await pg.waitForTimeout(3500);

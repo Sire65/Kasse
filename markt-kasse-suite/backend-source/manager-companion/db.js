@@ -9,7 +9,7 @@
 'use strict';
 const { DatabaseSync } = require('node:sqlite');
 
-const SCHEMA_VERSION = 28;
+const SCHEMA_VERSION = 29;
 
 function hasColumn(db, table, column) {
   return db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
@@ -656,6 +656,23 @@ MIGRATIONS.push((db) => {
       PRIMARY KEY (register_id, tag)
     );
     CREATE INDEX IF NOT EXISTS idx_kassen_statistik_tag_geaendert ON kassen_statistik_tag (geaendert_um);
+  `);
+});
+
+// Version 29 (12.12.2026, KC-KASSE-ABSCHLUSS-IRRTUM): Vermerke zu Tagesabschlüssen („Als Irrtum gekennzeichnet“, „Vermerk
+// aufgehoben“). Der Abschluss selbst (closings, Kassenbeleg) bleibt UNVERÄNDERT – der Vermerk ist ein eigener, verknüpfter
+// Eintrag mit Grund, Name und Zeit. Vermerke werden nie gelöscht oder überschrieben; eine Rücknahme ist ein weiterer Eintrag.
+MIGRATIONS.push((db) => {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS closing_vermerke (
+      vermerk_id TEXT PRIMARY KEY,
+      closing_id TEXT NOT NULL,
+      register_id TEXT NOT NULL,
+      art TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_closing_vermerke_abschluss ON closing_vermerke (closing_id);
   `);
 });
 

@@ -16,8 +16,8 @@ const read=p=>fs.readFileSync(path.join(W,p),'utf8');
 // --- statisch ---
 for(const d of ['pos','schulung/pos']){
   const app=read(d+'/app.js');
-  pruefe(d+': Knopf „Abschließen“ mit Rückmeldung, Fern-Abschluss weiter über createClosing',app.includes('el("createClosingCode").onclick=abschliessenMitRueckmeldung;')&&read('pos/kc-abschluss-fern.js').includes('ergebnis = createClosing()'));
-  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r97-haken-ueberall')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r97-haken-ueberall'));
+  pruefe(d+': Knopf „Abschließen“ mit Rückmeldung, Fern-Abschluss weiter über createClosing',app.includes('el("createClosingCode").onclick=()=>abschliessenMitRueckmeldung();')&&read('pos/kc-abschluss-fern.js').includes('ergebnis = createClosing({ bisZeit: auftrag.bisZeit, warnungen: auftrag.warnungen })'));
+  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r98-abschluss-pruefung')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r98-abschluss-pruefung'));
 }
 pruefe('Kasse und Schulung: gleiche Rückmeldung',read('pos/app.js').match(/function abschliessenMitRueckmeldung[\s\S]*?\n}\n/)[0]===read('schulung/pos/app.js').match(/function abschliessenMitRueckmeldung[\s\S]*?\n}\n/)[0]);
 
@@ -32,6 +32,9 @@ const warteText=async(pg,re)=>{for(let i=0;i<40;i++){const m=await meldung(pg);i
   const browser=await chromium.launch();
   for(const seite of ['pos','schulung/pos']){
     const pg=await browser.newPage({viewport:{width:1280,height:800}});
+    // KC-KASSE-ABSCHLUSS-PRUEFUNG: Dieser Test prüft etwas anderes und schließt absichtlich mehrmals kurz hintereinander ab.
+    // Die Plausibilitätsprüfung (eigener Test tests/abschluss-pruefung.test.cjs) meldet hier deshalb nichts.
+    await pg.addInitScript(()=>{let v;Object.defineProperty(window,'KCAbschlussPruefung',{configurable:true,get:()=>v,set:x=>{v=x&&Object.assign({},x,{pruefe:()=>[]})}})});
     const errs=[];pg.on('pageerror',e=>errs.push(e.message));
     await pg.route(u=>!/^http:\/\/127\.0\.0\.1:8797\//.test(u.href),r=>r.abort());
     await pg.goto(`http://127.0.0.1:8797/${seite}/index.html`);await pg.waitForTimeout(3500);

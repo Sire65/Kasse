@@ -24,7 +24,7 @@ for (const t of ['wechselgeld_geschickt', 'wechselgeld_angezeigt', 'wechselgeld_
   pruefe(`Live-Monitor: Zeile und Filter für ${t}`, lm.includes(`${t}: [`) && lm.includes(`<option value="${t}">`));
 }
 pruefe('Live-Monitor: Mini-PC-Meldung frischt Kassen-LED nicht auf', lm.includes("evt.payload?.quelle !== 'mini-pc'"));
-for (const d of ['pc-manager', 'schulung/pc-manager']) pruefe(`${d}: Live-Monitor 0.7.5 geladen`, read(d + '/index.html').includes('kc-live-monitor.js?build=0.7.5'));
+for (const d of ['pc-manager', 'schulung/pc-manager']) pruefe(`${d}: Live-Monitor 0.8.0 geladen`, read(d + '/index.html').includes('kc-live-monitor.js?build=0.8.0'));
 
 // ---- 2./3. Manager-Dienst ----
 let mod;

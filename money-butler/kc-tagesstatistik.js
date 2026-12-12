@@ -117,6 +117,10 @@
           id: e.id, registerId: String(e.registerId || ''), kasse: kasseName(e.registerId, p), zeit: e.time,
           soll: Number(e.expectedCash), ist: Number(e.actualCash), differenz: Number(e.difference),
           importiert: !!e.importedAt,
+          // KC-KASSE-ABSCHLUSS-IRRTUM (12.12.2026): vom PC-Manager mitgeliefert – Übertrag aus Irrtum-Abschluss bzw. Irrtum-Kennzeichnung
+          uebertrag: Number(p.uebertragAusIrrtum) > 0 ? Number(p.uebertragAusIrrtum) : 0,
+          sollKasse: Number.isFinite(Number(p.sollKasse)) ? Number(p.sollKasse) : null,
+          irrtum: p.irrtum && typeof p.irrtum === 'object' ? { umfang: String(p.irrtum.umfang || ''), betrag: Number(p.irrtum.betrag || 0), name: String(p.irrtum.name || ''), grund: String(p.irrtum.grund || '') } : null,
         });
       }
     }
@@ -171,7 +175,7 @@
         : 'Kein Tagesabschluss in der Datenbank.'}</p>`;
     }
     return `<table class="mbts-tabelle"><thead><tr><th>Kasse</th><th>Soll</th><th>Ist</th><th>Differenz</th></tr></thead><tbody>
-      ${t.abschluesse.map((a) => `<tr><td>${esc(a.kasse)}</td><td>${esc(geld(a.soll))}</td><td>${esc(geld(a.ist))}</td>
+      ${t.abschluesse.map((a) => `<tr${a.irrtum ? ' class="mbts-irrtum" style="background:#fff4f2;"' : ''}><td>${esc(a.kasse)}${a.irrtum ? `<br><small style="color:#b42318;font-weight:700;">⚠ Irrtum gekennzeichnet${a.irrtum.umfang === 'teil' ? ` (Teil ${esc(geld(a.irrtum.betrag))} → nächster Abschluss)` : ''} · ${esc(a.irrtum.name)}: ${esc(a.irrtum.grund)}</small>` : ''}</td><td>${esc(geld(a.soll))}${a.uebertrag ? `<br><small class="mbts-uebertrag" style="color:#0b6b3a;font-weight:700;">inkl. Übertrag +${esc(geld(a.uebertrag))} aus Irrtum-Abschluss</small>` : ''}</td><td>${esc(geld(a.ist))}</td>
         <td class="${diffKlasse(a.differenz)}">${esc(diffText(a.differenz))}</td></tr>`).join('')}
       ${t.summe && t.abschluesse.length > 1 ? `<tr class="mbts-summe"><td>Gesamt</td><td>${esc(geld(t.summe.soll))}</td><td>${esc(geld(t.summe.ist))}</td>
         <td class="${diffKlasse(t.summe.differenz)}">${esc(diffText(t.summe.differenz))}</td></tr>` : ''}

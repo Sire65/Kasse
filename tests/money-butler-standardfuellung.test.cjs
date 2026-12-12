@@ -86,7 +86,7 @@ function naechster(wochentag){const d=new Date();d.setDate(d.getDate()+1);while(
   await page.waitForFunction(()=>!document.body.classList.contains('mb-auth-locked')&&!document.body.classList.contains('mb-auth-pending'),null,{timeout:10000});
   await page.waitForTimeout(800); // Einstellungen nach der Anmeldung (app.js: +250 ms) fertig laden lassen
   pruefe('Anmeldung als Vertretung',(await page.textContent('#mbAuthUserStatus')).includes('Vertretung'));
-  pruefe('Version V0.32.0 sichtbar',(await page.textContent('.header-tools')).includes('V0.32.0'));
+  pruefe('Version V0.33.0 sichtbar',(await page.textContent('.header-tools')).includes('V0.33.0'));
 
   const sichtbar=sel=>page.$eval(sel,n=>!n.hidden&&!!n.offsetParent).catch(()=>false);
   const info=()=>page.textContent('#mbStandardInfo');

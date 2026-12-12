@@ -8,25 +8,25 @@ const read=p=>fs.readFileSync(path.join(W,p),'utf8');
 
 // --- statisch ---
 for(const d of ['pos','schulung/pos']){
-  pruefe(d+': Modul in Seite und Zwischenspeicher (atomar)',read(d+'/index.html').includes('<script src="kc-abschluss-fern.js?build=1.0.0"></script>')&&read(d+'/service-worker.js').includes('"./kc-abschluss-fern.js?build=1.0.0"'));
-  pruefe(d+': Fernbefehl-Modul 1.2.0 in Seite und Zwischenspeicher',read(d+'/index.html').includes('kc-sync-remote-command.js?build=1.4.0')&&read(d+'/service-worker.js').includes('kc-sync-remote-command.js?build=1.4.0'));
+  pruefe(d+': Modul in Seite und Zwischenspeicher (atomar)',read(d+'/index.html').includes('<script src="kc-abschluss-fern.js?build=1.1.0"></script>')&&read(d+'/service-worker.js').includes('"./kc-abschluss-fern.js?build=1.1.0"'));
+  pruefe(d+': Fernbefehl-Modul 1.2.0 in Seite und Zwischenspeicher',read(d+'/index.html').includes('kc-sync-remote-command.js?build=1.5.0')&&read(d+'/service-worker.js').includes('kc-sync-remote-command.js?build=1.5.0'));
   pruefe(d+': Schulung und echte Kasse nutzen dieselben Dateien',read(d+'/kc-abschluss-fern.js')===read('pos/kc-abschluss-fern.js')&&read(d+'/kc-sync-remote-command.js')===read('pos/kc-sync-remote-command.js'));
 }
 pruefe('Bilderrechner lädt den Fern-Abschluss nicht (meldet „nicht möglich“)',!read('rechner/index.html').includes('kc-abschluss-fern')&&!read('rechner/service-worker.js').includes('kc-abschluss-fern'));
-pruefe('Bilderrechner lädt dieselbe Fernbefehl-Fassung',read('rechner/index.html').includes('kc-sync-remote-command.js?build=1.4.0')&&read('rechner/service-worker.js').includes('kc-sync-remote-command.js?build=1.4.0'));
+pruefe('Bilderrechner lädt dieselbe Fernbefehl-Fassung',read('rechner/index.html').includes('kc-sync-remote-command.js?build=1.5.0')&&read('rechner/service-worker.js').includes('kc-sync-remote-command.js?build=1.5.0'));
 const fb=read('pos/kc-sync-remote-command.js');
-pruefe('Fernbefehl „abschluss_fern“ ruft das Modul, sonst ausdrücklich „nicht möglich“',/daten\.befehl === 'abschluss_fern'/.test(fb)&&/KCAbschlussFern\.anfrage\(\)/.test(fb)&&/status: 'nicht_moeglich'/.test(fb));
+pruefe('Fernbefehl „abschluss_fern“ ruft das Modul, sonst ausdrücklich „nicht möglich“',/daten\.befehl === 'abschluss_fern'/.test(fb)&&/KCAbschlussFern\.anfrage\(fernOpts\)/.test(fb)&&/status: 'nicht_moeglich'/.test(fb));
 pruefe('„abschluss_melden“ baut weiterhin nie einen Abschluss (Regel 1)',/Auf Anfrage wird ein FERTIGER Abschluss erneut gesichert - aber NIE einer gebaut\./.test(fb));
 const modul=read('pos/kc-abschluss-fern.js');
 pruefe('kein Parallel-Core: openClosingDialog + createClosing, kein eigenes KCLOSE1',/openClosingDialog\(\)/.test(modul)&&/createClosing\(\)/.test(modul)&&!/KCLOSE1:|KC_CASH_CLOSING/.test(modul));
 for(const d of ['pc-manager','schulung/pc-manager']){
   const h=read(d+'/index.html'),j=read(d+'/kc-abschluesse-manager.js');
-  pruefe(d+': Knopf „Tagesabschluss von hier auslösen“, Skript 0.3.0',h.includes('id="mgrAbschlussFern"')&&h.includes('kc-abschluesse-manager.js?build=0.3.0'));
-  pruefe(d+': vorher Bestätigung mit Auswirkung (Regel 10), Befehl abschluss_fern',/global\.confirm/.test(j)&&/command: 'abschluss_fern'/.test(j)&&/Später/.test(j));
+  pruefe(d+': Knopf „Tagesabschluss von hier auslösen“, Skript 0.3.0',h.includes('id="mgrAbschlussFern"')&&h.includes('kc-abschluesse-manager.js?build=0.4.0'));
+  pruefe(d+': vorher Bestätigung mit Auswirkung (Regel 10), Befehl abschluss_fern',/await frage\(\{\n      titel: 'Tagesabschluss von hier auslösen für:'/.test(j)&&/fernSenden\(kasse, 'abschluss_fern'\)/.test(j)&&/Später/.test(j));
   pruefe(d+': ohne Rückmeldung nie „erledigt“ (Regel 11)',/Status unbekannt – nicht als erledigt werten/.test(j));
 }
-pruefe('Kasse: createClosing setzt ausgeloest:"fern" nur auf Anfrage des Fern-Moduls',['pos','schulung/pos'].every(d=>read(d+'/app.js').includes('if(window.KCAbschlussFern?.ausloeser?.()==="fern")payload.ausgeloest="fern"')&&read(d+'/index.html').includes('app.js?build=0.31.3.6-r97-haken-ueberall')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r97-haken-ueberall')));
-pruefe('Live-Monitor 0.7.5 zeigt „von zu Hause“',['pc-manager','schulung/pc-manager'].every(d=>read(d+'/kc-live-monitor.js').includes("l[0].ausgeloest === 'fern' ? ' · von zu Hause'")&&read(d+'/index.html').includes('kc-live-monitor.js?build=0.7.5')));
+pruefe('Kasse: createClosing setzt ausgeloest:"fern" nur auf Anfrage des Fern-Moduls',['pos','schulung/pos'].every(d=>read(d+'/app.js').includes('if(window.KCAbschlussFern?.ausloeser?.()==="fern")payload.ausgeloest="fern"')&&read(d+'/index.html').includes('app.js?build=0.31.3.6-r98-abschluss-pruefung')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r98-abschluss-pruefung')));
+pruefe('Live-Monitor 0.8.0 zeigt „von zu Hause“',['pc-manager','schulung/pc-manager'].every(d=>read(d+'/kc-live-monitor.js').includes("l[0].ausgeloest === 'fern' ? ' · von zu Hause'")&&read(d+'/index.html').includes('kc-live-monitor.js?build=0.8.0')));
 pruefe('PC-Manager: Spalte „Wie“ und Rückmeldungen am Gerät',/<th>Wie<\/th>/.test(read('pc-manager/kc-abschluesse-manager.js'))&&/am_geraet_gemacht/.test(read('pc-manager/kc-abschluesse-manager.js')));
 pruefe('PC-Manager: beide Fassungen gleich',read('pc-manager/kc-abschluesse-manager.js')===read('schulung/pc-manager/kc-abschluesse-manager.js'));
 
@@ -46,6 +46,9 @@ const sichtbar=pg=>pg.evaluate(()=>!!document.getElementById('kcAbschlussFernOve
   try{
   for(const seite of ['pos','schulung/pos']){
     const pg=await browser.newPage({viewport:{width:1280,height:800}});
+    // KC-KASSE-ABSCHLUSS-PRUEFUNG: hier wird der Fern-Ablauf selbst geprüft (mehrere Abschlüsse kurz hintereinander). Die
+    // Plausibilitätsprüfung samt Warnung an den PC-Manager prüft tests/abschluss-pruefung.test.cjs.
+    await pg.addInitScript(()=>{let v;Object.defineProperty(window,'KCAbschlussPruefung',{configurable:true,get:()=>v,set:x=>{v=x&&Object.assign({},x,{pruefe:()=>[]})}})});
     const errs=[];pg.on('pageerror',e=>errs.push(e.message));
     let befehl=null;
     await pg.route('**/kc-sync-pending-command*',r=>{const b=befehl;befehl=null;r.fulfill({contentType:'application/json',body:JSON.stringify({befehl:b})})});
@@ -146,14 +149,17 @@ const sichtbar=pg=>pg.evaluate(()=>!!document.getElementById('kcAbschlussFernOve
     await pg.route(u=>!/^http:\/\/127\.0\.0\.1:8791\//.test(u.href),r=>r.abort());
     await pg.goto('http://127.0.0.1:8791/pc-manager/vendor/qrcode-generator.js');
     await pg.setContent('<select id="mgrAbschlussKasse"><option value="KASSE-02">KASSE-02</option></select><button id="mgrAbschlussFern"></button><p id="mgrAbschlussStand"></p><div id="mgrAbschluesse"></div>');
-    await pg.evaluate(()=>{window.__auftrag=[];window.__fragen=[];window.confirm=t=>{__fragen.push(t);return true};
+    await pg.evaluate(()=>{window.__auftrag=[];window.__fragen=[];
       window.fetch=async(u,o)=>{u=String(u);
         if(u.endsWith('/remote-command/queue')){__auftrag.push(JSON.parse(o.body));return new Response('{"eingereiht":true}',{status:200})}
         if(u.includes('/live-event-log'))return new Response(JSON.stringify({events:[{type:'abschluss_status',receivedAt:new Date().toISOString(),payload:{registerId:'KASSE-02',quelle:'fern',status:'gemacht',expectedCash:520,transactionCount:37,businessDate:'2026-12-08'}}]}),{status:200});
         if(u.includes('/abschluesse/liste'))return new Response('{"abschluesse":[]}',{status:200});
         return new Response('{}',{status:404})};});
     await pg.addScriptTag({content:fs.readFileSync(path.join(W,'pc-manager/kc-abschluesse-manager.js'),'utf8')});
-    await pg.click('#mgrAbschlussFern');await pg.waitForTimeout(500);
+    await pg.click('#mgrAbschlussFern');await pg.waitForTimeout(300);
+    // KC-KASSE-ABSCHLUSS-PRUEFUNG: Rückfrage jetzt als eigenes Fenster mit großem Kassennamen statt confirm()
+    await pg.evaluate(()=>__fragen.push(document.getElementById('mgrAbschlussFrage')?.innerText||''));
+    await pg.click('#mgrAbschlussFrage [data-wahl="ok"]');await pg.waitForTimeout(500);
     const f=await pg.evaluate(()=>({auftrag:__auftrag,fragen:__fragen,stand:document.getElementById('mgrAbschlussStand').textContent}));
     pruefe('PC-Manager: fragt vorher mit Auswirkung nach',f.fragen.length===1&&/Später/.test(f.fragen[0])&&/3 Minuten/.test(f.fragen[0])&&/Kassenwart/.test(f.fragen[0]));
     pruefe('PC-Manager: reiht genau einen Auftrag abschluss_fern für KASSE-02 ein',f.auftrag.length===1&&f.auftrag[0].command==='abschluss_fern'&&f.auftrag[0].registerId==='KASSE-02');
