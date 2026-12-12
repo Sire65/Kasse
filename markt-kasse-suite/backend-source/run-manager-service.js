@@ -14,6 +14,7 @@ const { RouterZaehler } = require('./router-zaehler');
 const { SupabaseZugang } = require('./supabase-zugang');
 const { Feierabend } = require('./feierabend');
 const { Fernseher, findeBrowser } = require('./fernseher');
+const { erstelleMiniPcZustand } = require('./minipc-zustand');
 const fs = require('fs');
 
 // Start abbrechen - immer mit Kasten (Was / Ursache / Loesung), nie mit rohem Stacktrace.
@@ -208,8 +209,19 @@ async function main() {
   let fernseher = null;
   // KC-PCM-LIVE-LEDS Stufe 2: Geräte am Stand für die Geräte-Leiste im PC-Manager (GET /stand-geraete am Manager-Dienst).
   let tvZuletztAbruf = null;
+  // KC-PCM-LED-DETAILS Stufe 1: Werte des Mini-PCs für das Infofenster (Version/Laufzeit, nach Hause, Router, Prozessor, Speicher,
+  // Platte, Feierabend). Die Bausteine werden erst weiter unten angelegt – vorher ist der jeweilige Wert null (unbekannt).
+  const miniPcZustand = erstelleMiniPcZustand({ gestartetUm: Date.now() - Math.round(process.uptime() * 1000), datenOrdner: standardDatenOrdner(),
+    quellen: () => {
+      const q = {}; // const-Variablen vor ihrer Zeile werfen beim Lesen - darum jede einzeln
+      try { q.standBruecke = standBruecke; } catch (e) { q.standBruecke = null; }
+      try { q.routerZaehler = routerZaehler; } catch (e) { q.routerZaehler = null; }
+      try { q.feierabend = feierabend; } catch (e) { q.feierabend = null; }
+      return q;
+    } });
   mgr.standGeraeteQuelle = () => ({
     fernseher: fernseher ? fernseher.geraeteZustand({ zuletztAbruf: tvZuletztAbruf }) : { eingerichtet: false, laeuft: false, zuletztAbruf: tvZuletztAbruf, zuletztAbrufVorSek: tvZuletztAbruf ? Math.max(0, Math.round((Date.now() - Date.parse(tvZuletztAbruf)) / 1000)) : null },
+    miniPc: miniPcZustand(),
   });
   // Stand-Brücke (KS-04): Buchungen/Übersichten nach Hause (Supabase), Aufträge von zu Hause an die Kassen.
   const standBruecke = new StandBruecke({ manager: mgr, datenOrdner, version: process.env.KC_PC_MANAGER_VERSION || null });

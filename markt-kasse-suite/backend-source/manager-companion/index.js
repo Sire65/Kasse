@@ -1765,8 +1765,12 @@ class ManagerCompanion {
 
   // KC-PCM-LIVE-LEDS Stufe 2: Inhalt von GET /stand-geraete. Ohne Startprozess (Tests, Entwicklung) ist der Fernseher unbekannt (null).
   standGeraete(jetzt = Date.now()) {
-    let fernseher = null;
-    try { fernseher = typeof this.standGeraeteQuelle === 'function' ? (this.standGeraeteQuelle() || {}).fernseher || null : null; } catch (e) { fernseher = null; }
+    let fernseher = null, miniPc = null;
+    try {
+      const q = typeof this.standGeraeteQuelle === 'function' ? this.standGeraeteQuelle() || {} : {};
+      fernseher = q.fernseher || null;
+      miniPc = q.miniPc || null; // KC-PCM-LED-DETAILS: Werte für das Infofenster (nur Technik)
+    } catch (e) { fernseher = null; miniPc = null; }
     let kassenGesperrt = [];
     try {
       kassenGesperrt = this.db.prepare(`
@@ -1774,7 +1778,7 @@ class ManagerCompanion {
         GROUP BY LOWER(register_label) HAVING SUM(CASE WHEN revoked = 0 THEN 1 ELSE 0 END) = 0
       `).all().map((z) => z.kasse);
     } catch (e) { kassenGesperrt = []; }
-    return { managerLaeuft: true, abgefragtUm: new Date(jetzt).toISOString(), programmVersion: process.env.KC_PROGRAMM_VERSION || null, fernseher, kassenGesperrt };
+    return { managerLaeuft: true, abgefragtUm: new Date(jetzt).toISOString(), programmVersion: process.env.KC_PROGRAMM_VERSION || null, fernseher, kassenGesperrt, miniPc };
   }
 
   // KASSE-LEBENSZEICHEN: wann hat der Dienst jede Kasse zuletzt gehoert (jedes Ereignis inkl. Lebenszeichen) und ist sie

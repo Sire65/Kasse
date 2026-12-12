@@ -31,7 +31,7 @@ verbunden, Grün verbunden.“
   **Fernseher**.
 - Die Kassen kommen aus der Kassenverwaltung, **keine fest eingebauten Kassen** (Regel 4). Kasse 3 erscheint automatisch, eine Kasse 4
   ebenso. Werden es viele Geräte, bricht die Reihe in eine zweite Zeile um.
-- Antippen/Anklicken einer Spalte zeigt Einzelheiten. Für Kassen ist das dieselbe Kasseninfo wie heute in der Kopfzeile. Fährt man
+- Antippen/Anklicken einer Spalte zeigt Einzelheiten. Seit KC-PCM-LED-DETAILS (12.12.2026) ist das ein Infofenster für jedes Gerät (siehe `KONZEPT_LED_DETAILS.md`); die Kasseninfo der Kopfzeile ist von dort erreichbar. Vorher: für Kassen dieselbe Kasseninfo wie in der Kopfzeile. Fährt man
   mit der Maus darüber, steht die Erklärung im Hinweis, z. B. „letzte Meldung vor 4 s“.
 
 ## Farben der Verbindungs-LED

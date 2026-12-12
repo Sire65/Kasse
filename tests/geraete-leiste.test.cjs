@@ -76,7 +76,7 @@ p('Fernseher zu Hause ohne Spiegel-Angabe zum Fernseher → unbekannt, nicht gr�
     m.standGeraeteQuelle = () => ({ fernseher: f.geraeteZustand({ zuletztAbruf: new Date(Date.now() - 12000).toISOString() }) });
     const tv2 = ManagerCompanion.prototype.standGeraete.call(m).fernseher;
     p('Mini-PC: Fernseher-Zustand aus dem Wächter (nicht eingerichtet, Abruf vor 12 s)', tv2 && tv2.eingerichtet === false && tv2.laeuft === false && tv2.zuletztAbrufVorSek === 12, JSON.stringify(tv2));
-    p('Mini-PC: /stand-geraete enthält keine Inhalte (nur Technik)', Object.keys(tv2).sort().join(',') === 'eingerichtet,laeuft,laeuftSeitSek,vomNutzerGeschlossen,wartetAufFernseher,zuletztAbruf,zuletztAbrufVorSek');
+    p('Mini-PC: /stand-geraete enthält keine Inhalte (nur Technik)', Object.keys(tv2).sort().join(',') === 'bildschirm,bildschirme,eingerichtet,laeuft,laeuftSeitSek,vomNutzerGeschlossen,wartetAufFernseher,zuletztAbruf,zuletztAbrufVorSek', Object.keys(tv2).sort().join(','));
     db.close();
   }
   const sf = lies('markt-kasse-suite/backend-source/serve-frontend.js'), rm = lies('markt-kasse-suite/backend-source/run-manager-service.js');
@@ -150,7 +150,7 @@ p('Fernseher zu Hause: Abruf bleibt aus → rot', fernseherZustand({ dienst: tru
 // ---------------------------------------------------------------- 2. statisch
 for (const d of ['pc-manager', 'schulung/pc-manager']) {
   const h = lies(d + '/index.html');
-  p(`${d}: Leiste geladen (Skript nach dem Live-Monitor, Stil dazu)`, h.indexOf('kc-geraete-leiste.js?build=1.2.0') > h.indexOf('kc-live-monitor.js?build=0.8.0') && h.includes('kc-geraete-leiste.css?build=1.2.0') && h.indexOf('kc-live-monitor.js?build=0.8.0') > 0);
+  p(`${d}: Leiste geladen (Skript nach dem Live-Monitor, Stil dazu)`, h.indexOf('kc-geraete-leiste.js?build=1.3.0') > h.indexOf('kc-live-monitor.js?build=0.9.0') && h.includes('kc-geraete-leiste.css?build=1.3.0') && h.indexOf('kc-live-monitor.js?build=0.9.0') > 0);
   p(`${d}: dieselben Dateien wie im PC-Manager`, ['kc-geraete-leiste.js', 'kc-geraete-leiste.css', 'kc-live-monitor.js'].every((f) => lies(d + '/' + f) === lies('pc-manager/' + f)));
 }
 for (const d of ['pos', 'schulung/pos']) {
@@ -315,10 +315,13 @@ function fertig() {
   await pg.waitForTimeout(2500);
   p('Training beendet → wieder grün', await pg.evaluate(() => document.querySelector('#kcGeraeteLeiste [data-schluessel="kasse:kasse-01"]').dataset.farbe === 'gruen'));
 
-  // Klick auf eine Kasse → Kasseninfo wie in der Kopfzeile
+  // Klick auf eine Kasse → Infofenster (KC-PCM-LED-DETAILS); die Kasseninfo wie in der Kopfzeile bleibt über den Knopf erreichbar
   await pg.click('#kcGeraeteLeiste [data-schluessel="kasse:kasse-01"]');
   await pg.waitForTimeout(300);
-  p('Klick auf eine Kasse öffnet die Kasseninfo', await pg.evaluate(() => !!document.getElementById('kcKasseninfoOverlay')));
+  p('Klick auf eine Kasse öffnet das Infofenster', await pg.evaluate(() => !!document.getElementById('kcGeraeteInfo')));
+  await pg.click('#kcGeraeteInfo [data-gi="kasseninfo"]');
+  await pg.waitForTimeout(300);
+  p('… und von dort die Kasseninfo', await pg.evaluate(() => !!document.getElementById('kcKasseninfoOverlay') && !document.getElementById('kcGeraeteInfo')));
   await pg.evaluate(() => document.getElementById('kcKasseninfoOverlay')?.remove());
 
   // Stufe 3: Verkehrspaket vom Mini-PC – zeitgetreue Impulse

@@ -16,7 +16,7 @@ pruefe('Rechenkern in Kasse-Suite und Schulung gleich',read('shared/kc-abschluss
 for(const d of ['pc-manager','schulung/pc-manager']){
   const h=read(d+'/index.html');
   pruefe(d+': Rechenkern vor app.js geladen, Zentrale 1.2.0, Live-Monitor 0.8.0',h.indexOf('../shared/kc-abschluss-vermerk.js?build=1.0.0')>0&&h.indexOf('../shared/kc-abschluss-vermerk.js?build=1.0.0')<h.indexOf('<script src="app.js?build=')
-    &&h.includes('kc-tagesabschluss-zentrale.js?build=1.2.0')&&h.includes('kc-live-monitor.js?build=0.8.0'));
+    &&h.includes('kc-tagesabschluss-zentrale.js?build=1.2.0')&&h.includes('kc-live-monitor.js?build=0.9.0'));
 }
 pruefe('Zentrale, Live-Monitor: Schulung gleich',['kc-tagesabschluss-zentrale.js','kc-live-monitor.js','kc-abschluesse-manager.js'].every(f=>read('pc-manager/'+f)===read('schulung/pc-manager/'+f)));
 pruefe('Mini-PC: Schema 29 mit Tabelle closing_vermerke',/const SCHEMA_VERSION = 29;/.test(read('markt-kasse-suite/backend-source/manager-companion/db.js'))&&/CREATE TABLE IF NOT EXISTS closing_vermerke/.test(read('markt-kasse-suite/backend-source/manager-companion/db.js')));
