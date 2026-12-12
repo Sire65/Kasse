@@ -248,5 +248,7 @@
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', einrichten); else einrichten();
 
-  global.KCAbschlussSchnell = { istCode: (c) => CODE.test(String(c || '').trim()), oeffnen, CODE: 'CMD-TAGESABSCHLUSS' };
+  // KC-KASSE-ABSCHLUSS-PRUEFUNG (12.12.2026): nach „Trotzdem abschließen“ entsteht der Abschluss erst nach der Rückfrage –
+  // app.js meldet ihn dann hier, damit die schlichte Ansicht ihre Erfolgsmeldung zeigt (1.0.1).
+  global.KCAbschlussSchnell = { istCode: (c) => CODE.test(String(c || '').trim()), oeffnen, CODE: 'CMD-TAGESABSCHLUSS', fertigMelden: () => nachAbschluss() };
 })(typeof window !== 'undefined' ? window : globalThis);

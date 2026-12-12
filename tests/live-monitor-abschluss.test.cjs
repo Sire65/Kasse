@@ -12,8 +12,8 @@ const pruefe = (n, b, z = '') => { console.log(`${b ? '  OK  ' : 'FEHLER'}  ${n}
 // --- statisch ---
 const lm = read('pc-manager/kc-live-monitor.js');
 pruefe('Schulung und echter PC-Manager nutzen denselben Live-Monitor', read('schulung/pc-manager/kc-live-monitor.js') === lm);
-for (const d of ['pc-manager', 'schulung/pc-manager']) pruefe(`${d}: neue Build-Kennung in der Seite`, read(d + '/index.html').includes('kc-live-monitor.js?build=0.7.5'));
-pruefe('Version 0.7.5', lm.includes("version: '0.7.5'"));
+for (const d of ['pc-manager', 'schulung/pc-manager']) pruefe(`${d}: neue Build-Kennung in der Seite`, read(d + '/index.html').includes('kc-live-monitor.js?build=0.8.0'));
+pruefe('Version 0.8.0', lm.includes("version: '0.8.0'"));
 pruefe('liest nur /abschluesse/liste vom Manager-Dienst (zu Hause über den Fernmodus)', /const ABSCHLUSS_URL = `http:\/\/\$\{WS_HOST\}:\$\{WS_PORT\}\/abschluesse\/liste`/.test(lm)
   && read('pc-manager/kc-fernmodus.js').includes("'/abschluesse/liste'"));
 const teil = lm.slice(lm.indexOf('// KC-PCM-ABSCHLUSS-LIVE (07.12.2026'), lm.indexOf('  async function holeStandGeraete'));
@@ -82,7 +82,7 @@ pruefe('nur lesen: kein POST, kein Speichern', !/method:\s*'POST'|localStorage|i
     });
     await seite.addInitScript(() => { try { localStorage.setItem('kcm_registers', JSON.stringify([{ id: 'KASSE-01', name: 'Kasse 1', active: true }, { id: 'KASSE-02', name: 'Kasse 2', active: true }])); } catch (e) { /* */ } });
     await seite.goto(`http://127.0.0.1:${port}/pc-manager/index.html`, { waitUntil: 'domcontentloaded' });
-    await seite.waitForFunction(() => window.KCLiveMonitor && window.KCLiveMonitor.version === '0.7.5', null, { timeout: 15000 });
+    await seite.waitForFunction(() => window.KCLiveMonitor && window.KCLiveMonitor.version === '0.8.0', null, { timeout: 15000 });
     await seite.waitForFunction(() => Array.isArray(window.KCLiveMonitor.zustand().abschluesse.liste), null, { timeout: 15000 });
     const z = await seite.evaluate(() => ({ k1: window.KCLiveMonitor.abschlussHeute('KASSE-01'), k2: window.KCLiveMonitor.abschlussHeute('KASSE-02') }));
     pruefe('Browser: Kasse 1 fertig, Kasse 2 noch nicht gemacht', z.k1.stand === 'fertig' && z.k2.stand === 'offen', JSON.stringify(z));

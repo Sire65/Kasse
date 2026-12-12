@@ -71,6 +71,13 @@ Auf Hansis Wunsch („Aber der Abschluss am Gerät sollte auch möglich sein“)
   * Der Live-Monitor zeigt „Tagesabschluss ✓ 21:30 · von zu Hause“.
   * Der PC-Manager zeigt die Spalte „Wie“.
 
+## Plausibilitätsprüfung (ab 12.12.2026)
+
+Vor dem Fern-Abschluss prüft die Kasse auf Auffälligkeiten. Findet sie etwas, öffnet sie **kein** Fenster und schließt
+auch nach 3 Minuten **nicht** selbst ab. Stattdessen meldet sie `status: "warnung"` an den PC-Manager zurück. Erst wenn
+dort erneut „Trotzdem abschließen“ oder „Nur bis zum Markttagwechsel“ gedrückt wird, läuft der gewohnte Ablauf an.
+Einzelheiten stehen in `ABSCHLUSS_PRUEFUNG.md`.
+
 ## Technik
 
 **Weg des Auftrags:**

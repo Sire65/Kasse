@@ -82,7 +82,7 @@ function kasseLaufen() {
     } catch (e) { console.log('Hinweis: node:sqlite nicht verfuegbar - nur Quelltext geprueft (' + e.message + ')'); }
     if (openManagerDb) {
       const db = openManagerDb(':memory:');
-      p('Migration: Schema 28 mit beiden Statistik-Tabellen', SCHEMA_VERSION === 28
+      p('Migration: Schema 28 mit beiden Statistik-Tabellen', SCHEMA_VERSION >= 28
         && ['kassen_statistik_fenster', 'kassen_statistik_tag'].every((t) => db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(t)));
       const T0 = Date.parse('2026-12-05T10:00:00Z'); // 11:00 Berlin, Fenstergrenze
       const st = new KassenStatistik(db, { jetzt: () => T0 });

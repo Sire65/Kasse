@@ -20,8 +20,8 @@ for(const d of ['pc-manager','schulung/pc-manager']){
   pruefe(d+': Kassenfunktionen-Karte (mit PIN) bleibt',read(d+'/index.html').includes('id="kassenfunktionenCommandQr"'));
 }
 for(const d of ['pos','schulung/pos']){
-  pruefe(d+': neue Datei in Seite und Zwischenspeicher (atomar)',read(d+'/index.html').includes("'kc-abschluss-schnell.js?build=1.0.0'")&&read(d+'/service-worker.js').includes('"./kc-abschluss-schnell.js?build=1.0.0"')
-    &&read(d+'/index.html').includes('app.js?build=0.31.3.6-r97-haken-ueberall')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r97-haken-ueberall'));
+  pruefe(d+': neue Datei in Seite und Zwischenspeicher (atomar)',read(d+'/index.html').includes("'kc-abschluss-schnell.js?build=1.0.1'")&&read(d+'/service-worker.js').includes('"./kc-abschluss-schnell.js?build=1.0.1"')
+    &&read(d+'/index.html').includes('app.js?build=0.31.3.6-r98-abschluss-pruefung')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r98-abschluss-pruefung'));
   pruefe(d+': Schulung und echte Kasse nutzen dieselbe Datei',read(d+'/kc-abschluss-schnell.js')===read('pos/kc-abschluss-schnell.js'));
   pruefe(d+': Kassenfunktionen-QR mit PIN unverändert',/CMD\[\^A-Z0-9\]\?KASSENFUNKTIONEN\$/.test(read(d+'/app.js'))&&read(d+'/app.js').includes('window.KCAbschlussSchnell?.oeffnen?.()'));
 }
@@ -46,6 +46,9 @@ const aus=(pg)=>pg.evaluate(()=>document.querySelector('#createClosingCode').dis
   const browser=await chromium.launch();
   for(const seite of ['pos','schulung/pos']){
     const pg=await browser.newPage({viewport:{width:1280,height:800}});
+    // KC-KASSE-ABSCHLUSS-PRUEFUNG: Dieser Test prüft etwas anderes und schließt absichtlich mehrmals kurz hintereinander ab.
+    // Die Plausibilitätsprüfung (eigener Test tests/abschluss-pruefung.test.cjs) meldet hier deshalb nichts.
+    await pg.addInitScript(()=>{let v;Object.defineProperty(window,'KCAbschlussPruefung',{configurable:true,get:()=>v,set:x=>{v=x&&Object.assign({},x,{pruefe:()=>[]})}})});
     const errs=[];pg.on('pageerror',e=>errs.push(e.message));
     await pg.route(u=>!/^http:\/\/127\.0\.0\.1:8795\//.test(u.href),r=>r.abort());
     await pg.goto(`http://127.0.0.1:8795/${seite}/index.html`);await pg.waitForTimeout(3500);

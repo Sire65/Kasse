@@ -6,7 +6,7 @@ let n=0;const ok=(v,m)=>{if(!v)throw new Error(m);n++;};
 const js=read('money-butler/kc-communicator-bridge.js'),html=read('money-butler/index.html');
 ok(js.includes('...mailTexte(payload) // KC-MB-MAIL-TEXTE'),'Texte werden nicht mitgeschickt');
 ok(/registerId:\(payload\.scope==='split'\|\|payload\.scope==='shared'\)\?'KASSETTE':payload\.registerId,\n\s+amount:Number\(payload\.total\),/.test(js),'Rohwerte (registerId, amount) müssen bleiben – PC-Manager und Finance-Bridge nutzen sie');
-ok(html.includes('kc-communicator-bridge.js?build=mail-texte-20261201')&&html.includes('<span>V0.32.0</span>'),'Build/Version nicht erhöht');
+ok(html.includes('kc-communicator-bridge.js?build=mail-texte-20261201')&&html.includes('<span>V0.33.0</span>'),'Build/Version nicht erhöht');
 // Echte Funktion im Sandkasten
 const dom={handoverRegister:{textContent:'Kassette – Kasse 1 200,00 € / Kasse 2 200,00 €'}};
 const ctx={window:{},document:{readyState:'complete',getElementById:(id)=>dom[id]||null,addEventListener(){}},Number,String,Object,Date,Math,Intl,Promise,console};

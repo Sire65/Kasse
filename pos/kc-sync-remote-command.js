@@ -123,11 +123,15 @@
         if (!global.KCKassenNachricht?.empfange?.(daten.befehl)) global.KCSyncLiveEvent?.send?.('nachricht_status', {
           registerId: global.KCSyncConnection?.config?.registerId || null, status: 'nicht_moeglich' });
       }
-      else if (daten.befehl === 'abschluss_fern') {
+      else if (daten.befehl === 'abschluss_fern' || String(daten.befehl || '').startsWith('abschluss_fern:')) {
+        // KC-KASSE-ABSCHLUSS-PRUEFUNG (12.12.2026): „abschluss_fern:{"trotzdem":true}“ bzw. {"bisMarkttag":true} = erneute
+        // Bestätigung des Kassenwarts nach einer gemeldeten Auffälligkeit. Nur diese beiden Schalter werden übernommen.
+        let fernOpts = {};
+        try { const j = JSON.parse(String(daten.befehl).slice('abschluss_fern:'.length) || '{}') || {}; fernOpts = { trotzdem: j.trotzdem === true, bisMarkttag: j.bisMarkttag === true }; } catch (e) { fernOpts = {}; }
         // KC-KASSE-ABSCHLUSS-FERN (08.12.2026, Hansi): Tagesabschluss von zu Hause AUSLÖSEN. Die Kasse fragt sichtbar nach
         // und macht denselben Abschluss wie am Stand (kc-abschluss-fern.js). Fehlt das Modul (z. B. Bilderrechner ohne
         // Speicherung), kommt ausdrücklich „nicht möglich“ zurück statt Schweigen (Regel 11).
-        if (global.KCAbschlussFern?.anfrage) global.KCAbschlussFern.anfrage();
+        if (global.KCAbschlussFern?.anfrage) global.KCAbschlussFern.anfrage(fernOpts);
         else global.KCSyncLiveEvent?.send?.('abschluss_status', {
           registerId: global.KCSyncConnection?.config?.registerId || null, status: 'nicht_moeglich', quelle: 'fern', grund: 'modul_fehlt',
         });

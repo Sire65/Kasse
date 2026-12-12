@@ -50,7 +50,10 @@
       countedAt:k?.countedAt||k?.time||null,
       countBreakdown:k?.breakdown||{},
       countCoinRolls:k?.coinRolls||{},
-      countMeasurements:Array.isArray(k?.measurements)?k.measurements:[]
+      countMeasurements:Array.isArray(k?.measurements)?k.measurements:[],
+      // KC-KASSE-ABSCHLUSS-IRRTUM (12.12.2026): Soll mit Übertrag aus einem als Irrtum gekennzeichneten Abschluss sichtbar machen
+      ...(c.uebertragRein?{sollKasse:Number(c.sollKasse||0),uebertragAusIrrtum:Number(c.uebertragRein||0),uebertragAus:Array.isArray(c.uebertragAus)?c.uebertragAus:[]}:{}),
+      ...(c.irrtum?{irrtum:{umfang:c.irrtum.umfang||null,betrag:Number(c.irrtum.betrag||0),grund:String(c.irrtum.grund||''),name:String(c.irrtum.name||''),zeit:c.irrtum.zeit||null},sollKasse:Number(c.sollKasse||0)}:{})
     };
   }
 
