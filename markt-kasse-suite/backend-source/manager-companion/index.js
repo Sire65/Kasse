@@ -583,7 +583,7 @@ class ManagerCompanion {
     // Meldeweg wie Verkauf/Abschluss/Zeiterfassung/Gutschein - keine neue Datenlogik.
     const ALLOWED_TYPES = new Set(['sale', 'void', 'closing', 'time_clock', 'voucher', 'cash_transfer_confirmed']);
 
-    const acknowledged = [], duplicates = [], rejected = [], neueWechselgeldBestaetigungen = [];
+    const acknowledged = [], duplicates = [], rejected = [], neueWechselgeldBestaetigungen = [], neueBons = [];
     const insertEvent = this.db.prepare(
       'INSERT INTO received_events (event_id, device_instance_id, sequence_number, type, payload, received_at) VALUES (?, ?, ?, ?, ?, ?)'
     );
@@ -646,6 +646,7 @@ class ManagerCompanion {
         try { this._uebernehmeFachereignis(ev); }
         catch (fachFehler) { /* Auswertungssicht ist nachrangig, die Buchung selbst steht */ }
         if (ev.type === 'cash_transfer_confirmed') neueWechselgeldBestaetigungen.push(ev.payload || {}); // KC-KASSE-WECHSELGELD-MELDUNGEN
+        if (ev.type === 'sale') neueBons.push(ev.payload || {}); // KICC-F-118: nur neu gespeicherte Bons (Doppelte oben schon abgewiesen)
         highestSeen = Math.max(highestSeen, ev.sequenceNumber);
         acknowledged.push(ev.eventId);
       }
@@ -664,6 +665,15 @@ class ManagerCompanion {
     } catch (err) {
       this.db.exec('ROLLBACK');
       return this._json(res, 500, { error: 'internal_error', message: err.message });
+    }
+    // KICC-F-118 KASSE-STATISTIK-AUSLASTUNG: Buchungen je 5-Minuten-Fenster zaehlen (nur die Anzahl, nach Bon-Zeit). Kasse wie bei den
+    // Lebenszeichen = Kopplung (KASSE-EINE-KENNUNG), nicht der mitgeschickte Name. Nach dem COMMIT und nachrangig: die Bestaetigung an die
+    // Kasse haengt nie daran.
+    if (neueBons.length) {
+      const kasse = auth.row.register_label || null;
+      for (const bon of neueBons) {
+        try { this._statistik()?.buchung(kasse || (typeof bon.registerId === 'string' ? bon.registerId.slice(0, 40) : null), bon); } catch (e) { /* nachrangig */ }
+      }
     }
     // KC-KASSE-WECHSELGELD-MELDUNGEN: jede NEU gespeicherte Empfangsbestätigung (nicht Wiederholungen) als Meldung „Wechselgeld bestätigt“
     for (const b of neueWechselgeldBestaetigungen) {

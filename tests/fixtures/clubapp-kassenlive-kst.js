@@ -1,6 +1,6 @@
-// Festgehaltene Kopie aus kc-clubapp teile/kassenlive.js (main fc8018d, Club-App 4.14.0, PR #286):
-// Hilfen Zeilen 15, 16, 21, 40 und der Zeichenblock KST/kst* Zeilen 263-391. Nur fuer den Gleichheitstest
-// tests/kasse-statistik.test.cjs (KASSE-STATISTIK Stufe 4). Aendert die Club-App den Block (4.15.0+), hier neu
+// Festgehaltene Kopie aus kc-clubapp teile/kassenlive.js (Club-App 4.51.0, KICC-F-118 KC-CLUB-KASSEN-AUSLASTUNG):
+// esc aus app.js, Hilfen Zeilen 23, 24, 29, 122 und der Zeichenblock KST/kst* Zeilen 555-747. Nur fuer den Gleichheitstest
+// tests/kasse-statistik.test.cjs (KASSE-STATISTIK Stufe 4). Aendert die Club-App den Block, hier neu
 // uebernehmen und shared/kc-kassen-statistik.js gleich ziehen - der Test zeigt jede Abweichung.
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const klMin = (iso) => (iso ? (Date.now() - Date.parse(iso)) / 60000 : Infinity);
@@ -68,9 +68,10 @@ function kstLeisteSvg(fenster, buchungen, a) {
 // 2) Antwortzeit je Kasse (logarithmisch 20 ms–10 s): Linie = typisch, Punkte = langsamste; Hilfslinien 200 ms / 1 s / 3 s
 const KST_LOG = { min: 20, max: 10000 };
 const kstY = (ms, oben, h) => { const v = Math.min(KST_LOG.max, Math.max(KST_LOG.min, ms)); return oben + h - ((Math.log10(v) - Math.log10(KST_LOG.min)) / (Math.log10(KST_LOG.max) - Math.log10(KST_LOG.min))) * h; };
-function kstAntwortSvg(fenster, a, sw) {
-  const O = 4, H = 80; let t = `<svg viewBox="0 0 ${KST_B} ${O + H + 16}" class="ks-svg" role="img" aria-label="Antwortzeit typisch und langsamste">`;
+function kstAntwortSvg(fenster, a, sw, bMax) {
+  const O = 4, H = 80; let t = `<svg viewBox="0 0 ${KST_B} ${O + H + 16}" class="ks-svg" role="img" aria-label="Antwortzeit typisch und langsamste, Balken Buchungen je 5 Minuten">`;
   t += kstStundenAchse(a, O, H);
+  t += kstBuchungsBalken(fenster, a, O, H, bMax);
   for (const [ms, farbe, text] of [[sw.gutMs, KST_FARBE.gut, "200 ms"], [sw.gelbMs, KST_FARBE.gelb, "1 s"], [sw.rotMs, KST_FARBE.weg, "3 s"]]) {
     const y = kstY(ms, O, H).toFixed(1);
     t += `<line x1="${KST_L}" x2="${KST_B - KST_R}" y1="${y}" y2="${y}" stroke="${farbe}" stroke-dasharray="4 3" stroke-opacity=".9"/><text x="${KST_L - 4}" y="${Number(y) + 3}" text-anchor="end" font-size="10" fill="currentColor">${text}</text>`;
@@ -82,7 +83,7 @@ function kstAntwortSvg(fenster, a, sw) {
     const y = kstY(f.antwort_ms_typisch, O, H); pfad += `${vorher !== null && s0 - vorher <= KST_FENSTER_MS ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`; vorher = s0;
     if (typeof f.antwort_ms_max === "number") {
       const st = kstAntwortStufe(f.antwort_ms_max, sw);
-      t += `<circle cx="${x.toFixed(1)}" cy="${kstY(f.antwort_ms_max, O, H).toFixed(1)}" r="4" fill="${st === "fehlt" ? KST_FARBE.weg : st === "warn" ? KST_FARBE.gelb : "currentColor"}" fill-opacity="${st === "ok" ? ".35" : ".9"}" stroke="var(--karte2,#efe5d6)" stroke-width="1"><title>${esc(`${kstUhr(s0)}–${kstUhr(s0 + KST_FENSTER_MS)} · typisch ${kstMs(f.antwort_ms_typisch)} · langsamste ${kstMs(f.antwort_ms_max)} · ${f.antwort_anzahl || 0} Messungen`)}</title></circle>`;
+      t += `<circle cx="${x.toFixed(1)}" cy="${kstY(f.antwort_ms_max, O, H).toFixed(1)}" r="4" fill="${st === "fehlt" ? KST_FARBE.weg : st === "warn" ? KST_FARBE.gelb : "currentColor"}" fill-opacity="${st === "ok" ? ".35" : ".9"}" stroke="var(--karte2,#efe5d6)" stroke-width="1"><title>${esc(`${kstUhr(s0)}–${kstUhr(s0 + KST_FENSTER_MS)} · typisch ${kstMs(f.antwort_ms_typisch)} · langsamste ${kstMs(f.antwort_ms_max)} · ${f.antwort_anzahl || 0} Messungen${kstBuchZahl(f) === null ? "" : ` · ${kstBuchZahl(f)} Buchungen`}`)}</title></circle>`;
     }
   }
   if (pfad) t += `<path d="${pfad}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`;
@@ -136,3 +137,66 @@ function kstTageHtml(tage, sw) {
         <td>${typeof s.akku_min === "number" ? `${s.akku_min} %` : "unbekannt"}</td></tr>`; }).join("")).join("")}
   </tbody></table></div>`;
 }
+// ==== KICC-F-118 KC-CLUB-KASSEN-AUSLASTUNG (12.12.2026, Wunsch Hansi nach dem 11.12.: Spitzen 90 s um 12 Uhr und 105 s um 17 Uhr, im Hauptbetrieb 18–19 Uhr unter 2,2 s) ====
+// Auslastung neben der Antwortzeit: Buchungen je 5-Minuten-Fenster (nur die Anzahl, vom Mini-PC gezählt, Spalte buchungen), langsame Momente, Tages-Fazit.
+// null = Buchungszahl unbekannt (Mini-PC noch ohne Zählung) – nie 0, nie grün (Regel 11).
+const kstBuchZahl = (f) => (typeof f?.buchungen === "number" && Number.isFinite(f.buchungen) ? f.buchungen : null);
+const kstBuchMax = (fenster) => { const l = (fenster || []).map(kstBuchZahl).filter((x) => x !== null); return l.length ? Math.max(...l) : null; };
+// „Viel Betrieb“ misst sich am eigenen Tag: mindestens halb so viele Buchungen wie das stärkste Fenster (alle Kassen), mindestens 3 je 5 Min.
+const KST_VIEL = { anteil: 0.5, mindestens: 3 };
+function kstVielGrenze(fenster) { const m = kstBuchMax(fenster); return m === null ? null : Math.max(KST_VIEL.mindestens, Math.ceil(m * KST_VIEL.anteil)); }
+// Langsamer Moment: Spitzen-Antwortzeit ab Rot (3 s) oder Zeit „weg“ im Fenster
+const kstLangsam = (f, sw) => kstAntwortStufe(f.antwort_ms_max, sw) === "fehlt" || (f.sek_weg || 0) > 0;
+// Balken im Antwortzeit-Diagramm: Höhe = Buchungen im Verhältnis zum stärksten Fenster des Tages (bMax, alle Kassen gleich skaliert)
+function kstBuchungsBalken(fenster, a, O, H, bMax) {
+  const max = typeof bMax === "number" && bMax > 0 ? bMax : kstBuchMax(fenster) || 0; let t = "", bekannt = 0;
+  for (const f of fenster) {
+    const n = kstBuchZahl(f); if (n === null) continue; bekannt++; if (!n || !max) continue;
+    const s0 = Date.parse(f.fenster_start), x0 = kstX(s0, a), w = kstX(s0 + KST_FENSTER_MS, a) - x0, h = (n / max) * H * 0.9;
+    t += `<rect x="${(x0 + w * 0.1).toFixed(2)}" y="${(O + H - h).toFixed(1)}" width="${(w * 0.8).toFixed(2)}" height="${h.toFixed(1)}" fill="currentColor" fill-opacity=".16"><title>${esc(`${kstUhr(s0)}–${kstUhr(s0 + KST_FENSTER_MS)} · ${n} Buchungen`)}</title></rect>`;
+  }
+  if (!fenster.length) return t;
+  const text = !bekannt ? "Buchungszahl unbekannt" : max ? `▮ Buchungen je 5 Min. (höchstens ${max})` : "▮ keine Buchungen";
+  return t + `<text x="${KST_L + 3}" y="${O + 9}" font-size="9" fill="currentColor" fill-opacity=".7">${text}</text>`;
+}
+// Liste „Langsame Momente“: jedes Fenster mit Spitze ab 3 s oder Zeit „weg“ – Uhrzeit, Kasse, Spitze, weg, Buchungen, Betrieb
+function kstLangsamHtml(fenster, sw) {
+  const grenze = kstVielGrenze(fenster);
+  const l = (fenster || []).filter((f) => kstLangsam(f, sw)).sort((x, y) => String(x.fenster_start).localeCompare(String(y.fenster_start)) || String(x.kasse).localeCompare(String(y.kasse)));
+  if (!l.length) return `<p class="hinweis ks-hinweis">Keine langsamen Momente gemessen (keine Spitze ab ${kstMs(sw.rotMs)}, keine Zeit „weg“).</p>`;
+  return `<div class="ks-tab"><table data-kslangsam="${l.length}"><thead><tr><th>Uhrzeit</th><th>Kasse</th><th>Spitze</th><th>weg</th><th>Buchungen</th><th>Betrieb</th></tr></thead><tbody>
+    ${l.map((f) => { const s0 = Date.parse(f.fenster_start), n = kstBuchZahl(f), st = kstAntwortStufe(f.antwort_ms_max, sw);
+      return `<tr><td>${kstUhr(s0)}–${kstUhr(s0 + KST_FENSTER_MS)}</td><td>${esc(klKasseName(f.kasse))}</td><td>${st === "fehlt" ? "❌" : st === "warn" ? "⚠️" : ""} ${kstMs(f.antwort_ms_max)}</td>
+        <td>${f.sek_weg ? `🔴 ${kstDauer(f.sek_weg)}${f.abbrueche ? ` (${f.abbrueche}×)` : ""}` : "–"}</td><td>${n === null ? "unbekannt" : n}</td>
+        <td>${n === null || grenze === null ? "❔ unbekannt" : n >= grenze ? "viel" : "wenig"}</td></tr>`; }).join("")}
+  </tbody></table></div>`;
+}
+// Tages-Fazit als Ampel. gut (grün) = schnell; last (gelb) = langsam nur bei viel Betrieb → Auslastung;
+// technik (rot) = langsam auch ohne viel Betrieb → WLAN oder Mini-PC prüfen; unbekannt (grau) – nie grün ohne Messung und Buchungszahl.
+const KST_FAZIT = { gut: ["🟢", "#0aac23"], last: ["🟡", "#b86e00"], technik: ["🔴", "#dc3c3d"], unbekannt: ["⚪", "#9a9a9a"] };
+function kstFazit(fenster, sw) {
+  const fz = (stufe, text, detail = "") => ({ stufe, text, detail });
+  const l = fenster || [];
+  if (!l.length) return fz("unbekannt", "keine Werte – keine Aussage");
+  const grenze = kstVielGrenze(l), langsam = l.filter((f) => kstLangsam(f, sw));
+  if (grenze === null) return fz("unbekannt", "Buchungszahl unbekannt – keine Aussage", "Der Mini-PC hat für diesen Tag keine Buchungen je 5 Min. gezählt (Update fehlt oder Tag vor dem Update).");
+  const zahl = (n, e, m) => `${n} ${n === 1 ? e : m}`;
+  if (!langsam.length) {
+    const gemessen = l.filter((f) => typeof f.antwort_ms_max === "number");
+    if (!gemessen.length) return fz("unbekannt", "keine Antwortzeit gemessen – keine Aussage");
+    const spitze = Math.max(...gemessen.map((f) => f.antwort_ms_max)), viel = gemessen.filter((f) => (kstBuchZahl(f) ?? -1) >= grenze);
+    return viel.length ? fz("gut", "schnell auch bei Stoßbetrieb", `Spitze höchstens ${kstMs(spitze)}, auch bei bis zu ${Math.max(...viel.map(kstBuchZahl))} Buchungen je 5 Min. und Kasse.`)
+      : fz("gut", "schnell – an diesem Tag ohne Stoßbetrieb", `Spitze höchstens ${kstMs(spitze)}; kein Fenster mit ${grenze} oder mehr Buchungen.`);
+  }
+  const ruhig = langsam.filter((f) => kstBuchZahl(f) !== null && kstBuchZahl(f) < grenze), voll = langsam.filter((f) => (kstBuchZahl(f) ?? -1) >= grenze), offen = langsam.length - ruhig.length - voll.length;
+  const teile = [ruhig.length ? `${zahl(ruhig.length, "langsamer Moment", "langsame Momente")} bei wenig Betrieb` : "", voll.length ? `${voll.length} bei viel Betrieb` : "", offen ? `${offen} ohne Buchungszahl` : ""].filter(Boolean);
+  const detail = `${teile.join(", ")} (viel Betrieb = ab ${grenze} Buchungen je 5 Min.).`;
+  if (ruhig.length) return fz("technik", "langsam ohne viel Betrieb → WLAN oder Mini-PC prüfen", detail);
+  if (voll.length) return fz("last", "langsam bei viel Betrieb → Auslastung", detail);
+  return fz("unbekannt", "langsam, Buchungszahl unbekannt – keine Aussage zur Ursache", detail);
+}
+function kstFazitHtml(fz) {
+  const [sym, farbe] = KST_FAZIT[fz.stufe] || KST_FAZIT.unbekannt;
+  return `<p class="ks-fazit" data-ksfazit="${fz.stufe}" style="margin:0 0 8px;padding:6px 10px;border-left:6px solid ${farbe};border-radius:8px;background:var(--karte2,#efe5d6)">${sym} <b>Tages-Fazit: ${esc(fz.text)}</b>${fz.detail ? `<br><small>${esc(fz.detail)}</small>` : ""}</p>`;
+}
+// ==== Ende KC-CLUB-KASSEN-AUSLASTUNG-Block (geteilt mit dem PC-Manager) ====

@@ -211,8 +211,8 @@ function kasseLaufen() {
         && lies('pc-manager/kc-kassen-statistik.css') === lies('schulung/pc-manager/kc-kassen-statistik.css'));
       for (const d of ['pc-manager', 'schulung/pc-manager']) {
         const h = lies(d + '/index.html');
-        const iLive = h.indexOf('<script src="kc-live-monitor.js'), iMod = h.indexOf('../shared/kc-kassen-statistik.js?build=1.0.1'), iMgr = h.indexOf('kc-kassen-statistik-manager.js?build=1.0.0');
-        p(`${d}: laedt Modul 1.0.1 und Reiter 1.0.0 nach dem Live-Monitor, Stil dazu`, iLive > 0 && iMod > iLive && iMgr > iMod && h.includes('kc-kassen-statistik.css?build=1.0.0'));
+        const iLive = h.indexOf('<script src="kc-live-monitor.js'), iMod = h.indexOf('../shared/kc-kassen-statistik.js?build=1.1.0'), iMgr = h.indexOf('kc-kassen-statistik-manager.js?build=1.0.0');
+        p(`${d}: laedt Modul 1.1.0 und Reiter 1.0.0 nach dem Live-Monitor, Stil dazu`, iLive > 0 && iMod > iLive && iMgr > iMod && h.includes('kc-kassen-statistik.css?build=1.0.0'));
       }
       p('Stufe 4: kc-live-monitor.js unveraendert (Reiter kommt von aussen)', !/kassen-statistik|KCKassenStatistik/.test(lies('pc-manager/kc-live-monitor.js')));
 
@@ -415,6 +415,129 @@ function kasseLaufen() {
       } finally { Date.now = echteJetzt; }
       p('Schulungs-Manager hat dasselbe Modul', lies('shared/kc-kassen-statistik.js') === lies('schulung/shared/kc-kassen-statistik.js'));
       p('PC-Manager laedt Fernmodus 1.0.3', lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.5'));
+    }
+
+    // ---------- 8. KICC-F-118 Auslastung: Buchungen je 5-Minuten-Fenster (12.12.2026, Wunsch Hansi nach dem 11.12.) ----------
+    if (openManagerDb) {
+      const { istBuchung, bonZeitMs } = require(path.join(DIENST, 'kassen-statistik.js'));
+      const db = openManagerDb(':memory:');
+      p('Auslastung: kein eigener Schema-Schritt fuer buchungen (Rueckweg auf die alte Mini-PC-Version bleibt moeglich)', !/\bbuchungen\b/.test(lies('markt-kasse-suite/backend-source/manager-companion/db.js')));
+      const T0 = Date.parse('2026-12-11T17:00:00Z'); // 18:00 Berlin
+      let jetzt = T0 + 60000;
+      const st = new KassenStatistik(db, { jetzt: () => jetzt });
+      const spalte = () => db.prepare("SELECT 1 FROM pragma_table_info('kassen_statistik_fenster') WHERE name='buchungen'").get();
+      // Zeile aus der Zeit vor dem Update (ohne Spalte geschrieben) - spaeter muss sie "unbekannt" bleiben
+      const alt = new KassenStatistik(db, { jetzt: () => T0 - 590000 });
+      alt._buchungsSpalte = false; // so schrieb die Version vor dem Update
+      alt.ereignis('heartbeat', 'KASSE-03', { antwortMs: 150 }, T0 - 600000);
+      alt.tick(T0 - 590000, { erzwingen: true });
+      const ohneSpalte = !spalte();
+      st.ereignis('heartbeat', 'KASSE-01', { antwortMs: 150 }, T0 - 600000);
+      p('Auslastung: Spalte buchungen wird beim ersten Gebrauch angelegt', ohneSpalte && st.buchung('KASSE-01', { time: new Date(T0 + 10000).toISOString() }) === true && !!spalte());
+      const bon = (sek, x = {}) => ({ id: 'B' + sek, time: new Date(T0 + sek * 1000).toISOString(), registerId: 'Kasse 1', due: 12.5, operator: 'Erika Muster', items: [{ name: 'Glühwein' }], ...x });
+      for (const sek of [20, 40, 70, 200]) st.buchung('KASSE-01', bon(sek));
+      st.buchung('KASSE-01', bon(90, { training: true }));
+      st.buchung('KASSE-01', bon(95, { kcArt: 'trinkgeld' }));
+      st.buchung('KASSE-01', bon(310)); // naechstes Fenster (18:05)
+      st.ereignis('heartbeat', 'KASSE-01', { antwortMs: 2100 }, T0 + 30000);
+      jetzt = T0 + 400000;
+      st.tick(jetzt, { erzwingen: true });
+      const zeile = (k, ms) => db.prepare('SELECT * FROM kassen_statistik_fenster WHERE register_id=? AND fenster_start=?').get(k, new Date(ms).toISOString());
+      const f1 = zeile('KASSE-01', T0), f2 = zeile('KASSE-01', T0 + 300000);
+      p('Auslastung: 5 Buchungen im Fenster 18:00 (Schulung und Trinkgeld zaehlen nicht), 1 im Fenster 18:05', f1 && f1.buchungen === 5 && f2 && f2.buchungen === 1, JSON.stringify({ f1: f1 && f1.buchungen, f2: f2 && f2.buchungen }));
+      p('Auslastung: nur die Zahl gespeichert - kein Betrag, Bediener, Artikel', !/12\.5|Erika|Glühwein/.test(JSON.stringify(db.prepare('SELECT * FROM kassen_statistik_fenster').all())));
+      p('Auslastung: Fenster ohne Bon -> 0 (bekannt), Fenster vor dem Update -> null (unbekannt, nie 0)',
+        zeile('KASSE-01', T0 - 600000).buchungen === 0 && zeile('KASSE-03', T0 - 600000).buchungen === null);
+      // Nachgereichter Bon (Tablet war offline) fuer ein laengst geschriebenes Fenster: landet nach Bon-Zeit im richtigen Fenster
+      const vorher = zeile('KASSE-01', T0).geaendert_um;
+      jetzt = T0 + 1800000;
+      st.tick(jetzt, { erzwingen: true });
+      p('Auslastung: geschriebene, abgeschlossene Fenster verlassen den Speicher', !st.fenster.has(`KASSE-01|${T0}`));
+      st.buchung('KASSE-01', bon(250), jetzt);
+      const nach = zeile('KASSE-01', T0);
+      p('Auslastung: nachgereichter Bon zaehlt im richtigen Fenster (6), geaendert_um neu fuer die Stand-Bruecke', nach.buchungen === 6 && nach.geaendert_um > vorher && nach.lebenszeichen === f1.lebenszeichen && nach.antwort_ms_max === 2100);
+      st.buchung('KASSE-03', bon(-590), jetzt);
+      p('Auslastung: nachgereichter Bon fuer ein Fenster vor dem Update bleibt unbekannt (nicht 1)', zeile('KASSE-03', T0 - 600000).buchungen === null);
+      st.buchung('KASSE-02', bon(400), jetzt);
+      const neu2 = zeile('KASSE-02', T0 + 300000);
+      p('Auslastung: Bon einer Kasse ohne Lebenszeichen im Fenster -> Zeile mit 1 Buchung und 0 s (Verbindung "keine Daten")', neu2 && neu2.buchungen === 1 && neu2.sek_verbunden === 0 && neu2.antwort_ms_max === null && neu2.abgeschlossen === 1);
+      // Neustart mitten im Fenster: die schon gezaehlten Buchungen gehen nicht verloren
+      jetzt = T0 + 1810000;
+      st.buchung('KASSE-01', bon(1805));
+      st.tick(jetzt, { erzwingen: true });
+      const neustart = new KassenStatistik(db, { jetzt: () => jetzt });
+      neustart.ereignis('heartbeat', 'KASSE-01', { antwortMs: 140 }, T0 + 1815000);
+      neustart.buchung('KASSE-01', bon(1820));
+      neustart.tick(T0 + 1830000, { erzwingen: true });
+      p('Auslastung: Neustart des Mini-PCs mitten im Fenster -> Zaehlung laeuft weiter (2, nicht 1)', zeile('KASSE-01', T0 + 1800000).buchungen === 2);
+      const l = neustart.lesen();
+      p('/kassen-statistik: liefert buchungen je Fenster (null bleibt null)', l.fenster.some((f) => f.kasse === 'KASSE-01' && f.buchungen === 6) && l.fenster.some((f) => f.kasse === 'KASSE-03' && f.buchungen === null));
+      p('Auslastung: Bon-Zeit unlesbar oder weit in der Zukunft -> Empfangszeit', bonZeitMs('Unsinn', T0) === T0 && bonZeitMs(new Date(T0 + 3600000).toISOString(), T0) === T0 && bonZeitMs(new Date(T0 - 60000).toISOString(), T0) === T0 - 60000);
+      p('Auslastung: was zaehlt', istBuchung({ type: 'sale' }) && istBuchung({ type: 'refund' }) && !istBuchung({ training: true }) && !istBuchung({ kcArt: 'entnahme' }) && !istBuchung(null));
+      // Stand-Bruecke reicht das Feld unveraendert durch
+      const aufrufe = [];
+      const { StandBruecke } = require(path.join(WURZEL, 'markt-kasse-suite/backend-source/stand-bruecke.js'));
+      const os = require('os');
+      const b = Object.create(StandBruecke.prototype);
+      const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'kc-statistik-b-'));
+      Object.assign(b, { manager: { _statistik: () => neustart }, merkDatei: path.join(ordner, 'merk.json'), log: () => {}, _rpc: async (z, name, args) => { aufrufe.push(args); return {}; } });
+      await b._statistikMelden({ standId: 'S1', geheimnis: 'G' }, {});
+      p('Bruecke: laedt buchungen mit hoch', aufrufe.length === 1 && aufrufe[0].p_fenster.some((f) => f.buchungen === 6), JSON.stringify(aufrufe[0] && aufrufe[0].p_fenster.map((f) => f.buchungen)));
+      fs.rmSync(ordner, { recursive: true, force: true });
+      db.close();
+    }
+    {
+      const q = lies('markt-kasse-suite/backend-source/manager-companion/index.js');
+      p('Mini-PC: jeder NEU gespeicherte Bon (sicherer Sync-Kanal) geht nach dem COMMIT in die Zaehlung, Kasse = Kopplung',
+        q.includes("if (ev.type === 'sale') neueBons.push(ev.payload || {});") && q.indexOf("if (ev.type === 'sale') neueBons.push") > q.indexOf('if (findEvent.get(ev.eventId)) { duplicates.push(ev.eventId); continue; }')
+        && q.indexOf('this._statistik()?.buchung(') > q.indexOf("this.db.exec('COMMIT');") && q.includes('const kasse = auth.row.register_label || null;'));
+      const sql = lies('supabase/migrations/20261212_kc_kassen_statistik_buchungen.sql');
+      const ohne = sql.replace(/--.*$/gm, '');
+      p('Migration 20261212: Spalte buchungen ohne Standardwert (null = unbekannt), nicht negativ', /add column if not exists buchungen integer;/.test(sql) && !/buchungen integer (not null|default)/.test(sql) && /check \(buchungen is null or buchungen >= 0\)/.test(sql));
+      p('Migration 20261212: Melden prueft weiter zuerst das Stand-Geheimnis und uebernimmt buchungen (fehlt das Feld -> null)',
+        /v := public\.kc_stand__pruefe\(p_stand, p_geheimnis\)/.test(sql) && /case when jsonb_typeof\(k->'buchungen'\) = 'number' then greatest\(0, \(k->>'buchungen'\)::integer\) end/.test(sql) && /buchungen = excluded\.buchungen;/.test(sql));
+      p('Migration 20261212: Fernmodus liefert buchungen, Lesen weiter nur Admins des eigenen Vereins, kein anon',
+        /'buchungen', f\.buchungen/.test(sql) && /v_org text := public\.kc_stand__admin_org\(\)/.test(sql) && /revoke all on function public\.kc_stand_statistik\(uuid, timestamptz, integer\) from public, anon;/.test(sql)
+        && !/grant [^;]*on (table )?public\.kc_kassen_statistik_(fenster|tag)/.test(ohne) && !/disable row level security/.test(ohne));
+      p('Migration 20261212: nur die Zahl - keine Betraege, Bons, Artikel, Namen', !/(betrag|operator|artikel|payload)\b/i.test(ohne) && !/'bon'|bonnummer/i.test(ohne));
+      p('Migration 20261212: Rueckweg beschrieben', /-- Rückweg:[\s\S]*drop column if exists buchungen/.test(sql));
+    }
+    {
+      // PC-Manager: dieselbe Auslastungs-Ansicht wie die Club-App (Gleichheitstest mit Beispiel 11.12.)
+      const club = { Intl, Date, Math, Number, String, Object, Array };
+      vm.runInContext(lies('tests/fixtures/clubapp-kassenlive-kst.js') + '\n;this.k={kstAchse,kstAntwortSvg,kstLangsamHtml,kstFazit,kstFazitHtml,kstBuchMax};', vm.createContext(club));
+      const fz = { AbortSignal, URL, Intl, Date, Math, Number, String, Object, Array, Map, Set, JSON, encodeURIComponent };
+      fz.window = fz;
+      vm.runInContext(lies('shared/kc-kassen-statistik.js'), vm.createContext(fz), { filename: 'kc-kassen-statistik.js' });
+      const S = fz.KCKassenStatistik, C = club.k, M = S.kst, sw = S.SCHWELLEN;
+      p('Auslastung: Modul Build 1.1.0', S.version === '1.1.0');
+      const d = (kasse, utc, x = {}) => ({ kasse, start: `2026-12-11T${utc}:00.000Z`, tag: '2026-12-11', lebenszeichen: 20, antwortTypischMs: 180, antwortMaxMs: 600, antwortAnzahl: 19,
+        sekVerbunden: 300, sekStandby: 0, sekWeg: 0, abbrueche: 0, standbyWechsel: 0, akkuMin: 70, abgeschlossen: 1, geaendertUm: 'x', buchungen: 5, ...x });
+      const dienst = [d('KASSE-01', '11:00', { antwortMaxMs: 90000, buchungen: 1 }), d('KASSE-02', '16:00', { antwortMaxMs: 105000, buchungen: 2 }),
+        d('KASSE-01', '17:00', { antwortMaxMs: 2100, buchungen: 6 }), d('KASSE-01', '17:05', { antwortMaxMs: 1900 }), d('KASSE-02', '17:00', { buchungen: null, antwortMaxMs: 3200 }), d('KASSE-02', '17:05', { buchungen: undefined })];
+      const fm = dienst.map(S.ausDienst);
+      p('Auslastung: ausDienst uebernimmt buchungen, fehlend/null bleibt null (nie 0)', fm[0].buchungen === 1 && fm[4].buchungen === null && fm[5].buchungen === null);
+      const snake = (z) => ({ kasse: z.kasse, fenster_start: z.start, lebenszeichen: z.lebenszeichen, antwort_ms_typisch: z.antwortTypischMs, antwort_ms_max: z.antwortMaxMs, antwort_anzahl: z.antwortAnzahl,
+        sek_verbunden: z.sekVerbunden, sek_standby: z.sekStandby, sek_weg: z.sekWeg, abbrueche: z.abbrueche, standby_wechsel: z.standbyWechsel, akku_min: z.akkuMin, buchungen: z.buchungen ?? null });
+      const fc = dienst.map(snake);
+      const ac = C.kstAchse(fc, {}), am = M.kstAchse(fm, {});
+      const nurK = (l, k) => l.filter((f) => f.kasse === k);
+      for (const [n, c, m] of [['Langsame Momente', C.kstLangsamHtml(fc, sw), M.kstLangsamHtml(fm, sw)], ['Tages-Fazit', C.kstFazitHtml(C.kstFazit(fc, sw)), M.kstFazitHtml(M.kstFazit(fm, sw))],
+        ...['KASSE-01', 'KASSE-02'].map((k) => [`Antwortzeit mit Buchungsbalken ${k}`, C.kstAntwortSvg(nurK(fc, k), ac, sw, C.kstBuchMax(fc)), M.kstAntwortSvg(nurK(fm, k), am, sw, M.kstBuchMax(fm))])]) {
+        p(`Auslastung: ${n} gleich wie in der Club-App`, c === m && c.length > 50, c === m ? '' : `Club ${c.length} / PC ${m.length}`);
+      }
+      const fzt = M.kstFazit(fm, sw);
+      p('Auslastung: Beispiel 11.12. -> rot „langsam ohne viel Betrieb → WLAN oder Mini-PC pruefen“', fzt.stufe === 'technik' && /WLAN oder Mini-PC prüfen/.test(fzt.text), JSON.stringify(fzt));
+      p('Auslastung: ohne Buchungszahl nie gruen (Regel 11)', M.kstFazit(fm.map((f) => ({ ...f, buchungen: null })), sw).stufe === 'unbekannt');
+      const T = Date.parse('2026-12-11T18:00:00Z'), echteJetzt = Date.now;
+      Date.now = () => T;
+      try {
+        await S.laden(async () => ({ ok: true, status: 200, json: async () => ({ abgefragtUm: 'x', fensterMinuten: 5, fenster: dienst, tage: [], bis: 'b', vollstaendig: true }) }));
+        const h = S.html('2026-12-11');
+        p('PC-Manager: Fazit oben, Balken im Antwortzeit-Diagramm, Liste der langsamen Momente', h.indexOf('data-ksfazit="technik"') > 0 && h.indexOf('data-ksfazit') < h.indexOf('Überblick')
+          && /Buchungen \(Balken je 5 Min\.\)/.test(h) && /data-kslangsam="3"/.test(h) && /12:00–12:05<\/td><td>Kasse 1/.test(h), (h.match(/data-kslangsam="\d+"/) || [''])[0]);
+        p('PC-Manager: weiterhin keine Betraege und keine Buchungsstriche in der Tagesleiste', !/€|EUR|Strich oben = Buchung|y1="2" y2="10"/.test(h));
+      } finally { Date.now = echteJetzt; }
     }
 
     // ---------- 4. Schulungskasse, atomar ----------

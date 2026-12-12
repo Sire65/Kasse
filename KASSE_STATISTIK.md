@@ -129,3 +129,44 @@ gespiegelt noch umgelenkt, also zeigte der Reiter „📈 Statistik“ nie Werte
 
 **Einspielen:** nur die Migration in Supabase und der PC-Manager zu Hause. Kasse und Mini-PC bleiben unverändert, also auch keine
 Freigabe trotz Marktsperre nötig.
+
+## Auslastung neben der Antwortzeit (KICC-F-118 KASSE-STATISTIK-AUSLASTUNG, 12.12.2026)
+
+**Anlass (Hansi, Markttag 11.12.2026):** Spitzen von 90 s um 12 Uhr und 105 s um 17 Uhr – im Hauptbetrieb 18–19 Uhr dagegen unter 2,2 s
+bei bis zu 67 Buchungen je Stunde und Kasse. Frage: Auslastung oder Technik (WLAN, Mini-PC)?
+
+**Mini-PC (`manager-companion/kassen-statistik.js`, `index.js`):** zählt je Kasse und 5-Minuten-Fenster die **Anzahl** der Buchungen (Spalte `buchungen`).
+- Quelle: jeder **neu** über den sicheren Sync-Kanal gespeicherte Bon (`received_events`, type `sale`; Doppelte weist der Kanal vorher ab). Gezählt wird nach
+  dem COMMIT, die Bestätigung an die Kasse hängt nie daran.
+- Fenster nach **Bon-Zeit** (`time` des Bons): ein nachgereichter Bon (Tablet war offline) landet im richtigen Fenster; ist das Fenster schon geschrieben,
+  wird die Zeile hochgezählt und `geaendert_um` neu gesetzt (die Stand-Brücke lädt sie erneut hoch). Unlesbare oder > 10 Min. in der Zukunft liegende
+  Bon-Zeit → Empfangszeit.
+- Kasse = Kopplung (`register_label`, KASSE-EINE-KENNUNG) wie bei den Lebenszeichen.
+- Nicht gezählt: Schulung (`training`) und Bargeld-Bewegungen ohne Kunde (`kcArt`: Trinkgeld, Entnahme). Erstattungen/Stornos als Bon zählen mit (sie belasten die Kasse genauso).
+- Nur die Zahl: keine Beträge, Artikel, Bons oder Namen.
+- `null` = unbekannt (Fenster aus der Zeit vor dem Update) – nie 0. Ein Neustart mitten im Fenster setzt den Zähler aus der Tabelle fort.
+- Die Spalte wird beim ersten Gebrauch angelegt (`ALTER TABLE … ADD COLUMN`, wie `time-clock-cloud-queue.js`), **kein neuer Schema-Stand**: Muss der
+  Mini-PC auf die Vorversion zurück, startet sie weiter (sie lässt die Spalte in Ruhe).
+- `GET /kassen-statistik` liefert `buchungen` je Fenster mit; die Stand-Brücke reicht das Feld unverändert durch.
+
+**Supabase:** `supabase/migrations/20261212_kc_kassen_statistik_buchungen.sql` – Spalte `buchungen integer` (ohne Standardwert, ≥ 0), `kc_stand_statistik_melden`
+übernimmt sie (fehlt das Feld, bleibt null), `kc_stand_statistik` (Fernmodus) liefert sie mit. RLS, Rechte und Prüfregister unverändert.
+
+**Anzeige (Club-App 4.51.0 und PC-Manager `shared/kc-kassen-statistik.js` Build 1.1.0, ein Zeichenblock):**
+- **Balken** „Buchungen je 5 Min.“ im selben Zeitdiagramm wie die Antwortzeit, alle Kassen gleich skaliert (stärkstes Fenster des Tages).
+- **🐢 Langsame Momente:** alle Fenster mit Spitzen-Antwortzeit ab 3 s oder mit Zeit „weg“ – Uhrzeit, Kasse, Spitze, weg, Buchungen, Betrieb viel/wenig.
+- **Tages-Fazit als Ampel:** 🟢 „schnell auch bei Stoßbetrieb“ (bzw. „schnell – an diesem Tag ohne Stoßbetrieb“) · 🟡 „langsam bei viel Betrieb → Auslastung“ ·
+  🔴 „langsam ohne viel Betrieb → WLAN oder Mini-PC prüfen“ · ⚪ keine Aussage. **Viel Betrieb** = mindestens halb so viele Buchungen wie das stärkste
+  Fenster des Tages (alle Kassen), mindestens 3 je 5 Min. Gibt es langsame Momente bei wenig **und** bei viel Betrieb, gilt Rot (die Technik ist der Befund).
+- **Regel 11:** Ohne Buchungszahl (älterer Mini-PC, Tage vor dem Update), ohne Antwortzeit oder ohne Werte steht ⚪ „keine Aussage“ – nie grün.
+- Gleichheitstest wie bisher: `tests/fixtures/clubapp-kassenlive-kst.js` hält den Club-App-Block (jetzt bis `// ==== Ende KC-CLUB-KASSEN-AUSLASTUNG-Block`) fest.
+
+**Einspielen (Reihenfolge):** 1. Migration in Supabase · 2. Mini-PC – **Marktsperre bis 14.12.:** der Betreiber gibt das Update selbst am Mini-PC frei
+(PC-Manager „⬆️ Update für heute freigeben“) · 3. Club-App 4.51.0 (liest die Spalte mit Rückfall, geht also auch vor dem Mini-PC).
+Bis der Mini-PC aktualisiert ist, zeigen Club-App und PC-Manager die Buchungszahl als „unbekannt“ und die Ampel grau.
+
+**Hinweis:** Zeit „weg“ zählt bis zu 30 Min. nach dem letzten Lebenszeichen. Wird ein Tablet abends ausgeschaltet, ohne dass es sich mit „Bildschirm aus“
+abmeldet, steht dieses Fenster als langsamer Moment ohne Betrieb in der Liste (und färbt die Ampel rot) – bewusst nicht weggerechnet (lieber zu vorsichtig).
+
+Tests: `tests/kasse-statistik.test.cjs` Abschnitt 8 (Zählung, Nachreichen, Neustart, Vor-Update-Zeilen, Brücke, Migration, Gleichheit mit der Club-App,
+Beispiel 11.12.), `tests/kasse-statistik-browser.test.cjs`.
