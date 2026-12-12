@@ -140,12 +140,12 @@ const wert = (info, name) => { for (const g of info.gruppen) for (const z of g.z
   const nichts = GI.fernseherInfo({ z: { dienstErreichbar: true, standGeraete: null }, zustand: { farbe: 'pruefen', wort: 'unbekannt', hinweis: 'x' }, seit: null, jetzt });
   p('Fernseher ohne Angaben → unbekannt, nicht grün', wert(nichts, 'Präsentation').wert === null);
 }
-p('kein Neustart-Knopf in Stufe 1 (nur ansehen)', !/neu starten|neu anstoßen|neu abfragen|neu laden<\/button/i.test(lies('pc-manager/kc-geraete-info.js').replace(/\/\/.*$/gm, '').replace(/anleitung\.push\([\s\S]*?\);/g, '')));
+p('Stufe 2: Knöpfe nur mit Rückfrage (Gerätename groß), Nachkontrolle 60 s, Protokoll', /NACHKONTROLLE_MS = 60000/.test(lies('pc-manager/kc-geraete-info.js')) && /toUpperCase\(\)/.test(lies('pc-manager/kc-geraete-info.js')) && lies('pc-manager/kc-geraete-info.js').includes('/geraete/neustart-protokoll') && !lies('pc-manager/kc-geraete-info.js').includes('update/freigeben'));
 
 // ---------------------------------------------------------------- 3. statisch
 for (const d of ['pc-manager', 'schulung/pc-manager']) {
   const h = lies(d + '/index.html');
-  p(`${d}: Infofenster nach Live-Monitor und Leiste geladen (Build 1.0.0), Stil dazu`, h.indexOf('kc-geraete-info.js?build=1.0.0') > h.indexOf('kc-geraete-leiste.js?build=1.3.0') && h.indexOf('kc-geraete-leiste.js?build=1.3.0') > h.indexOf('kc-live-monitor.js?build=0.9.0') && h.includes('kc-geraete-info.css?build=1.0.0'));
+  p(`${d}: Infofenster nach Live-Monitor und Leiste geladen (Build 1.1.0), Stil dazu`, h.indexOf('kc-geraete-info.js?build=1.1.0') > h.indexOf('kc-geraete-leiste.js?build=1.3.0') && h.indexOf('kc-geraete-leiste.js?build=1.3.0') > h.indexOf('kc-live-monitor.js?build=0.9.0') && h.includes('kc-geraete-info.css?build=1.1.0'));
   p(`${d}: dieselben Dateien wie im PC-Manager`, ['kc-geraete-info.js', 'kc-geraete-info.css', 'kc-geraete-leiste.js', 'kc-live-monitor.js'].every((f) => lies(d + '/' + f) === lies('pc-manager/' + f)));
 }
 
@@ -260,7 +260,7 @@ const berlinTag = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/B
     const pg2 = await b.newPage(); const f2 = []; pg2.on('pageerror', (e) => f2.push(e.message));
     await pg2.goto('http://127.0.0.1:8799/schulung/pc-manager/index.html');
     await pg2.waitForTimeout(4000);
-    p('Schulungs-PC-Manager: Infofenster geladen, keine Seitenfehler', await pg2.evaluate(() => window.KCGeraeteInfo?.version === '1.0.0') && f2.length === 0, f2.join(' | '));
+    p('Schulungs-PC-Manager: Infofenster geladen, keine Seitenfehler', await pg2.evaluate(() => window.KCGeraeteInfo?.version === '1.1.0') && f2.length === 0, f2.join(' | '));
   } finally { await b.close(); web.close(); try { dienst.close(); } catch (e) { /* */ } }
   fertig();
 })().catch((e) => { console.error(e); process.exit(1); });

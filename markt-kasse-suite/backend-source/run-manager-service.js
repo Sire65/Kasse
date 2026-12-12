@@ -15,6 +15,7 @@ const { SupabaseZugang } = require('./supabase-zugang');
 const { Feierabend } = require('./feierabend');
 const { Fernseher, findeBrowser } = require('./fernseher');
 const { erstelleMiniPcZustand } = require('./minipc-zustand');
+const { GeraeteNeustart } = require('./geraete-neustart');
 const fs = require('fs');
 
 // Start abbrechen - immer mit Kasten (Was / Ursache / Loesung), nie mit rohem Stacktrace.
@@ -239,6 +240,9 @@ async function main() {
   const feierabend = new Feierabend({ datenOrdner, standBruecke,
     kassen: () => (kassenStart ? kassenStart.kassen.map((k) => ({ id: k.id, name: k.name, port: k.port })) : []) });
   mgr.feierabend = feierabend;
+  // KC-PCM-LED-DETAILS Stufe 2: Neustart-Knöpfe im Infofenster (POST /geraete/neustart am Manager-Dienst, feste Aktionsliste, Protokoll).
+  // kassenStart und fernseher entstehen erst später – sie werden bei jedem Aufruf frisch gelesen.
+  mgr.geraeteNeustart = new GeraeteNeustart({ datenOrdner, quellen: () => ({ standBruecke, routerZaehler, fernseher, kassenStart, manager: mgr }) });
   // KC-KASSE-AUSGABE-TABLET: Auswahl am Ausgabe-Tablet mit den Namen der Tablet-Kassen (gekoppelt bleibt die Quelle).
   const ausgabeGekoppelt = mgr.ausgabe.kassenListe;
   mgr.ausgabe.kassenListe = () => {

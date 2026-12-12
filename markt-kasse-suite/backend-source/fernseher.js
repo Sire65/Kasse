@@ -329,6 +329,26 @@ class Fernseher {
     return this.zustand.laeuft;
   }
 
+  // KC-PCM-LED-DETAILS Stufe 2: „Präsentation neu starten“ (Knopf im Infofenster des Fernsehers). Läuft sie, wird sie
+  // geschlossen und auf dem Fernseher neu geöffnet (wie beim Zurückholen); läuft sie nicht, wird sie geöffnet. Hebt
+  // „bewusst geschlossen“ und die Absturz-Bremse auf. Ohne zweiten Bildschirm startet sie wie immer erst, wenn er da ist.
+  neuStarten() {
+    if (!this.einstellungen.aktiv) throw new Error('fernseher_nicht_eingerichtet');
+    if (this.plattform !== 'win32' || !this._browser) throw new Error('fernseher_nur_unter_windows');
+    this._vomNutzerGeschlossen = false;
+    this.zustand.neustarts = 0;
+    if (this._kind && this.zustand.laeuft) {
+      this.log('[Fernseher] Präsentation wird neu gestartet (PC-Manager).');
+      this._absichtlichZu = true; this._danachStarten = true;
+      try { this._kind.kill(); } catch (e) { /* weg */ }
+      this.zustand.laeuft = false;
+      return { neuGestartet: true, wartet: !!this.zustand.wartet };
+    }
+    this.log('[Fernseher] Präsentation wird geöffnet (PC-Manager).');
+    this._pruefen();
+    return { neuGestartet: this.zustand.laeuft, wartet: !!this.zustand.wartet };
+  }
+
   // Bildschirm für PC-Manager und schwarzes Fenster: der, auf dem die Präsentation NICHT läuft (sonst die Hauptanzeige).
   bedienBildschirm() {
     const liste = this._letzteListe || [];

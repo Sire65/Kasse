@@ -187,8 +187,35 @@ class StandBruecke {
     if (!this.zugang) { this.zustand.eingerichtet = false; return; }
     this._laeuft = true;
     this._gestartetUm = Date.now();
-    this._schleife().catch((e) => { try { this.fehlerLog(`[Stand-Brücke] Sendeschleife beendet: ${e && e.message}`); } catch (x) { /* */ } })
-      .finally(() => { this._laeuft = false; });
+    // KC-PCM-LED-DETAILS Stufe 2: jede Sendeschleife hat eine Nummer. Nach „neu anstoßen“ endet eine alte (hängende) Schleife
+    // von selbst, sobald sie weiterläuft – es läuft nie zweimal parallel.
+    const gen = this._schleifenNr = (this._schleifenNr || 0) + 1;
+    this._schleife(gen).catch((e) => { try { this.fehlerLog(`[Stand-Brücke] Sendeschleife beendet: ${e && e.message}`); } catch (x) { /* */ } })
+      .finally(() => { if (gen === this._schleifenNr) this._laeuft = false; });
+  }
+
+  // KC-PCM-LED-DETAILS Stufe 2: „Senden nach Hause neu anstoßen“ (Knopf im Infofenster des Mini-PCs). Nur die Stand-Brücke,
+  // nie das ganze schwarze Fenster. Läuft die Schleife normal, wird sie nur geweckt (sofort senden). Hängt sie, wird sie
+  // neu gestartet: die alte Runde darf nichts mehr festschreiben (_rundeNr), die alte Schleife endet (_schleifenNr).
+  // Nichts geht verloren – die Merkstelle bleibt, alles Wartende wird nachgereicht.
+  neuAnstossen() {
+    if (!this.zugang) throw new Error('stand_nicht_eingerichtet');
+    const hing = this.haengt();
+    if (this._laeuft && !hing) {
+      this._zuletztAktiv = Date.now();
+      this._wecken();
+      this.log('[Stand-Brücke] Senden nach Hause angestoßen (PC-Manager) – es wird sofort gesendet.');
+      return { ...this.status(), neuGestartet: false };
+    }
+    this._rundeNr++;
+    this._schleifenNr = (this._schleifenNr || 0) + 1;
+    this._laeuft = false;
+    this._wecken();
+    this._leitungBeenden();
+    this.zustand.letzterNeustart = new Date().toISOString();
+    this.log('[Stand-Brücke] Senden nach Hause hing – Sendeschleife wird neu gestartet (PC-Manager). Alles Wartende wird nachgereicht.');
+    this.start();
+    return { ...this.status(), neuGestartet: true };
   }
 
   stop() { this._stopp = true; this._leitungBeenden(); this._wecken(); if (this._waechter) { clearInterval(this._waechter); this._waechter = null; } }
@@ -243,9 +270,9 @@ class StandBruecke {
   }
   _wecken() { if (this._wecker) this._wecker(); else this._weckFlag = true; }
 
-  async _schleife() {
+  async _schleife(gen) {
     let pause = this.takt;
-    while (!this._stopp && this.zugang) {
+    while (!this._stopp && this.zugang && (gen === undefined || gen === this._schleifenNr)) {
       let ergebnis;
       const nr = ++this._rundeNr;
       try { ergebnis = await mitFrist(this._runde(nr), this.rundenFrist); }
@@ -254,6 +281,7 @@ class StandBruecke {
         if (e && e.code === 'runde_haengt') { this._rundeNr++; this.zustand.letzterHaenger = new Date().toISOString(); }
         ergebnis = { ok: false, fehler: e };
       }
+      if (gen !== undefined && gen !== this._schleifenNr) return; // inzwischen neu angestoßen: diese alte Schleife meldet nichts mehr
       if (ergebnis.ok) {
         if (this.zustand.verbunden !== true) {
           this.log(`[Stand-Brücke] Verbindung nach Hause: OK (Stand „${this.zugang ? this.zugang.name : ''}“)${this.zustand.verbunden === false ? ' – alles Nachgereichte ist angekommen.' : ''}`);

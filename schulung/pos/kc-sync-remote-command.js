@@ -79,6 +79,14 @@
         // Ein normaler Stammdaten-Neustart darf keinen offenen Bon verwerfen.
         if (kasseBeschaeftigt()) stammdatenNeustartOffen = true;
         else location.reload();
+      } else if (daten.befehl === 'neu_laden') {
+        // KC-PCM-LED-DETAILS Stufe 2 (12.12.2026): „Kasse neu laden“ aus dem PC-Manager. Nie mitten im Bezahlen: wie beim Update erst in
+        // der nächsten Ruhepause (kc-programm-version.js: kein Bon, kein Fenster, 2 Min. niemand am Bildschirm). Ohne dieses Modul
+        // (Schulungskasse) wie beim Stammdaten-Neustart: sobald kein Bon offen und nichts in Arbeit ist.
+        if (!global.KCProgrammVersion?.neuLadenAnfordern?.()) {
+          if (kasseBeschaeftigt()) stammdatenNeustartOffen = true;
+          else location.reload();
+        }
       } else if (daten.befehl === 'sperren') {
         localStorage.setItem(SPERR_SCHLUESSEL, '1');
         zeigeSperrmeldung();

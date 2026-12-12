@@ -2,7 +2,9 @@
 //
 // Wunsch Hansi: „Ein Klick auf eine LED öffnet ein Infofenster mit drei Teilen: oben der Zustand in Klartext und seit wann, in
 // der Mitte die Messwerte, unten Neustart-Knöpfe, die nur aktiv sind, wenn es klemmt.“
-// Stufe 1 (dieser Stand): oben + Mitte. Die Knöpfe kommen in Stufe 2 (am Stand) und Stufe 3 (von zu Hause).
+// Stufe 1: oben + Mitte. Stufe 2 (dieser Stand): Neustart-Knöpfe am Stand – nur aktiv, wenn es klemmt; Rückfrage mit großem
+// Gerätenamen, Ausführen am Mini-PC (POST /geraete/neustart, feste Aktionsliste, Protokoll), Nachkontrolle bis 60 s, ob die LED
+// wieder grün wird, sonst „hat nicht geholfen – nächster Schritt“. Stufe 3 (von zu Hause) folgt.
 //
 // KEIN Parallel-Core: keine eigene Abfrageschleife. Die Daten kommen aus dem Live-Monitor (KCLiveMonitor.zustand(): Kopplung,
 // Lebenszeichen, /stand-geraete inkl. Feld miniPc, Werte aus den Lebenszeichen der Kassen), der Geräte-Leiste (Farbe + seit
@@ -14,7 +16,9 @@
 // (Regel 1).
 (function (global) {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
+  const NACHKONTROLLE_MS = 60000;
+  const DIENST = `http://${global.KC_SYNC_MANAGER_HOST || '127.0.0.1'}:${global.KC_SYNC_LIVE_MONITOR_PORT || 47392}`;
   const doc = global.document;
   const STAND_ALT_SEK = 20;          // am Stand fragt der Live-Monitor alle 5 s – älter als 20 s ist veraltet
   const FERN_ALT_SEK = 120;          // zu Hause: wie die Geräte-Leiste (Stand länger als 120 s ohne Meldung)
@@ -62,6 +66,23 @@
     return { farbe: zustand.farbe, wort: zustand.wort, hinweis: zustand.hinweis, seit: seitText };
   }
 
+  // ---------------------------------------------------------------- Knöpfe (Stufe 2)
+  // knopf: { aktion, ziel, text, aktiv, grund (warum nicht), was (was passiert), naechster (falls es nicht hilft) }
+  const NAECHSTER = {
+    'stand-bruecke-anstossen': 'Internet am Stand prüfen (Router an, 4G-Empfang). Hilft das nicht: schwarzes Fenster schließen und „KC Kasse starten“ neu öffnen – am Tablet wird weiter kassiert, alles wird nachgereicht.',
+    'router-abfragen': 'Ist jemand auf der Router-Seite (192.168.1.1 oder TP-Link-App) angemeldet? Dort abmelden. Sonst den Router einmal aus- und einschalten.',
+    'fernseher-neustart': 'Fernseher an? HDMI-Kabel am Mini-PC fest? Hilft das nicht: schwarzes Fenster schließen und „KC Kasse starten“ neu öffnen.',
+    'kassen-dienst-neustart': 'Am Tablet prüfen (Anleitung oben): Kasse offen, WLAN da? Dann „Kasse neu laden“.',
+    'kasse-neu-laden': 'Die Kasse lädt erst in einer Ruhepause neu (kein Bon offen, 2 Min. niemand am Bildschirm). Bleibt sie rot: am Tablet prüfen (Anleitung oben), notfalls das Tablet aus- und einschalten.',
+  };
+  const knopf = (aktion, text, aktiv, grund, was, ziel = null) => ({ aktion, ziel, text, aktiv: !!aktiv, grund: aktiv ? '' : grund, was, naechster: NAECHSTER[aktion] || '' });
+  // Gemeinsame Sperre: zu Hause (Stufe 3) und ohne Mini-PC geht kein Neustart.
+  function sperre(z) {
+    if (z.fernmodus) return 'nur am Stand (von zu Hause folgt)';
+    if (z.dienstErreichbar !== true) return 'der Mini-PC antwortet nicht';
+    return '';
+  }
+
   // ---------------------------------------------------------------- Mini-PC
   function miniPcInfo({ z, zustand, seit, jetzt = Date.now() }) {
     const g = z.standGeraete || null, m = g?.miniPc || null;
@@ -93,7 +114,7 @@
     if (sb && sb.eingerichtet) {
       haus.push(zeile('Zuletzt gesendet', zeit(sb.letzterErfolg) !== null ? uhrVor(zeit(sb.letzterErfolg), jetzt) : 'noch nichts', { alt }));
       haus.push(zeile('Rückstand', zahl(sb.rueckstand) === null ? null : sb.rueckstand === 0 ? 'nichts offen' : `${sb.rueckstand} Ereignis(se) warten`,
-        { ton: zahl(sb.rueckstand) === null ? null : sb.rueckstand > 50 ? 'warn' : 'ok', alt }));
+        { ton: zahl(sb.rueckstand) === null ? null : sb.rueckstand === 0 ? 'ok' : sb.rueckstand > 50 || sb.haengt || sb.verbunden === false ? 'warn' : null, alt }));
     }
     gruppen.push({ titel: 'Verbindung nach Hause', zeilen: haus });
 
@@ -128,8 +149,21 @@
       ...(fa && fa.laeuft ? [zeile('Feierabend', 'läuft gerade', { ton: 'warn' })] : []),
     ] });
 
+    const gesperrt = sperre(z) || (!m ? 'der Mini-PC meldet diese Werte noch nicht (Update nötig)' : '');
+    const erfolgVor = sb && zeit(sb.letzterErfolg) !== null ? (jetzt - zeit(sb.letzterErfolg)) / 1000 : null;
+    const sbKlemmt = !!sb && sb.eingerichtet && (sb.haengt || sb.verbunden === false || (Number(sb.rueckstand) > 0 && (erfolgVor === null || erfolgVor > 120)));
+    const rGelesen = r ? zeit(r.zeit) : null;
+    const rKlemmt = !!r && (!!r.fehler || rGelesen === null || (jetzt - rGelesen) / 1000 > ROUTER_ALT_SEK);
+    const knoepfe = [
+      knopf('stand-bruecke-anstossen', 'Senden nach Hause neu anstoßen', !gesperrt && sbKlemmt,
+        gesperrt || (!sb || !sb.eingerichtet ? 'Verbindung nach Hause ist nicht eingerichtet' : 'Senden läuft – nichts zu tun'),
+        'Nur das Senden nach Hause wird neu angestoßen (nicht das schwarze Fenster). Kassieren läuft weiter, nichts geht verloren.'),
+      knopf('router-abfragen', 'Router neu abfragen', !gesperrt && rKlemmt,
+        gesperrt || (!r ? 'Router ist nicht eingerichtet' : 'Router-Wert ist aktuell – nichts zu tun'),
+        'Der Mini-PC meldet sich einmal am Router an und liest den 4G-Zähler (bis 30 s).'),
+    ];
     return { titel: 'Mini-PC', kopf: kopf(zustand, seit, null, jetzt), gruppen, anleitung, quelle: quelleText(z, alter, alt, !!m),
-      fehltNeu: !!g && !m };
+      fehltNeu: !!g && !m, knoepfe };
   }
 
   // ---------------------------------------------------------------- Kasse
@@ -179,7 +213,17 @@
     } else if (zustand.farbe === 'rot' && z.dienstErreichbar === false) {
       anleitung.push('Der Mini-PC antwortet nicht – zuerst den Mini-PC prüfen (Klick auf die Mini-PC-LED).');
     }
-    return { titel: name || registerId, kopf: kopf(zustand, seit, genau, jetzt), gruppen, anleitung, warnung,
+    const gesperrt = sperre(z);
+    const langsam = zahl(e.antwortMs) !== null && e.antwortMs >= 3000 && !antwortAlt;
+    const klemmt = zustand.farbe === 'rot' || langsam;
+    const kGrund = gesperrt || (zustand.farbe === 'grau' || zustand.farbe === 'blau' ? `Kasse ist „${zustand.wort}“ – ein Neustart hilft hier nicht` : 'Kasse läuft – nichts zu tun');
+    const knoepfe = [
+      knopf('kassen-dienst-neustart', 'Kassen-Verbindung am Mini-PC neu starten', !gesperrt && zustand.farbe === 'rot', kGrund,
+        'Der Verbindungsdienst dieser Kasse am Mini-PC wird beendet und neu gestartet (wenige Sekunden). Gebuchtes bleibt sicher im Tablet und wird nachgereicht.', registerId),
+      knopf('kasse-neu-laden', 'Kasse neu laden', !gesperrt && klemmt, kGrund,
+        'Die Kasse lädt in der nächsten Ruhepause neu – nie mitten im Bezahlen (kein Bon offen, kein Fenster offen, 2 Min. niemand am Bildschirm). Ist das Tablet ganz weg, geschieht es, sobald es sich wieder meldet.', registerId),
+    ];
+    return { titel: name || registerId, kopf: kopf(zustand, seit, genau, jetzt), gruppen, anleitung, warnung, knoepfe,
       quelle: z.fernmodus ? 'Werte über das Internet vom Stand – Lebenszeichen-Werte (Akku, Antwortzeit jetzt) gibt es nur am Stand.' : 'Werte vom Mini-PC und aus den Lebenszeichen der Kasse (alle 30 s).',
       kasseninfo: true, registerId };
   }
@@ -209,7 +253,15 @@
     }
     const anleitung = [];
     if (tv && tv.wartetAufFernseher) anleitung.push('Fernseher einschalten und prüfen, ob das HDMI-Kabel am Mini-PC steckt. Die Präsentation startet dann von selbst.');
-    return { titel: 'Fernseher', kopf: kopf(zustand, seit, null, jetzt), gruppen: [{ titel: 'Präsentation', zeilen }], anleitung, quelle: quelleText(z, alter, alt, !!tv) };
+    const gesperrt = sperre(z) || (!tv || (!tv.eingerichtet && !tv.laeuft) ? 'am Stand ist kein Fernseher eingerichtet' : '');
+    const knoepfe = [
+      knopf('fernseher-neustart', 'Präsentation neu starten', !gesperrt && zustand.farbe === 'rot',
+        gesperrt || (zustand.farbe === 'blau' ? 'bewusst geschlossen – „An den Fernseher senden“ öffnet sie wieder' : zustand.farbe === 'grau' ? `„${zustand.wort}“ – erst den Fernseher einschalten` : 'Präsentation läuft – nichts zu tun'),
+        'Die Präsentation wird geschlossen und auf dem Fernseher neu geöffnet. Ohne Fernseher startet sie, sobald er an ist.'),
+      // vorhanden (kc-fernseher-manager.js): öffnet den TV-Designer und sendet die Präsentation – am Stand und zu Hause
+      { aktion: 'fernseher-senden', ziel: null, text: '📺 An den Fernseher senden', aktiv: !!global.KCFernseherManager?.ueberDesignerSenden, grund: 'nicht verfügbar', was: '', naechster: '', ohneRueckfrage: true },
+    ];
+    return { titel: 'Fernseher', kopf: kopf(zustand, seit, null, jetzt), gruppen: [{ titel: 'Präsentation', zeilen }], anleitung, quelle: quelleText(z, alter, alt, !!tv), knoepfe };
   }
 
   function quelleText(z, alter, alt, hatWerte) {
@@ -219,7 +271,41 @@
   }
 
   // ---------------------------------------------------------------- Zeichnen
-  function html(info) {
+  // ui: { frage: knopf | null, lauf: { knopf, start, phase: laeuft|kontrolle|ok|fehlgeschlagen|abgelehnt, meldung } | null, protokoll: [] | null }
+  const PHASE = { laeuft: 'wird ausgeführt …', kontrolle: 'Nachkontrolle', ok: 'geholfen', fehlgeschlagen: 'hat nicht geholfen', abgelehnt: 'nicht möglich' };
+  function knoepfeHtml(info, ui, jetzt) {
+    const kn = info.knoepfe || [];
+    if (ui.frage) {
+      const k = ui.frage;
+      return `<div class="kc-gi-frage" role="alertdialog" aria-labelledby="kcGiFrageName">
+          <div class="kc-gi-frage-name" id="kcGiFrageName">${esc(String(info.titel).toUpperCase())}</div>
+          <div class="kc-gi-frage-text">Wirklich <strong>${esc(k.text)}</strong>?</div>
+          <div class="kc-gi-frage-was">${esc(k.was)}</div>
+          <div class="kc-gi-frage-knoepfe"><button type="button" data-gi="nein">Abbrechen</button><button type="button" class="kc-gi-ja" data-gi="ja">Ja, ${esc(k.text)}</button></div></div>`;
+    }
+    let lauf = '';
+    if (ui.lauf) {
+      const l = ui.lauf, sek = Math.max(0, Math.round((jetzt - l.start) / 1000));
+      const rest = Math.max(0, Math.round((NACHKONTROLLE_MS - (jetzt - l.start)) / 1000));
+      const ton = l.phase === 'ok' ? 'ok' : l.phase === 'fehlgeschlagen' || l.phase === 'abgelehnt' ? 'rot' : 'warn';
+      lauf = `<div class="kc-gi-lauf kc-gi-lauf-${ton}" role="status" data-phase="${esc(l.phase)}"><strong>${esc(l.knopf.text)}: ${esc(PHASE[l.phase] || l.phase)}</strong>`
+        + (l.phase === 'kontrolle' ? ` – warte, ob die LED wieder grün wird (${sek} s, noch höchstens ${rest} s)` : '')
+        + (l.phase === 'ok' ? ` – nach ${sek} s wieder in Ordnung ✓` : '')
+        + (l.meldung ? `<div>${esc(l.meldung)}</div>` : '')
+        + (l.phase === 'fehlgeschlagen' && l.knopf.naechster ? `<div class="kc-gi-naechster"><b>Nächster Schritt:</b> ${esc(l.knopf.naechster)}</div>` : '')
+        + '</div>';
+    }
+    const beschaeftigt = ui.lauf && (ui.lauf.phase === 'laeuft' || ui.lauf.phase === 'kontrolle');
+    const knopfHtml = kn.length ? `<div class="kc-gi-neustart"><h3>Wenn es klemmt</h3><div class="kc-gi-neustart-knoepfe">${kn.map((k, i) =>
+      `<button type="button" data-gi="knopf" data-i="${i}" ${k.aktiv && !beschaeftigt ? '' : 'disabled'} title="${esc(k.aktiv ? k.was : k.grund)}">${esc(k.text)}${k.aktiv ? '' : `<small>${esc(k.grund)}</small>`}</button>`).join('')}</div></div>` : '';
+    const prot = Array.isArray(ui.protokoll) && ui.protokoll.length ? `<details class="kc-gi-protokoll"><summary>Letzte Neustarts (${ui.protokoll.length})</summary><ul>${ui.protokoll.map((p) =>
+      `<li>${esc(uhr(zeit(p.zeit), jetzt) || '')} · ${esc(AKTION_TEXT[p.aktion] || p.aktion)} · ${p.von === 'zuhause' ? 'von zu Hause' : 'am Stand'} · ${p.ok ? 'ausgeführt' : 'nicht möglich' + (p.fehler ? ` (${esc(p.fehler)})` : '')}</li>`).join('')}</ul></details>` : '';
+    return lauf + knopfHtml + prot;
+  }
+  const AKTION_TEXT = { 'stand-bruecke-anstossen': 'Senden nach Hause angestoßen', 'router-abfragen': 'Router abgefragt', 'fernseher-neustart': 'Präsentation neu gestartet',
+    'kassen-dienst-neustart': 'Kassen-Verbindung neu gestartet', 'kasse-neu-laden': 'Kasse neu laden angefordert' };
+
+  function html(info, ui = {}, jetzt = Date.now()) {
     const k = info.kopf;
     const zeilenHtml = (zs) => zs.map((x) => `<div class="kc-gi-zeile${x.alt ? ' kc-gi-alt' : ''}"><span class="kc-gi-name">${esc(x.name)}</span>`
       + `<span class="kc-gi-wert${x.wert === null ? ' kc-gi-unbekannt' : x.ton ? ' kc-gi-' + x.ton : ''}">${x.wert === null ? 'unbekannt' : esc(x.wert)}`
@@ -233,7 +319,20 @@
       ${info.anleitung && info.anleitung.length ? `<ol class="kc-gi-anleitung">${info.anleitung.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
       <div class="kc-gi-werte">${info.gruppen.map((gr) => `<section><h3>${esc(gr.titel)}</h3>${zeilenHtml(gr.zeilen)}</section>`).join('')}</div>
       <p class="kc-gi-quelle">${esc(info.quelle || '')}${info.fehltNeu ? ' · Werte zu Prozessor, Speicher, Router und Feierabend kommen mit dem nächsten Mini-PC-Update.' : ''} · nur Technik, keine Beträge</p>
+      ${knoepfeHtml(info, ui, jetzt)}
       <div class="kc-gi-knoepfe">${info.kasseninfo ? '<button type="button" data-gi="kasseninfo">Kasseninfo (Geld, Abschluss) ›</button>' : ''}<button type="button" class="kc-gi-zu" data-gi="zu">Schließen</button></div>`;
+  }
+
+  // Nachkontrolle: Ist das Gerät nach dem Neustart wieder in Ordnung? Die LED-Farbe allein reicht bei der Stand-Brücke und dem
+  // Router nicht (der Mini-PC ist ja grün) – dort zählt der eigene Wert, und er muss NACH dem Knopfdruck entstanden sein.
+  function wiederGut(knopfAktion, info, z, start) {
+    const gruen = info.kopf.farbe === 'gruen' || info.kopf.farbe === 'gruen-blink';
+    const m = z.standGeraete?.miniPc || {};
+    if (knopfAktion === 'stand-bruecke-anstossen') {
+      const sb = m.standBruecke; return !!sb && sb.verbunden === true && !sb.haengt && (zeit(sb.letzterErfolg) ?? 0) >= start - 1000;
+    }
+    if (knopfAktion === 'router-abfragen') { const r = m.router; return !!r && !r.fehler && (zeit(r.zeit) ?? 0) >= start - 1000; }
+    return gruen;
   }
 
   // Kassen-Statistik: Summe heute für diese Kasse (typisch/Spitze) – dieselbe Rechnung wie die Überblick-Tabelle (kstSumme).
@@ -259,22 +358,74 @@
     const z = M.zustand() || {};
     const zustand = L.zustandVon(g);
     const seit = L.merkeSeit(g.schluessel, zustand.farbe);
-    if (g.art === 'mini') return miniPcInfo({ z, zustand, seit, jetzt });
-    if (g.art === 'tv') return fernseherInfo({ z, zustand, seit, jetzt });
-    return kasseInfo({ z, zustand, seit, registerId: g.registerId, name: g.name, statistik: statistikHeute(g.registerId),
+    let info;
+    if (g.art === 'mini') info = miniPcInfo({ z, zustand, seit, jetzt });
+    else if (g.art === 'tv') info = fernseherInfo({ z, zustand, seit, jetzt });
+    else info = kasseInfo({ z, zustand, seit, registerId: g.registerId, name: g.name, statistik: statistikHeute(g.registerId),
       letzteBuchungMs: M.letzteBuchung ? M.letzteBuchung(g.registerId) : null, jetzt });
+    return { info, z, geraet: g };
   }
 
-  let offen = null;          // { schluessel, overlay, takt, vorher }
+  // ---------------------------------------------------------------- Ausführen (Mini-PC) und Protokoll
+  async function sende(knopf) {
+    const a = await fetch(`${DIENST}/geraete/neustart`, { method: 'POST', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'X-KC-Aktion': '1' }, body: JSON.stringify({ aktion: knopf.aktion, ziel: knopf.ziel }) });
+    const d = await a.json().catch(() => ({}));
+    return { ok: a.ok && d.ok !== false, status: a.status, daten: d };
+  }
+  const FEHLER_TEXT = { gerade_erst_ausgefuehrt: 'Gerade erst ausgeführt – bitte kurz warten.', neustart_nicht_bereit: 'Der Mini-PC kennt diese Knöpfe noch nicht (Mini-PC-Update nötig).',
+    nur_am_pc_selbst: 'Nur am Mini-PC selbst möglich.', router_nicht_eingerichtet: 'Router ist nicht eingerichtet.', fernseher_nicht_eingerichtet: 'Am Stand ist kein Fernseher eingerichtet.',
+    fernseher_nur_unter_windows: 'Der Fernseher wird nur am Windows-Mini-PC gesteuert.', stand_nicht_eingerichtet: 'Verbindung nach Hause ist nicht eingerichtet.',
+    kasse_unbekannt: 'Diese Kasse ist am Mini-PC nicht eingerichtet.', neustart_laeuft_schon: 'Der Neustart läuft schon.' };
+  async function protokollLaden() {
+    if (!offen) return;
+    try {
+      const a = await fetch(`${DIENST}/geraete/neustart-protokoll?limit=50`, { cache: 'no-store' });
+      if (!a.ok) throw new Error(String(a.status));
+      const d = await a.json();
+      const g = offen.schluessel === 'mini-pc' ? 'mini-pc' : offen.schluessel === 'fernseher' ? 'fernseher' : 'kasse:' + String(offen.registerId || '').toUpperCase();
+      if (offen) { offen.ui.protokoll = (d.eintraege || []).filter((p) => p.geraet === g).slice(0, 5); zeichnen(); }
+    } catch (e) { if (offen) offen.ui.protokoll = null; }
+  }
+  async function ausfuehren(knopf) {
+    if (!offen) return;
+    const ui = offen.ui;
+    ui.frage = null;
+    ui.lauf = { knopf, start: Date.now(), phase: 'laeuft', meldung: '' };
+    zeichnen();
+    let erg;
+    try { erg = await sende(knopf); } catch (e) { erg = { ok: false, daten: { fehler: 'mini_pc_antwortet_nicht' } }; }
+    if (!offen || offen.ui !== ui) return;
+    if (!erg.ok) {
+      const f = erg.daten?.fehler || erg.daten?.error || `Antwort ${erg.status}`;
+      ui.lauf = { ...ui.lauf, phase: 'abgelehnt', meldung: FEHLER_TEXT[f] || (f === 'mini_pc_antwortet_nicht' ? 'Der Mini-PC antwortet nicht.' : `Nicht möglich: ${f}`) };
+    } else {
+      ui.lauf = { ...ui.lauf, start: Date.now(), phase: 'kontrolle',
+        meldung: knopf.aktion === 'kasse-neu-laden' ? 'Die Kasse lädt in der nächsten Ruhepause neu (nie mitten im Bezahlen).' : knopf.aktion === 'stand-bruecke-anstossen' && erg.daten?.ergebnis?.neuGestartet ? 'Das Senden hing und wurde neu gestartet.' : '' };
+    }
+    zeichnen();
+    protokollLaden();
+  }
+
+  let offen = null;          // { schluessel, overlay, takt, vorher, registerId, ui }
   function zeichnen() {
     if (!offen) return;
-    const info = infoFuer(offen.schluessel);
+    const jetzt = Date.now();
+    const r = infoFuer(offen.schluessel, jetzt);
     const box = offen.overlay.querySelector('.kc-gi-box');
-    if (!info) { schliessen(); return; }
+    if (!r) { schliessen(); return; }
+    const l = offen.ui.lauf;
+    if (l && l.phase === 'kontrolle') {
+      if (wiederGut(l.knopf.aktion, r.info, r.z, l.start)) offen.ui.lauf = { ...l, phase: 'ok' };
+      else if (jetzt - l.start > NACHKONTROLLE_MS) offen.ui.lauf = { ...l, phase: 'fehlgeschlagen', meldung: '' };
+    }
+    offen.info = r.info;
     const fokus = doc.activeElement && box.contains(doc.activeElement) ? doc.activeElement.dataset.gi : null;
     const scroll = box.scrollTop;
-    box.innerHTML = html(info);
-    box.dataset.farbe = info.kopf.farbe;
+    const offeneDetails = !!box.querySelector('details[open]');
+    box.innerHTML = html(r.info, offen.ui, jetzt);
+    if (offeneDetails) box.querySelector('details')?.setAttribute('open', '');
+    box.dataset.farbe = r.info.kopf.farbe;
     box.scrollTop = scroll;
     if (fokus) box.querySelector(`[data-gi="${fokus}"]`)?.focus();
   }
@@ -286,7 +437,11 @@
     try { offen.vorher?.focus?.(); } catch (e) { /* */ }
     offen = null;
   }
-  function taste(ev) { if (ev.key === 'Escape' && offen) { ev.stopPropagation(); schliessen(); } }
+  function taste(ev) {
+    if (ev.key !== 'Escape' || !offen) return;
+    ev.stopPropagation();
+    if (offen.ui.frage) { offen.ui.frage = null; zeichnen(); offen.overlay.querySelector('[data-gi="zu"]')?.focus(); } else schliessen();
+  }
   function oeffne(schluessel) {
     schliessen();
     const overlay = doc.createElement('div');
@@ -294,18 +449,27 @@
     overlay.className = 'kc-gi';
     overlay.innerHTML = '<div class="kc-gi-box" role="dialog" aria-modal="true" aria-labelledby="kcGeraeteInfoTitel" tabindex="-1"></div>';
     overlay.addEventListener('click', (ev) => {
-      if (ev.target === overlay) { schliessen(); return; }
-      const knopf = ev.target.closest('[data-gi]'); if (!knopf) return;
-      if (knopf.dataset.gi === 'zu') schliessen();
-      else if (knopf.dataset.gi === 'kasseninfo') { const id = offen?.registerId; schliessen(); if (id) global.KCLiveMonitor?.zeigeKasseninfo?.(id); }
+      if (ev.target === overlay) { if (!offen?.ui.frage) schliessen(); return; }
+      const k = ev.target.closest('[data-gi]'); if (!k || !offen) return;
+      const was = k.dataset.gi;
+      if (was === 'zu') schliessen();
+      else if (was === 'kasseninfo') { const id = offen.registerId; schliessen(); if (id) global.KCLiveMonitor?.zeigeKasseninfo?.(id); }
+      else if (was === 'knopf') {
+        const kn = (offen.info?.knoepfe || [])[Number(k.dataset.i)];
+        if (!kn || !kn.aktiv) return;
+        if (kn.aktion === 'fernseher-senden') { global.KCFernseherManager?.ueberDesignerSenden?.(); return; }
+        offen.ui.frage = kn; zeichnen(); offen.overlay.querySelector('[data-gi="nein"]')?.focus();
+      } else if (was === 'nein') { offen.ui.frage = null; zeichnen(); }
+      else if (was === 'ja' && offen.ui.frage) ausfuehren(offen.ui.frage);
     });
     doc.body.appendChild(overlay);
     const g = (global.KCGeraeteLeiste?.geraete?.() || []).find((x) => x.schluessel === schluessel);
-    offen = { schluessel, overlay, vorher: doc.activeElement, registerId: g?.registerId || null, takt: setInterval(zeichnen, 2000) };
+    offen = { schluessel, overlay, vorher: doc.activeElement, registerId: g?.registerId || null, ui: { frage: null, lauf: null, protokoll: null }, takt: setInterval(zeichnen, 2000) };
     doc.addEventListener('keydown', taste, true);
     zeichnen();
     overlay.querySelector('[data-gi="zu"]')?.focus();
+    if (!global.KCLiveMonitor?.zustand?.().fernmodus) protokollLaden();
   }
 
-  global.KCGeraeteInfo = { version: VERSION, oeffne, schliessen, miniPcInfo, kasseInfo, fernseherInfo, html, dauer, uhr };
+  global.KCGeraeteInfo = { version: VERSION, oeffne, schliessen, miniPcInfo, kasseInfo, fernseherInfo, html, wiederGut, dauer, uhr };
 })(typeof window !== 'undefined' ? window : globalThis);

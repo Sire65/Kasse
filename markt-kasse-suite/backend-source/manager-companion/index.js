@@ -903,6 +903,39 @@ class ManagerCompanion {
         res.end(JSON.stringify(this.standGeraete()));
         return;
       }
+      // KC-PCM-LED-DETAILS Stufe 2: Neustart-Knöpfe im Infofenster (feste Aktionsliste, geraete-neustart.js). Nur vom PC selbst und
+      // nur mit eigenem Kopf X-KC-Aktion (erzwingt bei fremden Webseiten eine Vorabfrage, die nur für den PC selbst erlaubt wird).
+      if (url.pathname === '/geraete/neustart' || url.pathname === '/geraete/neustart-protokoll') {
+        const addr = req.socket.remoteAddress || '';
+        const isLoopback = addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+        const herkunft = req.headers.origin;
+        const herkunftOk = !herkunft || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(herkunft);
+        if (herkunft && herkunftOk) res.setHeader('Access-Control-Allow-Origin', herkunft);
+        const json = (status, o) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+        if (!isLoopback || !herkunftOk) return json(403, { error: 'nur_am_pc_selbst' });
+        if (req.method === 'OPTIONS') {
+          res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+          res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-KC-Aktion');
+          res.writeHead(204); res.end(); return;
+        }
+        if (!this.geraeteNeustart) return json(503, { error: 'neustart_nicht_bereit' });
+        if (req.method === 'GET' && url.pathname === '/geraete/neustart-protokoll') {
+          return json(200, { abgefragtUm: new Date().toISOString(), eintraege: this.geraeteNeustart.protokoll(Number(url.searchParams.get('limit')) || 30) });
+        }
+        if (req.method === 'POST' && url.pathname === '/geraete/neustart') {
+          if (req.headers['x-kc-aktion'] !== '1') return json(403, { error: 'herkunft_abgelehnt' });
+          let koerper = '';
+          req.on('data', (c) => { koerper += c; if (koerper.length > 2048) req.destroy(); });
+          req.on('end', async () => {
+            let d = {};
+            try { d = JSON.parse(koerper || '{}') || {}; } catch (e) { return json(400, { error: 'json_ungueltig' }); }
+            const erg = await this.geraeteNeustart.ausfuehren({ aktion: String(d.aktion || ''), ziel: d.ziel == null ? null : String(d.ziel), von: 'stand' });
+            json(erg.status || (erg.ok ? 200 : 409), erg);
+          });
+          return;
+        }
+        return json(405, { error: 'methode_nicht_erlaubt' });
+      }
       if (req.method === 'OPTIONS' && url.pathname === '/stand-geraete') {
         if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
         res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -1779,6 +1812,14 @@ class ManagerCompanion {
       `).all().map((z) => z.kasse);
     } catch (e) { kassenGesperrt = []; }
     return { managerLaeuft: true, abgefragtUm: new Date(jetzt).toISOString(), programmVersion: process.env.KC_PROGRAMM_VERSION || null, fernseher, kassenGesperrt, miniPc };
+  }
+
+  // KC-PCM-LED-DETAILS Stufe 2: Fernbefehl für eine Kasse einreihen (derselbe Weg wie POST /remote-command/queue; die Kasse holt
+  // ihn selbst ab). Für „Kasse neu laden“ (Befehl neu_laden – die Kasse lädt erst in der nächsten Ruhepause).
+  fernbefehlEinreihen(registerId, befehl) {
+    if (!registerId || !befehl) throw new Error('payload_invalid');
+    this.db.prepare('INSERT INTO remote_commands (register_id, command, created_at) VALUES (?, ?, ?)').run(String(registerId), String(befehl), new Date().toISOString());
+    return true;
   }
 
   // KASSE-LEBENSZEICHEN: wann hat der Dienst jede Kasse zuletzt gehoert (jedes Ereignis inkl. Lebenszeichen) und ist sie
