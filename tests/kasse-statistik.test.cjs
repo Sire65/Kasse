@@ -421,7 +421,7 @@ function kasseLaufen() {
     if (openManagerDb) {
       const { istBuchung, bonZeitMs } = require(path.join(DIENST, 'kassen-statistik.js'));
       const db = openManagerDb(':memory:');
-      p('Auslastung: kein neuer Schema-Stand (Rueckweg auf die alte Mini-PC-Version bleibt moeglich)', SCHEMA_VERSION === 28);
+      p('Auslastung: kein eigener Schema-Schritt fuer buchungen (Rueckweg auf die alte Mini-PC-Version bleibt moeglich)', !/\bbuchungen\b/.test(lies('markt-kasse-suite/backend-source/manager-companion/db.js')));
       const T0 = Date.parse('2026-12-11T17:00:00Z'); // 18:00 Berlin
       let jetzt = T0 + 60000;
       const st = new KassenStatistik(db, { jetzt: () => jetzt });
