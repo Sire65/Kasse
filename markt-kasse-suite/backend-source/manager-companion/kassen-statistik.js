@@ -23,6 +23,16 @@
 //               + weg < 300 s im Fenster.
 // Die Zahlen werden laufend (jede Minute) in die Tabelle geschrieben, ein Neustart des Mini-PCs kostet
 // hoechstens die letzte Minute.
+//
+// KICC-F-118 KASSE-STATISTIK-AUSLASTUNG (12.12.2026, Wunsch Hansi nach dem 11.12.: Spitzen 90 s / 105 s - Auslastung oder
+// Technik?): zusaetzlich die ANZAHL der Buchungen je Kasse und Fenster (Spalte buchungen). Nur die Zahl - keine Betraege,
+// Artikel, Bons oder Namen. Gezaehlt wird jeder neu ueber den sicheren Sync-Kanal angekommene Bon (received_events,
+// type 'sale', Doppelte werden dort schon abgewiesen) nach seiner EIGENEN Uhrzeit (Bon-Zeit) - ein nachgereichter Bon
+// landet also im richtigen Fenster, auch wenn er erst Minuten spaeter ankommt. Nicht gezaehlt: Schulung (training) und
+// Bargeld-Bewegungen ohne Kunde (kcArt: Trinkgeld, Entnahme). Kasse = Kopplung (register_label), wie bei den
+// Lebenszeichen. null = unbekannt (Fenster aus der Zeit vor diesem Update) - nie 0.
+// Die Spalte wird beim ersten Gebrauch angelegt (kein neuer Schema-Stand: eine aeltere Mini-PC-Version startet weiter,
+// falls zurueckgerollt werden muss - sie kennt die Spalte nicht und laesst sie in Ruhe).
 
 const FENSTER_MS = 5 * 60 * 1000;
 const SCHREIBEN_ALLE_MS = 60 * 1000;
@@ -42,6 +52,15 @@ function median(werte) {
 function gueltigeAntwortMs(v) {
   return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= ANTWORT_HOECHSTENS_MS ? Math.round(v) : null;
 }
+// Bon-Zeit in ms. Unlesbar -> Empfangszeit; deutlich in der Zukunft (falsche Tablet-Uhr) -> Empfangszeit.
+function bonZeitMs(zeit, empfangenMs) {
+  const ms = typeof zeit === 'number' ? zeit : typeof zeit === 'string' ? Date.parse(zeit) : NaN;
+  return Number.isFinite(ms) && ms <= empfangenMs + 10 * 60 * 1000 ? ms : empfangenMs;
+}
+// Zaehlt dieser Bon als Buchung? Schulung und Bargeld-Bewegungen (kcArt) nicht.
+function istBuchung(p) {
+  return !!p && typeof p === 'object' && !p.training && !p.kcArt;
+}
 function gueltigerAkku(a) {
   if (!a || typeof a !== 'object' || a.unbekannt) return null;
   const s = a.stand;
@@ -55,13 +74,38 @@ class KassenStatistik {
     this.kassen = new Map();   // registerId -> { zustand, seitMs, gezaehltBisMs }
     this.fenster = new Map();  // `${registerId}|${start}` -> Sammler
     this.letztesSchreibenMs = 0;
+    this._buchungsSpalte = null; // null = noch nicht geprueft, true/false = vorhanden
+  }
+
+  // KICC-F-118: Spalte buchungen bei Bedarf anlegen (nullable, ohne Standardwert: alte Zeilen bleiben "unbekannt").
+  _buchungenBereit() {
+    if (this._buchungsSpalte !== null || !this.db) return !!this._buchungsSpalte;
+    try {
+      const da = this.db.prepare("SELECT 1 FROM pragma_table_info('kassen_statistik_fenster') WHERE name = 'buchungen'").get();
+      if (!da) this.db.exec('ALTER TABLE kassen_statistik_fenster ADD COLUMN buchungen INTEGER');
+      this._buchungsSpalte = true;
+    } catch (e) { this._buchungsSpalte = false; }
+    return this._buchungsSpalte;
+  }
+
+  // Bisherige Buchungszahl eines Fensters aus der Tabelle (nach einem Neustart mitten im Fenster).
+  // undefined = keine Zeile (neues Fenster -> 0), null = Zeile aus der Zeit vor dem Update (unbekannt).
+  _buchungenAusTabelle(registerId, startMs) {
+    if (!this._buchungenBereit()) return undefined;
+    try {
+      const z = this.db.prepare('SELECT buchungen FROM kassen_statistik_fenster WHERE register_id = ? AND fenster_start = ?')
+        .get(registerId, new Date(startMs).toISOString());
+      return z ? z.buchungen : undefined;
+    } catch (e) { return undefined; }
   }
 
   _sammler(registerId, startMs) {
     const k = `${registerId}|${startMs}`;
     let f = this.fenster.get(k);
     if (!f) {
-      f = { registerId, startMs, lebenszeichen: 0, antworten: [], antwortMax: null, sek: { verbunden: 0, standby: 0, weg: 0 }, abbrueche: 0, standbyWechsel: 0, akkuMin: null, geaendert: true };
+      const bisher = this._buchungenAusTabelle(registerId, startMs);
+      f = { registerId, startMs, lebenszeichen: 0, antworten: [], antwortMax: null, sek: { verbunden: 0, standby: 0, weg: 0 }, abbrueche: 0, standbyWechsel: 0, akkuMin: null,
+        buchungen: bisher === undefined ? 0 : bisher, geaendert: true };
       this.fenster.set(k, f);
     }
     return f;
@@ -108,6 +152,35 @@ class KassenStatistik {
     if (neu !== k.zustand) { k.zustand = neu; k.seitMs = zeitMs; }
   }
 
+  // KICC-F-118: ein neu angekommener Bon (genau einmal je Bon - der Sync-Kanal weist Doppelte vorher ab).
+  // Liegt sein Fenster noch im Speicher (laufend oder gerade abgeschlossen), zaehlt der Sammler mit. Ein spaet
+  // nachgereichter Bon fuer ein schon geschriebenes Fenster wird direkt in der Tabelle hochgezaehlt (geaendert_um neu,
+  // damit die Stand-Bruecke die Zeile erneut hochlaedt). Gibt es fuer das Fenster noch keine Zeile (Kasse hatte keine
+  // Lebenszeichen), entsteht eine mit 0 Sekunden - also "keine Daten" fuer die Verbindung, aber die Buchung zaehlt.
+  buchung(registerId, payload, empfangenMs = this.jetzt()) {
+    if (!registerId || !istBuchung(payload) || !this._buchungenBereit()) return false;
+    const start = fensterStart(bonZeitMs(payload.time, empfangenMs));
+    if (start < empfangenMs - AUFBEWAHRUNG_FENSTER_TAGE * 24 * 3600 * 1000) return false; // laengst aufgeraeumt
+    const k = `${registerId}|${start}`;
+    if (this.fenster.has(k) || start >= fensterStart(empfangenMs)) {
+      const f = this._sammler(registerId, start);
+      if (f.buchungen !== null) f.buchungen++;
+      f.geaendert = true;
+      return true;
+    }
+    const jetztIso = new Date(empfangenMs).toISOString(), startIso = new Date(start).toISOString(), tag = tagBerlin(start);
+    try {
+      const r = this.db.prepare('UPDATE kassen_statistik_fenster SET buchungen = buchungen + 1, geaendert_um = ? WHERE register_id = ? AND fenster_start = ? AND buchungen IS NOT NULL')
+        .run(jetztIso, registerId, startIso);
+      if (!r.changes) {
+        this.db.prepare(`INSERT INTO kassen_statistik_fenster (register_id, fenster_start, tag, buchungen, abgeschlossen, geaendert_um) VALUES (?, ?, ?, 1, 1, ?)
+          ON CONFLICT(register_id, fenster_start) DO NOTHING`).run(registerId, startIso, tag, jetztIso);
+      }
+      this._tagZusammenfassen(registerId, tag, jetztIso);
+      return true;
+    } catch (e) { return false; /* nachrangig */ }
+  }
+
   // Alle paar Sekunden aufgerufen (Verbindungspruefung des Mini-PCs). Schreibt hoechstens einmal je Minute.
   tick(zeitMs = this.jetzt(), { erzwingen = false } = {}) {
     for (const [id, k] of this.kassen) this._zaehleBis(id, k, zeitMs);
@@ -129,11 +202,12 @@ class KassenStatistik {
     const offen = fensterStart(zeitMs);
     const tage = new Set();
     let n = 0;
+    const mitB = this._buchungenBereit();
     const upsert = this.db.prepare(`
       INSERT INTO kassen_statistik_fenster (register_id, fenster_start, tag, lebenszeichen, antwort_ms_typisch, antwort_ms_max, antwort_anzahl,
-        sek_verbunden, sek_standby, sek_weg, abbrueche, standby_wechsel, akku_min, abgeschlossen, geaendert_um)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(register_id, fenster_start) DO UPDATE SET lebenszeichen=excluded.lebenszeichen, antwort_ms_typisch=excluded.antwort_ms_typisch,
+        sek_verbunden, sek_standby, sek_weg, abbrueche, standby_wechsel, akku_min, abgeschlossen, geaendert_um${mitB ? ', buchungen' : ''})
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${mitB ? ', ?' : ''})
+      ON CONFLICT(register_id, fenster_start) DO UPDATE SET lebenszeichen=excluded.lebenszeichen, antwort_ms_typisch=excluded.antwort_ms_typisch,${mitB ? ' buchungen=excluded.buchungen,' : ''}
         antwort_ms_max=excluded.antwort_ms_max, antwort_anzahl=excluded.antwort_anzahl, sek_verbunden=excluded.sek_verbunden,
         sek_standby=excluded.sek_standby, sek_weg=excluded.sek_weg, abbrueche=excluded.abbrueche, standby_wechsel=excluded.standby_wechsel,
         akku_min=excluded.akku_min, abgeschlossen=excluded.abgeschlossen, geaendert_um=excluded.geaendert_um
@@ -146,7 +220,7 @@ class KassenStatistik {
         try {
           upsert.run(f.registerId, new Date(f.startMs).toISOString(), tag, f.lebenszeichen, median(f.antworten), f.antwortMax, f.antworten.length,
             Math.round(f.sek.verbunden), Math.round(f.sek.standby), Math.round(f.sek.weg), f.abbrueche, f.standbyWechsel, f.akkuMin,
-            abgeschlossen ? 1 : 0, jetztIso);
+            abgeschlossen ? 1 : 0, jetztIso, ...(mitB ? [f.buchungen] : []));
           f.geaendert = false; f.alsAbgeschlossen = abgeschlossen; n++;
           tage.add(`${f.registerId}|${tag}`);
         } catch (e) { /* Statistik ist nachrangig - Kassenbetrieb und Live-Anzeige nie beeinträchtigen */ }
@@ -190,7 +264,7 @@ class KassenStatistik {
     const ab = typeof seit === 'string' && seit ? seit : '';
     const F = `SELECT register_id AS kasse, fenster_start AS start, tag, lebenszeichen, antwort_ms_typisch AS antwortTypischMs,
         antwort_ms_max AS antwortMaxMs, antwort_anzahl AS antwortAnzahl, sek_verbunden AS sekVerbunden, sek_standby AS sekStandby, sek_weg AS sekWeg,
-        abbrueche, standby_wechsel AS standbyWechsel, akku_min AS akkuMin, abgeschlossen, geaendert_um AS geaendertUm FROM kassen_statistik_fenster`;
+        abbrueche, standby_wechsel AS standbyWechsel, akku_min AS akkuMin, abgeschlossen, geaendert_um AS geaendertUm${this._buchungenBereit() ? ', buchungen' : ''} FROM kassen_statistik_fenster`;
     const T = `SELECT register_id AS kasse, tag, fenster, lebenszeichen, antwort_ms_typisch AS antwortTypischMs, antwort_ms_max AS antwortMaxMs,
         antwort_anzahl AS antwortAnzahl, sek_verbunden AS sekVerbunden, sek_standby AS sekStandby, sek_weg AS sekWeg, abbrueche,
         standby_wechsel AS standbyWechsel, akku_min AS akkuMin, erstes_fenster AS erstesFenster, letztes_fenster AS letztesFenster, geaendert_um AS geaendertUm
@@ -219,4 +293,4 @@ class KassenStatistik {
   }
 }
 
-module.exports = { KassenStatistik, FENSTER_MS, WEG_HOECHSTENS_MS, STANDBY_HOECHSTENS_MS, AUFBEWAHRUNG_FENSTER_TAGE, median };
+module.exports = { KassenStatistik, FENSTER_MS, WEG_HOECHSTENS_MS, STANDBY_HOECHSTENS_MS, AUFBEWAHRUNG_FENSTER_TAGE, median, istBuchung, bonZeitMs };
