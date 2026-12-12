@@ -11,7 +11,7 @@ let fehler = 0; const pruefe = (n, b, z = '') => { console.log(`${b ? '  OK  ' :
 const modul = read('pos/kc-kassen-nachricht.js');
 pruefe('Modul: Kasse = Schulung', modul === read('schulung/pos/kc-kassen-nachricht.js'));
 for (const d of ['pos', 'schulung/pos']) {
-  pruefe(`${d}: Modul + Fernbefehl 1.3.0 geladen`, read(d + '/index.html').includes('kc-kassen-nachricht.js?build=1.1.0') && read(d + '/index.html').includes('kc-sync-remote-command.js?build=1.4.0'));
+  pruefe(`${d}: Modul + Fernbefehl 1.3.0 geladen`, read(d + '/index.html').includes('kc-kassen-nachricht.js?build=1.1.0') && read(d + '/index.html').includes('kc-sync-remote-command.js?build=1.5.0'));
   pruefe(`${d}: Modul offline verfügbar`, read(d + '/service-worker.js').includes('"./kc-kassen-nachricht.js?build=1.1.0"'));
   pruefe(`${d}: Fernbefehl „nachricht:“ geht an das Modul, sonst „nicht möglich“`, /startsWith\('nachricht:'\)[\s\S]{0,400}KCKassenNachricht\?\.empfange\?\.\(daten\.befehl\)[\s\S]{0,200}'nachricht_status'/.test(read(d + '/kc-sync-remote-command.js')));
 }

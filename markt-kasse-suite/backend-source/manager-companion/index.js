@@ -785,6 +785,14 @@ class ManagerCompanion {
           try {
             const daten = JSON.parse(koerper);
             if (!daten.registerId || !daten.command) throw new Error('payload_invalid');
+            // KC-KASSE-ABSCHLUSS-IRRTUM (12.12.2026): „Abschluss als Irrtum kennzeichnen“ kommt über DIESEN, schon freigegebenen
+            // Auftragsweg (zu Hause: Fernmodus → Stand-Brücke). Er ist KEIN Befehl an die Kasse: hier als eigener Vermerk gespeichert.
+            if (String(daten.command).startsWith('abschluss_vermerk:')) {
+              const erg = this._abschlussVermerk(daten.registerId, String(daten.command).slice('abschluss_vermerk:'.length));
+              res.writeHead(erg.ok ? 200 : (erg.status || 400), { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify(erg.ok ? { eingereiht: true, vermerk: erg.vermerk } : { error: erg.error }));
+              return;
+            }
             this.db.prepare('INSERT INTO remote_commands (register_id, command, created_at) VALUES (?, ?, ?)')
               .run(daten.registerId, daten.command, new Date().toISOString());
             // KC-KASSE-NACHRICHT: Nachricht an eine Kasse auch in Live-Monitor/Protokoll („gesendet“; gelesen meldet die Kasse selbst)
@@ -1340,6 +1348,9 @@ class ManagerCompanion {
                  transaction_count, note, received_at, account_sales, total_sales, account_breakdown, cash_count_json, payload
           FROM closings ORDER BY created_at DESC LIMIT 500
         `).all();
+        // KC-KASSE-ABSCHLUSS-IRRTUM: Vermerke als eigene Liste neben den unveränderten Abschlüssen (ältere PC-Manager ignorieren sie)
+        let vermerke = [];
+        try { vermerke = this.db.prepare('SELECT payload FROM closing_vermerke ORDER BY created_at ASC LIMIT 1000').all().map((z) => JSON.parse(z.payload)); } catch (e) { vermerke = []; }
         res.writeHead(200, { 'Content-Type': 'application/json' });
         // KC-KASSE-ABSCHLUSS-QR (29.11.2026, Durchlauf „ganzer Weg“): Die Liste enthielt nur einzelne Spalten – ohne
         // format:"KC_CASH_CLOSING" und ohne Geschäftstag. Der PC-Manager nimmt aber nur Abschlüsse mit dieser Kennung an
@@ -1355,7 +1366,7 @@ class ManagerCompanion {
           accountSales: z.account_sales, totalSales: z.total_sales,
           accountBreakdown: (() => { try { return JSON.parse(z.account_breakdown || '[]'); } catch (e) { return []; } })(),
           cashCount: (() => { try { return z.cash_count_json ? JSON.parse(z.cash_count_json) : null; } catch (e) { return null; } })(),
-        })) }));
+        })), vermerke }));
         return;
       }
       if (url.pathname === '/zeiterfassung/cloud-senden' && ['POST','OPTIONS'].includes(req.method)) {
@@ -1982,6 +1993,40 @@ class ManagerCompanion {
       revision: zeile.revision,
       updatedAt: zeile.updated_at,
     });
+  }
+
+  // KC-KASSE-ABSCHLUSS-IRRTUM (12.12.2026, Anlass: Kasse 1 am 12.12. um 09:46 versehentlich von zu Hause abgeschlossen).
+  // Speichert einen Vermerk zu einem vorhandenen Abschluss. Der Abschluss selbst wird NICHT verändert (Kassenbeleg).
+  // art "irrtum": umfang "ganz" (das ganze Soll bleibt in der Kasse) oder "teil" (nur betrag, z. B. Wechselgeld vom neuen
+  // Markttag); dieser Betrag wird beim nächsten Abschluss derselben Kasse zum Soll dazugerechnet (Rechnung im PC-Manager,
+  // shared/kc-abschluss-vermerk.js). art "aufgehoben": nimmt einen Irrtum-Vermerk zurück (Recovery, ebenfalls ein Eintrag).
+  _abschlussVermerk(registerId, text) {
+    let v = null;
+    try { v = JSON.parse(text || '{}'); } catch (e) { return { ok: false, error: 'payload_invalid' }; }
+    if (!v || typeof v !== 'object') return { ok: false, error: 'payload_invalid' };
+    const s = (x, n) => String(x == null ? '' : x).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+    const art = v.art === 'aufgehoben' ? 'aufgehoben' : v.art === 'irrtum' ? 'irrtum' : null;
+    const closingId = s(v.closingId, 80), vermerkId = s(v.vermerkId, 80), name = s(v.name, 80), grund = s(v.grund, 300);
+    if (!art || !closingId || !vermerkId || !name || !grund) return { ok: false, error: 'payload_invalid' };
+    const abschluss = this.db.prepare('SELECT closing_id, register_id, expected_cash FROM closings WHERE closing_id = ?').get(closingId);
+    if (!abschluss) return { ok: false, status: 404, error: 'abschluss_unbekannt' };
+    if (String(abschluss.register_id).toLowerCase() !== String(registerId).toLowerCase()) return { ok: false, error: 'kasse_passt_nicht' };
+    const soll = Number(abschluss.expected_cash || 0);
+    let umfang = null, betrag = null;
+    if (art === 'irrtum') {
+      umfang = v.umfang === 'teil' ? 'teil' : 'ganz';
+      betrag = umfang === 'ganz' ? soll : Math.round(Number(v.betrag) * 100) / 100;
+      if (!Number.isFinite(betrag) || betrag < 0 || (umfang === 'teil' && (betrag <= 0 || betrag > soll))) return { ok: false, error: 'betrag_ungueltig' };
+    }
+    const vorhanden = this.db.prepare('SELECT payload FROM closing_vermerke WHERE vermerk_id = ?').get(vermerkId);
+    if (vorhanden) return { ok: true, vermerk: JSON.parse(vorhanden.payload) };   // doppelt gesendet → derselbe Vermerk
+    const zeit = new Date().toISOString();
+    const vermerk = { vermerkId, closingId, registerId: abschluss.register_id, art, ...(art === 'irrtum' ? { umfang, betrag } : {}),
+      grund, name, ort: v.ort === 'zuhause' ? 'zuhause' : 'stand', zeit, ...(art === 'aufgehoben' ? { hebtAuf: s(v.hebtAuf, 80) || null } : {}) };
+    this.db.prepare('INSERT INTO closing_vermerke (vermerk_id, closing_id, register_id, art, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(vermerkId, closingId, abschluss.register_id, art, JSON.stringify(vermerk), zeit);
+    try { this._protokolliereMiniPc('abschluss_vermerk', String(abschluss.register_id).toUpperCase().slice(0, 40), { closingId, art, umfang, betrag, name }); } catch (e) { /* Protokoll ist Zusatz */ }
+    return { ok: true, vermerk };
   }
 
   // Fernbefehl für DIESE Kasse abholen (z.B. "Stammdaten sofort neu laden") - dieselbe

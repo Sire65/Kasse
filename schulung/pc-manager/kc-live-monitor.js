@@ -57,18 +57,23 @@
       const a = await fetch(ABSCHLUSS_URL, { cache: 'no-store' });
       if (!a.ok) throw new Error('HTTP ' + a.status);
       const d = await a.json();
-      abschluesse = { liste: Array.isArray(d && d.abschluesse) ? d.abschluesse : null, geholtUm: Date.now() };
+      abschluesse = { liste: Array.isArray(d && d.abschluesse) ? d.abschluesse : null, vermerke: Array.isArray(d && d.vermerke) ? d.vermerke : [], geholtUm: Date.now() };
     } catch (e) { abschluesse = { liste: null, geholtUm: Date.now() }; }
     try { renderStatusList(); } catch (e) { /* Anzeige darf den Monitor nie stoeren */ }
   }
   function abschlussHeute(registerId, jetzt) {
     if (!Array.isArray(abschluesse.liste)) return { stand: 'unbekannt', text: 'Tagesabschluss: unbekannt', farbe: '#5b6572' };
     const tag = markttagHeute(jetzt), gesucht = String(registerId).toLowerCase();
-    const l = abschluesse.liste.filter((a) => a && (!a.status || a.status === 'fertig') && String(a.registerId || '').toLowerCase() === gesucht
+    const alle = abschluesse.liste.filter((a) => a && (!a.status || a.status === 'fertig') && String(a.registerId || '').toLowerCase() === gesucht
       && a.businessDate === tag && !Number.isNaN(Date.parse(a.createdAt))).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
-    if (!l.length) return { stand: 'offen', text: 'Tagesabschluss noch nicht gemacht', farbe: '#5b6572' };
+    // KC-KASSE-ABSCHLUSS-IRRTUM (12.12.2026): als Irrtum gekennzeichnete Abschlüsse (ganz) zählen nicht als „gemacht“, sind aber sichtbar
+    const rk = global.KCAbschlussVermerk?.berechne?.(abschluesse.liste, abschluesse.vermerke || []);
+    const irrtum = (a) => rk?.proAbschluss?.get(a.closingId)?.irrtum || null;
+    const l = alle.filter((a) => irrtum(a)?.umfang !== 'ganz');
+    const zusatz = `${alle.some(irrtum) ? ` · ⚠ ${alle.filter(irrtum).length}× Irrtum` : ''}${rk?.offen?.get(gesucht) ? ` · Übertrag +${(Math.round(rk.offen.get(gesucht).betrag * 100) / 100).toFixed(2).replace('.', ',')} € offen` : ''}${l[0] && rk?.proAbschluss?.get(l[0].closingId)?.uebertragRein ? ' · Soll inkl. Übertrag' : ''}`;
+    if (!l.length) return { stand: 'offen', text: `Tagesabschluss noch nicht gemacht${zusatz}`, farbe: alle.length ? '#b42318' : '#5b6572' };
     const uhr = new Date(l[0].createdAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-    return { stand: 'fertig', text: `Tagesabschluss ✓ ${uhr}${l[0].operator ? ` (${l[0].operator})` : ''}${l[0].ausgeloest === 'fern' ? ' · von zu Hause' : ''}${l.length > 1 ? ` · ${l.length}×` : ''}`, farbe: '#166534' };
+    return { stand: 'fertig', text: `Tagesabschluss ✓ ${uhr}${l[0].operator ? ` (${l[0].operator})` : ''}${l[0].ausgeloest === 'fern' ? ' · von zu Hause' : ''}${l.length > 1 ? ` · ${l.length}×` : ''}${zusatz}`, farbe: '#166534' };
   }
   // KC-PCM-BARGELD-TAGESSTAND (07.12.2026, Wunsch Hansi „Entnahme, Trinkgeld etc. auch anzeigen, dann brauche ich nicht auf den Tagesabschluss
   // warten“): Summen je Kasse und Markttag aus /bargeld/tagesstand (Manager-Dienst; zu Hause derselbe Pfad aus dem Spiegel). Nur lesen.
@@ -748,7 +753,7 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
   global.KCLiveMonitor = {
-    version: '0.7.5',
+    version: '0.8.0',
     // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
     zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
       fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete, abschluesse, bargeld, wechselgeld }),

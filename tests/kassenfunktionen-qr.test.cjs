@@ -18,7 +18,7 @@ for(const d of ['pc-manager','schulung/pc-manager']){
   pruefe(d+': Karte „Kassenfunktionen-QR“ vorhanden',read(d+'/index.html').includes('id="kassenfunktionenCommandQr"')&&read(d+'/app.js').includes('const KASSENFUNKTIONEN_COMMAND="CMD-KASSENFUNKTIONEN";'));
   pruefe(d+': Bezahl-QR-Druck druckt die neue Karte nicht mit',read(d+'/styles.css').includes('body.print-checkout-qr .command-qr-card:not(#kassenfunktionenQrCard)'));
 }
-for(const d of ['pos','schulung/pos'])pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r97-haken-ueberall')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r97-haken-ueberall'));
+for(const d of ['pos','schulung/pos'])pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r98-abschluss-pruefung')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r98-abschluss-pruefung'));
 
 async function scanne(pg,code){await pg.evaluate(()=>document.activeElement&&document.activeElement.blur&&document.activeElement.blur());await pg.keyboard.type(code,{delay:5});await pg.keyboard.press('Enter');await pg.waitForTimeout(500);}
 const sichtbar=(pg,sel)=>pg.evaluate(s=>{const n=document.querySelector(s);return !!(n&&!n.hidden&&n.getClientRects().length)},sel);
@@ -29,6 +29,9 @@ async function pin(pg,z){for(const t of z)await pg.click(`#kcPinEbene button[dat
   const browser=await chromium.launch();
   for(const seite of ['pos','schulung/pos']){
     const pg=await browser.newPage({viewport:{width:1280,height:800}});
+    // KC-KASSE-ABSCHLUSS-PRUEFUNG: Dieser Test prüft etwas anderes und schließt absichtlich mehrmals kurz hintereinander ab.
+    // Die Plausibilitätsprüfung (eigener Test tests/abschluss-pruefung.test.cjs) meldet hier deshalb nichts.
+    await pg.addInitScript(()=>{let v;Object.defineProperty(window,'KCAbschlussPruefung',{configurable:true,get:()=>v,set:x=>{v=x&&Object.assign({},x,{pruefe:()=>[]})}})});
     const errs=[];pg.on('pageerror',e=>errs.push(e.message));
     await pg.route(u=>!/^http:\/\/127\.0\.0\.1:8794\//.test(u.href),r=>r.abort());
     await pg.goto(`http://127.0.0.1:8794/${seite}/index.html`);await pg.waitForTimeout(3500);

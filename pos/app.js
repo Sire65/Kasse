@@ -3898,10 +3898,13 @@ function drawRealQr(canvas,text){
   if(!ergebnis.ok)console.warn("QR-Code konnte nicht erzeugt werden:",ergebnis.grund);
   return ergebnis;
 }
-function closingSnapshot(){
+function closingSnapshot(endAt=null){
   const prior=safeArray(CLOSING_KEY).filter(c=>c.registerId===state.master.registerId).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0];
-  const startAt=prior?.createdAt||null;
-  const inRange=time=>!startAt||String(time)>startAt;
+  // KC-KASSE-ABSCHLUSS-PRUEFUNG (12.12.2026): Ein Abschluss „nur bis zum Markttagwechsel“ endet VOR seinem Erstellzeitpunkt
+  // (periodEnd < createdAt). Der nächste Abschluss beginnt deshalb bei periodEnd. Bei allen bisherigen Abschlüssen ist
+  // periodEnd = createdAt – für sie bleibt alles wie bisher. endAt (optional) begrenzt den Stand nach oben.
+  const startAt=(prior?.periodEnd&&String(prior.periodEnd)<=String(prior.createdAt)?prior.periodEnd:prior?.createdAt)||null;
+  const inRange=time=>(!startAt||String(time)>startAt)&&(!endAt||String(time)<=endAt);
   const tx=readTransactions().filter(t=>(!t.registerId||t.registerId===state.master.registerId)&&inRange(t.time));
   const movements=safeArray("kc_cash_movements").filter(m=>m.registerId===state.master.registerId&&inRange(m.importedAt||m.time));
   const withdrawals=safeArray(WITHDRAWAL_KEY).filter(m=>m.registerId===state.master.registerId&&!m.training&&inRange(m.time));
@@ -3925,7 +3928,7 @@ function closingSnapshot(){
   // bleiben aus dieser lokalen Abschlussperiode heraus.
   const accountTx=tx.filter(t=>t.type!=="personal"&&t.type!=="helfer"&&String(t.method||t.payment)==="account-charge");
   const accountSales=accountTx.reduce((sum,t)=>sum+Number(t.due??t.total??0),0);
-  const accountBreakdown=(()=>{const je={};kcEvents().filter(e=>e.status!=="void"&&!e.training&&(!e.registerId||e.registerId===state.master.registerId)&&(!startAt||e.date>=startAt)).forEach(e=>{const k=e.accountName||e.accountId;je[k]=(je[k]||0)+Number(e.amount||0)});return Object.entries(je).map(([name,amount])=>({name,amount:+amount.toFixed(2)}))})();
+  const accountBreakdown=(()=>{const je={};kcEvents().filter(e=>e.status!=="void"&&!e.training&&(!e.registerId||e.registerId===state.master.registerId)&&(!startAt||e.date>=startAt)&&(!endAt||String(e.date)<=endAt)).forEach(e=>{const k=e.accountName||e.accountId;je[k]=(je[k]||0)+Number(e.amount||0)});return Object.entries(je).map(([name,amount])=>({name,amount:+amount.toFixed(2)}))})();
   // 08.10.2026 (Gesamtpruefung): Gutschein-VERKAUF bringt Bargeld, aber keinen Umsatz - fehlte bisher im
   // erwarteten Kassenbestand (Ueberschuss beim Zaehlen). Gutschein-EINLOESEN ist Umsatz ohne Bargeld.
   const voucherSalesCash=(window.KCGutschein?.alle?.()||[]).filter(g=>!g.training&&(!g.registerId||g.registerId===state.master.registerId)&&inRange(g.issuedAt)).reduce((sum,g)=>sum+Number(g.amount||0),0);
@@ -4066,18 +4069,23 @@ function openClosingDialog(){
   el("closingCashIn").textContent=money(s.cashIn);el("closingCashSales").textContent=money(s.cashSales);el("closingCashTips").textContent=money(s.cashTips);el("closingCashOut").textContent=money(s.cashOut);el("closingExpected").textContent=money(s.expectedCash);if(el("closingAccountSales"))el("closingAccountSales").innerHTML=`${money(s.accountSales)}${s.accountBreakdown.length?`<small class="closing-konten">${s.accountBreakdown.map(k=>`${escapeHtml(k.name)}: ${money(k.amount)}`).join(" · ")}</small>`:""}`;if(el("closingTotalSales"))el("closingTotalSales").textContent=money(s.totalSales);if(el("closingStaffTotal"))el("closingStaffTotal").textContent=`${money(s.staffTotal)} (${s.staffCount} ${s.staffCount===1?"Vorgang":"Vorgänge"})`;if(el("closingHelperTotal"))el("closingHelperTotal").innerHTML=helferZeile(s);if(el("closingReceiptExpected"))el("closingReceiptExpected").textContent=`${s.receiptExpected} ${s.receiptExpected===1?"Beleg":"Belege"}`;el("closingPayload").value="";el("closingQrCanvas").classList.remove("ready");el("closingDialog").showModal();
 }
 let letzterAbschlussFehler="";
-function createClosing(){
+function createClosing(opts={}){
   letzterAbschlussFehler="";
+  // KC-KASSE-ABSCHLUSS-PRUEFUNG: opts.bisZeit = nur bis zum Markttagwechsel abschließen (Rest bleibt für den nächsten Abschluss)
+  const bisZeit=opts&&typeof opts.bisZeit==="string"&&!Number.isNaN(Date.parse(opts.bisZeit))&&opts.bisZeit<new Date().toISOString()?opts.bisZeit:null;
   // KC-KASSE-ABSCHLUSS-MARKTTAG (06.12.2026): nachgeholter Abschluss -> gewaehlter Markttag (Tag der Verkaeufe), sonst heute wie bisher
   const heute=localBusinessDate();let businessDate=heute;
   try{const tag=window.KCAbschlussMarkttag?.gewaehlterTag?.();if(isBusinessDate(tag)&&tag<=heute)businessDate=tag}catch(e){businessDate=heute}
-  const s=closingSnapshot(),createdAt=new Date().toISOString(),closingId=crypto.randomUUID();
+  const s=closingSnapshot(bisZeit),createdAt=new Date().toISOString(),closingId=crypto.randomUUID();
   let cashCount=null;
   try{cashCount=window.KCClosingCountUI?.buildPayload?.({registerId:state.master.registerId,businessDate,closingId})||null}
   catch(err){letzterAbschlussFehler=err.message||String(err);setSystemHint(letzterAbschlussFehler,"warn");return null}
   if(cashCount)cashCount.checksum=checksumObject(cashCount);
-  const payload={format:"KC_CASH_CLOSING",version:4,closingId,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,businessDate,createdAt,periodStart:s.startAt,periodEnd:createdAt,cashIn:s.cashIn,cashSales:s.cashSales,cashTips:s.cashTips,cashOut:s.cashOut,expectedCash:s.expectedCash,voucherSalesCash:s.voucherSalesCash,voucherRedeemed:s.voucherRedeemed,staffTotal:s.staffTotal,staffCount:s.staffCount,helperTotal:s.helperTotal,helperCount:s.helperCount,helperBreakdown:s.helperBreakdown,accountSales:s.accountSales,accountBreakdown:s.accountBreakdown,totalSales:s.totalSales,transactionCount:s.tx.length,receiptExpected:s.receiptExpected,firstTransactionId:s.tx[0]?.transactionId||null,lastTransactionId:s.tx[s.tx.length-1]?.transactionId||null,note:el("closingNote").value.trim(),cashCount};
+  const payload={format:"KC_CASH_CLOSING",version:4,closingId,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,businessDate,createdAt,periodStart:s.startAt,periodEnd:bisZeit||createdAt,cashIn:s.cashIn,cashSales:s.cashSales,cashTips:s.cashTips,cashOut:s.cashOut,expectedCash:s.expectedCash,voucherSalesCash:s.voucherSalesCash,voucherRedeemed:s.voucherRedeemed,staffTotal:s.staffTotal,staffCount:s.staffCount,helperTotal:s.helperTotal,helperCount:s.helperCount,helperBreakdown:s.helperBreakdown,accountSales:s.accountSales,accountBreakdown:s.accountBreakdown,totalSales:s.totalSales,transactionCount:s.tx.length,receiptExpected:s.receiptExpected,firstTransactionId:s.tx[0]?.transactionId||null,lastTransactionId:s.tx[s.tx.length-1]?.transactionId||null,note:el("closingNote").value.trim(),cashCount};
   if(businessDate!==heute){payload.closedOn=heute;payload.businessDateSource="markttag-wahl"}
+  // KC-KASSE-ABSCHLUSS-PRUEFUNG: nur bei Auffälligkeiten zusätzlich vermerkt (sonst Feld für Feld wie bisher)
+  if(bisZeit)payload.bisMarkttagwechsel=true;
+  if(Array.isArray(opts?.warnungen)&&opts.warnungen.length)payload.pruefungTrotzdem=opts.warnungen.map(w=>String(w.code||w)).slice(0,10);
   // KC-KASSE-ABSCHLUSS-FERN (08.12.2026): von zu Hause ausgelöst -> ausgeloest:"fern". Ohne Feld = am Gerät (wie bisher, Feld für Feld unverändert)
   try{if(window.KCAbschlussFern?.ausloeser?.()==="fern")payload.ausgeloest="fern"}catch(e){}
   payload.checksum=checksumObject(payload);const code=encodePayload("KCLOSE1:",payload);
@@ -4134,15 +4142,29 @@ window.KCClosingCountUI?.init?.();
 // Stand der Übergabe an den PC-Manager (Regel 11: „übergeben“ erst nach Bestätigung, sonst „wartet“). Die schlichte Ansicht
 // (kc-abschluss-schnell.js) zeigt den Erfolg selbst im Abschluss-Fenster – dort hier nur die Fehlermeldung.
 // Der Fern-Abschluss (kc-abschluss-fern.js) ruft createClosing direkt auf und bleibt unverändert.
-function abschliessenMitRueckmeldung(){
+// KC-KASSE-ABSCHLUSS-PRUEFUNG (12.12.2026): vor dem Abschluss prüfen. Bei Auffälligkeiten klare Meldung mit „Trotzdem
+// abschließen“ / „Abbrechen“ (ggf. „Nur bis zum Markttagwechsel“). Ohne Auffälligkeit bleibt alles wie bisher.
+function abschliessenMitRueckmeldung(opts={}){
+  if(!opts.geprueft&&window.KCAbschlussPruefung?.pruefe){
+    let s=null,warnungen=[];
+    try{s=closingSnapshot();warnungen=window.KCAbschlussPruefung.pruefe(s)||[]}catch(e){warnungen=[]}
+    if(warnungen.length){
+      window.KCAbschlussPruefung.frage(warnungen,s).then(wahl=>{
+        if(wahl==="trotzdem")abschliessenMitRueckmeldung({geprueft:true,warnungen});
+        else if(wahl==="bis_markttag")abschliessenMitRueckmeldung({geprueft:true,warnungen,bisZeit:warnungen.find(w=>w.bisZeit)?.bisZeit});
+        else setSystemHint("Tagesabschluss abgebrochen – es wurde nichts abgeschlossen.","warn");
+      });
+      return null;
+    }
+  }
   let erg=null,grund="";
-  try{erg=createClosing()}catch(err){erg=null;grund=err?.message||String(err)}
+  try{erg=createClosing({bisZeit:opts.bisZeit||null,warnungen:opts.warnungen||null})}catch(err){erg=null;grund=err?.message||String(err)}
   if(!erg?.payload){
     grund=grund||letzterAbschlussFehler||"unbekannter Fehler";
     showMessage("Tagesabschluss","❌",`NICHT gespeichert: ${grund} Bitte korrigieren und noch einmal „Abschließen“ tippen. Die Verkäufe bleiben sicher auf dieser Kasse.`,"fehler");
     return null;
   }
-  if(el("closingDialog")?.classList.contains("kc-schnell"))return erg;
+  if(el("closingDialog")?.classList.contains("kc-schnell")){if(opts.geprueft)try{window.KCAbschlussSchnell?.fertigMelden?.()}catch(e){}return erg}
   const p=erg.payload,tag=p.businessDate!==localBusinessDate()?` für Markttag ${displayBusinessDate(p.businessDate)}`:"";
   const kopf=`Tagesabschluss gespeichert${tag}. Soll in der Kasse: ${money(p.expectedCash)} · ${p.transactionCount} ${p.transactionCount===1?"Vorgang":"Vorgänge"}`;
   showMessage("Tagesabschluss","✅",`${kopf} ⏳ Wird an den PC-Manager (Mini-PC) übergeben …`);
@@ -4155,7 +4177,7 @@ function abschliessenMitRueckmeldung(){
   });
   return erg;
 }
-el("createClosingCode").onclick=abschliessenMitRueckmeldung;
+el("createClosingCode").onclick=()=>abschliessenMitRueckmeldung();
 el("copyClosingCode").onclick=async()=>{const code=el("closingPayload").value;if(!code)return setSystemHint("Zuerst Abschlusscode erzeugen","warn");try{await navigator.clipboard.writeText(code);setSystemHint("Abschlusscode kopiert")}catch{setSystemHint("Kopieren nicht möglich – bitte Datei speichern","warn")}};
 el("saveClosingFile").onclick=()=>{const code=el("closingPayload").value;if(!code)return setSystemHint("Zuerst Abschlusscode erzeugen","warn");downloadText(`${state.master.registerId}_Abschluss_${new Date().toISOString().slice(0,10)}.kcclosing`,code)};
 el("printClosingCode").onclick=()=>{const code=el("closingPayload").value;if(!code)return setSystemHint("Zuerst Abschlusscode erzeugen","warn");const image=el("closingQrCanvas").toDataURL("image/png"),s=closingSnapshot(),w=window.open("","_blank");w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Tagesabschluss</title><style>body{font-family:Arial;max-width:720px;margin:30px auto}img{width:280px;image-rendering:pixelated}dl{display:grid;grid-template-columns:1fr auto;gap:8px}dt,dd{border-bottom:1px solid #ddd;padding:6px}dd{font-weight:bold}</style></head><body><h1>Tagesabschluss ${state.master.registerName}</h1><p>${new Date().toLocaleString("de-DE")}</p><dl><dt>Anfangsbestand + Nachfüllungen</dt><dd>${money(s.cashIn)}</dd><dt>Barverkäufe</dt><dd>${money(s.cashSales)}</dd><dt>Bar-Trinkgeld / Aufrundung</dt><dd>${money(s.cashTips)}</dd><dt>Entnahmen</dt><dd>${money(s.cashOut)}</dd><dt>Erwarteter Bestand</dt><dd>${money(s.expectedCash)}</dd></dl><img src="${image}" alt="Abschluss-QR"><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()};

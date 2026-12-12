@@ -23,6 +23,11 @@
 //     ist das Fenster ausgeblendet und die Uhr steht. Entsteht dabei ein Abschluss, ist der Auftrag erledigt
 //     („am_geraet_gemacht“); wird abgebrochen, kommt das Fenster zurück und die Uhr läuft weiter.
 //     Ein von hier gemachter Abschluss trägt ausgeloest:"fern" (createClosing fragt ausloeser()); ohne Feld = am Gerät.
+//  6. KC-KASSE-ABSCHLUSS-PRUEFUNG (12.12.2026, Anlass: Kasse 1 am 12.12. um 09:46 von zu Hause versehentlich abgeschlossen –
+//     nur Wechselgeld, kein Verkauf): Vor dem Fenster prüft die Kasse den Abschluss (kc-abschluss-pruefung.js). Gibt es eine
+//     Auffälligkeit, zeigt sie KEIN Fenster und schließt auch nach 3 Minuten NICHT selbst ab. Sie meldet „warnung“ mit den
+//     Hinweisen an den PC-Manager zurück. Erst ein erneuter Auftrag von dort mit „trotzdem“ (abschluss_fern:{"trotzdem":true})
+//     bzw. „nur bis zum Markttagwechsel“ ({"bisMarkttag":true}) führt zum gewohnten Fenster mit Uhr.
 (function (global) {
   'use strict';
   const doc = global.document;
@@ -30,6 +35,7 @@
   const FERN_NOTIZ = 'Fern-Abschluss: vom Kassenwart von zu Hause ausgelöst (Zählung beim Kassenwart).';
   let offen = null; // { uhr, rest, bekannt:Set, amGeraetGemeldet }
   let ausloeserFern = false; // nur während createClosing() aus abschliessen()
+  let auftrag = { bisZeit: null, warnungen: null }; // KC-KASSE-ABSCHLUSS-PRUEFUNG: bestätigter Auftrag (trotzdem / bis Markttag)
 
   function kasse() {
     try { if (typeof state !== 'undefined' && state.master?.registerId) return state.master.registerId; } catch (e) { /* */ }
@@ -85,11 +91,12 @@
       global.KCClosingCountUI?.setMode?.('defer');
       if (notiz) notiz.value = FERN_NOTIZ;
       ausloeserFern = true;
-      ergebnis = createClosing();                            // derselbe Abschluss wie am Stand, inkl. meldeAbschluss
+      ergebnis = createClosing({ bisZeit: auftrag.bisZeit, warnungen: auftrag.warnungen }); // derselbe Abschluss wie am Stand, inkl. meldeAbschluss
     } catch (e) {
       ergebnis = null;
     } finally {
       ausloeserFern = false;
+      auftrag = { bisZeit: null, warnungen: null };
       if (notiz) notiz.value = vorher;
       try { doc.getElementById('closingDialog')?.close?.(); } catch (e) { /* */ }
     }
@@ -115,6 +122,8 @@
         <p style="color:#475569;margin:0 0 4px;">Kasse: <strong>${String(kasse() || '').replace(/[<>&"]/g, '')}</strong> · Markttag: <strong>${markttagText(s)}</strong></p>
         <p style="color:#475569;margin:0 0 4px;">Soll in der Kasse: <strong>${geld(s.expectedCash)}</strong> · Bons: <strong>${s.tx.length}</strong></p>
         <p style="color:#475569;margin:0 0 14px;">Gezählt wird später beim Kassenwart (Kassette).</p>
+        ${auftrag.bisZeit ? '<p style="color:#0b6b3a;font-weight:700;margin:0 0 10px;">📅 Nur bis zum Markttagwechsel – das Wechselgeld vom neuen Markttag bleibt in der Kasse für den nächsten Abschluss.</p>' : ''}
+        ${auftrag.warnungen && auftrag.warnungen.length ? `<p style="background:#fff4f2;border:2px solid #f3b3ab;border-radius:10px;padding:8px;color:#7a271a;margin:0 0 12px;">⚠️ Der Kassenwart hat trotz Hinweis bestätigt: ${auftrag.warnungen.map((w) => String(w.text || w.code || '').replace(/[<>&"]/g, '')).join(' ')}</p>` : ''}
         <p id="kcAbschlussFernUhr" style="font-weight:700;margin:0 0 16px;"></p>
         <div style="display:flex;gap:10px;justify-content:center;">
           <button type="button" id="kcAbschlussFernSpaeter" style="flex:1;min-height:56px;border-radius:12px;border:2px solid #94a3b8;background:#fff;font-size:1.1rem;">Später</button>
@@ -124,7 +133,7 @@
       </div>`;
     doc.body.appendChild(o);
     doc.getElementById('kcAbschlussFernJetzt').onclick = () => abschliessen();
-    doc.getElementById('kcAbschlussFernSpaeter').onclick = () => { schliesseFenster(); melde('abgelehnt'); };
+    doc.getElementById('kcAbschlussFernSpaeter').onclick = () => { schliesseFenster(); auftrag = { bisZeit: null, warnungen: null }; melde('abgelehnt'); };
     doc.getElementById('kcAbschlussFernSelbst').onclick = () => {
       try { openClosingDialog(); } catch (e) { /* Dialog nicht verfügbar - Fenster bleibt */ }
       takt();
@@ -164,13 +173,30 @@
     offen.uhr = setInterval(takt, 1000);
   }
 
-  function anfrage() {
+  // opts (KC-KASSE-ABSCHLUSS-PRUEFUNG): {trotzdem:true} oder {bisMarkttag:true} – nur nach erneuter Bestätigung im PC-Manager
+  function anfrage(opts) {
+    const o = opts || {};
     if (offen || doc.getElementById('kcAbschlussFernOverlay')) return;
     if (typeof openClosingDialog !== 'function' || typeof createClosing !== 'function') return melde('nicht_moeglich', { grund: 'kasse_veraltet' });
-    const s = schnappschuss();
+    let s = schnappschuss();
     if (!s) return melde('nicht_moeglich', { grund: 'kein_stand' });
     if (!s.tx.length && !(Number(s.cashIn) > 0)) return melde('nichts_offen');
-    melde('wartet', { expectedCash: s.expectedCash, transactionCount: s.tx.length, warteSek: WARTE_SEK });
+    let warnungen = [];
+    try { warnungen = global.KCAbschlussPruefung?.pruefe?.(s) || []; } catch (e) { warnungen = []; }
+    const kurz = warnungen.map((w) => ({ code: w.code, text: w.text }));
+    if (warnungen.length && !o.trotzdem && !o.bisMarkttag) {
+      // Kein Fenster, keine Uhr, kein Selbst-Abschluss: erst der Kassenwart entscheidet (erneut „Trotzdem“ im PC-Manager).
+      zeigeHinweis('Tagesabschluss von zu Hause angefragt – Auffälligkeit an den Kassenwart gemeldet, es wurde nichts abgeschlossen.');
+      return melde('warnung', { warnungen: kurz, bisMarkttagMoeglich: warnungen.some((w) => w.bisZeit), expectedCash: s.expectedCash, transactionCount: s.tx.length });
+    }
+    let bisZeit = null;
+    if (o.bisMarkttag) {
+      bisZeit = warnungen.find((w) => w.bisZeit)?.bisZeit || null;
+      if (!bisZeit) return melde('nicht_moeglich', { grund: 'bis_markttag_nicht_moeglich' });
+      try { s = closingSnapshot(bisZeit); } catch (e) { return melde('nicht_moeglich', { grund: 'kein_stand' }); }
+    }
+    auftrag = { bisZeit, warnungen: warnungen.length ? kurz : null };
+    melde('wartet', { expectedCash: s.expectedCash, transactionCount: s.tx.length, warteSek: WARTE_SEK, ...(bisZeit ? { bisMarkttag: true } : {}), ...(warnungen.length ? { trotzdem: true } : {}) });
     zeigeFenster(s);
   }
 
