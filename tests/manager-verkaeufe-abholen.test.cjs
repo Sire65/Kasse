@@ -4,7 +4,8 @@
  *   1. Verkauf an KASSE-01 (Glühwein + Feuerzangenbowle mit Pfand) und an KASSE-03 -> nach Sync im PC-Manager
  *   1b. großer Bon (19 Zeilen, über der 8-KB-Grenze) kommt vollständig an (schlanke Fassung)
  *   2. Storno des Bons von KASSE-03 kommt ebenfalls an (Umsatz geht zurück)
- *   3. Umsatz im PC-Manager = Warenumsatz der echten Bons ohne Pfand (Dashboard-Kachel „Gesamtumsatz“, wie beim Datei-Import)
+ *   3. Umsatz im PC-Manager = Summe der echten Bonbeträge MIT Pfand, wie Tagesabschluss und Club-App (Dashboard-Kachel „Gesamtumsatz“)
+ *      12.12.2026 KC-MANAGER-UMSATZ-WIE-KASSE (Betreiber: „dass beides gleich ist“) - vorher Warenumsatz ohne Pfand.
  *   4. doppelt geholt / dieselbe Buchung zweimal beim Manager (Nachreichen) -> zählt nur einmal
  *   5. Trainingsbon und Buchung vor „Verkäufe zählen ab“ werden NICHT übernommen
  *   5b. Trinkgeld und Entnahme (mit Belegfoto, das nicht mitgehen darf) kommen genau einmal an, nicht als Umsatz
@@ -168,9 +169,9 @@ for (const datei of ['pos/app.js', 'schulung/pos/app.js']) {
     p('PC-Manager: Trainingsbon NICHT übernommen', pcStand.ids[3] === 0);
     p('PC-Manager: Buchung vor „Verkäufe zählen ab“ NICHT übernommen', pcStand.ids[4] === 0);
     p('PC-Manager: genau 4 neue Vorgänge, dauerhaft gespeichert', pcStand.alle === anfangsZahl + 4 && pcStand.gespeichert === pcStand.alle, `${anfangsZahl} -> ${pcStand.alle}, gespeichert ${pcStand.gespeichert}`);
-    // Das Dashboard zählt (wie beim Datei-Import) den Warenumsatz ohne Pfand
-    const soll = (v1.waren + v3.waren + st.waren + vg.waren).toFixed(2).replace('.', ',');
-    p(`Dashboard „Gesamtumsatz“ = Warenumsatz der echten Bons ohne Pfand (${soll} €, Storno abgezogen)`, pcStand.umsatz.replace(/\s/g, ' ').includes(soll), pcStand.umsatz);
+    // 12.12.2026 KC-MANAGER-UMSATZ-WIE-KASSE: das Dashboard zählt wie der Tagesabschluss die Bonbeträge MIT Pfand
+    const soll = (v1.due + v3.due + st.due + vg.due).toFixed(2).replace('.', ',');
+    p(`Dashboard „Gesamtumsatz“ = Summe der echten Bonbeträge mit Pfand (${soll} €, Storno abgezogen)`, pcStand.umsatz.replace(/\s/g, ' ').includes(soll), pcStand.umsatz);
     p('Statuszeile: „zuletzt geholt … gezählt ab“ mit Datum', /zuletzt geholt \d\d:\d\d:\d\d · \d+ neu/.test(pcStand.stand) && pcStand.stand.includes(heute.split('-').reverse().join('.')), pcStand.stand);
     await pc.evaluate(() => window.KCVerkaeufeAbholen.holen({ manuell: true }));
     await pc.evaluate(() => window.KCVerkaeufeAbholen.holen());

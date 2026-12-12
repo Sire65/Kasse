@@ -1114,11 +1114,34 @@ function filteredSales(){
     (!to||String(t.time).slice(0,10)<=to)&&
     (!operator||String(t.operator||"").toLowerCase().includes(operator))&&
     (!payment||String(t.method||t.payment||"").startsWith(payment))
-  ).forEach(t=>(t.items||[]).forEach(i=>{
-    const a=articles.find(a=>a.id===i.id||a.name===i.name);
-    if(!g||a?.category===g)rows.push({...i,bon:t.bon||t.bonNumber,date:String(t.time).slice(0,10),time:t.time,registerId:t.registerId,registerName:t.registerName,operator:t.operator||"",payment:t.method||t.payment||""})
+  ).forEach(t=>bonZeilenFuerAuswertung(t).forEach(i=>{
+    const a=i.virtuell?null:articles.find(a=>a.id===i.id||a.name===i.name);
+    if(!g||(i.virtuell?i.category:a?.category)===g)rows.push({...i,bon:t.bon||t.bonNumber,date:String(t.time).slice(0,10),time:t.time,registerId:t.registerId,registerName:t.registerName,operator:t.operator||"",payment:t.method||t.payment||"",mitKassenbetrag:!!t.betraege})
   }));
   return rows
+}
+/* 12.12.2026 KC-MANAGER-UMSATZ-WIE-KASSE: Umsatz je Zeile = Betrag laut Kasse (Sales-Import-Core 0.4.0, bonZeilen):
+   Pfand am Getraenk als eigene Zeile "Pfand ausgegeben", Zusatz (Schuss) beim Getraenk, Gutschein wie im Tagesabschluss.
+   Gemessen vorher: PC-Manager 16.263,35 EUR gegen "Umsatz laut Kasse" 22.891,35 EUR in der Club-App (Pfand fehlte,
+   Rueckgaben zogen ab). Ohne Core (sehr alter Stand) bleibt es bei Preis x Menge. */
+function bonZeilenFuerAuswertung(t){const core=window.KCSalesImportCore;return core?.bonZeilen?core.bonZeilen(t):(t.items||[]).map(i=>({...i,betrag:Number(i.price||0)*Number(i.qty||0)}))}
+function zeilenBetrag(r){return Number.isFinite(Number(r?.betrag))?Number(r.betrag):Number(r?.price||0)*Number(r?.qty||0)}
+function renderUmsatzZusammensetzung(rows){
+  const box=el("umsatzZusammensetzung");if(!box)return;
+  const core=window.KCSalesImportCore;if(!core?.zusammensetzung){box.hidden=true;return}
+  const z=core.zusammensetzung(rows),g=el("rGroup")?.value||"",alt=new Set(rows.filter(r=>!r.mitKassenbetrag).map(r=>`${r.registerId}-${r.bon}`)).size;
+  const zeile=(text,betrag,klein="",art="")=>`<tr class="${art}"><td>${text}${klein?`<small>${klein}</small>`:""}</td><td>${betrag<0?"− ":art==="summe"?"":"+ "}${money(Math.abs(betrag))}</td></tr>`;
+  const stk=n=>`${n.toLocaleString("de-DE")} Stück`;
+  box.hidden=false;
+  box.innerHTML=`<h3>So setzt sich der Gesamtumsatz zusammen</h3><table class="umsatz-zusammensetzung"><tbody>
+    ${zeile("Speisen und Getränke",z.ware,"verkaufte Ware ohne Pfand, mit Zusätzen wie Schuss")}
+    ${zeile("Pfand ausgegeben",z.pfandAus,`${stk(z.pfandAusStk)} Glas-/Feuerzangenpfand`)}
+    ${zeile("Pfand zurückgezahlt",z.pfandZurueck,`${stk(z.pfandZurueckStk)} Rückgaben`)}
+    ${z.rabatt?zeile("Rabatte",z.rabatt):""}
+    ${z.offen?zeile("Nicht aufgeschlüsselt",z.offen,"Bons ohne Einzelbeträge – Summe stimmt, Aufteilung unbekannt","offen"):""}
+    ${zeile("Gesamtumsatz",z.umsatz,"","summe")}
+    </tbody></table>
+    <p class="hint">${g?`Gefiltert nach Warengruppe „${cleanText(g,40)}“.`:`Wie „Umsatz laut Kasse“ in der Club-App und „Umsatz gesamt“ im Tagesabschluss: Summe aller Bons, ohne Personal und Helfer${z.gutschein?`, davon ${money(z.gutschein)} mit Gutschein bezahlt`:""}. Trinkgeld zählt nicht zum Umsatz.`}${alt?` <strong>${alt.toLocaleString("de-DE")} Bons sind noch im alten Speicherformat (ohne Pfand) – „Jetzt holen“ ergänzt sie.</strong>`:""}</p>`;
 }
 function renderReport(){
   // 23.09.2026: Uebersicht "Ohne Umsatz" (Helfer, Personal, Trinkgeld, Spenden ...) folgt denselben Filtern
@@ -1137,7 +1160,7 @@ function renderReport(){
     return;
   }
   const rows=filteredSales();
-  el("reportBody").innerHTML=rows.map(r=>`<tr><td>${r.registerName||r.registerId}</td><td>${r.date}</td><td>${r.bon||""}</td><td>${r.name}</td><td>${r.qty}</td><td>${money(r.price*r.qty)}</td></tr>`).join("")
+  el("reportBody").innerHTML=rows.map(r=>`<tr><td>${r.registerName||r.registerId}</td><td>${r.date}</td><td>${r.bon||""}</td><td>${r.name}${r.zuArtikel?` <small>(zu ${cleanText(r.zuArtikel,60)})</small>`:""}</td><td>${r.qty}</td><td>${money(zeilenBetrag(r))}</td></tr>`).join("")
 }
 el("applyReport").onclick=renderReport;["rRegister","rGroup","rFrom","rTo","rPayment","rDataType"].forEach(id=>el(id).onchange=renderReport);el("rOperator").oninput=renderReport
 
@@ -1161,7 +1184,7 @@ el("resetPractice").onclick=()=>{practiceState={};saveAll();renderPractice()};
 el("exportPracticeReport").onclick=()=>download("KC_Praxistest_Bericht.json",JSON.stringify({version:VERSION,time:new Date().toISOString(),steps:PRACTICE_STEPS.map(s=>({...s,passed:!!practiceState[s.id]}))},null,2));
 
 function renderDashboard(){
-  const rows=filteredSales(),revenue=rows.reduce((s,r)=>s+r.price*r.qty,0),bons=new Set(rows.map(r=>`${r.registerId}-${r.bon}`));
+  const rows=filteredSales(),revenue=rows.reduce((s,r)=>s+zeilenBetrag(r),0),bons=new Set(rows.map(r=>`${r.registerId}-${r.bon}`));
   el("kpiRevenue").textContent=money(revenue);
   el("kpiSales").textContent=bons.size;
   el("kpiAverage").textContent=money(bons.size?revenue/bons.size:0);
@@ -1171,7 +1194,8 @@ function renderDashboard(){
      zurückgenommenen. Mit den vollständigen Vorführdaten wären das 6.708 gewesen, obwohl
      kein einziges Glas zurückgegeben wurde.
      Eine Rückgabe erkennt man am negativen Betrag - das Geld geht an den Kunden zurück. */
-  el("kpiDeposit").textContent=rows.filter(r=>Number(r.price)<0||/r[üu]ckgabe/i.test(r.name||"")).reduce((s,r)=>s+Math.abs(Number(r.qty)||0),0);
+  el("kpiDeposit").textContent=rows.filter(r=>!r.virtuell&&(Number(r.price)<0||/r[üu]ckgabe/i.test(r.name||""))).reduce((s,r)=>s+Math.abs(Number(r.qty)||0),0);
+  renderUmsatzZusammensetzung(rows);
   /* Halbe Portionen: die Bonzeile bringt portionFactor 0.5 mit. Gezaehlt wird die Menge,
      nicht der Umsatz - die Frage im Verein ist "wie oft wurde geteilt", nicht "wie viel Geld". */
   {const halfRows=rows.filter(r=>Number(r.portionFactor||1)===0.5),
@@ -1184,11 +1208,11 @@ function renderDashboard(){
   el("kpiActiveRegisters").textContent=new Set(rows.map(r=>r.registerId)).size;
   el("kpiTraining").textContent=sales.filter(t=>t.training).length;el("kpiTips").textContent=money(managerTips.filter(t=>!t.training).reduce((s,t)=>s+Number(t.amount||0),0));
   drawBar(el("registerChart"),aggregate(rows,r=>r.registerName||r.registerId));
-  drawPie(el("groupChart"),aggregate(rows,r=>articles.find(a=>a.id===r.id||a.name===r.name)?.category||"Sonstiges"));
+  drawPie(el("groupChart"),aggregate(rows,r=>r.virtuell?r.category:articles.find(a=>a.id===r.id||a.name===r.name)?.category||"Sonstiges"));
   /* Pfand ist kein Verkauf. Ohne diese Trennung stand "Glaspfand" mit 19.996 EUR als
      Top-Artikel Nummer eins über allen Speisen und Getränken - richtig gerechnet, aber
      als Aussage falsch: verkauft wurde Glühwein, das Glas ist nur geliehen. */
-  drawBar(el("articleChart"),aggregate(rows.filter(r=>r.category!=="Pfand"&&!/pfand/i.test(r.name||"")),r=>r.name),true);
+  drawBar(el("articleChart"),aggregate(rows.filter(r=>r.category!=="Pfand"&&!r.virtuell&&!/pfand/i.test(r.name||"")),r=>r.name),true);
   drawBar(el("hourChart"),aggregate(rows,r=>String(new Date(r.time).getHours()).padStart(2,"0")+":00"));
   drawBar(el("operatorChart"),aggregate(rows,r=>r.operator||"Ohne Zuordnung"));
   const combos={};
@@ -1196,7 +1220,7 @@ function renderDashboard(){
   localStorage.setItem("kcm_combinations",JSON.stringify(combos));
   el("gaugeContainer").innerHTML=registers.map(r=>`<div class="gauge" style="--value:${Math.min(100,rows.filter(x=>x.registerId===r.id).length*5)}"><span>${r.name}<br>${rows.filter(x=>x.registerId===r.id).length} Pos.</span></div>`).join("")
 }
-function aggregate(rows,key){const m={};rows.forEach(r=>m[key(r)]=(m[key(r)]||0)+r.price*r.qty);return m}
+function aggregate(rows,key){const m={};rows.forEach(r=>m[key(r)]=(m[key(r)]||0)+zeilenBetrag(r));return m}
 /* BEFUND 31.08.2026: der Betrag wurde starr hinter das Balkenende geschrieben (155+w). Beim
    längsten Balken - und der ist immer da, er bestimmt ja den Maßstab - stand die Zahl damit
    über dem rechten Rand hinaus und wurde angeschnitten ("65.746,!"). Ausgerechnet der
@@ -1224,7 +1248,7 @@ function drawBar(c,data,top=false){
   });
 }
 function drawPie(c,data){const ctx=c.getContext("2d"),entries=Object.entries(data),total=entries.reduce((s,x)=>s+x[1],0)||1,colors=["#175d9d","#efb13c","#15942a","#c82c25","#7b61a8"];ctx.clearRect(0,0,c.width,c.height);let a=-Math.PI/2;entries.forEach((e,i)=>{const color=colors[i%colors.length],n=e[1]/total*Math.PI*2;ctx.beginPath();ctx.moveTo(150,130);ctx.arc(150,130,95,a,a+n);ctx.closePath();ctx.fillStyle=color;ctx.fill();a+=n;ctx.fillStyle=color;ctx.fillRect(288,26+i*25,13,13);ctx.fillStyle="#172033";ctx.fillText(`${e[0]} ${Math.round(e[1]/total*100)}%`,308,37+i*25)})}
-function exportRows(){return filteredSales().map(r=>[r.registerName||r.registerId,r.date,r.bon||"",r.name,r.qty,(r.price*r.qty).toFixed(2)])}
+function exportRows(){return filteredSales().map(r=>[r.registerName||r.registerId,r.date,r.bon||"",r.zuArtikel?`${r.name} (zu ${r.zuArtikel})`:r.name,r.qty,zeilenBetrag(r).toFixed(2)])}
 el("reportCsv").onclick=()=>requireAuth(()=>download("Auswertung.csv",["Kasse;Datum;Bon;Artikel;Menge;Umsatz",...exportRows().map(r=>r.join(";"))].join("\n")));
 el("reportExcel").onclick=()=>requireAuth(()=>download("Auswertung.xls",`<table>${exportRows().map(r=>`<tr>${r.map(v=>`<td>${v}</td>`).join("")}</tr>`).join("")}</table>`));
 el("reportPrint").onclick=()=>requireAuth(()=>window.print());
@@ -1963,11 +1987,13 @@ function uebernehmeAbgeholteVerkaeufe(rows,ab){
   for(const t of tipps){if(tippIds.has(t.id))continue;tippIds.add(t.id);neueTipps.push(ohneKennzeichen(t))}
   const entnahmeIds=new Set(cashWithdrawals.map(w=>w.withdrawalId)),neueEntnahmen=[];
   for(const w of entnahmen){if(entnahmeIds.has(w.withdrawalId))continue;entnahmeIds.add(w.withdrawalId);const x=ohneKennzeichen(w);delete x.id;neueEntnahmen.push(x)}
-  const vorher=new Set(sales.map(x=>x.transactionId));const neu=passend.filter(r=>!vorher.has(r.transactionId));
+  // 12.12.2026 KC-MANAGER-UMSATZ-WIE-KASSE: schon gespeicherte Vorgaenge OHNE Kassenbetraege (vor Core 0.4.0) werden einmal durch
+  // dieselben Vorgaenge MIT Betraegen ersetzt (gleiche Kennung, nie doppelt) - danach rechnet das Dashboard mit Pfand.
+  const vorher=new Set(sales.map(x=>x.transactionId)),ohneBetraege=new Set(sales.filter(x=>!x.betraege).map(x=>x.transactionId));const neu=passend.filter(r=>!vorher.has(r.transactionId)||ohneBetraege.has(r.transactionId));
   let merged=null;
   if(neu.length){merged=window.KCSalesImportCore?.merge?.(sales,neu);if(!merged||!Array.isArray(merged.transactions))throw new Error("Umsatz-Modul fehlt - bitte PC-Manager neu laden");}
-  const ergebnis={neu:merged?merged.added:0,vorhanden:passend.length-(merged?merged.added:0),trinkgeld:neueTipps.length,entnahmen:neueEntnahmen.length,ausserhalb:liste.length-passend.length-tipps.length-entnahmen.length};
-  if(!merged&&!neueTipps.length&&!neueEntnahmen.length)return ergebnis;
+  const ergebnis={neu:merged?merged.added:0,ergaenzt:merged?merged.updated||0:0,vorhanden:passend.length-(merged?merged.added:0),trinkgeld:neueTipps.length,entnahmen:neueEntnahmen.length,ausserhalb:liste.length-passend.length-tipps.length-entnahmen.length};
+  if((!merged||!merged.added&&!merged.updated)&&!neueTipps.length&&!neueEntnahmen.length)return ergebnis;
   if(merged)sales=merged.transactions;
   if(neueTipps.length)managerTips=managerTips.concat(neueTipps);
   if(neueEntnahmen.length)cashWithdrawals=cashWithdrawals.concat(neueEntnahmen);

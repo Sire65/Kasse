@@ -50,7 +50,7 @@
       const ab = abDatum();
       const r = global.KCManagerVerkaeufe.uebernehmen(daten.verkaeufe, ab);
       if (daten.abgefragtUm) letzteAbfrage = daten.abgefragtUm;
-      const text = `Verkäufe von den Kassen: zuletzt geholt ${uhr(new Date())} · ${r.neu} neu` + (r.trinkgeld ? ` · ${r.trinkgeld} Trinkgeld` : '') + (r.entnahmen ? ` · ${r.entnahmen} Entnahme(n)` : '') + (manuell ? ` · ${r.vorhanden} schon vorhanden` : '') + ` · gezählt ab ${datumDe(ab)}`;
+      const text = `Verkäufe von den Kassen: zuletzt geholt ${uhr(new Date())} · ${r.neu} neu` + (r.ergaenzt ? ` · ${r.ergaenzt} mit Pfand ergänzt` : '') + (r.trinkgeld ? ` · ${r.trinkgeld} Trinkgeld` : '') + (r.entnahmen ? ` · ${r.entnahmen} Entnahme(n)` : '') + (manuell ? ` · ${r.vorhanden} schon vorhanden` : '') + ` · gezählt ab ${datumDe(ab)}`;
       zeige(text, 'ok');
       if (manuell) { const neuGesamt = r.neu + (r.trinkgeld || 0) + (r.entnahmen || 0); global.KCManagerMessages?.[neuGesamt ? 'success' : 'info']?.(neuGesamt ? `Übernommen: ${r.neu} Verkäufe, ${r.trinkgeld || 0} Trinkgeld, ${r.entnahmen || 0} Entnahme(n).` : 'Nichts Neues - alles ist schon im PC-Manager.'); }
       return r;

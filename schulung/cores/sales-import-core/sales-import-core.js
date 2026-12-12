@@ -1,39 +1,84 @@
 (function(global){
   "use strict";
-  const VERSION="0.3.0",text=(value,max=120)=>String(value??"").slice(0,max),num=value=>Number(value)||0;
+  const VERSION="0.4.0",text=(value,max=120)=>String(value??"").slice(0,max),num=value=>Number(value)||0;
   // 0.3.0 (23.09.2026): Warengruppe und Leihglaeser (bei Personal/Helfer weggelassenes Pfand) und die
   // Helfer-Gruppe bleiben erhalten - vorher warf der Import alles ausser id/name/qty/price weg, eine
   // Helfer-Auswertung im PC-Manager haette keine einzige Gruppe gesehen. Altes Format bleibt lesbar.
-  function item(row,index=0){const out={id:text(row?.id||`ITEM-${index+1}`,80),name:text(row?.name,100),qty:num(row?.qty),price:num(row?.price)};if(row?.category)out.category=text(row.category,40);const leih=Array.isArray(row?.leihPfand)?row.leihPfand.length:num(row?.leih);if(leih)out.leih=leih;return out}
+  // 0.4.0 (12.12.2026, KC-MANAGER-UMSATZ-WIE-KASSE): Gemessen am Weihnachtsmarkt: PC-Manager 16.263,35 EUR, Club-App
+  // ("Umsatz laut Kasse") 22.891,35 EUR - Differenz genau 6.628,00 EUR. Ursache hier: das Glaspfand steht an der Kasse
+  // nicht als eigene Zeile, sondern am Getraenk (deposits), und der Bonzeilenbetrag (lineTotal, mit Zusatz wie Schuss Rum)
+  // fiel beim Import weg. Uebrig blieb Preis x Menge OHNE Pfand - die Pfandrueckgaben (negative Zeilen) zogen aber ab.
+  // Das verletzte SALEIMP-003 (Summen vollstaendig erhalten). Jetzt bleiben zwei Zahlen je Zeile erhalten:
+  // betrag = Zeilenbetrag laut Kasse, pfand = Pfand je Stueck. Der uebrige Laufzeitballast faellt weiter weg.
+  const zahlOderNull=value=>value===null||value===undefined||value===""||!Number.isFinite(Number(value))?null:Number(value);
+  const r2=value=>Math.round(value*100)/100;
+  function item(row,index=0){const out={id:text(row?.id||`ITEM-${index+1}`,80),name:text(row?.name,100),qty:num(row?.qty),price:num(row?.price)};if(row?.category)out.category=text(row.category,40);const leih=Array.isArray(row?.leihPfand)?row.leihPfand.length:num(row?.leih);if(leih)out.leih=leih;
+    const betrag=zahlOderNull(row?.betrag??row?.lineTotal);if(betrag!==null)out.betrag=r2(betrag);
+    const pfand=Array.isArray(row?.deposits)?row.deposits.reduce((sum,dep)=>sum+num(dep?.price),0):num(row?.pfand);if(pfand)out.pfand=r2(pfand);
+    if(row?.voucherCredit||row?.gutschein)out.gutschein=true;if(row?.discountLine)out.discountLine=true;
+    return out}
   function transaction(row,source={}){
-    return{transactionId:text(row?.transactionId||row?.id||`${source.registerId||row?.registerId||"UNKNOWN"}-${row?.bon||row?.bonNumber||row?.time}`,100),bon:text(row?.bon||row?.bonNumber,40),time:row?.time||row?.endTime||row?.startTime,registerId:text(source.registerId||row?.registerId||"UNKNOWN",80),registerName:text(source.registerName||row?.registerName,80),operator:text(row?.operator,80),type:text(row?.type||"sale",30),training:!!row?.training,method:text(row?.method||row?.payment,40),total:num(row?.total??row?.due),items:Array.isArray(row?.items)?row.items.map(item):[],...(row?.helperGroup?{helperGroup:text(row.helperGroup,60)}:{})}
+    return{transactionId:text(row?.transactionId||row?.id||`${source.registerId||row?.registerId||"UNKNOWN"}-${row?.bon||row?.bonNumber||row?.time}`,100),bon:text(row?.bon||row?.bonNumber,40),time:row?.time||row?.endTime||row?.startTime,registerId:text(source.registerId||row?.registerId||"UNKNOWN",80),registerName:text(source.registerName||row?.registerName,80),operator:text(row?.operator,80),type:text(row?.type||"sale",30),training:!!row?.training,method:text(row?.method||row?.payment,40),total:num(row?.total??row?.due),items:Array.isArray(row?.items)?row.items.map(item):[],...(row?.helperGroup?{helperGroup:text(row.helperGroup,60)}:{}),...(row?.betraege===true||zahlOderNull(row?.due)!==null&&row?.betraege!==false?{betraege:true}:{})}
   }
+  // 0.4.0: ein schon gespeicherter Vorgang OHNE Kassenbetraege (vor 0.4.0 uebernommen) wird durch denselben Vorgang MIT
+  // Betraegen ersetzt (gleiche transactionId, nie doppelt) - so rechnet der PC-Manager nach dem naechsten Abholen richtig.
   function merge(existing,incoming,source={}){
-    const output=[],seen=new Set(),duplicates=[];
+    const output=[],index=new Map(),duplicates=[];let updated=0;
     for(const row of [...(existing||[]),...(incoming||[]).map(value=>transaction(value,source))]){
       const clean=row?.items&&row?.transactionId?row:transaction(row,source),key=clean.transactionId||`${clean.registerId}-${clean.bon}-${clean.time}`;
-      if(seen.has(key)){duplicates.push(key);continue}seen.add(key);output.push(clean)
+      if(index.has(key)){duplicates.push(key);const at=index.get(key);if(!output[at].betraege&&clean.betraege){output[at]=clean;updated++}continue}index.set(key,output.length);output.push(clean)
     }
-    return{transactions:output,duplicates,added:Math.max(0,output.length-(existing||[]).length)}
+    return{transactions:output,duplicates,added:Math.max(0,output.length-(existing||[]).length),updated}
+  }
+  // 0.4.0: Bonzeilen fuer die Auswertung. Jede Zeile bekommt "betrag" (zaehlt zum Umsatz) und "anteil"
+  // (ware | pfandAus | pfandZurueck | rabatt | gutschein | offen). Das Pfand am Getraenk wird eine eigene Zeile
+  // "Pfand ausgegeben", damit es sichtbar ist und Warengruppen/Artikel richtig bleiben. Gutschein-Einloesung ist ein
+  // Zahlungsmittel (wie im Tagesabschluss der Kasse: Umsatz = Bonbetrag + Gutschein). Weicht die Summe der Zeilen vom
+  // Bonbetrag ab (z. B. schlanker Bon ohne Einzelbetraege), steht der Rest offen als "nicht aufgeschluesselt" da -
+  // nie stillschweigend. Vorgaenge ohne Kassenbetraege (alter Speicher) rechnen wie bisher Preis x Menge.
+  const istPfandZeile=row=>row?.category==="Pfand"||/pfand|r[üu]ckgabe/i.test(String(row?.name||""));
+  function bonZeilen(tx){
+    const out=[];let gutschein=0;
+    for(const it of Array.isArray(tx?.items)?tx.items:[]){
+      const qty=num(it.qty),mitBetrag=zahlOderNull(it.betrag)!==null,voll=mitBetrag?Number(it.betrag):num(it.price)*qty;
+      if(it.gutschein){gutschein+=-voll;out.push({...it,betrag:0,gutscheinBetrag:r2(-voll),anteil:"gutschein"});continue}
+      const pfand=mitBetrag?r2(num(it.pfand)*qty):0,ware=r2(voll-pfand);
+      const anteil=it.discountLine||it.category==="Rabatt"||it.category==="Positionsrabatt"?"rabatt":istPfandZeile(it)?(ware<0?"pfandZurueck":"pfandAus"):"ware";
+      out.push({...it,betrag:ware,anteil});
+      if(pfand)out.push({id:"PFAND-AUSGABE",name:"Pfand ausgegeben",category:"Pfand",qty,price:num(it.pfand),betrag:pfand,anteil:"pfandAus",zuArtikel:it.name,virtuell:true});
+    }
+    if(tx?.betraege){const ziel=r2(num(tx.total)+gutschein),summe=r2(out.reduce((s,row)=>s+row.betrag,0)),rest=r2(ziel-summe);
+      if(Math.abs(rest)>=0.01)out.push({id:"NICHT-AUFGESCHLUESSELT",name:"Bon ohne Einzelbetrag (Pfand/Zusätze)",category:"Nicht aufgeschlüsselt",qty:0,price:0,betrag:rest,anteil:"offen",virtuell:true})}
+    return out;
+  }
+  function zusammensetzung(rows){
+    const z={ware:0,pfandAus:0,pfandAusStk:0,pfandZurueck:0,pfandZurueckStk:0,rabatt:0,offen:0,gutschein:0,umsatz:0};
+    for(const row of rows||[]){const b=num(row.betrag);
+      if(row.anteil==="gutschein"){z.gutschein+=num(row.gutscheinBetrag);continue}
+      if(row.anteil==="pfandAus"){z.pfandAus+=b;z.pfandAusStk+=Math.abs(num(row.qty))}
+      else if(row.anteil==="pfandZurueck"){z.pfandZurueck+=b;z.pfandZurueckStk+=Math.abs(num(row.qty))}
+      else if(row.anteil==="rabatt")z.rabatt+=b;else if(row.anteil==="offen")z.offen+=b;else z.ware+=b;
+      z.umsatz+=b}
+    for(const k of Object.keys(z))z[k]=r2(z[k]);return z;
   }
   function pack(rows){
     const articles=[],articleMap=new Map(),registers=[],registerMap=new Map(),operators=[],operatorMap=new Map(),methods=[],methodMap=new Map(),types=[],typeMap=new Map();
     const dict=(map,list,value)=>{const key=String(value??"");if(!map.has(key)){map.set(key,list.length);list.push(key)}return map.get(key)};
     const articleIndex=row=>{const id=text(row?.id,80),name=text(row?.name,100),key=`${id}\u0000${name}`;if(!articleMap.has(key)){articleMap.set(key,articles.length);articles.push([id,name])}return articleMap.get(key)};
     const packed=(rows||[]).map(raw=>{const row=transaction(raw),registerKey=`${row.registerId}\u0000${row.registerName}`;if(!registerMap.has(registerKey)){registerMap.set(registerKey,registers.length);registers.push([row.registerId,row.registerName])}
-      return[row.transactionId,row.bon,row.time,registerMap.get(registerKey),dict(operatorMap,operators,row.operator),dict(typeMap,types,row.type),row.training?1:0,dict(methodMap,methods,row.method),row.total,row.items.map(entry=>entry.category||entry.leih?[articleIndex(entry),entry.qty,entry.price,entry.category||"",entry.leih||0]:[articleIndex(entry),entry.qty,entry.price]),...(row.helperGroup?[row.helperGroup]:[])];
+      return[row.transactionId,row.bon,row.time,registerMap.get(registerKey),dict(operatorMap,operators,row.operator),dict(typeMap,types,row.type),row.training?1:0,dict(methodMap,methods,row.method),row.total,row.items.map(entry=>{const extra=entry.betrag!==undefined||entry.pfand||entry.gutschein||entry.discountLine;const out=entry.category||entry.leih||extra?[articleIndex(entry),entry.qty,entry.price,entry.category||"",entry.leih||0]:[articleIndex(entry),entry.qty,entry.price];if(extra)out.push(entry.betrag??null,entry.pfand||0,(entry.gutschein?1:0)|(entry.discountLine?2:0));return out}),...(row.helperGroup||row.betraege?[row.helperGroup||""]:[]),...(row.betraege?[1]:[])];
     });
     return{format:"KC_SALES_COMPACT_V1",a:articles,r:registers,o:operators,m:methods,y:types,d:packed};
   }
   function unpack(value){
     if(Array.isArray(value))return value.map(row=>transaction(row));
     if(!value||value.format!=="KC_SALES_COMPACT_V1"||!Array.isArray(value.d))return[];
-    return value.d.map(row=>{const register=value.r?.[row[3]]||["",""],items=(row[9]||[]).map(entry=>{const article=value.a?.[entry[0]]||["",""];const out={id:article[0],name:article[1],qty:num(entry[1]),price:num(entry[2])};if(entry[3])out.category=text(entry[3],40);if(entry[4])out.leih=num(entry[4]);return out});
-      return{transactionId:text(row[0],100),bon:text(row[1],40),time:row[2],registerId:register[0],registerName:register[1],operator:value.o?.[row[4]]||"",type:value.y?.[row[5]]||"sale",training:!!row[6],method:value.m?.[row[7]]||"",total:num(row[8]),items,...(row[10]?{helperGroup:text(row[10],60)}:{})};
+    return value.d.map(row=>{const register=value.r?.[row[3]]||["",""],items=(row[9]||[]).map(entry=>{const article=value.a?.[entry[0]]||["",""];const out={id:article[0],name:article[1],qty:num(entry[1]),price:num(entry[2])};if(entry[3])out.category=text(entry[3],40);if(entry[4])out.leih=num(entry[4]);if(entry[5]!==undefined&&entry[5]!==null)out.betrag=num(entry[5]);if(entry[6])out.pfand=num(entry[6]);if(entry[7]&1)out.gutschein=true;if(entry[7]&2)out.discountLine=true;return out});
+      return{transactionId:text(row[0],100),bon:text(row[1],40),time:row[2],registerId:register[0],registerName:register[1],operator:value.o?.[row[4]]||"",type:value.y?.[row[5]]||"sale",training:!!row[6],method:value.m?.[row[7]]||"",total:num(row[8]),items,...(row[10]?{helperGroup:text(row[10],60)}:{}),...(row[11]?{betraege:true}:{})};
     });
   }
   function parseStorage(serialized){if(!serialized)return[];try{return unpack(JSON.parse(serialized))}catch{return[]}}
   function stringifyStorage(rows){return JSON.stringify(pack(rows))}
-  const api={VERSION,item,transaction,merge,pack,unpack,parseStorage,stringifyStorage};global.KCSalesImportCore=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
+  const api={VERSION,item,transaction,merge,bonZeilen,zusammensetzung,pack,unpack,parseStorage,stringifyStorage};global.KCSalesImportCore=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
   global.KCReleaseManifest?.register?.("salesImportCore",VERSION);
 })(typeof window!=="undefined"?window:globalThis);

@@ -774,3 +774,9 @@ tr:has(.tc-teilnahme select option[value="nein"]:checked){background:#fffbeb}
   .money-butler-integrated-badge{justify-self:start}
   .money-butler-integrated-frame{height:1350px}
 }
+/* 12.12.2026 KC-MANAGER-UMSATZ-WIE-KASSE: Zusammensetzung des Gesamtumsatzes unter den Kennzahlen */
+.umsatz-zusammensetzung-panel{grid-column:1/-1;padding:14px 18px}.umsatz-zusammensetzung-panel h3{margin:0 0 8px}
+.umsatz-zusammensetzung{width:100%;max-width:640px;border-collapse:collapse}.umsatz-zusammensetzung td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.umsatz-zusammensetzung td:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.umsatz-zusammensetzung small{display:block;color:var(--muted);font-size:.8rem}
+.umsatz-zusammensetzung tr.summe td{font-weight:700;font-size:1.1rem;color:#0b315d;border-top:2px solid #0b315d;border-bottom:0}
+.umsatz-zusammensetzung tr.offen td{color:#8a5a00;background:#fff7e0}
