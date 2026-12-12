@@ -71,24 +71,46 @@ function webSocketKlasse() {
 }
 
 // Anfrage an den eigenen Manager-Dienst (Loopback) - derselbe Weg wie der PC-Manager vor Ort.
-function lokal(port, methode, pfad, koerper) {
+// KC-STAND-BRUECKE-WAECHTER (12.12.2026): Antwortet garantiert nach spätestens fristMs. Vorher hing das Promise für
+// immer, wenn die Antwort nach den Kopfzeilen stockte (req.destroy feuert dann kein 'error' mehr, 'end' bleibt aus).
+// Am 12.12. ging dadurch 4 Std. nichts nach Hause, ohne jede Meldung.
+const LOKAL_FRIST_MS = 25000;
+function lokal(port, methode, pfad, koerper, fristMs = LOKAL_FRIST_MS) {
   return new Promise((resolve) => {
+    let fertig = false;
+    const ende = (x) => { if (fertig) return; fertig = true; clearTimeout(uhr); resolve(x); };
+    const abbruch = (grund) => ende({ status: 0, json: null, fehler: grund });
     const daten = koerper === undefined ? null : Buffer.from(JSON.stringify(koerper));
-    const req = http.request({ host: '127.0.0.1', port, path: pfad, method: methode, timeout: 20000,
+    const req = http.request({ host: '127.0.0.1', port, path: pfad, method: methode, timeout: Math.min(20000, fristMs),
       headers: { 'Content-Type': 'application/json', ...(daten ? { 'Content-Length': daten.length } : {}) } }, (res) => {
       const teile = []; res.on('data', (c) => teile.push(c));
-      res.on('end', () => { const text = Buffer.concat(teile).toString('utf8'); let json = null; try { json = JSON.parse(text); } catch (e) { /* kein JSON */ } resolve({ status: res.statusCode, json, text }); });
+      res.on('end', () => { const text = Buffer.concat(teile).toString('utf8'); let json = null; try { json = JSON.parse(text); } catch (e) { /* kein JSON */ } ende({ status: res.statusCode, json, text }); });
+      res.on('error', (e) => abbruch(e.message || 'antwort_abgebrochen'));
+      res.on('aborted', () => abbruch('antwort_abgebrochen'));
+      res.on('close', () => abbruch('antwort_abgebrochen')); // nach 'end' wirkungslos
     });
+    const uhr = setTimeout(() => { abbruch('zeitueberschreitung'); try { req.destroy(new Error('zeitueberschreitung')); } catch (e) { /* egal */ } }, fristMs);
+    if (uhr.unref) uhr.unref();
     req.on('timeout', () => req.destroy(new Error('zeitueberschreitung')));
-    req.on('error', (e) => resolve({ status: 0, json: null, fehler: e.message }));
+    req.on('error', (e) => abbruch(e.message));
     if (daten) req.write(daten);
     req.end();
   });
 }
 
+// Höchstdauer einer ganzen Runde (Ereignisse + Spiegel + Aufträge + Statistik). Normal: wenige Sekunden.
+const RUNDEN_FRIST_MS = 120000;
+// Hat so lange kein Sendeversuch begonnen, gilt die Verbindung nach Hause als „hängt“ (Anzeige im PC-Manager).
+const HAENGT_NACH_MS = 3 * 60000;
+function mitFrist(versprechen, ms) {
+  let uhr;
+  const frist = new Promise((_, nein) => { uhr = setTimeout(() => nein(Object.assign(new Error('runde_haengt'), { code: 'runde_haengt' })), ms); if (uhr.unref) uhr.unref(); });
+  return Promise.race([versprechen, frist]).finally(() => clearTimeout(uhr));
+}
+
 class StandBruecke {
   constructor({ manager, datenOrdner, log = console.log, fehlerLog = console.error, livePort = 47392, takt = 5000, ruheTakt = 30000, leitungsRuheTakt = 60000,
-    spiegelTakt = 30000, version = null, mitLeitung = true } = {}) {
+    spiegelTakt = 30000, version = null, mitLeitung = true, rundenFrist = RUNDEN_FRIST_MS, waechterTakt = 60000 } = {}) {
     this.manager = manager;
     this.datenOrdner = datenOrdner;
     this.log = log;
@@ -110,6 +132,11 @@ class StandBruecke {
     this._zuletztAktiv = 0;           // letzte Runde mit neuen Ereignissen oder Aufträgen
     this._stopp = false;
     this._laeuft = false;
+    this.rundenFrist = rundenFrist;   // KC-STAND-BRUECKE-WAECHTER
+    this.waechterTakt = waechterTakt;
+    this._rundeNr = 0;                // veraltete (abgelaufene) Runden dürfen nichts mehr festschreiben
+    this._gestartetUm = null;
+    this._waechter = null;
   }
 
   get zugang() { const z = lies(this.zugangDatei, null); return z && z.url && z.standId && z.geheimnis && z.publishableKey ? z : null; }
@@ -117,7 +144,17 @@ class StandBruecke {
   status() {
     const z = this.zugang;
     return { ...this.zustand, eingerichtet: !!z, standName: z ? z.name : null, standId: z ? z.standId : null, supabase: z ? z.url : null,
-      leitung: this._leitung ? this._leitung.steht() : false, leitungSignale: this._leitung ? this._leitung.zustand().signale : 0 };
+      leitung: this._leitung ? this._leitung.steht() : false, leitungSignale: this._leitung ? this._leitung.zustand().signale : 0,
+      haengt: !!z && this.haengt() };
+  }
+
+  // KC-STAND-BRUECKE-WAECHTER: seit HAENGT_NACH_MS kein Sendeversuch begonnen (oder Schleife nicht aktiv) -> hängt.
+  // Unbekannt ist nie OK (Regel 11): Der PC-Manager zeigt das rot, auch wenn der letzte Versuch „verbunden“ war.
+  haengt(jetzt = Date.now()) {
+    if (this._stopp || !this._gestartetUm) return false;
+    if (!this._laeuft) return true;
+    const bezug = this.zustand.letzterVersuch ? Date.parse(this.zustand.letzterVersuch) : this._gestartetUm;
+    return jetzt - bezug > HAENGT_NACH_MS;
   }
 
   // Vom PC-Manager am Stand (nach „Diesen PC als Stand anmelden“) über die IPC-Strecke des Webservers.
@@ -145,13 +182,27 @@ class StandBruecke {
 
   start() {
     this._stopp = false;
+    this._waechterStarten();
     if (this._laeuft) return;
     if (!this.zugang) { this.zustand.eingerichtet = false; return; }
     this._laeuft = true;
-    this._schleife().finally(() => { this._laeuft = false; });
+    this._gestartetUm = Date.now();
+    this._schleife().catch((e) => { try { this.fehlerLog(`[Stand-Brücke] Sendeschleife beendet: ${e && e.message}`); } catch (x) { /* */ } })
+      .finally(() => { this._laeuft = false; });
   }
 
-  stop() { this._stopp = true; this._leitungBeenden(); this._wecken(); }
+  stop() { this._stopp = true; this._leitungBeenden(); this._wecken(); if (this._waechter) { clearInterval(this._waechter); this._waechter = null; } }
+
+  // KC-STAND-BRUECKE-WAECHTER: Ist die Sendeschleife (warum auch immer) nicht mehr aktiv, wird sie neu gestartet.
+  _waechterStarten() {
+    if (this._waechter || !this.waechterTakt) return;
+    this._waechter = setInterval(() => {
+      if (this._stopp || this._laeuft || !this.zugang) return;
+      this.log('[Stand-Brücke] Wächter: Senden nach Hause war angehalten – wird neu gestartet.');
+      this.start();
+    }, this.waechterTakt);
+    if (this._waechter.unref) this._waechter.unref();
+  }
 
   // ---------- direkte Leitung zum Stand-Kanal ----------
   _leitungPruefen(z, kanal) {
@@ -196,8 +247,13 @@ class StandBruecke {
     let pause = this.takt;
     while (!this._stopp && this.zugang) {
       let ergebnis;
-      try { ergebnis = await this._runde(); }
-      catch (e) { ergebnis = { ok: false, fehler: e }; }
+      const nr = ++this._rundeNr;
+      try { ergebnis = await mitFrist(this._runde(nr), this.rundenFrist); }
+      catch (e) {
+        // Abgelaufene Runde: Nummer weiterzählen, damit sie, falls sie später doch noch fertig wird, nichts festschreibt.
+        if (e && e.code === 'runde_haengt') { this._rundeNr++; this.zustand.letzterHaenger = new Date().toISOString(); }
+        ergebnis = { ok: false, fehler: e };
+      }
       if (ergebnis.ok) {
         if (this.zustand.verbunden !== true) {
           this.log(`[Stand-Brücke] Verbindung nach Hause: OK (Stand „${this.zugang ? this.zugang.name : ''}“)${this.zustand.verbunden === false ? ' – alles Nachgereichte ist angekommen.' : ''}`);
@@ -223,6 +279,11 @@ class StandBruecke {
 
   _erklaere(e) {
     const status = e && e.status;
+    if (e && e.code === 'runde_haengt') {
+      return meldung('stand-haengt', 'Verbindung nach Hause: Senden hing – wird automatisch neu angestoßen',
+        `Ein Sendevorgang nach Hause hat länger als ${Math.round(this.rundenFrist / 1000)} s gedauert und wurde abgebrochen. Am Stand wird ganz normal weiter kassiert; nichts geht verloren.`,
+        ['Nichts tun – es wird gleich erneut gesendet, alles Wartende wird nachgereicht.', 'Kommt diese Meldung immer wieder: schwarzes Fenster schließen und „KC Kasse starten“ neu öffnen.', SCHRITT_BETREUER], 'runde_haengt');
+    }
     if (status === 401) {
       return meldung('stand-zugang', 'Verbindung nach Hause: Stand-Zugang wird abgelehnt',
         'Der Stand wurde im PC-Manager abgemeldet oder der Zugang ist ungültig. Am Stand wird normal weiter kassiert; nach Hause geht nichts.',
@@ -306,7 +367,12 @@ class StandBruecke {
       ...(router ? { router } : {}), ...(update ? { update } : {}), ...(tv ? { tv } : {}) };
   }
 
-  async _runde() {
+  // Wurde diese Runde vom Wächter abgebrochen, darf sie nichts mehr festschreiben (keine Doppel-Ausführung).
+  _nochAktuell(nr) {
+    if (nr !== undefined && nr !== this._rundeNr) throw Object.assign(new Error('runde_veraltet'), { code: 'runde_veraltet' });
+  }
+
+  async _runde(nr) {
     const z = this.zugang;
     if (!z) return { ok: true };
     const merk = this._merk(z);
@@ -324,7 +390,9 @@ class StandBruecke {
     }
     const hashes = spiegel.__hashes || {}; delete spiegel.__hashes;
     const geprueft = spiegel.__geprueft || []; delete spiegel.__geprueft;
+    this._nochAktuell(nr);
     const antwort = await this._rpc(z, 'kc_stand_melden', { p_stand: z.standId, p_geheimnis: z.geheimnis, p_ereignisse: ereignisse, p_spiegel: spiegel, p_info: this._info() });
+    this._nochAktuell(nr);
     if (Object.keys(hashes).length || Date.now() - this._letzterSpiegel >= this.spiegelTakt) this._letzterSpiegel = Date.now();
     for (const [k, h] of Object.entries(hashes)) this._spiegelHash.set(k, h);
     for (const k of geprueft) this._spiegelZuletzt.set(k, Date.now());
@@ -335,6 +403,7 @@ class StandBruecke {
     // Aufträge von zu Hause ausführen
     let ausgefuehrt = 0;
     for (const a of (antwort && antwort.auftraege) || []) {
+      this._nochAktuell(nr);
       let ergebnis = merk.erledigt[a.auftragId];
       if (!ergebnis) {
         if (!AUFTRAG_PFADE.has(a.pfad)) ergebnis = { status: 400, antwort: { error: 'pfad_nicht_erlaubt' } };
@@ -374,7 +443,9 @@ class StandBruecke {
     const ids = Object.keys(merk.erledigt).map(Number).sort((x, y) => x - y);
     for (const id of ids.slice(0, Math.max(0, ids.length - 300))) delete merk.erledigt[id];
     schreibeAtomar(this.merkDatei, JSON.stringify(merk));
+    this._nochAktuell(nr);
     await this._kassenQrMelden(z);
+    this._nochAktuell(nr);
     await this._statistikMelden(z, merk);
     this.zustand.letzterErfolg = new Date().toISOString();
     return { ok: true, mehr: zeilen.length === 300 || ausgefuehrt > 0 };
@@ -430,4 +501,4 @@ class StandBruecke {
   }
 }
 
-module.exports = { StandBruecke, SPIEGEL, AUFTRAG_PFADE };
+module.exports = { StandBruecke, SPIEGEL, AUFTRAG_PFADE, lokal, mitFrist, RUNDEN_FRIST_MS, HAENGT_NACH_MS, LOKAL_FRIST_MS };
