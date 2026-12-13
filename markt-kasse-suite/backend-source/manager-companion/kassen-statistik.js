@@ -34,6 +34,23 @@
 // Die Spalte wird beim ersten Gebrauch angelegt (kein neuer Schema-Stand: eine aeltere Mini-PC-Version startet weiter,
 // falls zurueckgerollt werden muss - sie kennt die Spalte nicht und laesst sie in Ruhe).
 
+// KC-KASSE-HAENGER-MESSUNG (13.12.2026, Wunsch Hansi: „merkst du, ob die Kassen bei der Bearbeitung am Stand Hänger haben?
+// – Messung einbauen, aber vorsichtig“): Das Tablet misst selbst (pos/kc-haenger-messung.js) und schickt im Lebenszeichen
+// nur Zahlen mit: tempo = { h: Hänger (Bildschirm > 1 s ohne Reaktion), hMax: längster Hänger in ms, b: gespeicherte Bons,
+// bMax: längste Bon-Speicherung in ms }. Hier je 5-Minuten-Fenster aufsummiert (Spalten haenger_anzahl, haenger_ms_max,
+// speichern_anzahl, speichern_ms_max). null = die Kasse meldet (noch) nicht – nie 0. Spalten werden beim ersten Gebrauch angelegt
+// (wie buchungen): eine ältere Mini-PC-Version läuft weiter und lässt sie in Ruhe.
+const TEMPO_HOECHSTENS_MS = 120 * 1000;
+const TEMPO_HOECHSTENS_ANZAHL = 1000;
+function gueltigeZahl(v, max) { return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v) : null; }
+function gueltigesTempo(t) {
+  if (!t || typeof t !== 'object' || Array.isArray(t)) return null;
+  const h = gueltigeZahl(t.h, TEMPO_HOECHSTENS_ANZAHL), b = gueltigeZahl(t.b, TEMPO_HOECHSTENS_ANZAHL);
+  if (h === null || b === null) return null;
+  return { h, hMax: h ? gueltigeZahl(t.hMax, TEMPO_HOECHSTENS_MS) : null, b, bMax: b ? gueltigeZahl(t.bMax, TEMPO_HOECHSTENS_MS) : null };
+}
+const TEMPO_SPALTEN = ['haenger_anzahl', 'haenger_ms_max', 'speichern_anzahl', 'speichern_ms_max'];
+
 const FENSTER_MS = 5 * 60 * 1000;
 const SCHREIBEN_ALLE_MS = 60 * 1000;
 const WEG_HOECHSTENS_MS = 30 * 60 * 1000;
@@ -75,6 +92,18 @@ class KassenStatistik {
     this.fenster = new Map();  // `${registerId}|${start}` -> Sammler
     this.letztesSchreibenMs = 0;
     this._buchungsSpalte = null; // null = noch nicht geprueft, true/false = vorhanden
+    this._tempoSpalten = null;   // KC-KASSE-HAENGER-MESSUNG, wie _buchungsSpalte
+  }
+
+  // KC-KASSE-HAENGER-MESSUNG: Spalten bei Bedarf anlegen (nullable, ohne Standardwert).
+  _tempoBereit() {
+    if (this._tempoSpalten !== null || !this.db) return !!this._tempoSpalten;
+    try {
+      const da = new Set(this.db.prepare("SELECT name FROM pragma_table_info('kassen_statistik_fenster')").all().map((r) => r.name));
+      for (const sp of TEMPO_SPALTEN) if (!da.has(sp)) this.db.exec(`ALTER TABLE kassen_statistik_fenster ADD COLUMN ${sp} INTEGER`);
+      this._tempoSpalten = true;
+    } catch (e) { this._tempoSpalten = false; }
+    return this._tempoSpalten;
   }
 
   // KICC-F-118: Spalte buchungen bei Bedarf anlegen (nullable, ohne Standardwert: alte Zeilen bleiben "unbekannt").
@@ -105,7 +134,7 @@ class KassenStatistik {
     if (!f) {
       const bisher = this._buchungenAusTabelle(registerId, startMs);
       f = { registerId, startMs, lebenszeichen: 0, antworten: [], antwortMax: null, sek: { verbunden: 0, standby: 0, weg: 0 }, abbrueche: 0, standbyWechsel: 0, akkuMin: null,
-        buchungen: bisher === undefined ? 0 : bisher, geaendert: true };
+        buchungen: bisher === undefined ? 0 : bisher, tempo: null, geaendert: true };
       this.fenster.set(k, f);
     }
     return f;
@@ -146,6 +175,13 @@ class KassenStatistik {
       f.lebenszeichen++;
       const ms = gueltigeAntwortMs(payload && payload.antwortMs);
       if (ms !== null) { f.antworten.push(ms); f.antwortMax = f.antwortMax === null ? ms : Math.max(f.antwortMax, ms); }
+      const tp = gueltigesTempo(payload && payload.tempo);
+      if (tp) {
+        const t = f.tempo || (f.tempo = { h: 0, hMax: null, b: 0, bMax: null });
+        t.h += tp.h; t.b += tp.b;
+        if (tp.hMax !== null) t.hMax = t.hMax === null ? tp.hMax : Math.max(t.hMax, tp.hMax);
+        if (tp.bMax !== null) t.bMax = t.bMax === null ? tp.bMax : Math.max(t.bMax, tp.bMax);
+      }
     }
     const akku = gueltigerAkku(payload && payload.akku);
     if (akku !== null) f.akkuMin = f.akkuMin === null ? akku : Math.min(f.akkuMin, akku);
@@ -203,24 +239,32 @@ class KassenStatistik {
     const tage = new Set();
     let n = 0;
     const mitB = this._buchungenBereit();
-    const upsert = this.db.prepare(`
+    // KC-KASSE-HAENGER-MESSUNG: nur Fenster MIT Messwerten schreiben die Tempo-Spalten (sonst bleiben sie, wie sie sind).
+    const mitT = this._tempoBereit();
+    const sqlFuer = (tempo) => `
       INSERT INTO kassen_statistik_fenster (register_id, fenster_start, tag, lebenszeichen, antwort_ms_typisch, antwort_ms_max, antwort_anzahl,
-        sek_verbunden, sek_standby, sek_weg, abbrueche, standby_wechsel, akku_min, abgeschlossen, geaendert_um${mitB ? ', buchungen' : ''})
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${mitB ? ', ?' : ''})
-      ON CONFLICT(register_id, fenster_start) DO UPDATE SET lebenszeichen=excluded.lebenszeichen, antwort_ms_typisch=excluded.antwort_ms_typisch,${mitB ? ' buchungen=excluded.buchungen,' : ''}
+        sek_verbunden, sek_standby, sek_weg, abbrueche, standby_wechsel, akku_min, abgeschlossen, geaendert_um${mitB ? ', buchungen' : ''}${tempo ? ', ' + TEMPO_SPALTEN.join(', ') : ''})
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${mitB ? ', ?' : ''}${tempo ? ', ?, ?, ?, ?' : ''})
+      ON CONFLICT(register_id, fenster_start) DO UPDATE SET lebenszeichen=excluded.lebenszeichen, antwort_ms_typisch=excluded.antwort_ms_typisch,${mitB ? ' buchungen=excluded.buchungen,' : ''}${tempo ? ' ' + TEMPO_SPALTEN.map((sp) => `${sp}=excluded.${sp}`).join(', ') + ',' : ''}
         antwort_ms_max=excluded.antwort_ms_max, antwort_anzahl=excluded.antwort_anzahl, sek_verbunden=excluded.sek_verbunden,
         sek_standby=excluded.sek_standby, sek_weg=excluded.sek_weg, abbrueche=excluded.abbrueche, standby_wechsel=excluded.standby_wechsel,
         akku_min=excluded.akku_min, abgeschlossen=excluded.abgeschlossen, geaendert_um=excluded.geaendert_um
-    `);
+    `;
+    const upsert = this.db.prepare(sqlFuer(false));
+    let upsertT = null;
     for (const [schluessel, f] of this.fenster) {
       const abgeschlossen = f.startMs < offen;
       // Ein Fenster wird auch dann noch einmal geschrieben, wenn es sich nur abgeschlossen hat (abgeschlossen = 1).
       if (f.geaendert || (abgeschlossen && !f.alsAbgeschlossen)) {
         const tag = tagBerlin(f.startMs);
         try {
-          upsert.run(f.registerId, new Date(f.startMs).toISOString(), tag, f.lebenszeichen, median(f.antworten), f.antwortMax, f.antworten.length,
+          const werte = [f.registerId, new Date(f.startMs).toISOString(), tag, f.lebenszeichen, median(f.antworten), f.antwortMax, f.antworten.length,
             Math.round(f.sek.verbunden), Math.round(f.sek.standby), Math.round(f.sek.weg), f.abbrueche, f.standbyWechsel, f.akkuMin,
-            abgeschlossen ? 1 : 0, jetztIso, ...(mitB ? [f.buchungen] : []));
+            abgeschlossen ? 1 : 0, jetztIso, ...(mitB ? [f.buchungen] : [])];
+          if (mitT && f.tempo) {
+            if (!upsertT) upsertT = this.db.prepare(sqlFuer(true));
+            upsertT.run(...werte, f.tempo.h, f.tempo.hMax, f.tempo.b, f.tempo.bMax);
+          } else upsert.run(...werte);
           f.geaendert = false; f.alsAbgeschlossen = abgeschlossen; n++;
           tage.add(`${f.registerId}|${tag}`);
         } catch (e) { /* Statistik ist nachrangig - Kassenbetrieb und Live-Anzeige nie beeinträchtigen */ }
@@ -264,7 +308,7 @@ class KassenStatistik {
     const ab = typeof seit === 'string' && seit ? seit : '';
     const F = `SELECT register_id AS kasse, fenster_start AS start, tag, lebenszeichen, antwort_ms_typisch AS antwortTypischMs,
         antwort_ms_max AS antwortMaxMs, antwort_anzahl AS antwortAnzahl, sek_verbunden AS sekVerbunden, sek_standby AS sekStandby, sek_weg AS sekWeg,
-        abbrueche, standby_wechsel AS standbyWechsel, akku_min AS akkuMin, abgeschlossen, geaendert_um AS geaendertUm${this._buchungenBereit() ? ', buchungen' : ''} FROM kassen_statistik_fenster`;
+        abbrueche, standby_wechsel AS standbyWechsel, akku_min AS akkuMin, abgeschlossen, geaendert_um AS geaendertUm${this._buchungenBereit() ? ', buchungen' : ''}${this._tempoBereit() ? ', haenger_anzahl AS haengerAnzahl, haenger_ms_max AS haengerMaxMs, speichern_anzahl AS speichernAnzahl, speichern_ms_max AS speichernMaxMs' : ''} FROM kassen_statistik_fenster`;
     const T = `SELECT register_id AS kasse, tag, fenster, lebenszeichen, antwort_ms_typisch AS antwortTypischMs, antwort_ms_max AS antwortMaxMs,
         antwort_anzahl AS antwortAnzahl, sek_verbunden AS sekVerbunden, sek_standby AS sekStandby, sek_weg AS sekWeg, abbrueche,
         standby_wechsel AS standbyWechsel, akku_min AS akkuMin, erstes_fenster AS erstesFenster, letztes_fenster AS letztesFenster, geaendert_um AS geaendertUm
@@ -293,4 +337,4 @@ class KassenStatistik {
   }
 }
 
-module.exports = { KassenStatistik, FENSTER_MS, WEG_HOECHSTENS_MS, STANDBY_HOECHSTENS_MS, AUFBEWAHRUNG_FENSTER_TAGE, median, istBuchung, bonZeitMs };
+module.exports = { KassenStatistik, gueltigesTempo, FENSTER_MS, WEG_HOECHSTENS_MS, STANDBY_HOECHSTENS_MS, AUFBEWAHRUNG_FENSTER_TAGE, median, istBuchung, bonZeitMs };
