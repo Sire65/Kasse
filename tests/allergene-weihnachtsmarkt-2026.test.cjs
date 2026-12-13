@@ -64,7 +64,8 @@ const pruefe = (n, a) => {
       pruefe(n, await p.evaluate(() => PRODUCTS));
       if (!alt) { const gr = await p.evaluate(() => (PRODUCTS.find((x) => x.id === 'grot') || {}).info || {});
         pr(`${n}: Glühwein rot Sulfite + Zusatzstoffe laut Etikett`, gr.allergens?.sulphites === 'contained' && /Kaliumsorbat/.test(gr.additives || ''), (gr.additives || '').slice(0, 80)); }
-      const info = await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); openProductInfo('gruenkohl'); return document.getElementById('productInfoContent').innerText.replace(/\s+/g, ' '); });
+      // openProductInfo ist seit a624981 (Verkaufskurve) async - erst warten, dann lesen; vorher las der Test das noch leere Fenster
+      const info = await p.evaluate(async () => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); await openProductInfo('gruenkohl'); return document.getElementById('productInfoContent').innerText.replace(/\s+/g, ' '); });
       pr(`${n}: Info-Fenster Grünkohl zeigt Gluten „Enthalten“`, /Glutenhaltiges Getreide: Enthalten/.test(info) && !/object Object/.test(info), info.slice(0, 160));
       // einmalig: Aenderung danach bleibt
       await p.evaluate(() => { const a = PRODUCTS.find((x) => x.id === 'roterfeger'); a.info.allergens.sulphites = 'traces'; localStorage.setItem('kc_products_v050', JSON.stringify(PRODUCTS)); });
