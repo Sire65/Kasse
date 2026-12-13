@@ -258,7 +258,7 @@ function server() {
     const e = tcStatusText({pending:0}, true, jetzt); // älterer Manager-Dienst ohne neue Felder: nichts behaupten
     assert.ok(!e.warn && !/Stand-Zugang|zuletzt/.test(e.text), datei + ': ' + e.text);
    }
-   for (const d of ['pc-manager', 'schulung/pc-manager']) assert.match(fs.readFileSync(path.join(WURZEL, d, 'index.html'), 'utf8'), /time-clock-supabase-sync\.js\?build=stempel-v2/);
+   for (const d of ['pc-manager', 'schulung/pc-manager']) assert.match(fs.readFileSync(path.join(WURZEL, d, 'index.html'), 'utf8'), /time-clock-supabase-sync\.js\?build=stempel-v3/);
   });
  } finally {
   globalThis.fetch = echtesFetch;
