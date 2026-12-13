@@ -16,6 +16,7 @@ const { Feierabend } = require('./feierabend');
 const { Fernseher, findeBrowser } = require('./fernseher');
 const { erstelleMiniPcZustand } = require('./minipc-zustand');
 const { GeraeteNeustart } = require('./geraete-neustart');
+const { starteTaeglichesAufraeumen } = require('./aufraeumen-taeglich');
 const fs = require('fs');
 
 // Start abbrechen - immer mit Kasten (Was / Ursache / Loesung), nie mit rohem Stacktrace.
@@ -228,6 +229,10 @@ async function main() {
   const standBruecke = new StandBruecke({ manager: mgr, datenOrdner, version: process.env.KC_PC_MANAGER_VERSION || null });
   // KC-PCM-LIVE-LEDS Stufe 3: Uploads nach Hause und Aufträge von zu Hause lassen die Mini-PC-LED flackern (nur Größe).
   standBruecke.verkehrMelden = (bytes) => { try { mgr.verkehr.notiere('mini-pc', bytes); } catch (e) { /* nachrangig */ } };
+  // KC-DB-AUFRAEUMEN (A4): Diagnosedaten nach den Fristen in pruneOperationalData (90/30/7 Tage) - 10 Minuten nach dem Start, dann
+  // täglich, in Portionen. Buchungen (received_events) nie; live_event_log nur, was die Stand-Brücke schon nach Hause geschickt hat.
+  starteTaeglichesAufraeumen({ name: 'Manager-Datenbank', log: console.log,
+    schritt: (portion) => mgr.pruneOperationalData(90, 30, 7, 90, { maxZeilen: portion, liveEventBisId: standBruecke.gesendetBis() }) });
   // KC-STAND-STEMPEL (08.12.2026): Stechuhr-Buchungen mit dem Stand-Zugang selbst übertragen (ohne PC-Manager-Fenster).
   mgr.standZugangQuelle = () => standBruecke.zugang;
   // 4G-Datenverbrauch des Stand-Routers (nur wenn im PC-Manager eingerichtet) - geht mit der Stand-Brücke nach Hause.

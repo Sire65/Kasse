@@ -167,7 +167,14 @@ function openDeviceDb(path = ':memory:') {
     }
   }
 
+  zusatzIndizesAnlegen(db);
   return db;
+}
+
+// KC-DB-AUFRAEUMEN (A4): Teilindex nur über wartende Ereignisse - /kc-sync-status (alle 4 s) zählt sie, sync() liest sie.
+// Ohne neue Schema-Version (siehe manager-companion/db.js): eine ältere Programmversion startet weiterhin.
+function zusatzIndizesAnlegen(db) {
+  try { db.exec("CREATE INDEX IF NOT EXISTS idx_outbox_pending ON outbox (sequence_number) WHERE status = 'pending'"); } catch (e) { /* nachrangig */ }
 }
 
 module.exports = { openDeviceDb, SCHEMA_VERSION };

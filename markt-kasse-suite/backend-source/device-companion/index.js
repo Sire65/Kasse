@@ -200,8 +200,15 @@ class DeviceCompanion {
   // den Manager, nicht über die lokale Outbox) und würden die Kassen-Datenbank sonst über
   // Monate hinweg unbegrenzt wachsen lassen. dead_letter/oversized bleiben unangetastet, bis
   // der Betreiber sie bewusst bearbeitet hat.
-  pruneAcked(retentionDays = 30) {
+  // KC-DB-AUFRAEUMEN (A4): optional opt = { maxZeilen } - höchstens so viele Zeilen je Aufruf (täglicher Lauf in Portionen,
+  // aufraeumen-taeglich.js). Gelöscht wird weiterhin NUR 'acked' (vom Manager bestätigt); pending/dead_letter/oversized nie.
+  pruneAcked(retentionDays = 30, opt = null) {
     const cutoff = new Date(Date.now() - retentionDays * 24 * 3600 * 1000).toISOString();
+    if (opt && typeof opt === 'object') {
+      const n = Math.max(1, Math.floor(Number(opt.maxZeilen) || 2000));
+      const r = this.db.prepare("DELETE FROM outbox WHERE rowid IN (SELECT rowid FROM outbox WHERE status = 'acked' AND created_at_device < ? ORDER BY rowid LIMIT ?)").run(cutoff, n);
+      return { pruned: r.changes };
+    }
     const result = this.db.prepare("DELETE FROM outbox WHERE status = 'acked' AND created_at_device < ?").run(cutoff);
     return { pruned: result.changes };
   }
@@ -417,14 +424,33 @@ class DeviceCompanion {
     if (!pinned.credentialId) return;
     const target = this.knownManagerHost;
     if (!target) return;
-    const antwort = await this._request(target, 'GET', '/api/v1/master-data', undefined, { 'X-KC-Credential': pinned.credentialId }, pinned.fingerprint);
+    // KC-SYNC-STAMMDATEN-SPARSAM (A2): die vorhandene Revision mitschicken - ist sie aktuell, antwortet der Manager nur mit der
+    // Revision (ein paar Byte statt bis zu 2 MB alle 15 s). Ein älterer Manager kennt ?seit= nicht und schickt wie bisher alles.
+    const vorher = this.db.prepare('SELECT revision FROM master_data_cache WHERE id = 1').get();
+    const pfad = vorher && Number.isInteger(vorher.revision) ? `/api/v1/master-data?seit=${vorher.revision}` : '/api/v1/master-data';
+    const antwort = await this._request(target, 'GET', pfad, undefined, { 'X-KC-Credential': pinned.credentialId }, pinned.fingerprint);
     if (!antwort || typeof antwort.revision !== 'number') return;
+    if (antwort.unveraendert === true) return; // Kurzantwort: nie in den Zwischenspeicher schreiben
     const bisher = this.db.prepare('SELECT revision FROM master_data_cache WHERE id = 1').get();
     if (bisher && bisher.revision >= antwort.revision) return; // schon aktuell
     this.db.prepare(`
       INSERT INTO master_data_cache (id, groups_json, articles_json, packages_json, accounts_json, settings_json, revision, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET groups_json=excluded.groups_json, articles_json=excluded.articles_json, packages_json=excluded.packages_json, accounts_json=excluded.accounts_json, settings_json=excluded.settings_json, revision=excluded.revision, updated_at=excluded.updated_at
     `).run(JSON.stringify(antwort.groups || []), JSON.stringify(antwort.articles || []), JSON.stringify(antwort.packages || []), JSON.stringify(antwort.accounts || []), JSON.stringify(antwort.settings || {}), antwort.revision, antwort.updatedAt || new Date().toISOString());
+    this._stammdatenStandNeu();
+  }
+
+  // KC-SYNC-STAMMDATEN-SPARSAM (A2): Kennung des zwischengespeicherten Stammdaten-Stands für die Tablets. Sie ändert sich bei
+  // JEDEM Schreiben oder Löschen des Zwischenspeichers (auch bei „Stammdaten neu laden“ mit gleicher Revision) und bei jedem
+  // Neustart dieses Dienstes - im Zweifel bekommt das Tablet also einmal zu viel die vollen Daten, nie zu wenig.
+  _stammdatenStandNeu() {
+    this._stammdatenStandNr = (this._stammdatenStandNr || 0) + 1;
+    if (!this._stammdatenStart) this._stammdatenStart = crypto.randomBytes(6).toString('hex');
+    this._stammdatenStand = `${this._stammdatenStart}.${this._stammdatenStandNr}`;
+  }
+  stammdatenStand(revision) {
+    if (!this._stammdatenStand) this._stammdatenStandNeu();
+    return `${revision}-${this._stammdatenStand}`;
   }
 
   async _syncRemoteCommand() {
@@ -440,6 +466,7 @@ class DeviceCompanion {
       // Revisionsnummer seitdem geändert hat - für den Fall, dass der Betreiber gezielt
       // "jetzt neu laden" ausgelöst hat, auch ohne echte inhaltliche Änderung.
       try { this.db.prepare('DELETE FROM master_data_cache WHERE id = 1').run(); } catch (e) { /* nicht kritisch */ }
+      this._stammdatenStandNeu();
     }
   }
 
@@ -754,11 +781,20 @@ class DeviceCompanion {
       }
 
       if (req.method === 'GET' && req.url.split('?')[0] === '/kc-sync-master-data') {
-        const zeile = this.db.prepare('SELECT groups_json, articles_json, packages_json, accounts_json, settings_json, revision, updated_at FROM master_data_cache WHERE id = 1').get();
         res.writeHead(200, { 'Content-Type': 'application/json' });
+        // KC-SYNC-STAMMDATEN-SPARSAM (A2): kennt das Tablet diesen Stand schon (?stand=…), nur „unverändert“ statt bis zu 2 MB.
+        // Ältere Tablets schicken kein ?stand= und bekommen wie bisher alles.
+        const kopf = this.db.prepare('SELECT revision FROM master_data_cache WHERE id = 1').get();
+        if (kopf && new URL(req.url, 'http://x').searchParams.get('stand') === this.stammdatenStand(kopf.revision)) {
+          res.end(JSON.stringify({ vorhanden: true, unveraendert: true, stand: this.stammdatenStand(kopf.revision), revision: kopf.revision }));
+          return;
+        }
+        const zeile = this.db.prepare('SELECT groups_json, articles_json, packages_json, accounts_json, settings_json, revision, updated_at FROM master_data_cache WHERE id = 1').get();
         if (!zeile) { res.end(JSON.stringify({ vorhanden: false })); return; }
+        const stand = this.stammdatenStand(zeile.revision);
         res.end(JSON.stringify({
           vorhanden: true,
+          stand,
           groups: JSON.parse(zeile.groups_json),
           articles: JSON.parse(zeile.articles_json),
           packages: JSON.parse(zeile.packages_json),

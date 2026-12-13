@@ -240,7 +240,21 @@ function openManagerDb(path = ':memory:') {
     }
   }
 
+  zusatzIndizesAnlegen(db);
   return db;
+}
+
+// KC-DB-AUFRAEUMEN (13.12.2026, Prüfbericht Kassenverkehr A4): Indizes für die häufigen Abfragen
+//   received_events (type, received_at): /verkaeufe-abholen, Geld-Bestätigungen (seit=…), alle paar Sekunden
+//   live_event_log (register_id, received_at): /kassen-verbindungen („zuletzt gemeldet“ je Kasse), alle 5 s
+// BEWUSST OHNE neue Schema-Version: ein Index ändert keine Daten, und eine ältere Programmversion startet mit dieser Datenbank
+// weiterhin (eine höhere user_version würde sie aussperren - Rückweg nach Regel 10 bleibt offen). Ein Fehler hier (z. B.
+// Datenbank gerade gesperrt) verhindert nie den Start; dann beim nächsten Start erneut.
+function zusatzIndizesAnlegen(db) {
+  for (const sql of [
+    'CREATE INDEX IF NOT EXISTS idx_received_events_type_zeit ON received_events (type, received_at)',
+    'CREATE INDEX IF NOT EXISTS idx_live_event_log_kasse_zeit ON live_event_log (register_id, received_at)',
+  ]) { try { db.exec(sql); } catch (e) { /* nachrangig */ } }
 }
 
 // Version 10: Zentrale Stammdaten (Warengruppen/Artikel/Pakete) - PC-Manager bleibt die einzige

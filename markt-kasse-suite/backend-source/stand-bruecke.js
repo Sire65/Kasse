@@ -350,6 +350,14 @@ class StandBruecke {
     return daten;
   }
 
+  // KC-DB-AUFRAEUMEN (A4): bis zu welcher live_event_log-id schon alles nach Hause geschickt ist. Das tägliche Aufräumen löscht
+  // nur bis hierhin. null = kein Stand-Zugang eingerichtet (es wird nichts nach Hause geschickt); bei einem Lesefehler 0
+  // (dann wird aus live_event_log nichts gelöscht).
+  gesendetBis() {
+    try { const z = this.zugang; if (!z) return null; return Math.max(0, Number(this._merk(z).gesendetBis) || 0); }
+    catch (e) { return 0; }
+  }
+
   _merk(z) {
     const m = lies(this.merkDatei, null);
     if (m && m.standId === z.standId) return m;
