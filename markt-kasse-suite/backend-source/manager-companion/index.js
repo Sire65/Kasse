@@ -361,7 +361,7 @@ class ManagerCompanion {
       return this._json(res, 200, { pairingToken: this.issuePairingToken(), fingerprint: this.identity.fingerprint });
     }
     if (req.method === 'POST' && url.pathname === '/api/v1/sync/push') return this._push(req, res, body);
-    if (req.method === 'GET' && url.pathname === '/api/v1/master-data') return this._masterDataGet(req, res);
+    if (req.method === 'GET' && url.pathname === '/api/v1/master-data') return this._masterDataGet(req, res, url);
     // Dienstplan (Sollplan aus dp2, siehe Dienstplan-Bruecke): dieselbe Authentisierung wie
     // Stammdaten - jede gekoppelte Kasse darf ihn abrufen, er soll fuer ALLE Kollegen frei
     // einsehbar sein (kein PIN-Bereich), nur eben nur ueber eine echt gekoppelte Kasse.
@@ -2050,9 +2050,17 @@ class ManagerCompanion {
     });
   }
 
-  _masterDataGet(req, res) {
+  _masterDataGet(req, res, url = null) {
     const auth = this._authenticate(req);
     if (!auth.ok) return this._json(res, 401, { error: auth.error });
+    // KC-SYNC-STAMMDATEN-SPARSAM (13.12.2026, Prüfbericht Kassenverkehr A2): schickt der Kassen-Dienst die Revision mit, die er
+    // schon hat (?seit=N), und ist sie noch aktuell, kommt nur die Revision zurück statt bis zu 2 MB. Der Kassen-Dienst verwirft
+    // gleiche Revisionen ohnehin (bisher.revision >= antwort.revision). Ohne ?seit= (ältere Kassen-Dienste) wie bisher alles.
+    const seit = url && url.searchParams ? url.searchParams.get('seit') : null;
+    if (seit !== null && /^\d+$/.test(seit)) {
+      const kopf = this.db.prepare('SELECT revision, updated_at FROM master_data WHERE id = 1').get();
+      if (kopf && Number(seit) === kopf.revision) return this._json(res, 200, { unveraendert: true, revision: kopf.revision, updatedAt: kopf.updated_at });
+    }
     const zeile = this.db.prepare('SELECT groups_json, articles_json, packages_json, accounts_json, settings_json, revision, updated_at FROM master_data WHERE id = 1').get();
     if (!zeile) return this._json(res, 200, { groups: [], articles: [], packages: [], accounts: [], settings: {}, revision: 0, updatedAt: null });
     this._json(res, 200, {
@@ -2608,7 +2616,15 @@ class ManagerCompanion {
   // ohne fachlichen Wert mehr (reine Betriebsdiagnose); das Auditprotokoll wird NICHT gelöscht
   // (Manipulationsschutz durch Hash-Kette wäre sonst zwecklos), sondern nur summarisch
   // gemeldet, wenn es sehr groß wird.
-  pruneOperationalData(retentionDays = 90, liveEventRetentionDays = 30, lagRetentionDays = 7, statistikRetentionDays = 90) {
+  //
+  // KC-DB-AUFRAEUMEN (13.12.2026, A4): optional opt = { maxZeilen, liveEventBisId } für den täglichen Lauf (aufraeumen-taeglich.js):
+  //   maxZeilen      höchstens so viele Zeilen je Tabelle und Aufruf (schonend, in Portionen; die Kassenstatistik räumt sich
+  //                  in diesem Fall selbst auf, siehe kassen-statistik.js)
+  //   liveEventBisId live_event_log NUR bis zu dieser id - das ist, was die Stand-Brücke schon nach Hause geschickt hat. Noch nicht
+  //                  Gesendetes wird nie gelöscht, egal wie alt. null = keine Stand-Brücke eingerichtet (keine Grenze).
+  // Ohne opt verhält sich die Funktion genau wie bisher.
+  pruneOperationalData(retentionDays = 90, liveEventRetentionDays = 30, lagRetentionDays = 7, statistikRetentionDays = 90, opt = null) {
+    if (opt && typeof opt === 'object') return this._pruneOperationalDataPortion(retentionDays, liveEventRetentionDays, lagRetentionDays, opt);
     const cutoff = new Date(Date.now() - retentionDays * 24 * 3600 * 1000).toISOString();
     const anomalies = this.db.prepare('DELETE FROM sequence_anomalies WHERE detected_at < ?').run(cutoff);
     const deadLetterActions = this.db.prepare('DELETE FROM dead_letter_actions WHERE at < ?').run(cutoff);
@@ -2620,6 +2636,22 @@ class ManagerCompanion {
     let statistikFenster = 0;
     try { statistikFenster = this._statistik()?.aufraeumen(statistikRetentionDays) || 0; } catch (e) { /* nachrangig */ }
     return { prunedAnomalies: anomalies.changes, prunedDeadLetterActions: deadLetterActions.changes, prunedLiveEvents: liveEvents.changes, prunedLag: lagEintraege.changes, prunedStatistikFenster: statistikFenster };
+  }
+
+  _pruneOperationalDataPortion(retentionDays, liveEventRetentionDays, lagRetentionDays, { maxZeilen = 2000, liveEventBisId = null } = {}) {
+    const n = Math.max(1, Math.floor(Number(maxZeilen) || 2000));
+    const vor = (tage) => new Date(Date.now() - tage * 24 * 3600 * 1000).toISOString();
+    // Immer nur die ältesten n passenden Zeilen; received_events (Buchungen) und das Auditprotokoll kommen hier nicht vor.
+    const portion = (tabelle, spalte, grenze, extra = '', extraWert = []) => this.db.prepare(
+      `DELETE FROM ${tabelle} WHERE id IN (SELECT id FROM ${tabelle} WHERE ${spalte} < ?${extra} ORDER BY id LIMIT ?)`).run(grenze, ...extraWert, n).changes;
+    const bis = liveEventBisId === null || liveEventBisId === undefined ? null : Math.max(0, Math.floor(Number(liveEventBisId) || 0));
+    return {
+      prunedAnomalies: portion('sequence_anomalies', 'detected_at', vor(retentionDays)),
+      prunedDeadLetterActions: portion('dead_letter_actions', 'at', vor(retentionDays)),
+      prunedLiveEvents: bis === null ? portion('live_event_log', 'received_at', vor(liveEventRetentionDays))
+        : portion('live_event_log', 'received_at', vor(liveEventRetentionDays), ' AND id <= ?', [bis]),
+      prunedLag: portion('connection_quality_log', 'recorded_at', vor(lagRetentionDays)),
+    };
   }
 }
 
