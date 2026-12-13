@@ -88,12 +88,14 @@ Die gesamte Testsammlung (242 Dateien) lief auf dem Branch. 233 Dateien bestande
 | account-masterdata-path | rot | rot | schon vorher rot |
 | allergene-weihnachtsmarkt-2026 | rot | rot | schon vorher rot |
 | artikelinfo-allergene | rot | rot | schon vorher rot |
-| kc-starter | rot | rot | dieselben 3 Prüfungen. `stand-paket.json` wird erst von der CI auf main neu erzeugt. |
+| kc-starter | rot → grün | rot (auf `b5bb940`) | Auf dem neuen main (#190) repariert. Auf dem Branch mit `node tools/stand-paket.js` die Paketliste neu erzeugt, jetzt grün. |
 | pin-sperre-tablet | rot | rot | schon vorher rot |
 | reklamation-mehrere-artikel | rot | rot | Der Test erwartet eine alte Version von `kc-reklamation.js`; diese Datei ist nicht geändert. |
 | schulungsvideos | rot | rot | schon vorher rot |
 | rechner-ohne-speicherung | rot → grün | grün | `rechner/version-manifest.json` fehlte. Mit `node tools/rechner-bauen.cjs` neu gebaut, jetzt grün. |
 | fernseher | wechselnd | wechselnd | Die Prüfung „startet neu auf dem Fernseher“ hängt von der Zeit ab (3 statt 2 Starts). Abwechselnde Läufe: alter Stand 2 von 4 rot, Branch 1 von 4 rot. Test, `fernseher.js` und `fehlerhilfe.js` sind byte-gleich, also schon vorher wackelig. |
+
+Nach dem Einmischen von main (#190, automatische Favoriten) liefen alle 56 Tests zu Service Worker, Stammdaten, Versionsliste und Favoriten gezielt. Grün sind alle außer `account-masterdata-path` und `reklamation-mehrere-artikel`, beide schon vorher rot.
 
 ## Definition of Done
 
