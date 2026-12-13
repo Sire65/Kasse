@@ -149,7 +149,9 @@ class ManagerCompanion {
     this.timeClockCloud = new TimeClockCloudQueue({db:this.db,
       send:async() => {throw new Error('Bitte den PC-Manager bei Supabase anmelden, damit die Buchungen übertragen werden.');},
       people:() => {const row=this.db.prepare('SELECT settings_json FROM master_data ORDER BY id LIMIT 1').get();
-        return JSON.parse(row?.settings_json || '{}').zeiterfassung?.people || [];}});
+        return JSON.parse(row?.settings_json || '{}').zeiterfassung?.people || [];},
+      // KC-STEMPEL-WAECHTER (13.12.2026): ein hängender Abgleich wird abgebrochen und im schwarzen Fenster gemeldet
+      onHaenger:({frist}) => { try { console.error(`[Stempel-Übertrag] Übertragung ins Stempelbuch hing länger als ${Math.round(frist / 1000)} s – abgebrochen, wird automatisch neu angestoßen. Am Stand wird normal weiter gestempelt; nichts geht verloren.`); } catch (e) { /* */ } }});
     // KC-KASSE-AUSGABE-TABLET (07.12.2026): offene Bons zum Fertigmachen für das Ausgabe-Tablet - nur im Arbeitsspeicher.
     // Auswahl am Ausgabe-Tablet: alle gekoppelten Kassen (run-manager-service.js setzt bei Tablet-Kassen die Namen dazu).
     this.ausgabe = new AusgabeStelle({ kassenListe: () => this.db.prepare(
@@ -259,6 +261,13 @@ class ManagerCompanion {
       if (!weg) return this.timeClockCloud.flush(); // ohne Stand-Zugang: unverändert, wartet auf das Fenster
       let offen = 0;
       try { offen = this.timeClockCloud.pending().length; } catch (e) { offen = 1; } // im Zweifel senden
+      // KC-STEMPEL-WAECHTER: seit zu langer Zeit kein Abgleich begonnen → melden und sofort einen anstoßen
+      let haengt = false;
+      try { haengt = !!this.timeClockCloud.haengt?.(); } catch (e) { haengt = false; }
+      if (haengt && !this.timeClockCloud.busy) {
+        try { console.error('[Stempel-Übertrag] Wächter: Übertragung ins Stempelbuch war angehalten – wird neu angestoßen.'); } catch (e) { /* */ }
+        this._standStempelStandZuletzt = 0;
+      }
       const standFaellig = Date.now() - (this._standStempelStandZuletzt || 0) >= 5 * 60 * 1000;
       if (!offen && !standFaellig) return Promise.resolve(null); // nichts offen: Datenvolumen sparen
       if (standFaellig) this._standStempelStandZuletzt = Date.now();

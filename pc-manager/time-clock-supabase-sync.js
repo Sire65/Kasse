@@ -11,6 +11,9 @@
   if(!data.pending)teile.push('Alle hier gespeicherten Buchungen sind zentral bestätigt.');
   else if(offenMin!==null&&offenMin>=TC_OFFEN_WARN_MIN)teile.push('⚠️ '+data.pending+' Buchung(en) lokal gesichert, die älteste seit '+offenMin+' Min. noch nicht zentral bestätigt.');
   else teile.push(data.pending+' Buchung(en) lokal gesichert. Zentrale Übertragung steht noch aus.');
+  // KC-STEMPEL-WAECHTER (13.12.2026): hängt der Übertrag, steht das zuerst und nie als OK da (Regel 11)
+  if(data.haengt){warn=true;teile.unshift('❌ Übertragung ins Stempelbuch hängt'+(data.lastAttemptAt?' – letzter Versuch '+tcUhr(data.lastAttemptAt):' – noch kein Versuch')+'. Wird automatisch neu angestoßen; hilft das nicht nach 5 Minuten: schwarzes Fenster schließen und „KC Kasse starten“ neu öffnen.');}
+  else if(data.lastHangAt&&jetzt-Date.parse(data.lastHangAt)<30*60000)teile.push('ℹ️ Um '+tcUhr(data.lastHangAt)+' hing die Übertragung kurz und wurde automatisch neu angestoßen.');
   if(data.error)teile.push(data.error);
   if(data.standWeg==='aktiv')teile.push('Übertragung: Mini-PC mit Stand-Zugang (ohne Anmeldung)'+(data.lastOkWeg==='stand'&&data.lastOkAt?' ✓ zuletzt '+tcUhr(data.lastOkAt):'')+'.');
   else if(data.standWeg==='pausiert')teile.push('Übertragung über den Stand-Zugang pausiert (Datenbank kennt ihn noch nicht) – es gilt die Anmeldung im PC-Manager.');
