@@ -236,7 +236,45 @@ class Fernseher {
     this.zustand.zurueckgeholt = (this.zustand.zurueckgeholt || 0) + 1;
   }
 
-  _erlaubt(n) { return n >= 2 || this.einstellungen.einBildschirm === true; }
+  // KC-TV-NUR-MONITOR-WARTET (13.12.2026, Betreiber: „Abends TV-Stecker gezogen – morgens lief die Präsentation auf dem
+  // kleinen Monitor, und der PC-Manager ging nicht auf“): „einBildschirm“ ist für Stände, an denen NUR ein Fernseher hängt.
+  // Hat dieser PC schon einmal Fernseher UND kleinen Monitor gesehen und ist jetzt nur der kleinere Bildschirm da, ist das
+  // der Monitor (Fernseher aus/ohne Strom): Präsentation wartet, PC-Manager öffnet sich normal, beim Fernseher-Einschalten
+  // startet die Präsentation von selbst dort. Gemerkt in <datenOrdner>/fernseher-bildschirme.json (übersteht Neustarts).
+  _merkdatei() { return this.datenOrdner ? path.join(this.datenOrdner, 'fernseher-bildschirme.json') : null; }
+  _gemerkt() {
+    if (this._gemerktCache !== undefined) return this._gemerktCache;
+    let g = null;
+    try { const d = this._merkdatei(); if (d) g = JSON.parse(fs.readFileSync(d, 'utf8')); } catch (e) { g = null; }
+    this._gemerktCache = g && g.tv && g.monitor ? g : null;
+    return this._gemerktCache;
+  }
+  _merken(bildschirme) {
+    const tv = waehleBildschirm(bildschirme, this.einstellungen.bildschirm);
+    const flaeche = (b) => (Number(b && b.breite) || 0) * (Number(b && b.hoehe) || 0);
+    const rest = bildschirme.filter((b) => b !== tv).sort((a, b) => flaeche(a) - flaeche(b));
+    const monitor = rest[0];
+    if (!tv || !monitor || flaeche(monitor) >= flaeche(tv)) return;
+    const neu = { tv: { breite: Number(tv.breite), hoehe: Number(tv.hoehe) }, monitor: { breite: Number(monitor.breite), hoehe: Number(monitor.hoehe) } };
+    const alt = this._gemerkt();
+    if (alt && JSON.stringify({ tv: alt.tv, monitor: alt.monitor }) === JSON.stringify(neu)) return;
+    this._gemerktCache = neu;
+    try { const d = this._merkdatei(); if (d) { fs.mkdirSync(path.dirname(d), { recursive: true }); fs.writeFileSync(d, JSON.stringify({ ...neu, gesehen: new Date().toISOString() })); } } catch (e) { /* nur im Speicher */ }
+  }
+  _nurMonitor(bildschirme) {
+    if (bildschirme.length !== 1) return false;
+    const g = this._gemerkt();
+    if (!g) return false;   // nie zwei Bildschirme gesehen: echter Nur-Fernseher-Stand
+    const b = bildschirme[0];
+    const fl = (Number(b.breite) || 0) * (Number(b.hoehe) || 0);
+    return fl > 0 && fl < g.tv.breite * g.tv.hoehe;
+  }
+
+  _erlaubt(n, bildschirme = []) {
+    if (n >= 2) return true;
+    if (this.einstellungen.einBildschirm !== true) return false;
+    return !this._nurMonitor(bildschirme);
+  }
 
   // Bildschirme ansehen und Präsentation passend starten/schließen. Liefert die Zahl der Bildschirme.
   _pruefen(liste) {
@@ -246,7 +284,8 @@ class Fernseher {
     const n = bildschirme.length;
     this.zustand.bildschirme = n;
     if (n) this._letzteListe = bildschirme;
-    if (!this._erlaubt(n)) {
+    if (n >= 2) this._merken(bildschirme);
+    if (!this._erlaubt(n, bildschirme)) {
       if (this.zustand.laeuft && this._kind) {
         if (n === 0) return n;   // Abfrage gescheitert – kein Beleg, dass der Fernseher aus ist
         if (++this._fehltSeit < this.ausNachPruefungen) return n;   // kurzer Aussetzer? erst bei wiederholtem Fehlen schließen
@@ -258,7 +297,9 @@ class Fernseher {
       } else if (!this.zustand.wartet) {
         this.log(n === 0
           ? '[Fernseher] Bildschirme nicht erkennbar – Präsentation wartet (nicht auf dem kleinen Monitor). Fernseher einschalten, sie startet dann von selbst.'
-          : '[Fernseher] Fernseher nicht erkannt (aus oder Kabel lose) – Präsentation wartet und startet von selbst, sobald er an ist.');
+          : (this.einstellungen.einBildschirm === true
+            ? '[Fernseher] Nur der kleine Monitor ist da (Fernseher aus oder ohne Strom) – Präsentation wartet, PC-Manager öffnet sich. Sie startet von selbst, sobald der Fernseher an ist.'
+            : '[Fernseher] Fernseher nicht erkannt (aus oder Kabel lose) – Präsentation wartet und startet von selbst, sobald er an ist.'));
       }
       this.zustand.wartet = true;
       return n;
