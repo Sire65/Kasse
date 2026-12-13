@@ -350,7 +350,10 @@ const BACKEND = 'markt-kasse-suite/backend-source';
   // Kassen-Tablets: neue Version übernehmen
   const sw = lies(path.join(WURZEL, 'pos/service-worker.js')), idx = lies(path.join(WURZEL, 'pos/index.html'));
   const pv = lies(path.join(WURZEL, 'pos/kc-programm-version.js'));
-  p('Tablets: Versionsabfrage eingebunden und offline verfügbar', /kc-programm-version\.js\?build=1\.0\.0/.test(idx) && /kc-programm-version\.js\?build=1\.0\.0/.test(sw));
+  // 13.12.2026: war fest auf build=1.0.0 - seit #188 (1.1.0) brach damit der Stand-Paket-Lauf ab und die Kassen-PCs bekamen
+  // keine neue Paketliste mehr. Geprüft wird, was gemeint ist: eingebunden, und im Service Worker DIESELBE Fassung (offline, atomar).
+  const pvBuild = (/kc-programm-version\.js\?build=([\w.-]+)/.exec(idx) || [])[1];
+  p('Tablets: Versionsabfrage eingebunden und offline verfügbar (gleiche Fassung in Seite und Service Worker)', !!pvBuild && sw.includes(`kc-programm-version.js?build=${pvBuild}`), pvBuild || 'fehlt');
   p('Tablets: Neuladen nur bei leerem Bon, ohne offenes Fenster, nach Ruhepause', /state\.cart\.length === 0/.test(pv) && /dialog\[open\]/.test(pv) && /RUHE_MS/.test(pv));
 
   console.log(fehler ? `\nKC-Starter: ${fehler} von ${nr} FEHLGESCHLAGEN` : `\nKC-Starter: alle ${nr} bestanden`);
