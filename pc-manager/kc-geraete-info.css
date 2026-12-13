@@ -28,3 +28,24 @@
 .kc-gi-knoepfe { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; padding: 12px 22px 0; }
 .kc-gi-knoepfe button { padding: 10px 16px; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; font-weight: 800; cursor: pointer; }
 .kc-gi-knoepfe .kc-gi-zu { background: #166534; color: #fff; border-color: #166534; min-width: 120px; }
+
+/* Stufe 2: Neustart-Knöpfe, Rückfrage, Nachkontrolle, Protokoll */
+.kc-gi-neustart { margin: 14px 22px 0; border-top: 1px solid rgba(127,127,127,.35); padding-top: 10px; }
+.kc-gi-neustart h3 { margin: 0 0 8px; font-size: 1rem; }
+.kc-gi-neustart-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
+.kc-gi-neustart-knoepfe button { min-height: 48px; padding: 8px 14px; font-size: 1rem; font-weight: 600; border-radius: 10px; cursor: pointer; text-align: left; }
+.kc-gi-neustart-knoepfe button small { display: block; font-weight: 400; font-size: .8rem; opacity: .8; }
+.kc-gi-neustart-knoepfe button:disabled { cursor: not-allowed; opacity: .55; }
+.kc-gi-frage { margin: 14px 22px 0; padding: 16px; border: 3px solid #d97706; border-radius: 12px; background: rgba(217,119,6,.10); text-align: center; }
+.kc-gi-frage-name { font-size: 2rem; font-weight: 800; letter-spacing: .04em; word-break: break-word; }
+.kc-gi-frage-text { font-size: 1.15rem; margin: 6px 0; }
+.kc-gi-frage-was { opacity: .85; margin-bottom: 12px; }
+.kc-gi-frage-knoepfe { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.kc-gi-frage-knoepfe button { min-height: 52px; min-width: 140px; padding: 8px 16px; font-size: 1.05rem; border-radius: 10px; cursor: pointer; }
+.kc-gi-ja { background: #d97706; color: #fff; border: 0; font-weight: 700; }
+.kc-gi-lauf { margin: 12px 22px 0; padding: 10px 12px; border-radius: 10px; border-left: 6px solid #d97706; background: rgba(217,119,6,.10); }
+.kc-gi-lauf-ok { border-left-color: #16a34a; background: rgba(22,163,74,.10); }
+.kc-gi-lauf-rot { border-left-color: #dc2626; background: rgba(220,38,38,.10); }
+.kc-gi-naechster { margin-top: 6px; }
+.kc-gi-protokoll { margin: 10px 22px 0; font-size: .9rem; }
+.kc-gi-protokoll ul { margin: 6px 0 0; padding-left: 18px; }

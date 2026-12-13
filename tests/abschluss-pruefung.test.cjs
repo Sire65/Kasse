@@ -15,7 +15,7 @@ for(const d of ['pos','schulung/pos']){
   pruefe(d+': Prüfmodul + Fern 1.1.0 + Fernbefehl 1.5.0 + app r98 in Seite und Zwischenspeicher',
     h.includes('<script src="kc-abschluss-pruefung.js?build=1.0.0"></script>')&&sw.includes('"./kc-abschluss-pruefung.js?build=1.0.0"')
     &&h.includes('kc-abschluss-fern.js?build=1.1.0')&&sw.includes('kc-abschluss-fern.js?build=1.1.0')
-    &&h.includes('kc-sync-remote-command.js?build=1.5.0')&&sw.includes('kc-sync-remote-command.js?build=1.5.0')
+    &&h.includes('kc-sync-remote-command.js?build=1.6.0')&&sw.includes('kc-sync-remote-command.js?build=1.6.0')
     &&h.includes("'app.js?build=0.31.3.6-r98-abschluss-pruefung'")&&sw.includes('app.js?build=0.31.3.6-r98-abschluss-pruefung')
     &&h.includes("'kc-abschluss-schnell.js?build=1.0.1'")&&sw.includes('kc-abschluss-schnell.js?build=1.0.1'));
   for(const f of ['kc-abschluss-pruefung.js','kc-abschluss-fern.js','kc-sync-remote-command.js','kc-abschluss-schnell.js'])
@@ -115,7 +115,8 @@ const tag=(d)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${S
 
     // 4. Kasse-2-Fall: Verkäufe gestern, Wechselgeld heute früh → „Nur bis zum Markttagwechsel“
     const gestern=new Date(Date.now()-86400000);gestern.setHours(20,0,0,0);
-    const frueh=new Date(Date.now()-60000);
+    // „heute früh“: nie vor 00:00 Uhr heute – sonst fällt es in der ersten Minute nach Mitternacht auf den Vortag (CI-Lauf 00:00:42)
+    const heuteNull=new Date();heuteNull.setHours(0,0,0,1);const frueh=new Date(Math.max(heuteNull.getTime(),Date.now()-60000));
     await verkauf(pg,gestern.toISOString());await wechselgeld(pg,739.5,frueh.toISOString());
     await pg.evaluate(()=>openClosingDialog());await pg.click('#createClosingCode');await pg.waitForTimeout(400);
     f=await fenster(pg);

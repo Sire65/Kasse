@@ -68,7 +68,8 @@ pruefe('Live-Monitor in Schulung identisch', read('pc-manager/kc-live-monitor.js
     const kk = j && j.tage && j.tage[j.markttag] && j.tage[j.markttag]['KASSE-01'];
     pruefe('Dienst: /bargeld/tagesstand antwortet 200', antwort.status === 200, antwort.b.slice(0, 120));
     pruefe('Dienst: Entnahme 12,50 € und Trinkgeld 1,50 € heute', kk && kk.entnahmen === 12.5 && kk.trinkgeld === 1.5, JSON.stringify(j));
-    pruefe('Dienst: normaler Bon (30 €) und defekter Satz stören nicht', !antwort.b.includes('30'));
+    // inhaltlich prüfen – nicht die ganze Antwort nach „30“ durchsuchen: der Zeitstempel abgefragtUm enthält um hh:30 oder :30 Sek. auch „30“
+    pruefe('Dienst: normaler Bon (30 €) und defekter Satz stören nicht', !!kk && !Object.values(kk).includes(30) && Object.keys(j.tage).length === 1 && Object.keys(j.tage[j.markttag]).length === 1, JSON.stringify(j && j.tage));
   } finally { try { await mgr.stop?.(); } catch (e) { /* */ } }
 
   // ---------- 4. Live-Monitor im Browser ----------

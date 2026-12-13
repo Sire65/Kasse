@@ -491,6 +491,32 @@ class TabletKassenStart {
     if (k._neuversuch.unref) k._neuversuch.unref();
   }
 
+  // KC-PCM-LED-DETAILS Stufe 2: „Kassen-Verbindung am Mini-PC neu starten“ – nur den KC-Sync-Dienst DIESER Kasse (Port 47500 ff.)
+  // beenden und neu starten. Gebuchtes liegt sicher im Tablet und in der Datenbank der Kasse; das Tablet verbindet sich von selbst neu.
+  async dienstNeuStarten(id) {
+    const k = this.kassen.find((x) => String(x.id).toLowerCase() === String(id || '').toLowerCase());
+    if (!k) throw new Error('kasse_unbekannt');
+    if (k._neustartLaeuft) throw new Error('neustart_laeuft_schon');
+    k._neustartLaeuft = true;
+    try {
+      this.log(`[Kassen-Start] ${k.id}: Kassen-Verbindung wird neu gestartet (PC-Manager).`);
+      k._absichtlich = true;
+      if (k._neuversuch) { clearTimeout(k._neuversuch); k._neuversuch = null; }
+      await this._stoppeDienst(k);
+      k._absichtlich = false;
+      k.neustarts = 0;
+      await this._starteDienst(k);
+      this._entferne(`dienst-${k.id}`);
+      this._schreibeVerbindungsdatei();
+      this.log(`[Kassen-Start] ${k.id}: Kassen-Verbindung läuft wieder (Port ${k.port}).`);
+      return { kasse: k.id, port: k.port, dienst: k.dienst };
+    } catch (e) {
+      k._absichtlich = false;
+      this._dienstGescheitert(k, e, 'Kassen-Verbindung neu starten');
+      throw e;
+    } finally { k._neustartLaeuft = false; }
+  }
+
   _stoppeDienst(k) {
     const kind = k.prozess;
     if (!kind) return Promise.resolve();

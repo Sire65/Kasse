@@ -8,6 +8,8 @@
   if (global.KCProgrammVersion) return;
   const ABFRAGE_MS = 2 * 60 * 1000, RUHE_MS = 2 * 60 * 1000, PRUEF_MS = 15 * 1000;
   let geladen = null, neu = null, letzteBedienung = Date.now(), laeuft = false;
+  // KC-PCM-LED-DETAILS Stufe 2: „Kasse neu laden“ aus dem PC-Manager (Fernbefehl neu_laden) – dieselbe Ruhepause wie beim Update.
+  let angefordert = false;
 
   ['pointerdown', 'keydown', 'touchstart'].forEach((t) => global.addEventListener(t, () => { letzteBedienung = Date.now(); }, { capture: true, passive: true }));
 
@@ -32,19 +34,20 @@
   }
 
   async function uebernehmen() {
-    if (!neu || laeuft || !ruhig()) return;
+    if ((!neu && !angefordert) || laeuft || !ruhig()) return;
     laeuft = true;
     try {
       // Neuen Service-Worker holen (er lädt die geänderten Dateien), dann neu laden.
       const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
       if (reg) { await reg.update().catch(() => {}); await new Promise((r) => setTimeout(r, 8000)); }
       if (!ruhig()) { laeuft = false; return; }
-      try { sessionStorage.setItem('kc_programm_neu_geladen', neu); } catch (e) { /* */ }
+      try { if (neu) sessionStorage.setItem('kc_programm_neu_geladen', neu); } catch (e) { /* */ }
       global.location.reload();
     } catch (e) { laeuft = false; }
   }
 
-  global.KCProgrammVersion = { abfragen, uebernehmen, status: () => ({ geladen, neu, ruhig: ruhig() }) };
+  function neuLadenAnfordern() { angefordert = true; setTimeout(uebernehmen, 0); return true; }
+  global.KCProgrammVersion = { abfragen, uebernehmen, neuLadenAnfordern, status: () => ({ geladen, neu, angefordert, ruhig: ruhig() }) };
   const los = () => { abfragen(); setInterval(abfragen, ABFRAGE_MS); setInterval(uebernehmen, PRUEF_MS); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', los); else los();
 })(window);

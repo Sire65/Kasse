@@ -94,19 +94,39 @@ Verkaufsmeldung, die Betrag und Artikel enthält.
 **DoD Stufe 1:** Tests grün in CI · beide PC-Manager gleich · Build-Kennungen erhöht · Doku · Freigabe des Mini-PC-Updates durch den
 Betreiber am Mini-PC (Marktsperre bis 14.12.: kein `/update/freigeben` durch Agents).
 
-## Stufe 2 (geplant) – Neustart-Knöpfe am Stand
+## Stufe 2 (umgesetzt, 12.12.2026) – Neustart-Knöpfe am Stand
 
-- Mini-PC: „Senden nach Hause neu anstoßen“ startet nur die Stand-Brücke neu. „Router neu abfragen“ ist das vorhandene `router-jetzt`. Es
-  gibt keinen Neustart des ganzen schwarzen Fensters.
-- Kasse: „Kassen-Verbindung am Mini-PC neu starten“ startet den KC-Sync-Dienst der Kasse (Port 47500 ff.) neu. „Kasse neu laden“ geschieht nur
-  in der nächsten Ruhepause, wie beim Update.
-- Fernseher: „Präsentation neu starten“ und „An den Fernseher senden“ (gibt es schon).
-- Ablauf (Regel 10):
-  1. Knopf nur aktiv, wenn es klemmt.
-  2. Rückfrage mit großem Gerätenamen.
-  3. Ausführen.
-  4. Nachkontrolle bis 60 s, ob die LED wieder grün wird. Sonst erscheint „hat nicht geholfen – nächster Schritt“.
-  5. Protokoll.
+Unten im Infofenster steht „Wenn es klemmt“ mit festen Knöpfen. Jeder Knopf ist nur aktiv, wenn es wirklich klemmt. Graue Knöpfe sagen, warum.
+
+| Gerät | Knopf | aktiv wenn | was passiert am Mini-PC |
+|---|---|---|---|
+| Mini-PC | Senden nach Hause neu anstoßen | Senden hängt, gestört oder Rückstand ohne Senden > 2 Min. | `StandBruecke.neuAnstossen()`: läuft sie, wird sie nur geweckt; hängt sie, startet eine neue Sendeschleife (Schleifennummer – die alte endet von selbst, nie zwei parallel). Nie das ganze schwarze Fenster. |
+| Mini-PC | Router neu abfragen | Router-Fehler, nie gelesen oder > 2 Std. alt | vorhandener `routerZaehler.jetztLesen()` |
+| Kasse | Kassen-Verbindung am Mini-PC neu starten | LED rot | `TabletKassenStart.dienstNeuStarten(id)`: KC-Sync-Dienst genau dieser Kasse (Port 47500 ff.) absichtlich stoppen und starten |
+| Kasse | Kasse neu laden | LED rot oder Antwortzeit ≥ 3 s | Fernbefehl `neu_laden` (vorhandener Weg `remote_commands`). Die Kasse lädt erst in der nächsten Ruhepause (`KCProgrammVersion.neuLadenAnfordern`: kein Bon, kein Fenster, 2 Min. Ruhe) – nie mitten im Bezahlen. Schulungskasse ohne dieses Modul: sobald kein Bon offen ist. |
+| Fernseher | Präsentation neu starten | LED rot | `Fernseher.neuStarten()` (nur Windows-Mini-PC) |
+| Fernseher | An den Fernseher senden | immer (gibt es schon) | `KCFernseherManager.ueberDesignerSenden()` |
+
+Ablauf (Regel 10):
+
+1. Rückfrage: Gerätename groß (z. B. „KASSE 2“), was genau passiert, [Abbrechen] hat den Fokus.
+2. Ausführen: `POST http://127.0.0.1:47392/geraete/neustart` mit `{aktion, ziel}`, nur mit Kopf `X-KC-Aktion: 1`, nur Loopback und lokale Herkunft.
+   Der Baustein `geraete-neustart.js` kennt nur die fünf festen Aktionen, sperrt dieselbe Aktion am selben Gerät 30 s (gegen Mehrfachklicks)
+   und wirft nie.
+3. Nachkontrolle bis 60 s: Kasse/Fernseher → LED wieder grün; Senden → verbunden und ein Senden NACH dem Knopfdruck; Router → frisch gelesen
+   ohne Fehler. Sonst „hat nicht geholfen“ mit dem nächsten Schritt (z. B. Tablet prüfen, schwarzes Fenster ansehen).
+4. Protokoll: `geraete-neustarts.jsonl` im Datenordner (Zeit, Aktion, Gerät, am Stand/zu Hause, Ergebnis; höchstens 500 Zeilen). Die letzten fünf
+   je Gerät stehen im Fenster (`GET /geraete/neustart-protokoll`). Keine Beträge, keine Inhalte.
+
+Zu Hause (Fernmodus) sind die Knöpfe in Stufe 2 noch grau („nur am Stand“). Antwortet der Mini-PC nicht, sind alle Knöpfe grau – der Befehl käme
+nicht an. Ein älteres Startprogramm ohne den Baustein antwortet 503 („Mini-PC-Update nötig“).
+
+Builds: `kc-geraete-info` 1.1.0 (beide PC-Manager), `kc-programm-version` 1.1.0 (pos), `kc-sync-remote-command` 1.6.0 (pos, schulung/pos).
+Test: `tests/geraete-neustart.test.cjs` (Baustein, Stand-Brücke, Kassen-Dienst, Fernseher, echter Manager-Dienst, Ruhepause der Kasse,
+Knopfregeln, Browser: Rückfrage → Ausführen → „geholfen“ bzw. nach 60 s „hat nicht geholfen“, Sperrfrist).
+
+**DoD Stufe 2:** Tests grün in CI · pos/schulung-pos und beide PC-Manager gleich · Builds erhöht · Doku · Mini-PC-Update gibt der Betreiber
+selbst frei (Marktsperre bis 14.12.).
 
 ## Stufe 3 (geplant) – von zu Hause
 
