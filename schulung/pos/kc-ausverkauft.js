@@ -33,6 +33,14 @@
     return false;
   }
 
+  // Nach jeder Änderung neu zeichnen: Kacheln, Reiter (Zähler „Favoriten“ zählt Ausverkauftes nicht mit) und die
+  // Favoritenleiste der Zwei-Spalten-Ansicht - ausverkaufte Artikel verschwinden dort sofort bzw. kommen zurück.
+  function neuZeichnen() {
+    if (typeof global.renderCategories === 'function') { try { global.renderCategories(); } catch (e) { /* Reiter noch nicht da */ } }
+    if (typeof global.renderProducts === 'function') global.renderProducts();
+    if (typeof global.__kcRenderExpandedProducts === 'function') { try { global.__kcRenderExpandedProducts(); } catch (e) { /* Ansicht nicht aufgebaut */ } }
+  }
+
   function speichern() {
     try { localStorage.setItem(SPEICHER_SCHLUESSEL, JSON.stringify([...ausverkauftIds])); } catch (e) { /* Speicher evtl. voll */ }
   }
@@ -50,7 +58,7 @@
   async function setzeStatus(articleId, soldOut) {
     if (soldOut) ausverkauftIds.add(articleId); else ausverkauftIds.delete(articleId);
     speichern();
-    if (typeof global.renderProducts === 'function') global.renderProducts();
+    neuZeichnen();
     await meldeAenderung(articleId, soldOut);
   }
 
@@ -66,7 +74,7 @@
       const geaendert = neuHinzugekommen.length || neuEntfernt.length;
       ausverkauftIds = neueListe;
       speichern();
-      if (geaendert && typeof global.renderProducts === 'function') global.renderProducts();
+      if (geaendert) neuZeichnen();
       // Meldung in der Statuszeile - eine ANDERE Kasse (oder der Manager) hat hier etwas
       // geändert, das soll aktiv auffallen, nicht nur still im roten Kreuz sichtbar sein.
       if (typeof global.notify === 'function' && typeof global.productsForSale === 'function') {
@@ -214,7 +222,7 @@
   async function setzeStatusMehrere(ids, soldOut) {
     ids.forEach((id) => { if (soldOut) ausverkauftIds.add(id); else ausverkauftIds.delete(id); });
     speichern();
-    if (typeof global.renderProducts === 'function') global.renderProducts();
+    neuZeichnen();
     // Jede Aenderung einzeln melden - die andere Kasse und der Manager sehen dadurch genau,
     // welcher Artikel betroffen ist (und nicht nur "irgendwas hat sich geaendert").
     for (const id of ids) await meldeAenderung(id, soldOut);
