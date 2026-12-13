@@ -1,6 +1,6 @@
 (function(global){
   "use strict";
-  const VERSION="0.1.1";
+  const VERSION="0.1.2";
   const DAY_NAMES=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
   const SLIDE_TYPES={welcome:"Begrüßung",price:"Preisliste",pricelist:"Preisliste",menu:"Speisekarte",weather:"Wetter",countdown:"Countdown",member:"Mitglied",members:"Mitglieder",project:"Projekt",recipe:"Rezept",sponsor:"Sponsor",qr:"QR-Code",lcd:"LED-/LCD-Laufschrift",ticker:"Laufschrift",notice:"Hinweis",thanks:"Danke",gallery:"Bildergalerie",image:"Bild",video:"Video",table:"Tabelle",program:"Bühnenprogramm",schedule:"Bühnenprogramm"};
   const DEFAULT_STOCK=[
@@ -44,7 +44,11 @@
     const byId=new Map(articles.map(a=>[a.id,a]));
     const byName=new Map(articles.map(a=>[String(a.name||"").toLowerCase(),a]));
     const finde=item=>byId.get(item.id)||byName.get(String(item.name||"").toLowerCase());
-    return transactions.flatMap(tx=>(tx.items||[]).map(item=>({...item,tx,article:finde(item),revenue:number(item.qty)*number(item.price)})));
+    /* 12.12.2026 KC-MANAGER-UMSATZ-WIE-KASSE: Umsatz je Zeile = Betrag laut Kasse (Sales-Import-Core 0.4.0, bonZeilen) -
+       Pfand am Getraenk als eigene Zeile "Pfand ausgegeben" (Warengruppe Pfand), sonst stimmte die Summe nicht mit dem
+       Kassenabschluss. Ohne Core: wie bisher Preis x Menge. */
+    const zeilen=tx=>global.KCSalesImportCore?.bonZeilen?global.KCSalesImportCore.bonZeilen(tx):(tx.items||[]);
+    return transactions.flatMap(tx=>zeilen(tx).map(item=>({...item,tx,article:item.virtuell?null:finde(item),revenue:Number.isFinite(Number(item.betrag))?Number(item.betrag):number(item.qty)*number(item.price)})));
   }
   function add(map,key,value=1){map[key]=(map[key]||0)+value}
   function analyze(source,articles,filter={}){
@@ -67,9 +71,9 @@
        Warengruppe selbst mit; die gilt jetzt als Rueckfall. */
     const istPfand=row=>row?.article?.category==="Pfand"||/pfand|r[üu]ckgabe/i.test(String(row?.name||""));
     const gruppeVon=row=>row?.article?.category||row?.category||(istPfand(row)?"Pfand":"Sonstiges");
-    rows.forEach(row=>{if(!istPfand(row)){add(byArticleRevenue,row.name||row.id,row.revenue);add(byArticleQuantity,row.name||row.id,number(row.qty))}add(byGroup,gruppeVon(row),row.revenue)});
+    rows.forEach(row=>{if(!istPfand(row)&&!row.virtuell){add(byArticleRevenue,row.name||row.id,row.revenue);add(byArticleQuantity,row.name||row.id,number(row.qty))}add(byGroup,gruppeVon(row),row.revenue)});
     const sorted=map=>Object.entries(map).sort((a,b)=>b[1]-a[1]);
-    return {transactions,rows,revenue,customers,average:customers?revenue/customers:0,quantity:rows.reduce((sum,row)=>sum+number(row.qty),0),byDay:sorted(byDay),byWeekday:sorted(byWeekday),byHour:sorted(byHour),byArticleRevenue:sorted(byArticleRevenue),byArticleQuantity:sorted(byArticleQuantity),byGroup:sorted(byGroup)};
+    return {transactions,rows,revenue,customers,average:customers?revenue/customers:0,quantity:rows.filter(row=>!row.virtuell).reduce((sum,row)=>sum+number(row.qty),0),byDay:sorted(byDay),byWeekday:sorted(byWeekday),byHour:sorted(byHour),byArticleRevenue:sorted(byArticleRevenue),byArticleQuantity:sorted(byArticleQuantity),byGroup:sorted(byGroup)};
   }
   function normalizeStock(items){return (items?.length?items:DEFAULT_STOCK).map(item=>({...item,initial:number(item.initial),min:number(item.min),reserve:number(item.reserve),perSale:{...(item.perSale||{})}}))}
   function stockStatus(item,remaining,forecast){
@@ -79,7 +83,7 @@
     return {code:"green",label:"Ausreichend"};
   }
   function calculateStock(items,ledger,transactions,forecastFactor=1){
-    const sold={};itemRows(normalizeTransactions(transactions),[]).forEach(row=>add(sold,row.id,number(row.qty)));
+    const sold={};itemRows(normalizeTransactions(transactions),[]).forEach(row=>{if(!row.virtuell)add(sold,row.id,number(row.qty))});
     return normalizeStock(items).map(item=>{
       const booked=(ledger||[]).filter(row=>row.stockId===item.id).reduce((sum,row)=>sum+number(row.quantity),0);
       const used=Object.entries(item.perSale||{}).reduce((sum,[articleId,amount])=>sum+(sold[articleId]||0)*number(amount),0);

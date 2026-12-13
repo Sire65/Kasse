@@ -102,7 +102,7 @@
       "label": "Zentrales sichtbares Manager-Meldungswesen"
     },
     "salesInventoryAnalysisCore": {
-      "requiredVersion": "0.1.1",
+      "requiredVersion": "0.1.2",
       "label": "Studio Umsatz-, Kunden- und BestandsanalyseCore mit deutschen Folientypen"
     },
     "managerSalesInventoryDashboard": {
@@ -110,7 +110,7 @@
       "label": "PC-Manager Analyse- und Bestandsdashboard mit Legende und Listenaktionen"
     },
     "salesImportCore": {
-      "requiredVersion": "0.3.0",
+      "requiredVersion": "0.4.0",
       "label": "Quota-sicherer kompakter Umsatzimport"
     },
     "eventSimulationCore": {
