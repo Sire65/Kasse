@@ -16,8 +16,11 @@
 // (Regel 1).
 (function (global) {
   'use strict';
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const NACHKONTROLLE_MS = 60000;
+  // Zu Hause (Stufe 3) kommt der Zustand über den Spiegel der Stand-Brücke – bis zu einer Minute später. Daher dort 60 s + 60 s.
+  const NACHKONTROLLE_FERN_MS = 120000;
+  const HARMLOS_PFAD = '/geraete/neustart-harmlos';
   const DIENST = `http://${global.KC_SYNC_MANAGER_HOST || '127.0.0.1'}:${global.KC_SYNC_LIVE_MONITOR_PORT || 47392}`;
   const doc = global.document;
   const STAND_ALT_SEK = 20;          // am Stand fragt der Live-Monitor alle 5 s – älter als 20 s ist veraltet
@@ -76,9 +79,11 @@
     'kasse-neu-laden': 'Die Kasse lädt erst in einer Ruhepause neu (kein Bon offen, 2 Min. niemand am Bildschirm). Bleibt sie rot: am Tablet prüfen (Anleitung oben), notfalls das Tablet aus- und einschalten.',
   };
   const knopf = (aktion, text, aktiv, grund, was, ziel = null) => ({ aktion, ziel, text, aktiv: !!aktiv, grund: aktiv ? '' : grund, was, naechster: NAECHSTER[aktion] || '' });
-  // Gemeinsame Sperre: zu Hause (Stufe 3) und ohne Mini-PC geht kein Neustart.
-  function sperre(z) {
-    if (z.fernmodus) return 'nur am Stand (von zu Hause folgt)';
+  // Gemeinsame Sperre: ohne Mini-PC geht kein Neustart. Zu Hause (Stufe 3) nur die harmlosen Knöpfe (Senden anstoßen,
+  // Router abfragen, Präsentation neu starten) – über den Auftragsweg der Stand-Brücke. Kasse-Knöpfe bleiben am Stand.
+  function sperre(z, harmlos = false) {
+    if (z.fernmodus && !harmlos) return 'nur am Stand';
+    if (z.fernmodus && typeof global.KCFernmodus?.auftrag !== 'function') return 'von zu Hause nicht verfügbar';
     if (z.dienstErreichbar !== true) return 'der Mini-PC antwortet nicht';
     return '';
   }
@@ -149,7 +154,7 @@
       ...(fa && fa.laeuft ? [zeile('Feierabend', 'läuft gerade', { ton: 'warn' })] : []),
     ] });
 
-    const gesperrt = sperre(z) || (!m ? 'der Mini-PC meldet diese Werte noch nicht (Update nötig)' : '');
+    const gesperrt = sperre(z, true) || (!m ? 'der Mini-PC meldet diese Werte noch nicht (Update nötig)' : '');
     const erfolgVor = sb && zeit(sb.letzterErfolg) !== null ? (jetzt - zeit(sb.letzterErfolg)) / 1000 : null;
     const sbKlemmt = !!sb && sb.eingerichtet && (sb.haengt || sb.verbunden === false || (Number(sb.rueckstand) > 0 && (erfolgVor === null || erfolgVor > 120)));
     const rGelesen = r ? zeit(r.zeit) : null;
@@ -157,7 +162,8 @@
     const knoepfe = [
       knopf('stand-bruecke-anstossen', 'Senden nach Hause neu anstoßen', !gesperrt && sbKlemmt,
         gesperrt || (!sb || !sb.eingerichtet ? 'Verbindung nach Hause ist nicht eingerichtet' : 'Senden läuft – nichts zu tun'),
-        'Nur das Senden nach Hause wird neu angestoßen (nicht das schwarze Fenster). Kassieren läuft weiter, nichts geht verloren.'),
+        'Nur das Senden nach Hause wird neu angestoßen (nicht das schwarze Fenster). Kassieren läuft weiter, nichts geht verloren.'
+          + (z.fernmodus ? ' Von zu Hause kommt der Auftrag nur an, wenn der Mini-PC noch Aufträge abholt.' : '')),
       knopf('router-abfragen', 'Router neu abfragen', !gesperrt && rKlemmt,
         gesperrt || (!r ? 'Router ist nicht eingerichtet' : 'Router-Wert ist aktuell – nichts zu tun'),
         'Der Mini-PC meldet sich einmal am Router an und liest den 4G-Zähler (bis 30 s).'),
@@ -253,7 +259,7 @@
     }
     const anleitung = [];
     if (tv && tv.wartetAufFernseher) anleitung.push('Fernseher einschalten und prüfen, ob das HDMI-Kabel am Mini-PC steckt. Die Präsentation startet dann von selbst.');
-    const gesperrt = sperre(z) || (!tv || (!tv.eingerichtet && !tv.laeuft) ? 'am Stand ist kein Fernseher eingerichtet' : '');
+    const gesperrt = sperre(z, true) || (!tv || (!tv.eingerichtet && !tv.laeuft) ? 'am Stand ist kein Fernseher eingerichtet' : '');
     const knoepfe = [
       knopf('fernseher-neustart', 'Präsentation neu starten', !gesperrt && zustand.farbe === 'rot',
         gesperrt || (zustand.farbe === 'blau' ? 'bewusst geschlossen – „An den Fernseher senden“ öffnet sie wieder' : zustand.farbe === 'grau' ? `„${zustand.wort}“ – erst den Fernseher einschalten` : 'Präsentation läuft – nichts zu tun'),
@@ -286,7 +292,7 @@
     let lauf = '';
     if (ui.lauf) {
       const l = ui.lauf, sek = Math.max(0, Math.round((jetzt - l.start) / 1000));
-      const rest = Math.max(0, Math.round((NACHKONTROLLE_MS - (jetzt - l.start)) / 1000));
+      const rest = Math.max(0, Math.round(((l.frist || NACHKONTROLLE_MS) - (jetzt - l.start)) / 1000));
       const ton = l.phase === 'ok' ? 'ok' : l.phase === 'fehlgeschlagen' || l.phase === 'abgelehnt' ? 'rot' : 'warn';
       lauf = `<div class="kc-gi-lauf kc-gi-lauf-${ton}" role="status" data-phase="${esc(l.phase)}"><strong>${esc(l.knopf.text)}: ${esc(PHASE[l.phase] || l.phase)}</strong>`
         + (l.phase === 'kontrolle' ? ` – warte, ob die LED wieder grün wird (${sek} s, noch höchstens ${rest} s)` : '')
@@ -367,7 +373,16 @@
   }
 
   // ---------------------------------------------------------------- Ausführen (Mini-PC) und Protokoll
-  async function sende(knopf) {
+  async function sende(knopf, fern) {
+    if (fern) {
+      // Stufe 3: von zu Hause über den Auftragsweg der Stand-Brücke (nur harmlose Aktionen – prüft auch der Mini-PC)
+      let a;
+      try { a = await global.KCFernmodus.auftrag(HARMLOS_PFAD, { aktion: knopf.aktion, ziel: knopf.ziel }); }
+      catch (e) { return { ok: false, status: 0, daten: { fehler: /pfad_nicht_erlaubt/.test(String(e && e.message)) ? 'fern_nicht_freigeschaltet' : 'fern_nicht_gesendet' } }; }
+      const d = await a.json().catch(() => ({}));
+      if (a.status === 202) return { ok: true, status: 202, unterwegs: true, daten: d };
+      return { ok: a.ok && d.ok !== false, status: a.status, daten: d };
+    }
     const a = await fetch(`${DIENST}/geraete/neustart`, { method: 'POST', cache: 'no-store',
       headers: { 'Content-Type': 'application/json', 'X-KC-Aktion': '1' }, body: JSON.stringify({ aktion: knopf.aktion, ziel: knopf.ziel }) });
     const d = await a.json().catch(() => ({}));
@@ -376,7 +391,10 @@
   const FEHLER_TEXT = { gerade_erst_ausgefuehrt: 'Gerade erst ausgeführt – bitte kurz warten.', neustart_nicht_bereit: 'Der Mini-PC kennt diese Knöpfe noch nicht (Mini-PC-Update nötig).',
     nur_am_pc_selbst: 'Nur am Mini-PC selbst möglich.', router_nicht_eingerichtet: 'Router ist nicht eingerichtet.', fernseher_nicht_eingerichtet: 'Am Stand ist kein Fernseher eingerichtet.',
     fernseher_nur_unter_windows: 'Der Fernseher wird nur am Windows-Mini-PC gesteuert.', stand_nicht_eingerichtet: 'Verbindung nach Hause ist nicht eingerichtet.',
-    kasse_unbekannt: 'Diese Kasse ist am Mini-PC nicht eingerichtet.', neustart_laeuft_schon: 'Der Neustart läuft schon.' };
+    kasse_unbekannt: 'Diese Kasse ist am Mini-PC nicht eingerichtet.', neustart_laeuft_schon: 'Der Neustart läuft schon.',
+    nur_am_stand: 'Dieser Knopf geht nur direkt am Stand.', pfad_nicht_erlaubt: 'Der Mini-PC am Stand kennt diesen Knopf noch nicht (Mini-PC-Update nötig).',
+    fern_nicht_freigeschaltet: 'Von zu Hause noch nicht freigeschaltet (Datenbank-Update nötig) – am Stand geht es.',
+    fern_nicht_gesendet: 'Der Auftrag konnte nicht an den Stand geschickt werden (Internet zu Hause? angemeldet?).' };
   async function protokollLaden() {
     if (!offen) return;
     try {
@@ -391,17 +409,21 @@
     if (!offen) return;
     const ui = offen.ui;
     ui.frage = null;
-    ui.lauf = { knopf, start: Date.now(), phase: 'laeuft', meldung: '' };
+    const fern = !!global.KCLiveMonitor?.zustand?.().fernmodus;
+    const ab = Date.now();
+    ui.lauf = { knopf, start: ab, ab, fern, frist: fern ? NACHKONTROLLE_FERN_MS : NACHKONTROLLE_MS, phase: 'laeuft', meldung: fern ? 'Auftrag geht über das Internet an den Stand …' : '' };
     zeichnen();
     let erg;
-    try { erg = await sende(knopf); } catch (e) { erg = { ok: false, daten: { fehler: 'mini_pc_antwortet_nicht' } }; }
+    try { erg = await sende(knopf, fern); } catch (e) { erg = { ok: false, daten: { fehler: 'mini_pc_antwortet_nicht' } }; }
     if (!offen || offen.ui !== ui) return;
     if (!erg.ok) {
       const f = erg.daten?.fehler || erg.daten?.error || `Antwort ${erg.status}`;
       ui.lauf = { ...ui.lauf, phase: 'abgelehnt', meldung: FEHLER_TEXT[f] || (f === 'mini_pc_antwortet_nicht' ? 'Der Mini-PC antwortet nicht.' : `Nicht möglich: ${f}`) };
     } else {
       ui.lauf = { ...ui.lauf, start: Date.now(), phase: 'kontrolle',
-        meldung: knopf.aktion === 'kasse-neu-laden' ? 'Die Kasse lädt in der nächsten Ruhepause neu (nie mitten im Bezahlen).' : knopf.aktion === 'stand-bruecke-anstossen' && erg.daten?.ergebnis?.neuGestartet ? 'Das Senden hing und wurde neu gestartet.' : '' };
+        meldung: erg.unterwegs ? 'An den Stand unterwegs – der Mini-PC meldet sich gerade nicht. Wird ausgeführt, sobald er wieder online ist. Nichts doppelt senden.'
+          : fern ? 'Am Stand ausgeführt. Die Werte hier kommen mit etwas Verzögerung (Alter oben).'
+          : knopf.aktion === 'kasse-neu-laden' ? 'Die Kasse lädt in der nächsten Ruhepause neu (nie mitten im Bezahlen).' : knopf.aktion === 'stand-bruecke-anstossen' && erg.daten?.ergebnis?.neuGestartet ? 'Das Senden hing und wurde neu gestartet.' : '' };
     }
     zeichnen();
     protokollLaden();
@@ -416,8 +438,9 @@
     if (!r) { schliessen(); return; }
     const l = offen.ui.lauf;
     if (l && l.phase === 'kontrolle') {
-      if (wiederGut(l.knopf.aktion, r.info, r.z, l.start)) offen.ui.lauf = { ...l, phase: 'ok' };
-      else if (jetzt - l.start > NACHKONTROLLE_MS) offen.ui.lauf = { ...l, phase: 'fehlgeschlagen', meldung: '' };
+      // Bezug: Zeitpunkt des Klicks; zu Hause mit 10 s Spielraum für eine abweichende Uhr am Stand
+      if (wiederGut(l.knopf.aktion, r.info, r.z, (l.ab || l.start) - (l.fern ? 9000 : 0))) offen.ui.lauf = { ...l, phase: 'ok' };
+      else if (jetzt - l.start > (l.frist || NACHKONTROLLE_MS)) offen.ui.lauf = { ...l, phase: 'fehlgeschlagen', meldung: '' };
     }
     offen.info = r.info;
     const fokus = doc.activeElement && box.contains(doc.activeElement) ? doc.activeElement.dataset.gi : null;

@@ -905,6 +905,25 @@ class ManagerCompanion {
       }
       // KC-PCM-LED-DETAILS Stufe 2: Neustart-Knöpfe im Infofenster (feste Aktionsliste, geraete-neustart.js). Nur vom PC selbst und
       // nur mit eigenem Kopf X-KC-Aktion (erzwingt bei fremden Webseiten eine Vorabfrage, die nur für den PC selbst erlaubt wird).
+      // KC-PCM-LED-DETAILS Stufe 3: Auftrag von zu Hause (über die Stand-Brücke, die auf demselben PC läuft). Nur Loopback und
+      // ohne Origin – ein Browser schickt bei POST immer einen Origin-Kopf, kann diesen Weg also nicht nutzen. Nur harmlose Aktionen.
+      if (url.pathname === '/geraete/neustart-harmlos') {
+        const addr = req.socket.remoteAddress || '';
+        const isLoopback = addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+        const json = (status, o) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+        if (!isLoopback || req.headers.origin) return json(403, { error: 'nur_stand_bruecke' });
+        if (req.method !== 'POST') return json(405, { error: 'nur_post' });
+        if (!this.geraeteNeustart) return json(503, { error: 'neustart_nicht_bereit' });
+        let koerper = '';
+        req.on('data', (c) => { koerper += c; if (koerper.length > 2048) req.destroy(); });
+        req.on('end', async () => {
+          let d = {};
+          try { d = JSON.parse(koerper || '{}') || {}; } catch (e) { return json(400, { error: 'json_ungueltig' }); }
+          const erg = await this.geraeteNeustart.ausfuehren({ aktion: String(d.aktion || ''), ziel: d.ziel == null ? null : String(d.ziel), von: 'zuhause', nurHarmlos: true });
+          json(erg.status || (erg.ok ? 200 : 409), erg);
+        });
+        return;
+      }
       if (url.pathname === '/geraete/neustart' || url.pathname === '/geraete/neustart-protokoll') {
         const addr = req.socket.remoteAddress || '';
         const isLoopback = addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';

@@ -236,7 +236,7 @@
   function beschreibe(pfad) {
     return ({ '/master-data/push': 'Stammdaten an alle Kassen', '/dienstplan/push': 'Dienstplan an die Kassen', '/sold-out-status/setzen': 'Ausverkauft',
       '/remote-command/queue': 'Befehl an eine Kasse', '/kassen/kopplung-widerrufen': 'Gerät verloren / Kopplung widerrufen',
-      '/api/v1/cash-transfer/queue': 'Geld-Übergabe', '/fernseher/tv-paket': 'Präsentation an den Fernseher', '/api/v1/finance-transfer/queue': 'Geld-Übergabe', '/bargeld/uebergabe': 'Bargeld-Übergabe', '/bargeld/protokoll': 'Bargeld-Protokoll', '/update/freigeben': 'Programm-Update freigeben' })[pfad] || pfad;
+      '/api/v1/cash-transfer/queue': 'Geld-Übergabe', '/fernseher/tv-paket': 'Präsentation an den Fernseher', '/api/v1/finance-transfer/queue': 'Geld-Übergabe', '/bargeld/uebergabe': 'Bargeld-Übergabe', '/bargeld/protokoll': 'Bargeld-Protokoll', '/update/freigeben': 'Programm-Update freigeben', '/geraete/neustart-harmlos': 'Neustart-Knopf' })[pfad] || pfad;
   }
   function meldeHinweis(art, text) { try { global.KCManagerMessages && global.KCManagerMessages[art] && global.KCManagerMessages[art](text); } catch (e) { /* */ } }
 
