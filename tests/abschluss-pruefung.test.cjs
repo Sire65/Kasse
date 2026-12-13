@@ -115,7 +115,8 @@ const tag=(d)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${S
 
     // 4. Kasse-2-Fall: Verkäufe gestern, Wechselgeld heute früh → „Nur bis zum Markttagwechsel“
     const gestern=new Date(Date.now()-86400000);gestern.setHours(20,0,0,0);
-    const frueh=new Date(Date.now()-60000);
+    // „heute früh“: nie vor 00:00 Uhr heute – sonst fällt es in der ersten Minute nach Mitternacht auf den Vortag (CI-Lauf 00:00:42)
+    const heuteNull=new Date();heuteNull.setHours(0,0,0,1);const frueh=new Date(Math.max(heuteNull.getTime(),Date.now()-60000));
     await verkauf(pg,gestern.toISOString());await wechselgeld(pg,739.5,frueh.toISOString());
     await pg.evaluate(()=>openClosingDialog());await pg.click('#createClosingCode');await pg.waitForTimeout(400);
     f=await fenster(pg);
