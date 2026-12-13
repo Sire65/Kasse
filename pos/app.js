@@ -820,6 +820,17 @@ function articleSalesCount(id){
 // Bons neu gezaehlt (bei 3000 Bons ~50 ms je Tipp, am Tablet bis 2 s). Jetzt einmal zaehlen und
 // merken, bis ein neuer Bon dazukommt oder sich die Artikelliste aendert - Ergebnis identisch.
 let _autoFavMerker={liste:null,anzahl:-1,artikel:"",ids:[]};
+// 13.12.2026 KC-KASSE-AUTO-FAVORITEN (Betreiber: „Der Eierpunsch ist laut Verkaufstafel der meistverkaufte Artikel. Warum ist
+// der nicht in Favoriten?“ - „Ja, bau die automatischen Favoriten ein“): der Reiter „Favoriten“ (und die Favoritenleiste)
+// zeigte nur die feste Liste und die im PC-Manager angehakten Artikel. Die automatischen Favoriten (die 6 meistverkauften
+// Artikel dieser Kasse) bekamen nur den Stern auf der Kachel. Jetzt stehen sie auch im Reiter - solange die Einstellung
+// „Automatische Favoriten“ an ist. Pfandartikel (Glasrückgabe usw.) bleiben draussen: die haben ihren eigenen Reiter.
+const FESTE_FAVORITEN=["grot","gweiss","feuer","sauerkrautmett","gruenkohlmett"];
+function istFavorit(p){
+  if(!p)return false;
+  if(FESTE_FAVORITEN.includes(p.id)||p.favorite)return true;
+  return state.master.autoFavorites!==false&&p.category!=="Pfand"&&!p.manualDeposit&&autoFavoriteIds().includes(p.id);
+}
 function autoFavoriteIds(){
   const liste=salesForStats();
   const artikel=PRODUCTS.map(p=>p.id).join("|");
@@ -1086,14 +1097,14 @@ function renderCategories(){
   ensureActiveCategory();
   el("categories").innerHTML=categories().map(c=>{
     const g=GROUPS.find(x=>x.name===c);
-    const count=c==="Favoriten"?productsForSale().filter(p=>["grot","gweiss","feuer","sauerkrautmett","gruenkohlmett"].includes(p.id)||p.favorite).length:
+    const count=c==="Favoriten"?productsForSale().filter(p=>istFavorit(p)).length:
       c==="Angebote"?dynamicOfferProducts("offer").length:c==="Happy Hour"?dynamicOfferProducts("happyhour").length:productsForSale().filter(p=>productInCategory(p,c)).length;
     const f=gruppenFarben(g?.color||"#173765");
     return `<button class="${c===state.activeCategory?"active":""}" data-cat="${c}" title="${c}" style="--group-color:${f.kraeftig};--group-flaeche:${f.flaeche};--group-vorder:${f.vordergrund};--group-aktiv-vorder:${f.aktivVorder}"><span class="kategorie-symbol" aria-hidden="true">${kategorieSymbol(c)}</span><span class="kategorie-name">${escapeHtml(c)}</span><b class="category-count" aria-label="${count} Artikel">${count}</b></button>`;
   }).join("");el("categories").querySelectorAll("button").forEach(b=>b.onclick=()=>{state.activeCategory=b.dataset.cat;state.productPage=0;el("productSearchInput").value="";renderCategories();renderProducts();window.__kcRenderExpandedProducts?.()})}
 function allProductsForCategory(){
   let list=state.activeCategory==="Favoriten"
-    ? productsForSale().filter(p=>["grot","gweiss","feuer","sauerkrautmett","gruenkohlmett"].includes(p.id)||p.favorite)
+    ? productsForSale().filter(p=>istFavorit(p))
     : state.activeCategory==="Angebote"?dynamicOfferProducts("offer")
     : state.activeCategory==="Happy Hour"?dynamicOfferProducts("happyhour")
     : productsForSale().filter(p=>productInCategory(p,state.activeCategory));
@@ -5218,7 +5229,7 @@ el("voidBonBtn").onclick=voidBon;
   }
   // Favoriten unabhaengig vom gewaehlten Reiter - sie sollen immer erreichbar sein.
   function favoritenArtikel(){
-    return productsForSale().filter(p=>["grot","gweiss","feuer","sauerkrautmett","gruenkohlmett"].includes(p.id)||p.favorite);
+    return productsForSale().filter(p=>istFavorit(p));
   }
   function renderFavoritenleiste(){
     const liste=favoritenArtikel();

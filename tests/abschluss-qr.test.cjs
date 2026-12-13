@@ -21,7 +21,7 @@ for(const d of ['pc-manager','schulung/pc-manager']){
 }
 for(const d of ['pos','schulung/pos']){
   pruefe(d+': neue Datei in Seite und Zwischenspeicher (atomar)',read(d+'/index.html').includes("'kc-abschluss-schnell.js?build=1.0.1'")&&read(d+'/service-worker.js').includes('"./kc-abschluss-schnell.js?build=1.0.1"')
-    &&read(d+'/index.html').includes('app.js?build=0.31.3.6-r98-abschluss-pruefung')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r98-abschluss-pruefung'));
+    &&read(d+'/index.html').includes('app.js?build=0.31.3.6-r99-auto-favoriten')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r99-auto-favoriten'));
   pruefe(d+': Schulung und echte Kasse nutzen dieselbe Datei',read(d+'/kc-abschluss-schnell.js')===read('pos/kc-abschluss-schnell.js'));
   pruefe(d+': Kassenfunktionen-QR mit PIN unverändert',/CMD\[\^A-Z0-9\]\?KASSENFUNKTIONEN\$/.test(read(d+'/app.js'))&&read(d+'/app.js').includes('window.KCAbschlussSchnell?.oeffnen?.()'));
 }
