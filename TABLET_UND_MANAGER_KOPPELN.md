@@ -200,6 +200,12 @@ kleinen Monitor (24.11.2026). Der Mini-PC schaut alle 20 Sekunden nach: Fernsehe
 selbst; Fernseher aus → Präsentation wird geschlossen und kommt wieder, sobald er an ist. Nur wer ausdrücklich ohne
 zweiten Bildschirm arbeiten will, trägt `"einBildschirm": true` ein.
 
+**Fernseher ohne Strom trotz „einBildschirm“ (KC-TV-NUR-MONITOR-WARTET, 13.12.2026):** Hat der Mini-PC schon einmal
+Fernseher **und** kleinen Monitor gesehen (gemerkt in `fernseher-bildschirme.json` im Datenordner), gilt
+„einBildschirm“ nicht für den kleinen Monitor allein: Ist morgens nur der Monitor da (Fernseher-Stecker gezogen),
+wartet die Präsentation, der **PC-Manager öffnet sich normal** und meldet sich zu Hause; sobald der Fernseher Strom
+hat, startet die Präsentation von selbst dort. Stände mit **nur** einem Fernseher laufen unverändert.
+
 **Laufschrift oder Ränder am Fernseher abgeschnitten?** Das ist „Overscan“: Viele Fernseher vergrößern
 das Bild leicht. Am besten im Fernseher-Menü abschalten (Bildformat/Bildgröße: „Just Scan“,
 „Original“, „Pixelgenau“, „Bildschirmanpassung“ oder „Screen Fit“). Geht das nicht: in

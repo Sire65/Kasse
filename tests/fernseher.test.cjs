@@ -91,6 +91,37 @@ function nachbauStarter() {
     f.stop();
   }
   {
+    // KC-TV-NUR-MONITOR-WARTET (13.12.2026): „einBildschirm“ gesetzt, Fernseher abends vom Strom – morgens nur der kleine
+    // Monitor: Präsentation wartet, PC-Manager öffnet sich; Fernseher an -> Präsentation dort. Gilt auch nach Neustart.
+    const ORDNER = fs.mkdtempSync(path.join(os.tmpdir(), 'kc-fernseher-merk-'));
+    const datei = einst({ aktiv: true, einBildschirm: true });
+    const s = nachbauStarter(); const log = []; let schirme = [MONITOR, TV];
+    const f = new Fernseher({ einstellungsDatei: datei, datenOrdner: ORDNER, webserverPort: 8090, plattform: 'win32', wachTakt: 100,
+      bildschirmeErmitteln: () => schirme, browserFinden: () => 'C:\\Edge\\msedge.exe', starter: s.starter, log: (x) => log.push(x), fehlerLog: (x) => log.push(x) });
+    f.start();
+    const merk = JSON.parse(fs.readFileSync(path.join(ORDNER, 'fernseher-bildschirme.json'), 'utf8'));
+    p('A: Fernseher + Monitor gesehen -> beide gemerkt (überstehen Neustart)', merk.tv.breite === 1920 && merk.monitor.breite === 1280, JSON.stringify(merk));
+    schirme = [MONITOR]; await warte(450);
+    p('A: einBildschirm + Fernseher vom Strom (nur Monitor): laufende Präsentation wird geschlossen', f.status().laeuft === false && s.aufrufe.length === 1);
+    f.stop();
+    // Neustart des Mini-PCs mit nur dem kleinen Monitor (Fall vom 13.12.)
+    const s2 = nachbauStarter(); const log2 = []; let schirme2 = [MONITOR];
+    const f2 = new Fernseher({ einstellungsDatei: datei, datenOrdner: ORDNER, webserverPort: 8090, plattform: 'win32', wachTakt: 100,
+      bildschirmeErmitteln: () => schirme2, browserFinden: () => 'C:\\Edge\\msedge.exe', starter: s2.starter, log: (x) => log2.push(x), fehlerLog: (x) => log2.push(x) });
+    const r2 = f2.start();
+    p('A: Neustart nur mit kleinem Monitor: Präsentation wartet, PC-Manager darf aufgehen', !r2.gestartet && r2.wartet && s2.aufrufe.length === 0 && log2.some((x) => /Nur der kleine Monitor ist da.*PC-Manager öffnet sich/.test(x)));
+    schirme2 = [MONITOR, TV]; await warte(250);
+    p('A: … Fernseher bekommt Strom: Präsentation startet von selbst auf dem Fernseher', s2.aufrufe.length === 1 && s2.aufrufe[0].args.includes('--window-position=1300,20'));
+    f2.stop();
+    // Nur-Fernseher-Stand (nie zwei Bildschirme gesehen) bleibt wie bisher
+    const s3 = nachbauStarter();
+    const f3 = new Fernseher({ einstellungsDatei: datei, datenOrdner: fs.mkdtempSync(path.join(os.tmpdir(), 'kc-fernseher-nurtv-')), webserverPort: 8090, plattform: 'win32',
+      bildschirmeErmitteln: () => [TV], browserFinden: () => 'C:\\Edge\\msedge.exe', starter: s3.starter, log: () => {} });
+    const r3 = f3.start();
+    p('A: Stand mit NUR Fernseher (einBildschirm): Präsentation läuft weiter wie bisher', r3.gestartet && r3.einBildschirm && s3.aufrufe.length === 1);
+    f3.stop();
+  }
+  {
     // 26.11.2026: Fernseher kurz aus/an – Windows schiebt die Präsentation auf den Monitor -> zurückholen
     const s = nachbauStarter(); const log = []; let fenster = { l: 1280, t: 0, r: 3200, b: 1080 };
     const liste = () => { const l = [MONITOR, TV]; l.fenster = fenster; return l; };
