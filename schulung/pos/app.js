@@ -902,8 +902,13 @@ let _autoFavMerker={liste:null,anzahl:-1,artikel:"",ids:[]};
 // Artikel dieser Kasse) bekamen nur den Stern auf der Kachel. Jetzt stehen sie auch im Reiter - solange die Einstellung
 // „Automatische Favoriten“ an ist. Pfandartikel (Glasrückgabe usw.) bleiben draussen: die haben ihren eigenen Reiter.
 const FESTE_FAVORITEN=["grot","gweiss","feuer","sauerkrautmett","gruenkohlmett"];
+// 13.12.2026 KC-KASSE-FAVORITEN-OHNE-AUSVERKAUFT, KICC-F-121 (Betreiber: „dass in Favoriten keine Artikel erscheinen die ausverkauft
+// sind“): ausverkaufte Artikel (kc-ausverkauft.js, auch über Grundlage wie Glühwein rot → Feuerzangenbowle oder über
+// Kombi-Bestandteile) stehen weder im Reiter „Favoriten“ noch in der Favoritenleiste, und der Zähler am Reiter zählt sie
+// nicht mit. In ihrer eigenen Warengruppe bleiben sie mit rotem Kreuz sichtbar; nach „Wieder verfügbar“ sind sie zurück.
 function istFavorit(p){
   if(!p)return false;
+  if(window.KCAusverkauftSammel?.istAusverkauft?.(p))return false;
   if(FESTE_FAVORITEN.includes(p.id)||p.favorite)return true;
   return state.master.autoFavorites!==false&&p.category!=="Pfand"&&!p.manualDeposit&&autoFavoriteIds().includes(p.id);
 }
