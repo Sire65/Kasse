@@ -60,12 +60,16 @@ for (const base of ['pos', 'schulung/pos']) {
   const PORT = Number(process.env.P || 8997); await new Promise((r) => s.listen(PORT, r));
   const OHNE_ECHTSERVER = ['--no-proxy-server', '--host-resolver-rules=MAP *.supabase.co 0.0.0.0, MAP *.supabase.com 0.0.0.0, MAP *.workers.dev 0.0.0.0, MAP speed.cloudflare.com 0.0.0.0, MAP api.github.com 0.0.0.0'];
   const b = await pw.chromium.launch({ args: OHNE_ECHTSERVER });
-  const jetzt = Date.now(), heute = tag(jetzt), um = (std) => hm(jetzt + std * H);
+  // Feste Uhrzeit 12:00 heute (Seite und Test gleich): Plan und Stempel liegen rund um „jetzt“ – kurz nach Mitternacht fiel
+  // „vor 1 Std. gekommen“ sonst auf den Vortag (CI-Lauf 00:22 → „Gehen fehlt“ statt „da“).
+  const mittag = new Date(); mittag.setHours(12, 0, 0, 0);
+  const jetzt = mittag.getTime(), heute = tag(jetzt), um = (std) => hm(jetzt + std * H);
   const plan = { schichten: [{ pseudonym: 'Maja', date: heute, start: um(-1), end: um(3), area: 'Theke' }, { pseudonym: 'Heidi', date: heute, start: um(-0.5), end: um(2), area: 'Grill' }], revision: 3 };
   const team = { ereignisse: [{ id: 'x1', personId: 'kc-0001', kind: 'in', effectiveAt: new Date(jetzt - H).toISOString(), source: 'qr' }] };
   try {
     for (const [seite, mitCompanion] of [['pos', true], ['pos', false], ['schulung/pos', false]]) {
       const c = await b.newContext({ viewport: { width: 1180, height: 820 }, serviceWorkers: 'block' });
+      await c.clock.setFixedTime(jetzt);
       await c.route('**/*', (r) => { const u = r.request().url();
         if (mitCompanion && /\/kc-sync-dienstplan(\?|$)/.test(u)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plan) });
         if (mitCompanion && /\/kc-sync-team-status(\?|$)/.test(u)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(team) });
