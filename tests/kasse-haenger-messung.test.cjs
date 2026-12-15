@@ -64,7 +64,7 @@ function tablet() {
     p('Tablet: unsinnige Bon-Dauer (über 2 Min.) wird verworfen', M.nimm().b === 0);
     const doppel = tablet();
     vm.runInContext(lies('pos/kc-haenger-messung.js'), vm.createContext(doppel.w));
-    p('Tablet: doppelt geladen -> keine zweite Messung', doppel.w.KCHaengerMessung.version === '1.0.0');
+    p('Tablet: doppelt geladen -> keine zweite Messung', doppel.w.KCHaengerMessung.version === '1.1.0');
     const ohne = { document: { hidden: false, body: null, addEventListener() {} }, performance: { now: () => 0 }, setInterval: () => { throw new Error('kein Zeitgeber'); } };
     ohne.window = ohne;
     let geworfen = null;
@@ -150,12 +150,12 @@ function tablet() {
   // ---------- 5. Einbau ----------
   for (const d of ['pos', 'schulung/pos']) {
     const html = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    p(`${d}: Seite und Zwischenspeicher laden kc-haenger-messung.js 1.0.0 und kc-sync-live-event.js 0.8.0`, html.includes('kc-haenger-messung.js?build=1.0.0') && html.includes('kc-sync-live-event.js?build=0.8.0')
-      && sw.includes('"./kc-haenger-messung.js?build=1.0.0"') && sw.includes('"./kc-sync-live-event.js?build=0.8.0"') && !html.includes('kc-sync-live-event.js?build=0.7.0'));
+    p(`${d}: Seite und Zwischenspeicher laden kc-haenger-messung.js 1.1.0 und kc-sync-live-event.js 0.8.0`, html.includes('kc-haenger-messung.js?build=1.1.0') && html.includes('kc-sync-live-event.js?build=0.8.0')
+      && sw.includes('"./kc-haenger-messung.js?build=1.1.0"') && sw.includes('"./kc-sync-live-event.js?build=0.8.0"') && !html.includes('kc-sync-live-event.js?build=0.7.0'));
     p(`${d}: Messung vor dem Lebenszeichen geladen`, html.indexOf('kc-haenger-messung.js') < html.indexOf('kc-sync-live-event.js'));
   }
   p('Schulung: identische Fassungen', lies('pos/kc-haenger-messung.js') === lies('schulung/pos/kc-haenger-messung.js') && lies('pos/kc-sync-live-event.js') === lies('schulung/pos/kc-sync-live-event.js'));
-  p('Rechner neu gebaut (mit Messung)', lies('rechner/index.html').includes('kc-haenger-messung.js?build=1.0.0') && lies('rechner/service-worker.js').includes('kc-haenger-messung.js?build=1.0.0'));
+  p('Rechner neu gebaut (mit Messung)', lies('rechner/index.html').includes('kc-haenger-messung.js?build=1.1.0') && lies('rechner/service-worker.js').includes('kc-haenger-messung.js?build=1.1.0'));
   p('app.js: Markierung „sale-in-progress“ wird gesetzt und im finally wieder entfernt', /document\.body\.classList\.add\("sale-in-progress"\)/.test(lies('pos/app.js')) && /finally\{state\.saleInProgress=false;document\.body\.classList\.remove\("sale-in-progress"\)/.test(lies('pos/app.js')));
 
   console.log(rot ? `${rot} Prüfung(en) rot` : 'Hänger-Messung: alle Prüfungen grün');
