@@ -127,6 +127,10 @@ jobs:
           node tests/kasse-auto-favoriten.test.cjs
       - name: Favoriten ohne ausverkaufte Artikel (KICC-F-121)
         run: node tests/kasse-favoriten-ohne-ausverkauft.test.cjs
+      - name: Sicherung am Tablet ohne https (KC-KASSE-SICHERUNG-OHNE-HTTPS)
+        run: node tests/sicherung-ohne-https.test.cjs
+      - name: Sicherung vom Tablet an den Mini-PC (KC-KASSE-SICHERUNG-AN-PC)
+        run: node tests/sicherung-an-pc.test.cjs
       - name: Paket 1 Kassenverkehr (Stammdaten nur bei Änderung, Service Worker ohne Datenantworten, Aufräumen + Indizes)
         run: |
           node tests/stammdaten-sparsam.test.cjs
