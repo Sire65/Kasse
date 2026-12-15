@@ -39,7 +39,7 @@ Keine Bons, Beträge, Artikel oder Namen. `null` = unbekannt (Kasse oder Mini-PC
 - **Tablet** `pos/kc-haenger-messung.js` **1.1.0**: hört beim Antippen eines Knopfs in der Gruppenleiste (`#categories`) nur zu – hält nichts an, ändert nichts, `app.js` bleibt unverändert. Der Knopf der schon gewählten Gruppe zählt nicht. Welche Gruppe es war, wird nicht festgehalten.
 - **Lebenszeichen** unverändert (0.8.0): `tempo` bringt jetzt zusätzlich `g` / `gMax` mit.
 - **Mini-PC** `kassen-statistik.js`: zwei weitere Spalten, beim ersten Gebrauch angelegt. Eine Kasse mit der Messung 1.0.0 schickt `g` nicht – dort bleiben die Wechsel `null` (unbekannt), nie 0.
-- **Zuhause** Migration `20261215_kc_kassen_statistik_wechsel.sql`: zwei Spalten, `kc_stand_statistik_melden` übernimmt sie (sonst wörtlich die Funktion vom 13.12.).
+- **Zuhause** Migration `20261215_kc_kassen_statistik_wechsel.sql` (eingespielt): zwei Spalten, `kc_stand_statistik_melden` übernimmt sie (sonst wörtlich die Funktion vom 13.12.).
 - **Nicht gemessen:** Wechsel über den Pfand-Knopf oder den Scanner (nur die Knöpfe der Gruppenleiste). Kürzere Wechsel als der längste im 5-Minuten-Fenster sieht man nicht einzeln, nur Anzahl und Höchstwert.
 - **Anzeige:** noch keine. Die Werte stehen in der Tabelle; der Statistik-Reiter (Club-App / PC-Manager) zeigt sie noch nicht.
 - **Test:** `tests/kasse-wechsel-messung.test.cjs` (in „Kassen-Marktbetrieb“), mit echter Kasse im Browser (Finger und Maus, Kasse und Schulung).
@@ -48,7 +48,7 @@ Keine Bons, Beträge, Artikel oder Namen. `null` = unbekannt (Kasse oder Mini-PC
 - [x] Messung an der Quelle (bestehendes Mess-Skript erweitert, kein zweiter Weg)
 - [x] Tests grün, bestehende Hänger-/Statistik-Tests unverändert grün
 - [x] Build-Kennung 1.1.0 atomar in Seite und Zwischenspeicher (Kasse, Schulung, Rechner)
-- [ ] Migration in Supabase eingespielt
+- [x] Migration in Supabase eingespielt (15.12.2026, in der Datenbank geprüft: zwei Spalten, Prüfregel, Rechte und RLS unverändert)
 - [ ] Werte vom echten Tablet am Markttag gesehen
 
 ### Rückweg der Ergänzung
