@@ -40,6 +40,9 @@
 // bMax: längste Bon-Speicherung in ms }. Hier je 5-Minuten-Fenster aufsummiert (Spalten haenger_anzahl, haenger_ms_max,
 // speichern_anzahl, speichern_ms_max). null = die Kasse meldet (noch) nicht – nie 0. Spalten werden beim ersten Gebrauch angelegt
 // (wie buchungen): eine ältere Mini-PC-Version läuft weiter und lässt sie in Ruhe.
+// KC-KASSE-WECHSEL-MESSUNG (15.12.2026, Wunsch Hansi: Mitglieder sagten, der Wechsel der Warengruppe habe manchmal länger
+// gedauert): tempo bringt zusätzlich g (Wechsel der Warengruppe) und gMax (längster Wechsel in ms) mit. Spalten
+// wechsel_anzahl, wechsel_ms_max. Eine Kasse mit älterer Messung schickt g nicht: dann bleiben beide null (unbekannt, nie 0).
 const TEMPO_HOECHSTENS_MS = 120 * 1000;
 const TEMPO_HOECHSTENS_ANZAHL = 1000;
 function gueltigeZahl(v, max) { return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? Math.round(v) : null; }
@@ -47,9 +50,11 @@ function gueltigesTempo(t) {
   if (!t || typeof t !== 'object' || Array.isArray(t)) return null;
   const h = gueltigeZahl(t.h, TEMPO_HOECHSTENS_ANZAHL), b = gueltigeZahl(t.b, TEMPO_HOECHSTENS_ANZAHL);
   if (h === null || b === null) return null;
-  return { h, hMax: h ? gueltigeZahl(t.hMax, TEMPO_HOECHSTENS_MS) : null, b, bMax: b ? gueltigeZahl(t.bMax, TEMPO_HOECHSTENS_MS) : null };
+  const g = gueltigeZahl(t.g, TEMPO_HOECHSTENS_ANZAHL);
+  return { h, hMax: h ? gueltigeZahl(t.hMax, TEMPO_HOECHSTENS_MS) : null, b, bMax: b ? gueltigeZahl(t.bMax, TEMPO_HOECHSTENS_MS) : null,
+    g, gMax: g ? gueltigeZahl(t.gMax, TEMPO_HOECHSTENS_MS) : null };
 }
-const TEMPO_SPALTEN = ['haenger_anzahl', 'haenger_ms_max', 'speichern_anzahl', 'speichern_ms_max'];
+const TEMPO_SPALTEN = ['haenger_anzahl', 'haenger_ms_max', 'speichern_anzahl', 'speichern_ms_max', 'wechsel_anzahl', 'wechsel_ms_max'];
 
 const FENSTER_MS = 5 * 60 * 1000;
 const SCHREIBEN_ALLE_MS = 60 * 1000;
@@ -177,10 +182,12 @@ class KassenStatistik {
       if (ms !== null) { f.antworten.push(ms); f.antwortMax = f.antwortMax === null ? ms : Math.max(f.antwortMax, ms); }
       const tp = gueltigesTempo(payload && payload.tempo);
       if (tp) {
-        const t = f.tempo || (f.tempo = { h: 0, hMax: null, b: 0, bMax: null });
+        const t = f.tempo || (f.tempo = { h: 0, hMax: null, b: 0, bMax: null, g: null, gMax: null });
         t.h += tp.h; t.b += tp.b;
         if (tp.hMax !== null) t.hMax = t.hMax === null ? tp.hMax : Math.max(t.hMax, tp.hMax);
         if (tp.bMax !== null) t.bMax = t.bMax === null ? tp.bMax : Math.max(t.bMax, tp.bMax);
+        if (tp.g !== null) t.g = (t.g === null ? 0 : t.g) + tp.g;
+        if (tp.gMax !== null) t.gMax = t.gMax === null ? tp.gMax : Math.max(t.gMax, tp.gMax);
       }
     }
     const akku = gueltigerAkku(payload && payload.akku);
@@ -244,7 +251,7 @@ class KassenStatistik {
     const sqlFuer = (tempo) => `
       INSERT INTO kassen_statistik_fenster (register_id, fenster_start, tag, lebenszeichen, antwort_ms_typisch, antwort_ms_max, antwort_anzahl,
         sek_verbunden, sek_standby, sek_weg, abbrueche, standby_wechsel, akku_min, abgeschlossen, geaendert_um${mitB ? ', buchungen' : ''}${tempo ? ', ' + TEMPO_SPALTEN.join(', ') : ''})
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${mitB ? ', ?' : ''}${tempo ? ', ?, ?, ?, ?' : ''})
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${mitB ? ', ?' : ''}${tempo ? ', ' + TEMPO_SPALTEN.map(() => '?').join(', ') : ''})
       ON CONFLICT(register_id, fenster_start) DO UPDATE SET lebenszeichen=excluded.lebenszeichen, antwort_ms_typisch=excluded.antwort_ms_typisch,${mitB ? ' buchungen=excluded.buchungen,' : ''}${tempo ? ' ' + TEMPO_SPALTEN.map((sp) => `${sp}=excluded.${sp}`).join(', ') + ',' : ''}
         antwort_ms_max=excluded.antwort_ms_max, antwort_anzahl=excluded.antwort_anzahl, sek_verbunden=excluded.sek_verbunden,
         sek_standby=excluded.sek_standby, sek_weg=excluded.sek_weg, abbrueche=excluded.abbrueche, standby_wechsel=excluded.standby_wechsel,
@@ -263,7 +270,7 @@ class KassenStatistik {
             abgeschlossen ? 1 : 0, jetztIso, ...(mitB ? [f.buchungen] : [])];
           if (mitT && f.tempo) {
             if (!upsertT) upsertT = this.db.prepare(sqlFuer(true));
-            upsertT.run(...werte, f.tempo.h, f.tempo.hMax, f.tempo.b, f.tempo.bMax);
+            upsertT.run(...werte, f.tempo.h, f.tempo.hMax, f.tempo.b, f.tempo.bMax, f.tempo.g, f.tempo.gMax);
           } else upsert.run(...werte);
           f.geaendert = false; f.alsAbgeschlossen = abgeschlossen; n++;
           tage.add(`${f.registerId}|${tag}`);
@@ -308,7 +315,7 @@ class KassenStatistik {
     const ab = typeof seit === 'string' && seit ? seit : '';
     const F = `SELECT register_id AS kasse, fenster_start AS start, tag, lebenszeichen, antwort_ms_typisch AS antwortTypischMs,
         antwort_ms_max AS antwortMaxMs, antwort_anzahl AS antwortAnzahl, sek_verbunden AS sekVerbunden, sek_standby AS sekStandby, sek_weg AS sekWeg,
-        abbrueche, standby_wechsel AS standbyWechsel, akku_min AS akkuMin, abgeschlossen, geaendert_um AS geaendertUm${this._buchungenBereit() ? ', buchungen' : ''}${this._tempoBereit() ? ', haenger_anzahl AS haengerAnzahl, haenger_ms_max AS haengerMaxMs, speichern_anzahl AS speichernAnzahl, speichern_ms_max AS speichernMaxMs' : ''} FROM kassen_statistik_fenster`;
+        abbrueche, standby_wechsel AS standbyWechsel, akku_min AS akkuMin, abgeschlossen, geaendert_um AS geaendertUm${this._buchungenBereit() ? ', buchungen' : ''}${this._tempoBereit() ? ', haenger_anzahl AS haengerAnzahl, haenger_ms_max AS haengerMaxMs, speichern_anzahl AS speichernAnzahl, speichern_ms_max AS speichernMaxMs, wechsel_anzahl AS wechselAnzahl, wechsel_ms_max AS wechselMaxMs' : ''} FROM kassen_statistik_fenster`;
     const T = `SELECT register_id AS kasse, tag, fenster, lebenszeichen, antwort_ms_typisch AS antwortTypischMs, antwort_ms_max AS antwortMaxMs,
         antwort_anzahl AS antwortAnzahl, sek_verbunden AS sekVerbunden, sek_standby AS sekStandby, sek_weg AS sekWeg, abbrueche,
         standby_wechsel AS standbyWechsel, akku_min AS akkuMin, erstes_fenster AS erstesFenster, letztes_fenster AS letztesFenster, geaendert_um AS geaendertUm

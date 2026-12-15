@@ -28,6 +28,32 @@ Keine Bons, Beträge, Artikel oder Namen. `null` = unbekannt (Kasse oder Mini-PC
 
 `tests/kasse-haenger-messung.test.cjs` (in „Kassen-Marktbetrieb“).
 
+## Ergänzung: Wechsel der Warengruppe (KC-KASSE-WECHSEL-MESSUNG, 15.12.2026)
+
+**Wunsch Hansi:** Mitglieder sagten, der Wechsel der Warengruppe habe manchmal länger gedauert – „bau die Messung für den Warengruppen-Wechsel ein“.
+
+| Wert | Bedeutung |
+|---|---|
+| Wechsel (`wechsel_anzahl`, `wechsel_ms_max`) | Wie oft an der Kasse die Warengruppe gewechselt wurde und wie lange der längste Wechsel dauerte (vom Antippen des Gruppenknopfs bis die neue Artikelfläche gezeichnet ist, in ms). |
+
+- **Tablet** `pos/kc-haenger-messung.js` **1.1.0**: hört beim Antippen eines Knopfs in der Gruppenleiste (`#categories`) nur zu – hält nichts an, ändert nichts, `app.js` bleibt unverändert. Der Knopf der schon gewählten Gruppe zählt nicht. Welche Gruppe es war, wird nicht festgehalten.
+- **Lebenszeichen** unverändert (0.8.0): `tempo` bringt jetzt zusätzlich `g` / `gMax` mit.
+- **Mini-PC** `kassen-statistik.js`: zwei weitere Spalten, beim ersten Gebrauch angelegt. Eine Kasse mit der Messung 1.0.0 schickt `g` nicht – dort bleiben die Wechsel `null` (unbekannt), nie 0.
+- **Zuhause** Migration `20261215_kc_kassen_statistik_wechsel.sql`: zwei Spalten, `kc_stand_statistik_melden` übernimmt sie (sonst wörtlich die Funktion vom 13.12.).
+- **Nicht gemessen:** Wechsel über den Pfand-Knopf oder den Scanner (nur die Knöpfe der Gruppenleiste). Kürzere Wechsel als der längste im 5-Minuten-Fenster sieht man nicht einzeln, nur Anzahl und Höchstwert.
+- **Anzeige:** noch keine. Die Werte stehen in der Tabelle; der Statistik-Reiter (Club-App / PC-Manager) zeigt sie noch nicht.
+- **Test:** `tests/kasse-wechsel-messung.test.cjs` (in „Kassen-Marktbetrieb“), mit echter Kasse im Browser (Finger und Maus, Kasse und Schulung).
+
+### Definition of Done
+- [x] Messung an der Quelle (bestehendes Mess-Skript erweitert, kein zweiter Weg)
+- [x] Tests grün, bestehende Hänger-/Statistik-Tests unverändert grün
+- [x] Build-Kennung 1.1.0 atomar in Seite und Zwischenspeicher (Kasse, Schulung, Rechner)
+- [ ] Migration in Supabase eingespielt
+- [ ] Werte vom echten Tablet am Markttag gesehen
+
+### Rückweg der Ergänzung
+`kc_stand_statistik_melden` aus `20261213_kc_kassen_statistik_tempo.sql` einspielen, zwei Spalten löschen (siehe Ende der Migration); `kc-haenger-messung.js` 1.0.0 zurück in Seite und Zwischenspeicher.
+
 ## Rückweg
 
 `kc_stand_statistik_melden` aus `20261212_kc_kassen_statistik_buchungen.sql` einspielen, Spalten löschen (siehe Ende der Migration); `kc-haenger-messung.js` aus Seite und Zwischenspeicher nehmen.
