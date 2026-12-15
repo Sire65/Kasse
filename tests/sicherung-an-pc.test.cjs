@@ -20,7 +20,7 @@ const sende = (port, pfad, text) => new Promise((ok, nein) => {
 const sicherung = (id) => ({ format: 'KCB_BACKUP_1', formatVersion: 5, createdAt: new Date().toISOString(), config: { registerId: id }, transactions: [{ transactionId: 't1', total: 4 }, { transactionId: 't2', total: 3.5 }], trainingTransactions: [], voids: [], withdrawals: [], discountAudit: [], closings: [{ id: 'a1' }] });
 
 // --- statisch: eine Fassung überall, Seite und Programm passen zusammen (Regel 16) ---
-for (const d of ['pos', 'schulung/pos', 'rechner']) pruefe(d + ': Knopf „Sicherung an den Mini-PC senden“ steht in der Seite', lies(d + '/index.html').includes('id="sendBackupToPc"') && lies(d + '/index.html').includes('id="sendBackupToPcStatus"'));
+for (const d of ['pos', 'schulung/pos', 'rechner']) pruefe(d + ': Knopf „Sicherung an den Mini-PC senden“ steht in der Seite', lies(d + '/index.html').includes('id="sendBackupToPc"') && lies(d + '/index.html').includes('id="sendBackupToPcStatus"') && lies(d + '/index.html').includes('<progress id="sendBackupToPcBalken"'));
 for (const d of ['pos', 'schulung/pos']) {
   const app = lies(d + '/app.js');
   pruefe(d + ': sendet mit Kassen-ID und Kassenname und vergleicht die Prüfsumme', app.includes('url.searchParams.set("registerId",kasseId)') && app.includes('url.searchParams.set("registerName",kasseName)') && app.includes('d.sha256!==await sha256Hex(text)'));
@@ -88,6 +88,10 @@ for (const d of ['pos', 'schulung/pos']) {
       pruefe('Tablet: Ausgangslage wie am Stand (kein https)', await pg.evaluate(() => window.isSecureContext === false));
       await pg.evaluate(() => { state.master.registerName = 'Kasse 2'; saveTransactions([...readTransactions(), { transactionId: 'tablet-verkauf-1', time: new Date().toISOString(), registerId: state.master.registerId, type: 'sale', payment: 'cash', paymentMethod: 'cash', total: 4, due: 4, items: [{ id: 'test', name: 'Test', qty: 1, price: 4, total: 4 }] }], false); });
       const davor = new Set(fs.readdirSync(ablage));
+      // KC-KASSE-SICHERUNG-ZEITBALKEN: mitschreiben, was Statuszeile und Balken während des Sendens zeigen.
+      pruefe('Zeitbalken: vor dem Senden unsichtbar', await pg.evaluate(() => el('sendBackupToPcBalken').hidden === true));
+      await pg.evaluate(() => { window.__verlauf = []; const merke = () => window.__verlauf.push({ t: el('sendBackupToPcStatus').textContent, sichtbar: !el('sendBackupToPcBalken').hidden, wert: el('sendBackupToPcBalken').hasAttribute('value') ? el('sendBackupToPcBalken').value : null });
+        new MutationObserver(merke).observe(el('sendBackupToPcStatus'), { childList: true, characterData: true, subtree: true }); });
       await pg.evaluate(() => el('sendBackupToPc').click());
       for (let i = 0; i < 40 && !(await meldung()); i++) await pg.waitForTimeout(250);
       let m = await meldung();
@@ -101,6 +105,11 @@ for (const d of ['pos', 'schulung/pos']) {
         await zu(); await pg.setInputFiles('#backupImportFile', path.join(ablage, neu[0])); await pg.waitForTimeout(800);
         pruefe('Kasse nimmt die Datei vom Mini-PC beim Wiederherstellen an', await pg.evaluate(() => el('applyBackupImport').disabled === false), await meldung());
       }
+      const verlauf = await pg.evaluate(() => window.__verlauf);
+      const s1 = verlauf.findIndex((v) => /Schritt 1 von 3/.test(v.t)), s2 = verlauf.findIndex((v) => /Schritt 2 von 3.*\d+ %/.test(v.t)), s3 = verlauf.findIndex((v) => /Schritt 3 von 3/.test(v.t));
+      pruefe('Zeitbalken: drei Schritte in der richtigen Reihenfolge, Balken dabei sichtbar', s1 >= 0 && s2 > s1 && s3 > s2 && verlauf.slice(s1, s3 + 1).every((v) => v.sichtbar), JSON.stringify(verlauf.map((v) => v.t.slice(0, 40))));
+      pruefe('Zeitbalken: Prozent nur beim Senden (gemessen), sonst ohne Zahl', verlauf[s1] && verlauf[s1].wert === null && verlauf[s3] && verlauf[s3].wert === null && verlauf.filter((v) => /Schritt 2/.test(v.t)).every((v) => v.wert >= 0 && v.wert <= 100) && verlauf.some((v) => /100 % \(/.test(v.t) && v.wert === 100));
+      pruefe('Zeitbalken: nach dem Senden wieder weg', await pg.evaluate(() => el('sendBackupToPcBalken').hidden === true));
       pruefe('Tablet: Zeile unter dem Knopf nennt die gesendete Datei', /Zuletzt gesendet/.test(await pg.textContent('#sendBackupToPcStatus')));
       await zu();
       // Mini-PC aus: ehrliche Absage, keine falsche Erfolgsmeldung
@@ -109,7 +118,7 @@ for (const d of ['pos', 'schulung/pos']) {
       await pg.evaluate(() => el('sendBackupToPc').click());
       for (let i = 0; i < 40 && !(await meldung()); i++) await pg.waitForTimeout(250);
       m = await meldung();
-      pruefe('Mini-PC aus: „nicht gesendet“, Knopf wieder frei, nichts gespeichert', /Sicherung nicht gesendet/.test(m) && /nicht erreichbar/.test(m) && fs.readdirSync(ablage).length === anzahl && await pg.evaluate(() => el('sendBackupToPc').disabled === false), m.slice(0, 160));
+      pruefe('Mini-PC aus: „nicht gesendet“, Knopf wieder frei, nichts gespeichert', /Sicherung nicht gesendet/.test(m) && /nicht erreichbar/.test(m) && fs.readdirSync(ablage).length === anzahl && await pg.evaluate(() => el('sendBackupToPc').disabled === false && el('sendBackupToPcBalken').hidden === true), m.slice(0, 160));
       pruefe('Tablet: keine Skriptfehler', errs.length === 0, errs.join(' | ').slice(0, 200));
     }
   } catch (e) { console.error(e); fehler++; }

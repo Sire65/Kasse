@@ -3399,20 +3399,38 @@ async function speichereVollsicherung(password){
 // Dieselbe vollständige Sicherung wie die Datei oben, nur geht sie über den vorhandenen Kassen-Dienst an den Mini-PC und liegt
 // dort als <Kassen-ID>_<Kassenname>_<Datum>_<Uhrzeit>.kcbak. Der PC meldet die Prüfsumme der gespeicherten Datei zurück;
 // erst wenn sie mit der hier berechneten übereinstimmt, heißt es „liegt auf dem Mini-PC“.
+// KC-KASSE-SICHERUNG-ZEITBALKEN (15.12.2026, Wunsch Hansi): Balken, während die Datei hinübergeht. Er zeigt nur, was wirklich
+// gemessen ist: beim Senden die übertragenen Bytes (Upload-Fortschritt des Browsers). Beim Zusammenstellen und während der
+// Mini-PC speichert und prüft, gibt es keinen Messwert - dann läuft der Balken ohne Prozentzahl.
+function sendeAnPcMitFortschritt(url,text,beiFortschritt){
+  return new Promise((ok,nein)=>{
+    const x=new XMLHttpRequest();
+    x.open("POST",url);x.setRequestHeader("Content-Type","application/json");x.timeout=180000;
+    x.upload.onprogress=e=>{if(e.lengthComputable)beiFortschritt(e.loaded,e.total)};
+    x.upload.onload=()=>beiFortschritt(null,null);
+    x.onload=()=>{let d={};try{d=JSON.parse(x.responseText)}catch(e){}ok({status:x.status,ok:x.status>=200&&x.status<300,d})};
+    x.onerror=x.ontimeout=x.onabort=()=>nein(new Error("Der Mini-PC ist nicht erreichbar. Läuft das schwarze Fenster, und ist das Tablet im WLAN vom Stand?"));
+    x.send(text);
+  });
+}
 async function sendeVollsicherungAnPc(){
-  const knopf=el("sendBackupToPc"),status=el("sendBackupToPcStatus");
+  const knopf=el("sendBackupToPc"),status=el("sendBackupToPcStatus"),balken=el("sendBackupToPcBalken");
   if(knopf.disabled)return;
-  knopf.disabled=true;status.textContent="Sicherung wird an den Mini-PC gesendet …";
+  const mb=n=>(n/1048576).toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1});
+  const schritt=(text,anteil)=>{status.textContent=text;balken.hidden=false;if(anteil==null)balken.removeAttribute("value");else balken.value=Math.round(anteil*100)};
+  knopf.disabled=true;schritt("Schritt 1 von 3: Sicherung wird zusammengestellt …",null);
   try{
     if(!window.KCSyncConnection||typeof window.KCSyncConnection.buildUrl!=="function")throw new Error("Diese Kasse ist nicht mit dem Mini-PC verbunden.");
     const kasseId=window.KCSyncConnection.kasseId?.()||state.master.registerId||"KASSE",kasseName=state.master.registerName||"";
     const backup=await baueVollsicherung(),text=JSON.stringify(backup);
     const url=new URL(window.KCSyncConnection.buildUrl("/kc-sync-sicherung"));
     url.searchParams.set("registerId",kasseId);url.searchParams.set("registerName",kasseName);
-    let antwort;
-    try{antwort=await fetch(url.toString(),{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:text,signal:AbortSignal.timeout(90000)})}
-    catch(e){throw new Error("Der Mini-PC ist nicht erreichbar. Läuft das schwarze Fenster, und ist das Tablet im WLAN vom Stand?")}
-    const d=await antwort.json().catch(()=>({}));
+    schritt("Schritt 2 von 3: Sicherung wird gesendet … 0 %",0);
+    const antwort=await sendeAnPcMitFortschritt(url.toString(),text,(da,gesamt)=>{
+      if(da==null)schritt("Schritt 3 von 3: Der Mini-PC speichert und prüft …",null);
+      else schritt(`Schritt 2 von 3: Sicherung wird gesendet … ${Math.floor(da/gesamt*100)} % (${mb(da)} von ${mb(gesamt)} MB)`,da/gesamt);
+    });
+    const d=antwort.d;
     if(!antwort.ok||!d.ok)throw new Error(d.text||(antwort.status===404?"Der Mini-PC kennt diese Funktion noch nicht – bitte das schwarze Fenster schließen und neu starten (Update).":`Der Mini-PC hat abgelehnt (Fehler ${antwort.status}).`));
     if(d.sha256!==await sha256Hex(text))throw new Error("Die Datei auf dem Mini-PC stimmt nicht mit der Sicherung überein. Bitte noch einmal senden.");
     status.textContent=`Zuletzt gesendet: ${new Date().toLocaleString("de-DE")} · ${d.datei}`;
@@ -3420,7 +3438,7 @@ async function sendeVollsicherungAnPc(){
   }catch(err){
     status.textContent="Nicht gesendet.";
     showMessage("Sicherung nicht gesendet","!",`Auf dem Mini-PC liegt keine neue Sicherung: ${err&&err.message?err.message:err}`);
-  }finally{knopf.disabled=false}
+  }finally{knopf.disabled=false;balken.hidden=true;balken.value=0}
 }
 el("sendBackupToPc").onclick=sendeVollsicherungAnPc;
 el("exportFullBackup").onclick=()=>{
