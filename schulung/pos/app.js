@@ -2012,7 +2012,7 @@ el("discountBtn").onclick=()=>{positionDiscountTargetKey=null;if(state.discount.
 el("discountDialog").addEventListener("close",()=>{positionDiscountTargetKey=null;el("discountDialog").querySelector(".discount-card")?.classList.remove("position-discount-mode")});
 document.querySelectorAll("[data-discount-percent]").forEach(button=>button.onclick=()=>{discountDraftPercent=Number(button.dataset.discountPercent);el("discountCustomPercent").value=String(discountDraftPercent).replace(".",",");renderDiscountDraft()});
 // 26.09.2026 (Betreiber: "voreingestellte Werte, die aber geändert werden können"): Empfänger
-// waehlen setzt automatisch den vereinbarten Prozentsatz (BEKANNTER 100/MARKTBESCHICKER 20/
+// waehlen setzt automatisch den vereinbarten Prozentsatz (BEKANNTE/FREUNDE 100/MARKTBESCHICKER 20/
 // STAMMGAST 10/REKLAMATION 10/KULANZ 10, SONSTIGES ohne Vorgabe) - bleibt danach ganz normal
 // über die Prozent-Knöpfe oder das Ziffernfeld änderbar, wird dadurch nicht gesperrt.
 document.querySelectorAll("[data-discount-reason]").forEach(button=>button.onclick=()=>{

@@ -54,7 +54,7 @@ let f = 0; const pr = (n, b, z = '') => { console.log(`${b ? '  OK  ' : 'FEHLER'
         abgeschnitten: [...document.querySelectorAll('#sonderDialog fieldset button')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent) }));
       pr(`${n}: Sonder-Fenster offen, zeigt den Bon-Betrag`, f.offen && /€/.test(f.betrag) && f.betrag !== '0,00 €', f.betrag);
       pr(`${n}: GRATIS – Personal und alle 8 Helfergruppen`, f.personal && f.gratisAn && f.gruppen.length === 8 && f.gruppen.includes('Feuerwehr') && f.gruppen.includes('Bauhof'), f.gruppen.join(','));
-      pr(`${n}: RABATT – Empfänger mit Prozentsatz + „Anderer Rabatt“`, f.rabattAn && f.anderer && ['Bekannter 100', 'Marktbeschicker 20', 'Stammgast 10', 'Reklamation 10', 'Kulanz 10'].every((x) => f.rabatt.includes(x)) && f.rabatt.length === 5, f.rabatt.join(' | '));
+      pr(`${n}: RABATT – Empfänger mit Prozentsatz + „Anderer Rabatt“`, f.rabattAn && f.anderer && ['Bekannte/Freunde 100', 'Marktbeschicker 20', 'Stammgast 10', 'Reklamation 10', 'Kulanz 10'].every((x) => f.rabatt.includes(x)) && f.rabatt.length === 5, f.rabatt.join(' | '));
       pr(`${n}: Fenster passt auf den Bildschirm, kein Text abgeschnitten`, f.passt && f.abgeschnitten.length === 0, f.abgeschnitten.join(','));
       if (process.env.BILDER) await p.screenshot({ path: `${process.env.BILDER}/sonder_${seite.replace('/', '_')}.png` });
 

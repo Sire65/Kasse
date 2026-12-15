@@ -17,7 +17,7 @@ unter RABATT im Warenkorb.
 - Ein Tipp öffnet das Fenster **Sonderbuchung** (`#sonderDialog`) mit dem Bon-Betrag und zwei Blöcken:
   - **GRATIS · kein Geld, kein Pfand** – PERSONAL und alle Helfergruppen. Antippen → kurze Rückfrage → gebucht.
     Neu ist die Rückfrage bei Helfern (mit Gruppe und Betrag), weil die Tasten jetzt neben anderen stehen.
-  - **RABATT · Kunde zahlt weniger** – Bekannter 100 %, Marktbeschicker 20 %, Stammgast 10 %, Reklamation 10 %,
+  - **RABATT · Kunde zahlt weniger** – Bekannte/Freunde 100 % (bis 15.12.2026 „Bekannter“), Marktbeschicker 20 %, Stammgast 10 %, Reklamation 10 %,
     Kulanz 10 %. Ein Tipp setzt den Rabatt auf den ganzen Warenkorb, danach wird normal kassiert. „ANDERER RABATT …“
     öffnet das bisherige Rabattfenster (freier Prozentsatz, Sonstiges, Ergänzung zum Grund).
     Die Tasten entstehen aus den Empfängern des Rabattfensters – es gibt nur eine Liste mit Prozentsätzen.
