@@ -41,7 +41,7 @@ async function demo(name){
   } else if(name==='paymentFlow'){api.clearCart?.();api.addStandardProduct?.('Glühwein rot');await wait(1800);await step(()=>focus('#cartList',1500));await wait(700);await step(()=>move('#banknotes button[data-value="10"]',1100));await step(()=>click('#banknotes button[data-value="10"]',{after:1300}));await step(()=>focus('#changeDisplay, #givenDisplay, #dueDisplay',1700));await wait(1000);await step(()=>click('#payBtn',{after:1700}));
   } else if(name==='tipsFlow'){await step(()=>move('#exactCashBtn',850));await step(()=>focus('#exactCashBtn',800));await step(()=>move('#roundUpBtn',850));await step(()=>focus('#roundUpBtn',800));await step(()=>click('#tipBtn',{after:800}));await step(()=>focus('#tipDialog',1300));
   } else if(name==='accountPreview'){await step(()=>move('#moreBtn',900));await step(()=>focus('#moreBtn',1000));
-  } else if(name==='staffBooking'){api.clearCart?.();api.addStandardProduct?.('Bratwurst');await wait(1200);await step(()=>click('#staffBtn',{after:1000}));await step(()=>focus('#staffBtn, #cartList',1100));
+  } else if(name==='staffBooking'){api.clearCart?.();api.addStandardProduct?.('Bratwurst');await wait(1200);await step(()=>click('#staffBtn',{after:1000}));await step(()=>focus('#sonderDialog, #staffBtn, #cartList',1100));
   } else if(name==='depositCalculation'){api.clearCart?.();api.addStandardProduct?.('Glühwein rot');await wait(900);api.addDepositReturn?.('Glasrückgabe');await wait(1100);await step(()=>focus('#cartList',1400));await step(()=>focus('#payBtn, #grandTotal',1100));
   } else if(name==='productInfoDeep'){api.openProductInfo?.('Glühwein rot');await wait(800);await step(()=>focus('#productInfoDialog',1100));await step(()=>move('#productInfoDetailsBtn',850));await step(()=>focus('#productInfoDetailsBtn',900));
   } else if(name==='variantsFlow'){api.clearCart?.();await step(()=>click(()=>plus('Glühwein rot')||tile('Glühwein rot'),{perform:true,after:800}));await step(()=>focus('dialog[open], .variant-dialog, .product-variants',1300));
@@ -84,7 +84,7 @@ async function demo(name){
   } else if(name==='depositOpen'){await step(()=>click('#depositBtn',{after:1000}));await step(()=>focus('#productGrid',1400));
   } else if(name==='depositSelect'){api.openDeposit?.();await wait(700);await step(()=>move(()=>tile('Glasrückgabe'),1100));await step(()=>focus(()=>tile('Glasrückgabe'),1500));
   } else if(name==='depositCart'){api.clearCart?.();api.addDepositReturn?.('Glasrückgabe');await wait(1000);await step(()=>focus('#cartList, .cart-area',1700));
-  } else if(name==='staffMode'){await step(()=>click('#staffBtn',{after:900}));await step(()=>focus('#staffBtn, .staff-active',1500));
+  } else if(name==='staffMode'){await step(()=>click('#staffBtn',{after:900}));await step(()=>focus('#sonderDialog, #staffBtn, .staff-active',1500));
   } else if(name==='closingOpen'){await step(()=>click('#moreBtn',{after:700}));await step(()=>move('[data-action="closing"]',900));await step(()=>click('[data-action="closing"]',{after:900}));await step(()=>focus('dialog[open]',1600));
   }
   parent.postMessage({type:'KC_TRAINING_DEMO_DONE',name},'*');

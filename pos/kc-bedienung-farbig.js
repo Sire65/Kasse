@@ -47,7 +47,7 @@
 #discountDialog [data-discount-reason] { min-height: 70px !important; height: auto !important; border: 0 !important; border-radius: 12px !important; color: #fff !important; font-size: 14px !important; font-weight: 900 !important; line-height: 1.15 !important; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-shadow: 0 2px 4px rgba(0,0,0,.2) !important; text-shadow: 0 1px 2px rgba(0,0,0,.3); padding: 6px 4px !important; transition: opacity .15s; }
 #discountDialog [data-discount-reason]::before { font-size: 22px; line-height: 1; text-shadow: none; }
 #discountDialog [data-discount-reason][data-discount-preset]::after { content: "Vorschlag " attr(data-discount-preset) " %"; font-size: 11px; font-weight: 700; opacity: .9; }
-#discountDialog [data-discount-reason="Bekannter"] { background: #2e7d32 !important; } #discountDialog [data-discount-reason="Bekannter"]::before { content: "\\1F91D"; }
+#discountDialog [data-discount-reason="Bekannte/Freunde"] { background: #2e7d32 !important; } #discountDialog [data-discount-reason="Bekannte/Freunde"]::before { content: "\\1F91D"; }
 #discountDialog [data-discount-reason="Marktbeschicker"] { background: #b26a00 !important; } #discountDialog [data-discount-reason="Marktbeschicker"]::before { content: "\\1F3AA"; }
 #discountDialog [data-discount-reason="Stammgast"] { background: #1565c0 !important; } #discountDialog [data-discount-reason="Stammgast"]::before { content: "\\2B50"; }
 #discountDialog [data-discount-reason="Reklamation"] { background: #c62828 !important; } #discountDialog [data-discount-reason="Reklamation"]::before { content: "\\21A9"; }
@@ -122,7 +122,7 @@
   // Die Knoepfe bleiben in .more-grid (dort haengen die Klick-Funktionen); geordnet wird ueber
   // CSS-Reihenfolge und eingeschobene Ueberschriften.
   const GRUPPEN = [
-    {titel: '💶 Geld', klasse: 'kc-mg-geld', start: 10, wer: ['withdraw', 'tip', 'deposit', 'gutschein', 'wertmarke', 'helfer']},
+    {titel: '💶 Geld', klasse: 'kc-mg-geld', start: 10, wer: ['withdraw', 'tip', 'deposit', 'gutschein', 'wertmarke']},
     {titel: '↩ Rückgabe', klasse: 'kc-mg-geld', start: 20, wer: ['reklamation']},
     {titel: '🔐 Kasse', klasse: 'kc-mg-kasse', start: 30, wer: ['opening', 'closing', 'cashdeposit', 'rush', 'training', 'central', 'vorfuehrung']},
     {titel: '🧾 Bon und Übersicht', klasse: 'kc-mg-info', start: 40, wer: ['lastbon', 'xbericht', '#accountBalanceOpen', 'currency', 'operator']}

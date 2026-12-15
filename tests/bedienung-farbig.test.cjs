@@ -20,14 +20,17 @@ const zu=()=>p.evaluate(()=>{const g=document.getElementById('fullscreenGate');i
 const k=sel=>p.evaluate(s=>document.querySelector(s).click(),sel);
 // 1 Mehr
 await zu();await p.evaluate(()=>document.getElementById('moreDialog').showModal());await p.waitForTimeout(300);
-const m=await p.evaluate(()=>({titel:[...document.querySelectorAll('#moreDialog .kc-mg-titel')].filter(t=>!t.hidden).map(t=>t.textContent),farbe:getComputedStyle(document.querySelector('#moreDialog [data-action="withdraw"]')).backgroundColor,klickbar:!!document.querySelector('#moreDialog .more-grid [data-action="helfer"]')}));
+const m=await p.evaluate(()=>({titel:[...document.querySelectorAll('#moreDialog .kc-mg-titel')].filter(t=>!t.hidden).map(t=>t.textContent),farbe:getComputedStyle(document.querySelector('#moreDialog [data-action="withdraw"]')).backgroundColor,klickbar:!!document.querySelector('#moreDialog .more-grid [data-action="xbericht"]')&&!document.querySelector('#moreDialog [data-action="helfer"]')}));
 pr(`${n}: Mehr-Menü geordnet (Geld/Rückgabe/Bon), Entnahme grün`,m.titel.length>=3&&/46, 125, 50/.test(m.farbe)&&m.klickbar,m.titel.join(' | '));
 if(process.env.BILDER)await p.screenshot({path:`${tag}_1_mehr.png`});
-await k('#moreDialog [data-action="helfer"]');await p.waitForTimeout(400);
-pr(`${n}: Knopf im Mehr-Menü funktioniert weiter (Helfer)`,await p.evaluate(()=>!document.getElementById('moreDialog').open));
+// KC-KASSE-SONDER (15.12.2026): Helfer liegt nicht mehr unter MEHR, sondern im Sonder-Fenster
+await k('#moreDialog [data-action="xbericht"]');await p.waitForTimeout(400);
+pr(`${n}: Knopf im Mehr-Menü funktioniert weiter (X-Bericht)`,await p.evaluate(()=>!document.getElementById('moreDialog').open));
 // 2 Rabatt
 await zu();await p.evaluate(()=>document.querySelector('#products [data-id], .product-grid [data-id], [data-product-id]')?.click());await p.waitForTimeout(400);
-await p.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>{if(d.id!=='discountDialog')d.close()});document.getElementById('discountBtn').click()});
+await p.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>{if(d.id!=='discountDialog')d.close()});document.getElementById('discountBtn').click()});await p.waitForTimeout(300);
+// KC-KASSE-SONDER (15.12.2026): RABATT oeffnet das Sonder-Fenster; "ANDERER RABATT" fuehrt ins Rabattfenster
+await k('#sonderAndererRabatt');await p.waitForTimeout(300);
 pr(`${n}: Rabatt-Fenster offen mit Artikel`,await p.evaluate(()=>document.getElementById('discountDialog').open&&document.getElementById('discountSummaryCount').textContent!=='0'));await p.waitForTimeout(400);
 pr(`${n}: Rabatt – Übernehmen grau, Hinweis`,await p.evaluate(()=>document.getElementById('applyDiscountBtn').disabled&&/zuerst/.test(document.getElementById('kcRabattHinweis')?.textContent||'')));
 if(process.env.BILDER)await p.screenshot({path:`${tag}_2a_rabatt.png`});
