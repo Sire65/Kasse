@@ -43,6 +43,10 @@ let accounts=JSON.parse(localStorage.getItem("kcm_accounts")||"null")||DEFAULT_A
 {
   const st=DEFAULT_ACCOUNTS[0],i=accounts.findIndex(a=>a.id===st.id);
   if(i<0)accounts.push({...st}); else accounts[i]={...accounts[i],...st,name:"Stadtmarketing Werne"};
+  // 15.12.2026 KC-PCM-VERZEHRAUFSTELLUNG: Empfängeradresse am Kundenkonto (addressName/-Extra/-Street/-Zip/-City).
+  // Vorgabe nur, wo noch nichts steht - eine im PC-Manager geänderte oder geleerte Adresse bleibt erhalten.
+  const KONTO_ADRESSEN={"ACC-STADTMARKETING":{addressName:"Stadtmarketing Werne",addressStreet:"Konrad-Adenauer-Platz 1",addressZip:"59368",addressCity:"Werne"}};
+  accounts.forEach(a=>{const v=KONTO_ADRESSEN[a.id];if(v)Object.keys(v).forEach(k=>{if(a[k]===undefined)a[k]=v[k]})});
   localStorage.setItem("kcm_accounts",JSON.stringify(accounts));
 }
 // 07.10.2026 (Betreiber: "bau das so, dass wenn die Kasse was schickt, nicht automatisch der PC-Manager

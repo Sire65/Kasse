@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/manager-schulung-192.png">
 <link rel="apple-touch-icon" href="icons/manager-schulung-192.png">
 <link rel="stylesheet" href="styles.css?build=20261212-umsatz-wie-kasse">
-<link rel="stylesheet" href="kc-sonderbuchungen.css?build=1.0.0"><link rel="stylesheet" href="pos-ui-profile-manager.css"><link rel="stylesheet" href="dev-quick-access.css"><link rel="stylesheet" href="weather-mobile-exchange-integration.css"><link rel="stylesheet" href="../cores/design-core/design-core-presentation.css">
+<link rel="stylesheet" href="kc-sonderbuchungen.css?build=1.0.0"><link rel="stylesheet" href="kc-verzehraufstellung.css?build=1.0.0"><link rel="stylesheet" href="pos-ui-profile-manager.css"><link rel="stylesheet" href="dev-quick-access.css"><link rel="stylesheet" href="weather-mobile-exchange-integration.css"><link rel="stylesheet" href="../cores/design-core/design-core-presentation.css">
 <link rel="stylesheet" href="../shared/kc-bargeld-statistik.css">
 <link rel="stylesheet" href="../shared/kc-geldkassette.css">
 <link rel="stylesheet" href="kc-happyhour-manager.css">
@@ -1137,7 +1137,7 @@
   </div>
   <!-- 23.09.2026: Was ohne Umsatz gebucht wurde - Helfer je Gruppe, Personal je Bediener, Trinkgeld, Spenden, Leihglaeser -->
   <div id="kcSonderbuchungen" class="kc-sonder"></div>
-  <div class="report-actions"><button id="reportCsv">CSV</button><button id="reportExcel">Excel</button><button id="reportPrint">PDF / Drucken</button></div>
+  <div class="report-actions"><button id="reportCsv">CSV</button><button id="reportExcel">Excel</button><button id="reportPrint">PDF / Drucken</button><button id="kcVerzehraufstellungBtn" type="button" title="Aufstellung der Buchungen eines Kundenkontos als A4-Seite">Verzehraufstellung</button></div>
   <div class="table-card"><table><thead><tr><th>Kasse</th><th>Datum</th><th>Bon</th><th>Artikel</th><th>Menge</th><th>Umsatz</th></tr></thead><tbody id="reportBody"></tbody></table></div>
 </section>
 
@@ -1193,8 +1193,10 @@
 <script src="kc-demo-daten.js?build=0.1.0"></script>
 <script src="../shared/kc-artikelnummern-core.js?build=1.0.2"></script>
 <script src="../pos/images-v3.js?build=3-pfand"></script>
-<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="app.js?build=20261212-umsatz-wie-kasse-schulung"></script>
+<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="app.js?build=20261215-verzehraufstellung-schulung"></script>
 <script src="kc-sonderbuchungen.js?build=1.0.0"></script>
+<!-- 15.12.2026 KC-PCM-VERZEHRAUFSTELLUNG: Verzehraufstellung je Kundenkonto als druckfertige A4-Seite -->
+<script src="kc-verzehraufstellung.js?build=1.0.0"></script>
 <script src="kc-preisliste.js?build=0.2.0"></script>
 <script src="kc-verbindung-pruefen.js?build=0.2.0"></script>
 <script src="../shared/kc-bargeld-statistik.js?build=0.1.0"></script>
