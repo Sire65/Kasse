@@ -175,7 +175,14 @@
   // das Laden der Liste fehl, obwohl die Anmeldung selbst noch gueltig war (der
   // Erneuerungs-Schluessel haelt viel laenger). Jetzt nach demselben Muster wie
   // rufeTabelleAuf() direkt darunter behoben.
+  // KC-PCM-DB-TABELLENLISTE (15.12.2026, Fund Hansi: „Tabellenliste konnte nicht geladen werden: Secret API key required“): Supabase gibt die
+  // Übersicht /rest/v1/ mit dem öffentlichen Schlüssel nicht mehr heraus. Jetzt zuerst die Datenbank-Funktion kc_pcm_tabellen() – sie nennt nur die
+  // Tabellen, die die eigene Anmeldung ohnehin sehen darf (kein geheimer Schlüssel). Der alte Weg bleibt als Rückfall.
   async function listeTabellen() {
+    try {
+      const liste = await rufeFunktionAuf('kc_pcm_tabellen', {});
+      if (Array.isArray(liste)) return liste.map((z) => (typeof z === 'string' ? z : z?.tabelle || z?.kc_pcm_tabellen)).filter(Boolean).sort((a, b) => a.localeCompare(b, 'de'));
+    } catch (e) { /* Funktion (noch) nicht da: alter Weg */ }
     const versuch = async () => {
       const kopf = { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + (accessToken() || SUPABASE_ANON_KEY) };
       const antwort = await fetch(`${SUPABASE_URL}/rest/v1/`, { headers: kopf });
