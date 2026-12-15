@@ -122,7 +122,7 @@
   // Die Knoepfe bleiben in .more-grid (dort haengen die Klick-Funktionen); geordnet wird ueber
   // CSS-Reihenfolge und eingeschobene Ueberschriften.
   const GRUPPEN = [
-    {titel: '💶 Geld', klasse: 'kc-mg-geld', start: 10, wer: ['withdraw', 'tip', 'deposit', 'gutschein', 'wertmarke', 'helfer']},
+    {titel: '💶 Geld', klasse: 'kc-mg-geld', start: 10, wer: ['withdraw', 'tip', 'deposit', 'gutschein', 'wertmarke']},
     {titel: '↩ Rückgabe', klasse: 'kc-mg-geld', start: 20, wer: ['reklamation']},
     {titel: '🔐 Kasse', klasse: 'kc-mg-kasse', start: 30, wer: ['opening', 'closing', 'cashdeposit', 'rush', 'training', 'central', 'vorfuehrung']},
     {titel: '🧾 Bon und Übersicht', klasse: 'kc-mg-info', start: 40, wer: ['lastbon', 'xbericht', '#accountBalanceOpen', 'currency', 'operator']}

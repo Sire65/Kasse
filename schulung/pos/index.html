@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/kasse-schulung-192.png">
   <link rel="apple-touch-icon" href="icons/kasse-schulung-192.png">
-  <link rel="stylesheet" href="styles.css?build=training-ui8-aushilfe">
+  <link rel="stylesheet" href="styles.css?build=training-ui9-sonder">
   <link rel="stylesheet" href="../../shared/kc-closing-count-ui.css?build=1.1.0">
   <link rel="stylesheet" href="pos-ui-profile-consumer.css">
   <link rel="stylesheet" href="event-program-display.css?build=0.4.0">
@@ -202,7 +202,7 @@
       <button id="payBtn" class="pay pay-direct" title="Ohne vorherige Geldeingabe wird passend direkt abgerechnet"><span class="pay-label"><b id="payModeTitle">BAR DIREKT</b><small id="payModeDetail">PASSEND ABRECHNEN</small></span><canvas id="checkoutQrMini" class="pay-qr-canvas" width="116" height="116" aria-label="Bezahl-QR CMD-CHECKOUT"></canvas></button>
       <button id="keepAsTipBtn" class="keep-as-tip" hidden>🎁 BEHALTEN <small>ALS TRINKGELD</small></button>
       <button id="accountChargeBtn" class="account-charge">📄 AUF KONTO</button>
-      <button id="staffBtn" class="staff">👥 PERSONAL</button>
+      <button id="staffBtn" class="staff" title="Sonderbuchung: Personal, Helfer oder Rabatt">⭐ SONDER</button>
       <button id="trainingModeBtn" class="training-action compatibility-mode-button" hidden>🎓 TESTMODUS</button>
       <button id="depositBtn" class="deposit">♻ PFANDRÜCKGABE</button>
       <button id="tipBtn" class="tip">💝 TRINKGELD</button>
@@ -265,7 +265,6 @@
       <button type="button" data-action="reklamation">↩ Reklamation</button>
       <button type="button" data-action="vorfuehrung">🎬 Vorführdaten</button>
       <button type="button" data-action="gutschein">🎁 Gutschein</button>
-      <button type="button" data-action="helfer" id="helferBtn">🤝 Helfer</button>
       <button type="button" id="tokenPayBtn" data-action="wertmarke">🪙 Wertmarke</button>
       <button type="button" data-action="opening">Eröffnung</button>
       <button type="button" data-action="closing">Tagesabschluss</button>
@@ -284,16 +283,31 @@
 
 
 
-<!-- 23.09.2026 (Betreiber): Helfer (Bauhof, Feuerwehr, Wachpersonal ...) bekommen Essen und
-     Getraenke gratis. Eigene Buchung wie Personalverbrauch - kein Geld, kein Pfand (Glas ist nur
-     geliehen, kommt ohne Pfandrueckgabe zurueck), eigene Zeile im Abschluss je Gruppe. -->
-<dialog id="helferDialog">
-  <form method="dialog" class="dialog-card helfer-card">
-    <button type="button" id="helferDialogCloseX" class="dialog-close-x" aria-label="Helfer-Fenster schließen" title="Schließen">×</button>
-    <h2>🤝 Helfer-Verpflegung</h2>
-    <p class="helfer-betrag">Wert: <strong id="helferBetrag">0,00 €</strong> · kein Geld · kein Pfand</p>
-    <div id="helferGruppen" class="helfer-gruppen"></div>
-    <div class="dialog-actions"><button value="cancel">Abbrechen</button></div>
+<!-- KC-KASSE-SONDER (15.12.2026, Betreiber: "Button Personal ... umbenannt in Sonder. Bei Klick sollen
+     dann alle Sondersachen aufgelistet werden: Helfer, Personal und die Sachen, die unter Prozente
+     liegen ... bedienerfreundlich, logisch, einfach"): EIN Fenster fuer alle Sonderbuchungen.
+     Oben GRATIS (Personal + Helfergruppen: kein Geld, kein Pfand), unten RABATT (Empfaenger mit
+     festem Prozentsatz, ein Tipp setzt den Rabatt auf den ganzen Warenkorb). Gebucht wird genau wie
+     bisher (Personalverbrauch / Helfer je Gruppe / Rabatt) - Abschluss und X-Bericht unveraendert.
+     Die Rabatt-Tasten werden aus den Empfaengern des Rabattfensters (#discountReasonButtons) erzeugt,
+     damit es nur EINE Liste mit Prozentsaetzen gibt. -->
+<dialog id="sonderDialog">
+  <form method="dialog" class="dialog-card sonder-card">
+    <button type="button" id="sonderDialogCloseX" class="dialog-close-x" aria-label="Sonder-Fenster schließen" title="Schließen">×</button>
+    <h2>⭐ Sonderbuchung</h2>
+    <p class="helfer-betrag">Bon: <strong id="sonderBetrag">0,00 €</strong></p>
+    <fieldset class="sonder-block" id="sonderGratis">
+      <legend>GRATIS · kein Geld, kein Pfand</legend>
+      <p id="sonderGratisHinweis" class="sonder-hinweis" hidden></p>
+      <button type="button" id="sonderPersonalBtn" class="sonder-personal">👥 PERSONAL</button>
+      <div id="helferGruppen" class="helfer-gruppen"></div>
+    </fieldset>
+    <fieldset class="sonder-block" id="sonderRabatt">
+      <legend>RABATT · Kunde zahlt weniger</legend>
+      <p id="sonderRabattHinweis" class="sonder-hinweis" hidden></p>
+      <div id="sonderRabattKnoepfe" class="sonder-rabatt-grid"></div>
+    </fieldset>
+    <div class="dialog-actions"><button type="button" id="sonderRabattEntfernen" hidden>Rabatt entfernen</button><button value="cancel">Abbrechen</button></div>
   </form>
 </dialog>
 
@@ -423,7 +437,7 @@
       </label>
       <h3>Bedienung und sichtbare Kassentasten</h3>
       <label class="toggle-setting"><span><strong>Bediener vor jedem Verkauf bestätigen</strong><small>Vor dem ersten Artikel Bediener per QR oder Bedienertaste wählen.</small></span><input id="requireOperatorToggle" type="checkbox"></label>
-      <label class="toggle-setting"><span><strong>Taste Personal anzeigen</strong></span><input id="showStaffToggle" type="checkbox"></label>
+      <label class="toggle-setting"><span><strong>Taste Sonder anzeigen</strong></span><input id="showStaffToggle" type="checkbox"></label>
       <label class="toggle-setting"><span><strong>Neues Kassenlayout</strong><small>Untere Leiste auf einer Höhe, ohne überlappende Knopfbeschriftungen. Ausschalten stellt die bisherige Ansicht unverändert wieder her.</small></span><input id="neuesLayoutToggle" type="checkbox"></label>
       <label class="toggle-setting"><span><strong>Taste Trinkgeld anzeigen</strong></span><input id="showTipToggle" type="checkbox"></label>
       <label class="toggle-setting"><span><strong>Taste Pfandrückgabe anzeigen</strong></span><input id="showDepositToggle" type="checkbox"></label>
@@ -1627,7 +1641,7 @@
     document.body.appendChild(s);
   }
   window.KCMasterDataSync.bereit.finally(() => {
-    ladeNacheinander(['images-v3.js?build=5-schulung', 'app.js?build=0.31.3.6-r102-sicherung-zeitbalken', 'kc-abschluss-schnell.js?build=1.0.1', 'kc-abschluss-markttag.js?build=1.0.0', '../shared/kc-happyhour.js?build=0.1.0', 'kc-happyhour-pos.js?build=0.1.0', 'kc-meldeweg.js?build=0.1.0', '../shared/kc-security-card.js?build=0.1.0', 'kc-security-card-pos.js?build=0.1.1', 'kc-zahl-zoom.js?build=0.2.0', 'kc-ansicht-umschalter.js?build=0.1.0', 'kc-startup-check.js?build=0.2.0', 'kc-pin-lock.js?build=0.2.0', 'kc-layout-neu.js?build=0.1.1', 'kc-erfassung-getrennt.js?build=0.5.0', 'kc-gutschein.js?build=0.2.3', 'kc-bedienung-farbig.js?build=0.1.3', 'kc-vorfuehrdaten.js?build=0.1.1', '../shared/kc-oberflaechen-format.js?build=0.1.0', 'kc-oberflaechen-pos.js?build=0.1.0', 'kc-oberflaechen-anwenden.js?build=0.9.20', 'kc-abschluss-erinnerung.js?build=1.2.0', 'kc-kopfzeile.js?build=0.3.0', 'kc-schulung.js?build=0.1.1', 'kc-schulungsvideos.js?build=0.3.1', 'kc-schulungsvideos-inhalt.js?build=0.3.2', 'kc-reklamation.js?build=0.3.1', 'kc-tse-relay.js?build=0.1.0', 'kc-fertigmachen.js?build=1.3.0']);
+    ladeNacheinander(['images-v3.js?build=5-schulung', 'app.js?build=0.31.3.6-r103-sonder', 'kc-abschluss-schnell.js?build=1.0.1', 'kc-abschluss-markttag.js?build=1.0.0', '../shared/kc-happyhour.js?build=0.1.0', 'kc-happyhour-pos.js?build=0.1.0', 'kc-meldeweg.js?build=0.1.0', '../shared/kc-security-card.js?build=0.1.0', 'kc-security-card-pos.js?build=0.1.1', 'kc-zahl-zoom.js?build=0.2.0', 'kc-ansicht-umschalter.js?build=0.1.0', 'kc-startup-check.js?build=0.2.0', 'kc-pin-lock.js?build=0.2.0', 'kc-layout-neu.js?build=0.1.2', 'kc-erfassung-getrennt.js?build=0.5.0', 'kc-gutschein.js?build=0.2.3', 'kc-bedienung-farbig.js?build=0.1.4', 'kc-vorfuehrdaten.js?build=0.1.1', '../shared/kc-oberflaechen-format.js?build=0.1.0', 'kc-oberflaechen-pos.js?build=0.1.0', 'kc-oberflaechen-anwenden.js?build=0.9.20', 'kc-abschluss-erinnerung.js?build=1.2.0', 'kc-kopfzeile.js?build=0.3.0', 'kc-schulung.js?build=0.1.1', 'kc-schulungsvideos.js?build=0.3.1', 'kc-schulungsvideos-inhalt.js?build=0.3.3', 'kc-reklamation.js?build=0.3.1', 'kc-tse-relay.js?build=0.1.0', 'kc-fertigmachen.js?build=1.3.0']);
   });
 </script>
 <script src="pos-ui-profile-consumer.js?build=0.1.0"></script>
@@ -1640,7 +1654,7 @@
 <script src="kc-team-praesenz.js?build=0.1.2"></script>
 <script src="kc-dienstplan-kasse.js?build=0.5.0"></script>
 <script src="kc-wer-ist-da.js?build=0.1.0"></script>
-<script src="training-demo-bridge.js?build=0.30.0"></script>
+<script src="training-demo-bridge.js?build=0.30.1"></script>
 
   <div id="screenSaver" class="screen-saver" hidden role="button" tabindex="0" aria-label="Bildschirm gesperrt. Zum Entsperren berühren.">
     <div class="screen-saver-content">

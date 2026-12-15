@@ -25,6 +25,8 @@ pruefe('Neue Pfandbilder gesetzt und ladbar',Object.values(bilder).every(v=>/(fe
 await p.evaluate(()=>{const pr=productsForSale().find(x=>x.id==='grot');for(let i=0;i<3;i++)addConfiguredProduct(pr,null)});await p.waitForTimeout(200);
 const vorher=await p.evaluate(()=>({gross:grossTotal(),basis:discountBase()}));
 await p.evaluate(()=>document.getElementById('discountBtn').click());await p.waitForTimeout(300);
+// KC-KASSE-SONDER (15.12.2026): RABATT oeffnet das Sonder-Fenster; "ANDERER RABATT" fuehrt ins Rabattfenster
+await p.evaluate(()=>document.getElementById('sonderAndererRabatt').click());await p.waitForTimeout(300);
 const d1=await p.evaluate(()=>({offen:document.getElementById('discountDialog').open,schritt2:document.getElementById('discountStepPercent').disabled,uebernehmen:document.getElementById('applyDiscountBtn').disabled,anzahl:document.getElementById('discountSummaryCount').textContent,summe:document.getElementById('discountSummaryTotal').textContent}));
 pruefe('Rabatt-Dialog: offen, Schritt 2 + Übernehmen ausgegraut',d1.offen&&d1.schritt2&&d1.uebernehmen,JSON.stringify(d1));
 await p.evaluate(()=>document.querySelector('[data-discount-reason="Stammgast"]').click());await p.waitForTimeout(200);
