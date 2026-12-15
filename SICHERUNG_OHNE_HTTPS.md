@@ -47,6 +47,10 @@ zur Unterscheidung“.
 * **Geprüft statt geglaubt:** Der Mini-PC liest die gespeicherte Datei nach und meldet ihre Prüfsumme zurück. Erst wenn sie
   mit der Sicherung auf dem Tablet übereinstimmt, steht da „Sicherung liegt auf dem Mini-PC“ – mit Kassen-ID, Kassenname,
   Anzahl Verkäufe und Abschlüsse und Dateiname. Sonst „Sicherung nicht gesendet“ mit Grund.
+* **Zeitbalken** (KC-KASSE-SICHERUNG-ZEITBALKEN, Build `0.31.3.6-r102-sicherung-zeitbalken`): Während des Sendens steht unter
+  dem Knopf ein Balken mit drei Schritten – zusammenstellen, senden, „der Mini-PC speichert und prüft“. Die Prozentzahl
+  beim Senden ist gemessen (übertragene MB). In den beiden anderen Schritten gibt es keinen Messwert; dort läuft der Balken
+  ohne Zahl.
 * **Aufbewahrung:** je Kasse die neuesten 30 Sicherungen; ältere derselben Kasse werden entfernt.
 * **Schutz:** nur mit dem Zugangs-Schlüssel der Kasse (wie jede Buchung), höchstens 64 MB, nur echte Kassen-Sicherungen,
   Dateiname nur aus Buchstaben, Ziffern, `-` und `_`. Die Datei ist auf dem Mini-PC nicht verschlüsselt – wie die
