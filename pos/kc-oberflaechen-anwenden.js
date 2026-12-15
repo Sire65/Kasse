@@ -318,7 +318,13 @@
         if (g) {
           const f = g.getBoundingClientRect();
           const abstand = parseFloat(getComputedStyle(g).gap) || 8;
-          const sp = Math.min(3, Math.max(1, Math.floor((f.width + abstand) / (140 + abstand))));
+          /* KC-KASSE-ARTIKEL-SPALTEN (15.12.2026, Betreiber: "flexibel und voreinstellbar, ob 3 oder 4"):
+             Einstellung "Artikel nebeneinander" (state.master.articleColumns, je Gerät).
+             "3" = wie bisher, "4" = vier kleinere Kacheln, "auto" = vier nur, wenn jede Kachel
+             mindestens 150 px breit bleibt (großes Tablet), sonst drei. */
+          let wahl = '3'; try { wahl = String(state.master.articleColumns || '3'); } catch (e) { wahl = '3'; }
+          const passt = (mindestBreite) => Math.max(1, Math.floor((f.width + abstand) / (mindestBreite + abstand)));
+          const sp = wahl === '4' ? Math.min(4, passt(110)) : wahl === 'auto' ? Math.min(4, passt(150)) : Math.min(3, passt(140));
           r.classList.add('fliessend');
           r.style.setProperty('--kcs', sp);
           return 9999;
