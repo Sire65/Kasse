@@ -5,6 +5,8 @@
 'use strict';
 const https = require('https');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const { Bonjour } = require('bonjour-service');
 const { openDeviceDb } = require('./db');
 
@@ -16,8 +18,11 @@ const VOUCHER_STOCK_TARGET = 40;
 const API_MAJOR = API_VERSION.split('.')[0];
 
 class DeviceCompanion {
-  constructor({ dbPath = ':memory:' } = {}) {
+  constructor({ dbPath = ':memory:', sicherungsOrdner = null } = {}) {
     this.db = openDeviceDb(dbPath);
+    // KC-KASSE-SICHERUNG-AN-PC: Ablage für Sicherungen, die das Tablet herüberschickt - neben der Kassen-Datenbank,
+    // also im Datenordner, der ohnehin gesichert wird. Ohne Datei-Datenbank (Tests im Speicher) gibt es keine Ablage.
+    this.sicherungsOrdner = sicherungsOrdner || (dbPath && dbPath !== ':memory:' ? path.join(path.dirname(path.resolve(dbPath)), 'tablet-sicherungen') : null);
     this._ensureIdentity();
     this.knownManagerHost = null; // {host, port} der zuletzt erfolgreich erreichten Adresse
     // Mehrgeräte-Betrieb: erkennt, wenn ein ZWEITES physisches Gerät dieselbe Kassen-Adresse
@@ -762,6 +767,11 @@ class DeviceCompanion {
         });
         return;
       }
+      // KC-KASSE-SICHERUNG-AN-PC (15.12.2026): Das Tablet schickt seine vollständige Sicherung an diesen PC.
+      if (req.method === 'POST' && req.url.split('?')[0] === '/kc-sync-sicherung') {
+        this._sicherungEmpfangen(req, res);
+        return;
+      }
       if (req.method === 'GET' && req.url.split('?')[0] === '/kc-sync-pending-command') {
         const befehl = this._wartenderBefehl || null;
         this._wartenderBefehl = null;
@@ -1015,6 +1025,53 @@ class DeviceCompanion {
   // Anders als der Live-Event-Kanal wird ein Fehlschlag hier ehrlich als "nichts gefunden"
   // behandelt (kein stiller Fehler), damit die Kassenoberfläche weiß, dass sie es später
   // nochmal versuchen soll, statt fälschlich "keine Übergabe vorhanden" anzunehmen.
+  // KC-KASSE-SICHERUNG-AN-PC: nimmt die Sicherung eines Tablets entgegen und legt sie als Datei ab.
+  // Der Dateiname trägt Kassen-ID, Kassenname und Zeitpunkt, damit sich die Sicherungen mehrerer Tablets unterscheiden.
+  // Gespeichert wird genau, was ankam (Byte für Byte); die Antwort nennt die SHA-256-Summe, das Tablet vergleicht sie.
+  // Erst in eine Zwischendatei, dann umbenennen: eine halbe Datei bleibt nie unter dem endgültigen Namen liegen.
+  _sicherungEmpfangen(req, res) {
+    const antworte = (status, daten) => { if (res.writableEnded) return; res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(daten)); };
+    if (!this.sicherungsOrdner) { req.resume(); return antworte(503, { ok: false, reason: 'kein_speicherort', text: 'Auf dem PC ist kein Ordner für Sicherungen eingerichtet.' }); }
+    const MAX_BYTES = 64 * 1024 * 1024, BEHALTEN = 30;
+    const umlaut = { 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue', 'ß': 'ss' };
+    const sauber = (t, ersatz) => (String(t || '').replace(/[äöüÄÖÜß]/g, (c) => umlaut[c]).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40)) || ersatz;
+    const frage = new URL(req.url, 'http://x').searchParams;
+    const kasseId = sauber(frage.get('registerId'), 'KASSE'), kasseName = sauber(frage.get('registerName'), 'ohne_Name');
+    const teile = []; let bytes = 0, zuGross = false;
+    req.on('data', (c) => { if (zuGross) return; bytes += c.length; if (bytes > MAX_BYTES) { zuGross = true; teile.length = 0; antworte(413, { ok: false, reason: 'zu_gross', text: 'Die Sicherung ist größer als 64 MB.' }); req.destroy(); return; } teile.push(c); });
+    req.on('error', () => {});
+    req.on('end', () => {
+      if (zuGross) return;
+      let zwischen = null;
+      try {
+        const roh = Buffer.concat(teile);
+        let s; try { s = JSON.parse(roh.toString('utf8')); } catch (e) { return antworte(400, { ok: false, reason: 'payload_invalid', text: 'Die Sicherung ist nicht lesbar angekommen.' }); }
+        if (!s || s.format !== 'KCB_BACKUP_1' || !Array.isArray(s.transactions) || !s.config) return antworte(400, { ok: false, reason: 'payload_invalid', text: 'Das ist keine vollständige Kassen-Sicherung.' });
+        fs.mkdirSync(this.sicherungsOrdner, { recursive: true });
+        const d = new Date(), z = (n) => String(n).padStart(2, '0');
+        const stempel = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}`;
+        const datei = `${kasseId}_${kasseName}_${stempel}.kcbak`, ziel = path.join(this.sicherungsOrdner, datei);
+        zwischen = ziel + '.teil';
+        const fd = fs.openSync(zwischen, 'w');
+        try { fs.writeSync(fd, roh); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+        fs.renameSync(zwischen, ziel); zwischen = null;
+        // Nachlesen: die Summe stammt von der Datei auf der Platte, nicht aus dem Arbeitsspeicher.
+        const sha256 = crypto.createHash('sha256').update(fs.readFileSync(ziel)).digest('hex');
+        // Je Kasse bleiben die neuesten Sicherungen; ältere dieser Kasse werden entfernt, damit die Platte nicht vollläuft.
+        try {
+          const eigene = fs.readdirSync(this.sicherungsOrdner).filter((n) => n.startsWith(kasseId + '_') && n.endsWith('.kcbak'))
+            .map((n) => ({ n, t: fs.statSync(path.join(this.sicherungsOrdner, n)).mtimeMs })).sort((a, b) => b.t - a.t);
+          for (const alt of eigene.slice(BEHALTEN)) fs.unlinkSync(path.join(this.sicherungsOrdner, alt.n));
+        } catch (e) { /* Aufräumen ist nachrangig */ }
+        antworte(200, { ok: true, datei, ordner: this.sicherungsOrdner, bytes: roh.length, sha256, kasseId, kasseName,
+          verkaeufe: s.transactions.length, abschluesse: Array.isArray(s.closings) ? s.closings.length : 0, gespeichertAm: d.toISOString() });
+      } catch (e) {
+        if (zwischen) { try { fs.unlinkSync(zwischen); } catch (x) { /* nichts zu entfernen */ } }
+        antworte(500, { ok: false, reason: 'schreibfehler', text: `Der PC konnte die Sicherung nicht speichern: ${e && e.message ? e.message : e}` });
+      }
+    });
+  }
+
   async _feierabendAnManager(aktion, registerId) {
     if (!['status', 'pruefen', 'starten', 'abbrechen', 'verschieben'].includes(aktion)) return { ok: false, reason: 'aktion_unbekannt' };
     const pinned = this.pinned;

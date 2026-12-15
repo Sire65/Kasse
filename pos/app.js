@@ -2803,9 +2803,16 @@ function requirePermission(permission,action){
   if(!decision.allowed){appendAdminAudit(permission,"rejected",{message:decision.code});return false}
   return typeof action==="function"?action(decision):true;
 }
-function b64(bytes){return btoa(String.fromCharCode(...bytes))}
+// In Stücken: String.fromCharCode(...bytes) wirft bei großen Dateien (Sicherung mit Bildern) „Maximum call stack size exceeded“.
+function b64(bytes){let s="";for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));return btoa(s)}
 function unb64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
-async function encryptObject(obj,password){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:250000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt"]);const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(obj)));return{format:"KC_ENCRYPTED_V1",salt:b64(salt),iv:b64(iv),data:b64(new Uint8Array(cipher))}}
+// KC-KASSE-SICHERUNG-OHNE-HTTPS (15.12.2026, am Tablet nach dem Weihnachtsmarkt gefunden): Über die WLAN-Adresse (http, kein https)
+// gibt der Browser crypto.subtle nicht frei (siehe shared/kc-krypto.js). Alle passwortgeschützten Exporte brachen dort nach der
+// Passwort-Frage OHNE JEDE MELDUNG ab. Jetzt: vorher prüfen und klar sagen, was geht. Die vollständige Sicherung gibt es dort
+// nach Rückfrage ohne Passwort - die Daten müssen vom Tablet herunterkommen können.
+function verschluesselungVerfuegbar(){return !!(globalThis.crypto&&globalThis.crypto.subtle&&typeof globalThis.crypto.subtle.importKey==="function")}
+function meldeKeineVerschluesselung(){showMessage("Hier nicht möglich","!","Dieses Gerät ruft die Kasse über die WLAN-Adresse auf (ohne https). Dort kann der Browser keine Datei mit Passwort schützen. Bitte diesen Export am PC machen – oder unter „Sicherungsdatei“ die vollständige Sicherung ohne Passwort speichern.")}
+async function encryptObject(obj,password){if(!verschluesselungVerfuegbar())throw new Error("Verschlüsselung auf diesem Gerät nicht verfügbar (kein https)");const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:250000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt"]);const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(obj)));return{format:"KC_ENCRYPTED_V1",salt:b64(salt),iv:b64(iv),data:b64(new Uint8Array(cipher))}}
 async function decryptObject(wrapper,password){
   if(wrapper?.format!=="KC_ENCRYPTED_V1")return wrapper;
   const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);
@@ -3286,6 +3293,7 @@ el("previewSalesReport").onclick=renderReportPreview;
 ["salesDateMode","salesDateSingle","salesDateFrom","salesDateTo","salesGroupFilter","salesReportType"].forEach(id=>el(id).addEventListener("change",renderReportPreview));
 el("exportConfigPackage").onclick=async()=>{
   if(!secureAuthOk())return showMessage("Nicht erlaubt","!","Bitte zuerst als Superadmin anmelden.");
+  if(!verschluesselungVerfuegbar())return meldeKeineVerschluesselung();
   const password=prompt("Passwort für verschlüsselte Konfigurationsdatei:");
   if(!password)return;
   const pkg=await buildConfigPackage(el("configIncludeImages").checked);
@@ -3295,6 +3303,7 @@ el("exportConfigPackage").onclick=async()=>{
 
 el("exportEncryptedSales").onclick=async()=>{
   if(!secureAuthOk())return showMessage("Nicht erlaubt","!","Bitte zuerst als Superadmin anmelden.");
+  if(!verschluesselungVerfuegbar())return meldeKeineVerschluesselung();
   const password=el("salesExportPassword").value;if(!password)return showMessage("Passwort fehlt","!","Bitte Dateipasswort eingeben.");
   const payload={format:"KC_SALES_EXPORT",version:5,createdAt:new Date().toISOString(),registerId:state.master.registerId||"KASSE-01",registerName:state.master.registerName||"Kasse 1",transactions:readTransactions(),tips:tipRecords(),donations:donationRecords(),withdrawals:safeArray(WITHDRAWAL_KEY),discountAudit:safeArray("kc_discount_audit_v020"),cashMovements:safeArray("kc_cash_movements"),cashImportAudit:safeArray("kc_cash_import_audit")};
   const encrypted=await encryptObject(payload,password);
@@ -3328,6 +3337,7 @@ function validatePosExchange(pkg){
   return errors;
 }
 el("exportKCExchangeSales").onclick=async()=>{
+  if(!verschluesselungVerfuegbar())return meldeKeineVerschluesselung();
   const password=prompt("Übertragungscode für die geschützte Austauschdatei:");
   if(!password||password.length<8)return showMessage("Übertragung abgebrochen","!","Der Übertragungscode muss mindestens 8 Zeichen haben.");
   const pkg=buildPosExchangeSales();
@@ -3337,6 +3347,7 @@ el("exportKCExchangeSales").onclick=async()=>{
 };
 el("exportAdminChanges").onclick=async()=>{
   if(!adminChanges().length)return showMessage("Keine Änderungen","✓","Es liegen keine Vor-Ort-Änderungen für das externe Zielsystem vor.");
+  if(!verschluesselungVerfuegbar())return meldeKeineVerschluesselung();
   const password=prompt("Übertragungscode für die geschützte Austauschdatei:");
   if(!password||password.length<8)return showMessage("Übertragung abgebrochen","!","Der Übertragungscode muss mindestens 8 Zeichen haben.");
   appendAdminAudit("changeset-export","success",{message:`${adminChanges().length} Änderung(en)`});
@@ -3369,14 +3380,54 @@ el("importKCExchangeFile").onchange=async e=>{
   e.target.value="";
 };
 
-el("exportFullBackup").onclick=async()=>{
-  const password=prompt("Passwort für die geschützte Sicherungsdatei:");
-  if(!password||password.length<10)return showMessage("Sicherung abgebrochen","!","Das Sicherungspasswort muss mindestens 10 Zeichen haben.");
+async function baueVollsicherung(){
   const pkg=await buildConfigPackage(true);
   const backup={format:"KCB_BACKUP_1",formatVersion:5,createdAt:new Date().toISOString(),config:pkg,transactions:readTransactions(),trainingTransactions:readTrainingTransactions(),voids:safeArray("kc_voids_v040"),withdrawals:safeArray(WITHDRAWAL_KEY),discountAudit:safeArray("kc_discount_audit_v020"),closings:safeArray(CLOSING_KEY)};
   backup.checksum=await sha256Hex(JSON.stringify(backup));
-  const encrypted=await encryptObject(backup,password);
-  downloadText(`KC_Bildrechner_Sicherung_${new Date().toISOString().slice(0,10)}.kcbak`,JSON.stringify(encrypted),"application/octet-stream");
+  return backup;
+}
+async function speichereVollsicherung(password){
+  try{
+  const backup=await baueVollsicherung();
+  const inhalt=password?await encryptObject(backup,password):backup;
+  const name=`KC_Bildrechner_Sicherung_${state.master.registerId||"KASSE"}_${new Date().toISOString().slice(0,10)}${password?"":"_ohne_Passwort"}.kcbak`;
+  downloadText(name,JSON.stringify(inhalt),"application/octet-stream");
+  showMessage("Sicherung gespeichert","✓",`${name} · Verkäufe: ${backup.transactions.length}, Abschlüsse: ${backup.closings.length}${password?"":" · OHNE Passwort – bitte sicher aufbewahren"}. Die Datei liegt bei den Downloads dieses Geräts.`);
+  }catch(err){showMessage("Sicherung fehlgeschlagen","!",`Es wurde keine Datei gespeichert: ${err&&err.message?err.message:err}`)}
+}
+// KC-KASSE-SICHERUNG-AN-PC (15.12.2026, Wunsch Hansi: „Knopf Sicherung an Mini-PC senden mit ID und Kassenname zur Unterscheidung“).
+// Dieselbe vollständige Sicherung wie die Datei oben, nur geht sie über den vorhandenen Kassen-Dienst an den Mini-PC und liegt
+// dort als <Kassen-ID>_<Kassenname>_<Datum>_<Uhrzeit>.kcbak. Der PC meldet die Prüfsumme der gespeicherten Datei zurück;
+// erst wenn sie mit der hier berechneten übereinstimmt, heißt es „liegt auf dem Mini-PC“.
+async function sendeVollsicherungAnPc(){
+  const knopf=el("sendBackupToPc"),status=el("sendBackupToPcStatus");
+  if(knopf.disabled)return;
+  knopf.disabled=true;status.textContent="Sicherung wird an den Mini-PC gesendet …";
+  try{
+    if(!window.KCSyncConnection||typeof window.KCSyncConnection.buildUrl!=="function")throw new Error("Diese Kasse ist nicht mit dem Mini-PC verbunden.");
+    const kasseId=window.KCSyncConnection.kasseId?.()||state.master.registerId||"KASSE",kasseName=state.master.registerName||"";
+    const backup=await baueVollsicherung(),text=JSON.stringify(backup);
+    const url=new URL(window.KCSyncConnection.buildUrl("/kc-sync-sicherung"));
+    url.searchParams.set("registerId",kasseId);url.searchParams.set("registerName",kasseName);
+    let antwort;
+    try{antwort=await fetch(url.toString(),{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:text,signal:AbortSignal.timeout(90000)})}
+    catch(e){throw new Error("Der Mini-PC ist nicht erreichbar. Läuft das schwarze Fenster, und ist das Tablet im WLAN vom Stand?")}
+    const d=await antwort.json().catch(()=>({}));
+    if(!antwort.ok||!d.ok)throw new Error(d.text||(antwort.status===404?"Der Mini-PC kennt diese Funktion noch nicht – bitte das schwarze Fenster schließen und neu starten (Update).":`Der Mini-PC hat abgelehnt (Fehler ${antwort.status}).`));
+    if(d.sha256!==await sha256Hex(text))throw new Error("Die Datei auf dem Mini-PC stimmt nicht mit der Sicherung überein. Bitte noch einmal senden.");
+    status.textContent=`Zuletzt gesendet: ${new Date().toLocaleString("de-DE")} · ${d.datei}`;
+    showMessage("Sicherung liegt auf dem Mini-PC","✓",`${kasseId}${kasseName?` · ${kasseName}`:""} · Verkäufe: ${d.verkaeufe}, Abschlüsse: ${d.abschluesse} · Datei ${d.datei} im Ordner ${d.ordner} · geprüft.`);
+  }catch(err){
+    status.textContent="Nicht gesendet.";
+    showMessage("Sicherung nicht gesendet","!",`Auf dem Mini-PC liegt keine neue Sicherung: ${err&&err.message?err.message:err}`);
+  }finally{knopf.disabled=false}
+}
+el("sendBackupToPc").onclick=sendeVollsicherungAnPc;
+el("exportFullBackup").onclick=()=>{
+  if(!verschluesselungVerfuegbar())return askConfirm("Sicherung ohne Passwort speichern?","Dieses Gerät ruft die Kasse über die WLAN-Adresse auf (ohne https) und kann die Datei nicht mit Passwort schützen. Die Sicherung enthält Verkäufe, Abschlüsse und Einstellungen – bitte sicher aufbewahren.",()=>speichereVollsicherung(null));
+  const password=prompt("Passwort für die geschützte Sicherungsdatei:");
+  if(!password||password.length<10)return showMessage("Sicherung abgebrochen","!","Das Sicherungspasswort muss mindestens 10 Zeichen haben.");
+  return speichereVollsicherung(password);
 };
 el("selectConfigImport").onclick=()=>el("configImportFile").click();
 el("configImportFile").addEventListener("change",async e=>{
@@ -3412,7 +3463,13 @@ el("backupImportFile").addEventListener("change",e=>{
   const f=e.target.files[0];if(!f)return;
   const r=new FileReader();r.onload=async()=>{
     try{
-      const b=JSON.parse(r.result);if(b.format!=="KC_MARKTKASSE_BACKUP")throw new Error("Ungültiges Backup");
+      let b=JSON.parse(r.result);
+      if(b&&b.format==="KC_ENCRYPTED_V1"){
+        if(!verschluesselungVerfuegbar())throw new Error("Diese Sicherung ist mit Passwort geschützt. Dieses Gerät kann sie nicht öffnen (kein https) – bitte am PC wiederherstellen.");
+        const pw=prompt("Passwort der Sicherungsdatei:");if(!pw)throw new Error("Kein Passwort eingegeben");
+        try{b=await decryptObject(b,pw)}catch(e){throw new Error("Passwort falsch oder Datei beschädigt")}
+      }
+      if(!b||(b.format!=="KC_MARKTKASSE_BACKUP"&&b.format!=="KCB_BACKUP_1"))throw new Error("Ungültiges Backup");
       if(b.formatVersion>=3){const copy=cloneData(b),supplied=copy.checksum;delete copy.checksum;if(!supplied||await sha256Hex(JSON.stringify(copy))!==supplied)throw new Error("Backup-Prüfsumme stimmt nicht")}
       const configErrors=validateConfig(b.config);if(configErrors.length)throw new Error(configErrors.join(" · "));
       if(!Array.isArray(b.transactions)||!Array.isArray(b.trainingTransactions||[]))throw new Error("Transaktionsdaten fehlen");
