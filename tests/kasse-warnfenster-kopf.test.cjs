@@ -103,7 +103,7 @@ const BILD = process.env.BILD || '';
       pr(`${n}: klein – acht Knöpfe ausgeblendet, „Leiste“ und „Ausgang“ sichtbar`, kl.klein && (await alleDa()).every((x) => !x) && await sicht('#kcKopfAuf') && await sicht('#headerExitBtn'));
       const gr = await p.evaluate(() => ['kcKopfAuf', 'headerExitBtn'].map((i) => { const r = document.getElementById(i).getBoundingClientRect(), k = document.querySelector('.kc-bereich.kopf').getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), innen: r.top >= k.top - 1 && r.bottom <= k.bottom + 1 && r.right <= k.right + 1 }; }));
       pr(`${n}: beide Tasten deutlich größer als vorher (36×36) und ganz im Kopfbereich`, gr.every((x) => x.w >= 90 && x.h >= 44 && x.innen), JSON.stringify(gr));
-      const led = await p.evaluate(() => { const k = document.querySelector('.kc-bereich.kopf').getBoundingClientRect(); return ['#kcLedBlock', '.supabase-led-group', '#kcHerz', '#kcScanner'].map((q) => { const e = document.querySelector('header.app-header ' + q); if (!e) return q + ':fehlt'; const r = e.getBoundingClientRect(); return q + ':' + (r.width > 0 && r.top >= k.top - 1 && r.bottom <= k.bottom + 1 && getComputedStyle(e).display !== 'none'); }).join(' '); });
+      const led = await p.evaluate(() => { const k = document.querySelector('.kc-bereich.kopf').getBoundingClientRect(); return ['#kcLedBlock', '.supabase-led-group', '#kcHerz', '#kcLedBlock [data-led="scanner"]'].map((q) => { const e = document.querySelector('header.app-header ' + q); if (!e) return q + ':fehlt'; const r = e.getBoundingClientRect(); return q + ':' + (r.width > 0 && r.top >= k.top - 1 && r.bottom <= k.bottom + 1 && getComputedStyle(e).display !== 'none'); }).join(' '); });
       pr(`${n}: Lämpchen, Herz und Scanner bleiben sichtbar (Störung nie versteckt)`, !/false/.test(led) && /kcLedBlock:true/.test(led), led);
       pr(`${n}: Meldungszeile größer (Schrift ${vorher.schrift} → ${kl.schrift} px, Höhe ${vorher.meldung[3]} → ${kl.meldung[3]} px)`, kl.schrift >= 17 && kl.schrift >= vorher.schrift * 1.3 && kl.meldung[3] >= 46);
       pr(`${n}: Kopfbereich, Warenkorb und Artikel behalten Platz und Größe`, JSON.stringify([kl.kopf, kl.bon, kl.artikel]) === JSON.stringify([vorher.kopf, vorher.bon, vorher.artikel]), JSON.stringify([kl.kopf, vorher.kopf]));
@@ -154,7 +154,7 @@ const BILD = process.env.BILD || '';
       await c.close();
     }
     for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennungen in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => { const t = fs.readFileSync(path.join(W, d, x), 'utf8');
-      return ['app.js?build=0.31.3.6-r107-plus-zeichen', 'kc-abschluss-erinnerung.js?build=1.3.0', 'kc-abschluss-erinnerung.css?build=1.2.0', 'kc-kopf-klein.js?build=1.0.0', 'kc-bedienung-farbig.js?build=0.1.6'].every((k) => t.includes(k)); }));
+      return ['app.js?build=0.31.3.6-r108-scanner-lampe', 'kc-abschluss-erinnerung.js?build=1.3.0', 'kc-abschluss-erinnerung.css?build=1.2.0', 'kc-kopf-klein.js?build=1.0.1', 'kc-bedienung-farbig.js?build=0.1.6'].every((k) => t.includes(k)); }));
     pr('Kasse und Schulungskasse: kc-kopf-klein.js und kc-abschluss-erinnerung.js gleich', ['kc-kopf-klein.js', 'kc-abschluss-erinnerung.js', 'kc-abschluss-erinnerung.css'].every((x) => fs.readFileSync(path.join(W, 'pos', x), 'utf8') === fs.readFileSync(path.join(W, 'schulung/pos', x), 'utf8')));
   } finally { await b.close(); s.close(); }
   console.log(f ? `FEHLER: ${f}` : 'PASS kasse-warnfenster-kopf'); process.exit(f ? 1 : 0);
