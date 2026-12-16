@@ -59,9 +59,14 @@
       }).catch(() => { akku.grund = 'nicht_verfuegbar'; });
     } catch (e) { akku.grund = 'nicht_verfuegbar'; }
   }
+  // KC-KASSE-AKKU-WARNUNG (16.12.2026): der an DIESER Kasse eingestellte Grenzwert geht mit, damit der
+  // PC-Manager mit demselben Wert warnt. null = Warnung an der Kasse aus oder Baustein nicht geladen.
+  function akkuWarnAb() {
+    try { const w = global.KCAkkuWarnung ? global.KCAkkuWarnung.grenze() : null; return typeof w === 'number' ? w : null; } catch (e) { return null; }
+  }
   function akkuMeldung() {
     return akku.bekannt
-      ? { stand: akku.stand, laedt: akku.laedt, gemessenUm: akku.gemessenUm }
+      ? { stand: akku.stand, laedt: akku.laedt, gemessenUm: akku.gemessenUm, warnAb: akkuWarnAb() }
       : { stand: null, laedt: null, unbekannt: true, grund: akku.grund || 'unbekannt' };
   }
   akkuBeobachten();
