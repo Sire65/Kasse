@@ -4977,6 +4977,9 @@ function applyQuantity(q){
   quickQuantityKey=null;
   renderCart();
   if(el("quantityDialog").open)el("quantityDialog").close();
+  // KC-KASSE-MENGE-MELDUNG (16.12.2026, Betreiber: "beim Artikel antippen kommt Meldung, aber wenn ich im Zusatzfenster
+  // z. B. Menge ändere, kommt keine Meldung"): Mengenfenster (1-6, + / −), Mengenreihe und "Menge eingeben" melden jetzt oben.
+  notify("info",`${item.name} – Menge jetzt ${String(item.qty).replace(".",",")}`,`qty:${item.key}`);
 }
 function applyQuickQuantity(q){
   const item=selectedCartItem();
