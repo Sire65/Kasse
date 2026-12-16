@@ -299,14 +299,11 @@ body.kc-zahlenseite-offen .kc-menue-schwebend { display: none; }
 .kc-bereich.artikel.fliessend .product-tile { height: 100% !important; }
 .kc-bereich.artikel.fliessend .product-info-button { display: flex !important; }
 
-/* ---- Stoßzeiten: Zoom auf 9 Kacheln, Training weg; SONDER bleibt (KC-KASSE-SONDER-STOSS, 16.12.2026) ---- */
+/* ---- Stoßzeiten: Zoom auf 9 Kacheln, Personal + Training weg -------------------------- */
 body.kc-aufbau.rush-mode .kc-bereich.artikel.fliessend > #productGrid { grid-auto-rows: 148px !important; }
 body.kc-aufbau.rush-mode .kc-bereich.artikel .product-label { font-size: 17px; }
-body.kc-aufbau.rush-mode .kc-bedien-sonder > #trainingModeBtn,
+body.kc-aufbau.rush-mode .kc-bedien-sonder > #staffBtn, body.kc-aufbau.rush-mode .kc-bedien-sonder > #trainingModeBtn,
 body.kc-aufbau.rush-mode .kc-statuszeile > #trainingModeTopBtn { display: none !important; }
-/* SONDER, PFAND, TRINKGELD, REKLAMATION: vier Tasten als 2 × 2, alle gleich gross (statt 3 + 1 einzelne darunter). */
-body.kc-aufbau.rush-mode:not(.hide-staff) .kc-bedien-sonder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-body.kc-aufbau.rush-mode .kc-bedien-sonder > button { min-height: 0 !important; }
 /* Die Sondertasten bleiben in 3 Spalten - der Bedienblock ist fest 2 Rasterzeilen hoch, ein
    Zusammenrücken gäbe den Artikeln nichts; dafür sind die verbliebenen 5 Knöpfe größer. */
 

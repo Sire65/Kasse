@@ -42,13 +42,6 @@
 //    - WEITER VERKAUFEN schließt das Fenster, der Warenkorb bleibt, die Zeit beginnt neu.
 //    - Ein Tipp auf die rote Fläche daneben tut nichts mehr (vorher schloss er das Fenster) – niemand tippt es aus
 //      Versehen weg. Mindest-Anzeigezeit und Nachlauf-Sperre aus 3b) gelten unverändert auch für die Tasten.
-// 5) KC-KASSE-WARNFENSTER-VERWERFEN (16.12.2026, Wunsch Betreiber): „Oben im Fenster, wenn noch kein Abschluss war, einen
-//    Mülleimer einbauen bei ‚Verkauf abschließen‘, wenn der Kunde alles nicht will. Der muss genau so aussehen wie der
-//    Mülleimer oben über dem Warenkorb. Mit Sicherheitsabfrage.“
-//    - Oben rechts im Fenster: derselbe rote Mülleimer wie „Bon verwerfen“ (#voidBonBtn), gleiche Form und Farben,
-//      1,6-mal so groß („Mach den Mülleimer etwas größer“).
-//    - Er löst die ECHTE Taste aus (#voidBonBtn.click()) – dieselbe Rückfrage „Offenen Bon verwerfen?“, dasselbe Protokoll.
-//      Bei „Abbrechen“ bleibt der Bon, die Zeit beginnt neu.
 // 2) „Ein Mitglied mit Sehproblemen hat heute echte Verkäufe auf Trainingsmodus gemacht.“
 //    Im Trainingsmodus pulsiert der ganze Einkaufswagen orange, groß „TRAINING“ quer darüber, oben ein dunkles Band
 //    „TRAINING – KEIN ECHTER VERKAUF“, die Zahlknöpfe bekommen einen gestrichelten Rahmen. Gilt auch bei leerem Bon.
@@ -64,7 +57,6 @@
   const VORWARN_SEK = 5;          // so lange pulsiert BAR, bevor das rote Fenster kommt
   const NACHLAUF_MS = 400;        // Tipp-Sperre nach dem Wegtippen des Fensters
   const MINDEST_MS = 700;         // so lange bleibt das Fenster mindestens stehen
-  const EIMER_FAKTOR = 1.6;       // Mülleimer im Warnfenster: so viel größer als „Bon verwerfen“ über dem Warenkorb
   const RUECKFALL_MS = 250;       // pointerup ohne click: so lange warten, dann trotzdem schließen
   const TIPP_ARTEN = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click', 'dblclick', 'contextmenu'];
   let letzterTipp = Date.now();
@@ -122,8 +114,7 @@
     alarm = doc.createElement('div');
     alarm.id = 'kcAbschlussAlarm'; alarm.hidden = true;
     alarm.setAttribute('role', 'alert');
-    alarm.innerHTML = '<button type="button" class="kc-aa-verwerfen" data-kc-aa="verwerfen" title="Offenen Bon verwerfen" aria-label="Offenen Bon verwerfen – Kunde möchte nichts"></button>'
-      + '<div class="kc-aa-zeichen" aria-hidden="true">!</div>'
+    alarm.innerHTML = '<div class="kc-aa-zeichen" aria-hidden="true">!</div>'
       + '<div class="kc-aa-titel">Verkauf abschließen !!!</div>'
       + '<div class="kc-aa-tasten">'
       + '<button type="button" class="kc-aa-bar" data-kc-aa="bar"><span class="kc-aa-bar-text"><b class="kc-aa-bar-titel">BAR</b><strong class="kc-aa-bar-betrag"></strong><small class="kc-aa-bar-klein">Verkauf sofort abschließen</small></span><canvas class="kc-aa-qr" width="116" height="116" aria-hidden="true"></canvas></button>'
@@ -224,27 +215,6 @@
       try { if (ziel.width !== quelle.width) ziel.width = quelle.width; if (ziel.height !== quelle.height) ziel.height = quelle.height;
         const c = ziel.getContext('2d'); c.clearRect(0, 0, ziel.width, ziel.height); c.drawImage(quelle, 0, 0); ziel.hidden = false; } catch (e) { ziel.hidden = true; }
     } else if (ziel) ziel.hidden = true;
-    // Mülleimer im Fenster: geformt wie „Bon verwerfen“ über dem Warenkorb, aber EIMER_FAKTOR-mal so groß
-    // (Betreiber 16.12.2026: „Mach den Mülleimer etwas größer“) – Seitenverhältnis und Bild bleiben gleich.
-    const muster = doc.getElementById('voidBonBtn'), eimer = alarm.querySelector('.kc-aa-verwerfen');
-    if (muster && eimer) {
-      const r = muster.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) {
-        const b = Math.round(r.width * EIMER_FAKTOR) + 'px', h = Math.round(r.height * EIMER_FAKTOR) + 'px';
-        const rund = Math.round((parseFloat(global.getComputedStyle(muster).borderRadius) || 6) * EIMER_FAKTOR) + 'px';
-        if (eimer.style.width !== b) eimer.style.width = b;
-        if (eimer.style.height !== h) eimer.style.height = h;
-        if (eimer.style.borderRadius !== rund) eimer.style.borderRadius = rund;
-      }
-    }
-  }
-  // Mülleimer im Fenster: Fenster zu, dann die ECHTE Taste „Bon verwerfen“ auslösen – deren Rückfrage ist die Sicherheitsabfrage.
-  function verwerfen() {
-    if (!alarmAn) return;
-    alarmAus(); letzterTipp = Date.now();
-    const eimer = doc.getElementById('voidBonBtn');
-    if (eimer) eimer.click();
-    sperreBis = Date.now() + NACHLAUF_MS;
   }
   // BAR im Fenster: Fenster zu, dann die ECHTE BAR-Taste auslösen (vor der Nachlauf-Sperre, sonst würde sie verschluckt).
   function abschliessen() {
@@ -276,7 +246,7 @@
       return;
     }
     if (!schliessenBeruehrung) return;
-    const ausfuehren = () => { const z = tippZiel; if (z === 'bar') abschliessen(); else if (z === 'weiter') wegtippen(); else if (z === 'verwerfen') verwerfen(); };
+    const ausfuehren = () => { const z = tippZiel; if (z === 'bar') abschliessen(); else if (z === 'weiter') wegtippen(); };
     if (t === 'click') { ausfuehren(); return; }
     if ((t === 'pointerup' || t === 'touchend' || t === 'mouseup') && !rueckfall) {
       rueckfall = setTimeout(() => { rueckfall = null; if (schliessenBeruehrung) ausfuehren(); }, RUECKFALL_MS);
