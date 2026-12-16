@@ -12,6 +12,7 @@
 // 0.1.5: KC-KASSE-MEHR-EINSTELLUNGEN - "Weitere Funktionen" mit zwei Reitern: Funktionen | Einstellungen.
 //        Einstellungen als gleichmaessige Zeilen (Name links, Auswahl rechts); jede Zeile bedient die
 //        vorhandene Einstellung ueber deren Modul, die alten Schalter bleiben (ausgeblendet) an ihrem Platz.
+// 0.1.6: Zeile "Kopfzeile: Klein / Immer ganz" (KC-KASSE-KOPF-KLEIN) im Reiter Einstellungen.
 // 0.1.2: Alle Muelleimer rot (Betreiber: "Mache alle Muelleimer im Programm rot, besonders im Warenkorb").
 //        Das Zeichen ist auf dem iPad ein graues Farb-Emoji, das CSS-Farbe ignoriert - deshalb eingefaerbt
 //        ueber color:transparent + text-shadow (wirkt auch in Safari). Auf dem roten BON-Knopf weiss.
@@ -175,6 +176,9 @@ const GRUPPEN = [
       {id: 'ansicht', name: 'Ansicht', hilfe: 'Gilt bis zum Schließen der Kasse', quelle: '#layoutQuickToggle',
         da: () => typeof global.KCAnsicht?.liste === 'function', wahl: () => global.KCAnsicht.liste().map(a => [a.id, a.name]),
         ist: () => global.KCAnsicht.aktuelle().id, setze: w => global.KCAnsicht.setze(w)},
+      {id: 'kopf', name: 'Kopfzeile', hilfe: 'Klein: nur Lämpchen, Leiste und Ausgang – Meldungen größer',
+        da: () => !!global.KCKopfKlein, wahl: () => [['klein', 'Klein'], ['ganz', 'Immer ganz']],
+        ist: () => (global.KCKopfKlein.an() ? 'klein' : 'ganz'), setze: w => global.KCKopfKlein.setze(w === 'klein')},
       {id: 'oberflaeche', platz: '.kc-aufbau-wahl'}
     ]},
     {titel: '🛒 Beim Verkaufen', zeilen: [
