@@ -3886,6 +3886,9 @@ async function reverseCompletedTransaction(original,reason){
       }
     }
   }
+  // KC-KASSE-STORNO-LIVE (16.12.2026, Wunsch Hansi): Storno sofort im Live-Verlauf melden (PC-Manager am Stand und zu Hause),
+  // wie jeder Verkauf - nur zur Anzeige, nicht awaited, Fehler nur protokolliert. Gezaehlt/abgerechnet wird weiter ueber kcSicherMelden.
+  try{if(!original.training&&window.KCSyncLiveEvent)window.KCSyncLiveEvent.send("sale",{registerId:rec.registerId,registerName:rec.registerName,operator:rec.operator,bon:rec.bon,type:"reversal",method:rec.method,due:rec.due,originalBon:rec.originalBon,itemCount:rec.items.filter(i=>!i.discountLine).length,time:rec.time})}catch(err){console.error("Live-Monitor Storno",err)}
   state.master.nextBon++;saveMaster();recordAdminChange("transaction","reversal",rec.transactionId,original,rec);renderHeader();if(!original.training)kcSicherMelden(rec);return rec;
 }
 function requestCompletedReversal(no){
