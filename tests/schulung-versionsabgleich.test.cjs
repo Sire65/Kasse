@@ -127,17 +127,28 @@ const p = (n, b, z = '') => { b ? ok++ : rot++; console.log(`${b ? '  OK  ' : 'F
     schulung: (document.querySelector('[data-training-version]') || {}).textContent || '',
     produkt: (document.querySelector('[data-product-version]') || {}).textContent || '',
   }));
-  p('die Kopfzeile nennt den Schulungsstand', /0\.29\.4/.test(kopf.schulung), kopf.schulung);
+  // 16.12.2026 (KC-SCHULUNG-STAND-1216): Stand 0.29.5 - in app.js, index.html, version-sync-core.js und im Manifest derselbe.
+  p('die Kopfzeile nennt den Schulungsstand', /0\.29\.5/.test(kopf.schulung), kopf.schulung);
+  const manifestStand = JSON.parse(fs.readFileSync(path.join(WURZEL, 'training-video', 'training-version-manifest.json'), 'utf-8')).trainingVersion;
+  const kern = fs.readFileSync(path.join(WURZEL, 'training-video', 'version-sync-core.js'), 'utf-8');
+  const startseite = fs.readFileSync(path.join(WURZEL, 'training-video', 'index.html'), 'utf-8');
+  p('Schulungsstand an allen vier Stellen gleich (Manifest, app.js, index.html, version-sync-core.js)',
+    manifestStand === '0.29.5' && app.includes(`const TRAINING_VERSION='${manifestStand}'`) && kern.includes(`trainingVersion:'${manifestStand}'`)
+    && startseite.includes(`Interaktive Schulung V${manifestStand}</title>`) && startseite.includes(`data-training-version>V${manifestStand} `), manifestStand);
   // HINWEIS zur Zahl daneben: die Kasse fuehrt einen EIGENEN Zaehler (Repair 12 in
   // pos/version-manifest.json, so steht es auch in ihrer eigenen Kopfzeile), die Suite einen
   // anderen (Repair 63). Beide Zahlen sind richtig, sie zaehlen Verschiedenes.
   p('und die Grundlage, auf der sie aufsetzt', /Repair|V0\./.test(kopf.produkt), kopf.produkt);
 
-  // BEWUSST OFFEN GELASSEN (Entscheidung des Betreibers am 02.09.2026): Kapitel 14 nennt noch
-  // einen eigenen Kombipreis, die Kasse rechnet die Summe. Das Kapitel wird Freitag
-  // uebersprungen. Der Test haelt den Zustand fest, damit er nicht in Vergessenheit geraet.
-  const kombiOffen = /Für eine Kombination kann ein eigener Gesamtpreis hinterlegt sein/.test(app);
-  console.log(`  HINWEIS  Kapitel 14 nennt weiterhin einen eigenen Kombipreis: ${kombiOffen ? 'ja (bewusst so gelassen, Freitag ueberspringen)' : 'nein - dann bitte diesen Hinweis entfernen'}`);
+  // 16.12.2026 (KC-SCHULUNG-STAND-1216, Betreiber: "alles auf den neuesten Stand"): der am 02.09.2026 bewusst offen
+  // gelassene Punkt ist erledigt - Kapitel 14 nennt keinen eigenen Kombipreis mehr (die Kasse rechnet die Summe).
+  p('Kapitel 14 nennt keinen eigenen Kombipreis mehr', !/eigener Gesamtpreis/.test(app) && /Der Preis ist derselbe wie beim einzelnen Antippen/.test(app));
+  p('Kapitel 9 erklaert SONDER (GRATIS und RABATT) statt der Taste PERSONAL',
+    /Kapitel 9 · SONDER: Personal, Helfer und Rabatt/.test(app) && !/Verwende die Taste PERSONAL/.test(app) && !/über Personal verbucht/.test(app));
+  p('Kapitel 13: Stern links unter dem i, nicht mehr "oben rechts"', /links unter dem i/.test(app) && !/Goldene Sterne oben rechts/.test(app));
+  p('Kapitel 15: Happy Hour ist nicht mehr als "vorbereitet" beschrieben', !/Dieses Kapitel ist vorbereitet/.test(app) && !/availability:'planned'/.test(app));
+  p('Kapitel 19 nennt die Kamera als Ersatz fuer den Handscanner', /MEHR, dann Kamera/.test(app));
+  p('in der Schulung steht nirgends ein Hinweis auf geschuetzte Bereiche', !/admin/i.test(app.slice(app.indexOf('const quick='), app.indexOf('let profile='))));
 
   p('keine Skriptfehler ueber den ganzen Lauf', fehler.length === 0, fehler.slice(0, 2).join(' | ') || 'keine');
 
