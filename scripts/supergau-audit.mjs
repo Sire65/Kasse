@@ -69,7 +69,10 @@ function fuehreAus(name) {
     const rot = lauf.status !== 0 || !!lauf.error || /^FEHLER/m.test(ausgabe);
     e = { status: uebersprungen || rot ? 'FEHLER' : 'OK', luecken, sekunden: Math.round((Date.now() - start) / 1000),
       grund: uebersprungen ? 'Test wurde übersprungen (nichts geprüft)' : rot ? `Test ist rot (Ende ${lauf.status ?? lauf.error?.message})` : '',
-      rest: rot || uebersprungen ? ausgabe.split('\n').filter((z) => /^FEHLER|ueberspringen|NICHT_GEPRUEFT|Error/.test(z)).slice(0, 12).join('\n') : '' };
+      // Bei Rot: die Fehlerzeilen UND das Ende der Ausgabe zeigen – ein Test kann auch ohne „FEHLER“-Zeile abbrechen
+      // (belegter Port, keine Netzwerkadresse, Absturz). Ohne das Ende wäre die Ursache im Protokoll nicht zu sehen.
+      rest: rot || uebersprungen ? [...new Set([...ausgabe.split('\n').filter((z) => /^FEHLER|ueberspringen|NICHT_GEPRUEFT|Error/.test(z)).slice(0, 12),
+        '--- Ende der Ausgabe ---', ...ausgabe.trimEnd().split('\n').slice(-15)])].join('\n') : '' };
   }
   console.log(`${e.status === 'OK' ? '  OK  ' : 'FEHLER'}  tests/${name}.test.cjs${e.sekunden != null ? `  (${e.sekunden} s)` : ''}${e.grund ? '  – ' + e.grund : ''}`);
   if (e.rest) console.log(e.rest.replace(/^/gm, '        '));
