@@ -175,16 +175,25 @@
     try { localStorage.setItem('kc_sync_nachmeldung_luecke_v1', JSON.stringify({zeit: new Date().toISOString(), text})); } catch (e) { /* egal */ }
     try { global.setSystemHint?.(`${text} – Bons bleiben auf dieser Kasse, bitte X-Bericht/Abschluss nutzen`, 'warn'); } catch (e) { /* egal */ }
   };
+  // KC-KASSE-SUPERGAU-PRUEFUNG (16.12.2026): Ein wartender Bon wird an seiner EINMALIGEN Nummer (transactionId)
+  // erkannt, nicht mehr an der Bon-Nummer. Vorher galten zwei verschiedene Bons mit gleicher Bon-Nummer (Zaehlung
+  // neu begonnen, waehrend noch alte Bons warteten) als derselbe: der zweite wurde nicht vorgemerkt, und kam der
+  // eine an, wurde der andere mit abgehakt. Buchungen ohne transactionId (Stempel, Gutschein ...) wie bisher.
+  // Die Kennung wird immer aus dem Inhalt berechnet - so passen auch Eintraege, die noch nach alter Art warten.
+  function kennungVon(payload) {
+    return payload?.transactionId || payload?.id || payload?.bonNumber || payload?.bon || JSON.stringify(payload).slice(0, 60);
+  }
+  const istDerselbe = (eintrag, type, kennung) => eintrag.type === type && kennungVon(eintrag.payload) === kennung;
   function merkeOffen(type, payload) {
     const liste = liesWarteschlange();
-    const kennung = payload?.id || payload?.bonNumber || payload?.bon || JSON.stringify(payload).slice(0, 60);
-    if (liste.some((x) => x.kennung === kennung && x.type === type)) return;
+    const kennung = kennungVon(payload);
+    if (liste.some((x) => istDerselbe(x, type, kennung))) return;
     liste.push({ kennung, type, payload, seit: new Date().toISOString() });
     schreibWarteschlange(liste);
   }
   function hakeAb(type, payload) {
-    const kennung = payload?.id || payload?.bonNumber || payload?.bon || JSON.stringify(payload).slice(0, 60);
-    const liste = liesWarteschlange().filter((x) => !(x.kennung === kennung && x.type === type));
+    const kennung = kennungVon(payload);
+    const liste = liesWarteschlange().filter((x) => !istDerselbe(x, type, kennung));
     schreibWarteschlange(liste);
   }
   // Regelmaessig nachreichen. Bewusst leise: am Stand soll niemand ein Fenster wegklicken

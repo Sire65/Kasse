@@ -69,8 +69,16 @@
     try { return typeof state !== 'undefined' && (state.cart.length > 0 || state.saleInProgress || state.master.rushMode || !!state.discount?.haendlerausweis)
       || !!document.querySelector('dialog[open],#kcPinLockOverlay,#kcStartkarteOverlay'); } catch (e) { return true; }
   };
+  // KC-KASSE-SUPERGAU-PRUEFUNG Fall 9: Der Stammdaten-Neustart laedt nur neu, wenn der Kassen-PC antwortet
+  // (kc-programm-version.js: sicherNeuLaden). Sonst bliebe am Tablet der Bildschirm leer. Ohne das Modul
+  // (Schulungskasse) wie bisher. Die Sicherheits-Befehle (sperren, leeren, verloren) bleiben unveraendert.
+  async function ladeNeuWennMoeglich() {
+    const sicher = global.KCProgrammVersion?.sicherNeuLaden;
+    if (!sicher) { location.reload(); return true; }
+    return sicher();
+  }
   async function pruefeAufBefehl() {
-    if (stammdatenNeustartOffen && !kasseBeschaeftigt()) { location.reload(); return; }
+    if (stammdatenNeustartOffen && !kasseBeschaeftigt()) { if (await ladeNeuWennMoeglich()) return; }
     try {
       const antwort = await fetch(URL_BEFEHL, { signal: AbortSignal.timeout(2000) });
       if (!antwort.ok) return;
@@ -78,7 +86,7 @@
       if (daten.befehl === 'reload_stammdaten') {
         // Ein normaler Stammdaten-Neustart darf keinen offenen Bon verwerfen.
         if (kasseBeschaeftigt()) stammdatenNeustartOffen = true;
-        else location.reload();
+        else if (!(await ladeNeuWennMoeglich())) stammdatenNeustartOffen = true; // Kassen-PC gerade weg: beim naechsten Mal
       } else if (daten.befehl === 'neu_laden') {
         // KC-PCM-LED-DETAILS Stufe 2 (12.12.2026): „Kasse neu laden“ aus dem PC-Manager. Nie mitten im Bezahlen: wie beim Update erst in
         // der nächsten Ruhepause (kc-programm-version.js: kein Bon, kein Fenster, 2 Min. niemand am Bildschirm). Ohne dieses Modul
