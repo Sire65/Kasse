@@ -46,10 +46,14 @@ async function seite(b, basis, ort, groesse) {
   await s.tap(`#productGrid .product-tile[data-id="${ids.a}"]`); await s.waitForTimeout(200);
   await s.tap('#kcMenge [data-km-zahl="3"]'); await s.waitForTimeout(150);
   p(`${tag}: „3“ → 3 Stück (ersetzt die 1), die 3 ist markiert`, await menge(ids.a) === 3 && await markiert() === '3');
+  // KC-KASSE-MENGE-MELDUNG (16.12.2026): Mengenänderung im Fenster erscheint oben im Meldungsfenster
+  const oben = () => s.evaluate(() => document.getElementById('notificationBar').textContent);
+  p(`${tag}: „3“ im Mengenfenster → Meldung oben „… – Menge jetzt 3“`, / – Menge jetzt 3$/.test(await oben()), await oben());
   await s.tap('#kcMenge [data-km-zahl="3"]'); await s.waitForTimeout(150);
   p(`${tag}: nochmal „3“ → 6 (zählt dazu)`, await menge(ids.a) === 6);
   await s.tap('#kcMenge [data-km="minus"]'); await s.tap('#kcMenge [data-km="plus"]'); await s.tap('#kcMenge [data-km="plus"]'); await s.waitForTimeout(150);
   p(`${tag}: − / + korrigieren`, await menge(ids.a) === 7);
+  p(`${tag}: − / + im Mengenfenster → Meldung oben „… – Menge jetzt 7“`, / – Menge jetzt 7$/.test(await oben()), await oben());
   // nächster Artikel, während das Fenster offen ist
   const vorLage = f;
   await s.tap(`#productGrid .product-tile[data-id="${ids.b}"]`); await s.waitForTimeout(250);
