@@ -17,7 +17,7 @@ const read=p=>fs.readFileSync(path.join(W,p),'utf8');
 for(const d of ['pos','schulung/pos']){
   const app=read(d+'/app.js');
   pruefe(d+': Knopf „Abschließen“ mit Rückmeldung, Fern-Abschluss weiter über createClosing',app.includes('el("createClosingCode").onclick=()=>abschliessenMitRueckmeldung();')&&read('pos/kc-abschluss-fern.js').includes('ergebnis = createClosing({ bisZeit: auftrag.bisZeit, warnungen: auftrag.warnungen })'));
-  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r104-artikel-spalten')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r104-artikel-spalten'));
+  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r105-mehr-einstellungen')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r105-mehr-einstellungen'));
 }
 pruefe('Kasse und Schulung: gleiche Rückmeldung',read('pos/app.js').match(/function abschliessenMitRueckmeldung[\s\S]*?\n}\n/)[0]===read('schulung/pos/app.js').match(/function abschliessenMitRueckmeldung[\s\S]*?\n}\n/)[0]);
 

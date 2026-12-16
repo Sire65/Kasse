@@ -1092,7 +1092,7 @@
     if (!P || P.gewaehlte() || $('#kcAufbauHinweis')) return;
     const h = document.createElement('button'); h.type = 'button'; h.id = 'kcAufbauHinweis'; h.className = 'kc-aufbau-hinweis';
     h.innerHTML = '<b>Neue Oberfläche verfügbar (' + (typeof KC_AUFBAU_STAND !== 'undefined' ? KC_AUFBAU_STAND : 'Aufbau') + ')</b> – hier tippen, dann unter „Oberfläche“ wählen. Ohne Wahl bleibt die Standardansicht.';
-    h.addEventListener('click', () => { h.remove(); mehrOeffnen(); const s = $('#kcAufbauWahl'); if (s) s.focus(); });
+    h.addEventListener('click', () => { h.remove(); mehrOeffnen(); global.KCBedienungFarbig?.mehrReiter?.('einstellungen'); const s = $('#kcAufbauWahl'); if (s) s.focus(); });
     document.body.appendChild(h);
     setTimeout(() => { if (h.isConnected) h.remove(); }, 45000);
   }

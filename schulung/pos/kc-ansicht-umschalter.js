@@ -127,6 +127,8 @@
   }
 
   global.KCAnsicht = {
+    // liste: fuer die Auswahl im Mehr-Fenster (Reiter "Einstellungen") - dieselben drei Ansichten wie der Knopf.
+    liste: () => ANSICHTEN.map((a) => ({id: a.id, name: a.name})),
     weiter, zurueckAufNormal, aktuelle: () => ANSICHTEN[index], setze: (id) => {
       const i = ANSICHTEN.findIndex((a) => a.id === id);
       if (i >= 0) anwenden(i);

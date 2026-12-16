@@ -46,7 +46,8 @@ async function lauf(b, basis, ort) {
   await s.evaluate(() => el('moreDialog').showModal()); await s.waitForTimeout(100);
   const schalter = await s.evaluate(() => document.getElementById('kcFertigSchalter')?.textContent || '');
   p(`${ort}: Schalter unter ••• MEHR zeigt „an“`, /Zum Fertigmachen: an/.test(schalter), schalter);
-  await s.tap('#kcFertigSchalter'); await s.waitForTimeout(100);
+  // KC-KASSE-MEHR-EINSTELLUNGEN: der Schalter wird jetzt im Reiter „Einstellungen“ bedient (derselbe Schalter dahinter)
+  await s.tap('#kcMehrReiter [data-kc-reiter="einstellungen"]'); await s.tap('#kcMehrEinst [data-kc-zeile="fertig"] [data-kc-wert="aus"]'); await s.waitForTimeout(100);
   p(`${ort}: Schalter auf „aus“ → Karte weg, MEHR-Fenster bleibt offen`, /: aus/.test(await s.evaluate(() => document.getElementById('kcFertigSchalter').textContent)) && !(await karte()) && await s.evaluate(() => el('moreDialog').open));
   await s.evaluate(() => el('moreDialog').close());
   await tippe(ids[0], 1); await s.evaluate(() => checkoutSale('button')); await s.waitForTimeout(800);
