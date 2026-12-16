@@ -42,6 +42,12 @@
       localStorage.setItem('kc_master_v040', JSON.stringify(master));
       localStorage.setItem('kc_spiegel_modus_v1', a.spiegel ? '1' : '0');
     } catch (e) { /* Speicher gesperrt - wirkt dann nur bis zum Neuladen */ }
+    // 16.12.2026 (KC-KASSE-ANSICHT-BLEIBT): Die Kasse haelt ihre Einstellungen zusaetzlich im Arbeitsspeicher
+    // (state.master) und setzt die Layout-Klasse bei jedem Neuzeichnen - z. B. nach jedem Verkauf - von dort.
+    // Bisher wurde hier nur der gespeicherte Stand geschrieben. Auf einem frisch eingerichteten Geraet stand
+    // im Arbeitsspeicher deshalb noch nichts: nach dem ersten Verkauf fiel die Kasse ins alte Layout zurueck
+    // und die Laempchen-Reihe verschwand, bis neu geladen wurde. Darum hier auch den Arbeitsspeicher setzen.
+    try { if (typeof state !== 'undefined' && state && state.master) state.master.neuesLayout = a.neuesLayout; } catch (e) { /* Kasse noch nicht gestartet */ }
     if (merken !== false) { try { sessionStorage.setItem(SITZUNG_KEY, a.id); } catch (e) {} }
     zeichne();
     global.KCLayoutNeu?.ledsAktualisieren?.();
