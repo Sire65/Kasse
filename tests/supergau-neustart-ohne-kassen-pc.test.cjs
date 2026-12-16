@@ -142,9 +142,16 @@ const vorNeuladenGefragt = (pg) => pg.evaluate(() => { const e = new Event('befo
       const PORT = 8932, basis = `http://127.0.0.1:${PORT}`, pc = kassenPc(PORT);
       await pc.an();
       const pg = await oeffne(browser, basis, 'pos');
-      await pg.waitForFunction(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller), null, { timeout: 60000 }).catch(() => {});
-      pruefe('PC-Adresse: Offline-Speicher fürs Programm ist aktiv', await pg.evaluate(() => !!navigator.serviceWorker.controller));
-      await pg.waitForTimeout(4000);                             // Offline-Liste fertig ablegen lassen
+      // Der Offline-Speicher übernimmt die Seite erst, wenn er alle Programmdateien abgelegt hat (über 200 Dateien).
+      // Das dauert auf langsamen Rechnern (GitHub) länger als hier – deshalb auf das Ereignis warten, nicht auf die Uhr.
+      await pg.waitForFunction(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller), null, { timeout: 240000 }).catch(() => {});
+      const swStand = await pg.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return r ? `installing=${r.installing?.state || '-'} waiting=${r.waiting?.state || '-'} active=${r.active?.state || '-'}` : 'keine Anmeldung'; });
+      pruefe('PC-Adresse: Offline-Speicher fürs Programm ist aktiv', await pg.evaluate(() => !!navigator.serviceWorker.controller), swStand);
+      const abgelegt = await pg.waitForFunction(async () => {
+        for (const name of await caches.keys()) { const c = await caches.open(name); if (await c.match('./index.html') && (await c.keys()).length > 150) return true; }
+        return false;
+      }, null, { timeout: 60000, polling: 500 }).then(() => true).catch(() => false);
+      pruefe('PC-Adresse: die Programmdateien liegen im Offline-Speicher', abgelegt);
       const v = await verkaufe(pg);
       pruefe('PC-Adresse: Verkauf liegt dauerhaft im Browser', !!v && await dauerhaft(pg, [v.id]));
       await pc.aus();
