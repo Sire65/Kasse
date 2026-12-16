@@ -1,0 +1,41 @@
+name: KC Failover Gateway
+
+# Der Cloud-Ausweich-Zugang wird von der heutigen Kasse nicht benutzt (sie spricht mit dem Kassen-PC am Stand). Seine
+# Prüfung stand bisher in der Super-GAU-Prüfung der Kasse und ist am 16.12.2026 hierher umgezogen
+# (KC-KASSE-SUPERGAU-PRUEFUNG). Sie LIEST nur noch: Der frühere Schritt schrieb bei jedem Lauf einen Testbon (1,23 €,
+# nicht als Schulung markiert) in den echten Speicher – das passiert nicht mehr.
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'cloudflare/kc-failover-gateway/**'
+      - '.github/workflows/kc-failover-gateway.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  erreichbar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+
+      - name: Ausweich-Zugang antwortet und meldet beide Datenbanken erreichbar (nur lesen)
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 30 https://kc-failover-gateway.ha-joko.workers.dev/ | tee gateway-health.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const body=JSON.parse(fs.readFileSync('gateway-health.json','utf8'));
+          if(body.status!=='OK') throw new Error(JSON.stringify(body));
+          if(body.fallback?.reachable!==true) throw new Error(JSON.stringify(body));
+          if(body.durablePosJournal!==true) throw new Error(JSON.stringify(body));
+          console.log('PASS|gateway|live durable POS journal reachable');
+          NODE

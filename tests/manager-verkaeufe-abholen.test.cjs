@@ -81,7 +81,12 @@ for (const datei of ['pos/app.js', 'schulung/pos/app.js']) {
   let kind = null, browser = null, log = '';
   try {
     for (const port of [MGR_PORT, WEB_PORT, LIVE, 47500, 47501, 47502]) {
-      if (!(await portFrei(port))) { console.log(`Port ${port} ist belegt - Test kann nicht laufen.`); process.exit(1); }
+      // 16.12.2026 (in GitHub einmal nach 0 s abgebrochen, nachgestellt): Die festen Ports liegen im Bereich, aus dem das
+      // System selbst Absender-Ports für gewöhnliche Verbindungen vergibt (32768–60999). Hat gerade irgendeine offene
+      // Verbindung zufällig einen davon, gilt er kurz als belegt. Deshalb bis zu 20 s warten, erst dann abbrechen.
+      let frei = await portFrei(port);
+      for (let i = 0; i < 20 && !frei; i++) { if (i === 0) console.log(`Port ${port} ist gerade belegt - warte kurz ...`); await warte(1000); frei = await portFrei(port); }
+      if (!frei) { console.log(`Port ${port} ist belegt - Test kann nicht laufen.`); process.exit(1); }
     }
     kind = spawn(process.execPath, [path.join(BACKEND, 'run-manager-service.js'), '--db', MGR_DB, '--port', String(MGR_PORT), '--webserver-port', String(WEB_PORT)], {
       cwd: BACKEND, env: { ...process.env, KC_KASSEN_DATEN: path.join(ARBEIT, 'tablet-kassen') }, stdio: ['ignore', 'pipe', 'pipe'] });
