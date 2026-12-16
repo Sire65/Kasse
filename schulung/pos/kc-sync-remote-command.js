@@ -64,14 +64,29 @@
     localStorage.setItem(SPERR_SCHLUESSEL, '1');
   }
 
+  let stammdatenNeustartOffen = false;
+  const kasseBeschaeftigt = () => {
+    try { return typeof state !== 'undefined' && (state.cart.length > 0 || state.saleInProgress || state.master.rushMode || !!state.discount?.haendlerausweis)
+      || !!document.querySelector('dialog[open],#kcPinLockOverlay,#kcStartkarteOverlay'); } catch (e) { return true; }
+  };
   async function pruefeAufBefehl() {
+    if (stammdatenNeustartOffen && !kasseBeschaeftigt()) { location.reload(); return; }
     try {
       const antwort = await fetch(URL_BEFEHL, { signal: AbortSignal.timeout(2000) });
       if (!antwort.ok) return;
       const daten = await antwort.json();
       if (daten.befehl === 'reload_stammdaten') {
-        console.log('Kasse wird aufgefrischt …');
-        location.reload();
+        // Ein normaler Stammdaten-Neustart darf keinen offenen Bon verwerfen.
+        if (kasseBeschaeftigt()) stammdatenNeustartOffen = true;
+        else location.reload();
+      } else if (daten.befehl === 'neu_laden') {
+        // KC-PCM-LED-DETAILS Stufe 2 (12.12.2026): „Kasse neu laden“ aus dem PC-Manager. Nie mitten im Bezahlen: wie beim Update erst in
+        // der nächsten Ruhepause (kc-programm-version.js: kein Bon, kein Fenster, 2 Min. niemand am Bildschirm). Ohne dieses Modul
+        // (Schulungskasse) wie beim Stammdaten-Neustart: sobald kein Bon offen und nichts in Arbeit ist.
+        if (!global.KCProgrammVersion?.neuLadenAnfordern?.()) {
+          if (kasseBeschaeftigt()) stammdatenNeustartOffen = true;
+          else location.reload();
+        }
       } else if (daten.befehl === 'sperren') {
         localStorage.setItem(SPERR_SCHLUESSEL, '1');
         zeigeSperrmeldung();
@@ -104,6 +119,30 @@
           });
         }
         // Bewusst ohne jede Anzeige an der Kasse: die Bedienung soll davon nichts merken.
+      }
+      else if (String(daten.befehl || '').startsWith('nachricht_gelesen:')) {
+        // KC-KASSE-MITGLIEDER-NACHRICHT (11.12.2026, Hansi): persönliche Nachricht wurde an einer ANDEREN Kasse gelesen – hier nicht noch einmal zeigen.
+        // Bewusst VOR „nachricht:“ geprüft (gleicher Wortanfang). Fehlt das Modul, ist nichts zu tun (dann gibt es hier auch keine persönliche Nachricht).
+        global.KCKassenNachricht?.gelesenAnderswo?.(daten.befehl);
+      }
+      else if (String(daten.befehl || '').startsWith('nachricht:')) {
+        // KC-KASSE-NACHRICHT (10.12.2026, Hansi): Nachricht vom Kassenwart mit „✓ Gelesen“ (kc-kassen-nachricht.js). Fehlt das
+        // Modul, kommt ausdrücklich „nicht möglich“ zurück statt Schweigen (Regel 11).
+        if (!global.KCKassenNachricht?.empfange?.(daten.befehl)) global.KCSyncLiveEvent?.send?.('nachricht_status', {
+          registerId: global.KCSyncConnection?.config?.registerId || null, status: 'nicht_moeglich' });
+      }
+      else if (daten.befehl === 'abschluss_fern' || String(daten.befehl || '').startsWith('abschluss_fern:')) {
+        // KC-KASSE-ABSCHLUSS-PRUEFUNG (12.12.2026): „abschluss_fern:{"trotzdem":true}“ bzw. {"bisMarkttag":true} = erneute
+        // Bestätigung des Kassenwarts nach einer gemeldeten Auffälligkeit. Nur diese beiden Schalter werden übernommen.
+        let fernOpts = {};
+        try { const j = JSON.parse(String(daten.befehl).slice('abschluss_fern:'.length) || '{}') || {}; fernOpts = { trotzdem: j.trotzdem === true, bisMarkttag: j.bisMarkttag === true }; } catch (e) { fernOpts = {}; }
+        // KC-KASSE-ABSCHLUSS-FERN (08.12.2026, Hansi): Tagesabschluss von zu Hause AUSLÖSEN. Die Kasse fragt sichtbar nach
+        // und macht denselben Abschluss wie am Stand (kc-abschluss-fern.js). Fehlt das Modul (z. B. Bilderrechner ohne
+        // Speicherung), kommt ausdrücklich „nicht möglich“ zurück statt Schweigen (Regel 11).
+        if (global.KCAbschlussFern?.anfrage) global.KCAbschlussFern.anfrage(fernOpts);
+        else global.KCSyncLiveEvent?.send?.('abschluss_status', {
+          registerId: global.KCSyncConnection?.config?.registerId || null, status: 'nicht_moeglich', quelle: 'fern', grund: 'modul_fehlt',
+        });
       }
     } catch (e) { /* Companion gerade nicht erreichbar - beim nächsten Versuch erneut prüfen */ }
   }

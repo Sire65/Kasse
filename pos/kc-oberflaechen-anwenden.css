@@ -580,6 +580,11 @@ body.kc-aufbau .kc-bereich.kopf .header-status > #timeClockBtn { order: 97; } /*
 body.kc-aufbau .kc-bereich.kopf .header-status > #kcKopfUhr { display: none; }
 body.kc-aufbau .kc-bereich.kopf .header-status > #cashSoundBtn { order: 96; }
 body.kc-aufbau .kc-bereich.kopf .header-status > #screenLockBtn { order: 95; }
+/* 26.11.2026 (Betreiber: „Auf Kasse 3 fehlt oben in der Kopfzeile der Knopf für den Dienstplan“ – iPad): der Kopf ist rechtsbündig und
+   schneidet links ab, wenn er zu schmal ist. Der 📅 hatte keinen festen Platz (order 50) und fiel als erster heraus – jetzt fest
+   direkt links neben dem Menü, bei den Knöpfen, die immer zu sehen sind (Spiegeln rückt dafür nach links). */
+body.kc-aufbau .kc-bereich.kopf .header-status > #dienstplanBtn { order: 98; }
+body.kc-aufbau .kc-bereich.kopf .header-status > #mirrorLayoutBtn { order: 94; } /* Spiegeln braucht man selten – rückt dafür nach links */
 body.kc-aufbau .kc-bereich.kopf .header-status > #kcProgramStatusBtn { order: 94; }
 body.kc-aufbau .kc-bereich.kopf .header-status > #kcLedBlock, body.kc-aufbau .kc-bereich.kopf .header-status > .supabase-led-group { order: 93; }
 body.kc-aufbau .kc-bereich.kopf .header-status > #kcHerz { order: 92; }
@@ -1276,3 +1281,18 @@ body.kc-aufbau.kc-bon-auszahlung .kc-bereich.zahlen.arten > #payBtn .pay-label::
   #kcZahlenEbene .kc-bereich.tasten > #payBtn #checkoutQrMini { width: 52px !important; height: 52px !important; }
   #kcZahlenEbene .kc-bereich.tasten > #payBtn { padding: 3px 5px !important; }
 }
+
+/* 06.12.2026 KC-ZAHLBETRAG-GROSS (Wunsch Hansi: „Der Zahlbetrag muss dort größer erscheinen. So maximal wie
+   möglich, damit der Button selbst nicht größer wird.“). Oben klein BAR/AUSZAHLUNG, darunter der Betrag in
+   der Größe, die kc-oberflaechen-anwenden.js aus der freien Fläche neben dem QR-Code errechnet
+   (--kc-zahl-px). Gilt nur, solange die Klasse kc-zahl-gross gesetzt ist – sonst bleibt die bisherige
+   einzeilige Anzeige. Selektoren bewusst spezifischer + !important, weil ältere Regeln (Minus-Bon,
+   niedrige Bildschirme) die Schriftgröße per !important festlegen. Knopf, QR-Code und Nachbarn: unverändert. */
+.kc-bereich.zahlen.arten > #payBtn .pay-label.kc-zahl-gross { display: flex !important; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px; overflow: hidden; line-height: 1; }
+.kc-bereich.zahlen.arten > #payBtn .pay-label.kc-zahl-gross::before,
+body.kc-aufbau.kc-bon-auszahlung .kc-bereich.zahlen.arten > #payBtn .pay-label.kc-zahl-gross::before {
+  content: attr(data-kc-art) !important; display: block !important; font-size: var(--kc-zahl-art-px, 14px) !important; font-weight: 800 !important;
+  line-height: 1.05 !important; letter-spacing: .06em; white-space: nowrap !important; color: #fff !important; opacity: .92; }
+.kc-bereich.zahlen.arten > #payBtn .pay-label.kc-zahl-gross::after {
+  content: attr(data-kc-summe); display: block; font-size: var(--kc-zahl-px, 22px) !important; font-weight: 900; line-height: 1;
+  white-space: nowrap; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 rgba(0, 0, 0, .18); }

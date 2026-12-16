@@ -9,6 +9,10 @@
 // Die Gestaltung bringt die Datei selbst mit (<style id="kcFarbStil">) – Lehre aus dem iPad-Befund:
 // Programm und Aussehen sollen nie aus verschiedenen Dateistaenden kommen.
 // 0.1.1: Gutschein-Fenster mit weissem Hintergrund (vorher durchsichtig, die Kasse schimmerte durch).
+// 0.1.5: KC-KASSE-MEHR-EINSTELLUNGEN - "Weitere Funktionen" mit zwei Reitern: Funktionen | Einstellungen.
+//        Einstellungen als gleichmaessige Zeilen (Name links, Auswahl rechts); jede Zeile bedient die
+//        vorhandene Einstellung ueber deren Modul, die alten Schalter bleiben (ausgeblendet) an ihrem Platz.
+// 0.1.6: Zeile "Kopfzeile: Klein / Immer ganz" (KC-KASSE-KOPF-KLEIN) im Reiter Einstellungen.
 // 0.1.2: Alle Muelleimer rot (Betreiber: "Mache alle Muelleimer im Programm rot, besonders im Warenkorb").
 //        Das Zeichen ist auf dem iPad ein graues Farb-Emoji, das CSS-Farbe ignoriert - deshalb eingefaerbt
 //        ueber color:transparent + text-shadow (wirkt auch in Safari). Auf dem roten BON-Knopf weiss.
@@ -40,6 +44,30 @@
 #moreDialog .more-grid > button.kc-mg-fuss { min-height: 56px !important; }
 #moreDialog .more-grid > button[value="close"] { grid-column: 3; background: #eef0f3 !important; color: #111827 !important; border: 0 !important; font-size: 19px !important; }
 #moreDialog .more-grid > #layoutQuickToggle { grid-column: 1 / span 2; min-height: 44px !important; background: transparent !important; border: 0 !important; color: #64748b !important; font-size: 14px !important; font-weight: 600 !important; justify-content: flex-start; text-align: left; }
+/* ---- Weitere Funktionen: zwei Reiter (Funktionen | Einstellungen) ---- */
+#moreDialog .kc-mehr-reiter { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid #37474f; border-radius: 12px; overflow: hidden; margin: 0 0 10px; }
+#moreDialog .kc-mehr-reiter > button { min-height: 50px !important; border: 0 !important; border-radius: 0 !important; background: #fff !important; color: #37474f !important; font-size: 17px !important; font-weight: 900 !important; }
+#moreDialog .kc-mehr-reiter > button.aktiv { background: #37474f !important; color: #fff !important; }
+#moreDialog .more-grid > button.kc-mg-einst { display: none !important; }
+#moreDialog .more-grid > #kcMehrEinst { grid-column: 1 / -1; order: 60; display: none; }
+#moreDialog .more-grid.kc-mehr-einst-offen > #kcMehrEinst { display: block; }
+#moreDialog .more-grid.kc-mehr-einst-offen > :not(#kcMehrEinst):not([value="close"]) { display: none !important; }
+#kcMehrEinst .kc-me-hinweis { margin: 0 0 6px; padding: 8px 12px; border-radius: 10px; background: #f1f5f9; color: #475569; font: 700 14px/1.3 Arial, sans-serif; }
+#kcMehrEinst .kc-me-titel { margin: 12px 0 4px; font: 800 13px/1.2 Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #4a5260; }
+#kcMehrEinst .kc-me-titel[hidden], #kcMehrEinst .kc-me-zeile[hidden] { display: none !important; }
+#kcMehrEinst .kc-me-zeile { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 60px; padding: 6px 12px; border: 2px solid #dbe2ea; border-radius: 12px; background: #fff; margin-top: 6px; }
+#kcMehrEinst .kc-me-name { font: 800 16px/1.2 Arial, sans-serif; color: #111827; }
+#kcMehrEinst .kc-me-name small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: #64748b; }
+#kcMehrEinst .kc-me-wahl { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+#kcMehrEinst .kc-me-wahl > button { min-width: 64px; min-height: 46px !important; padding: 0 12px !important; border: 2px solid #cbd5e1 !important; border-radius: 10px !important; background: #f8fafc !important; color: #1f2937 !important; font-size: 16px !important; font-weight: 800 !important; }
+#kcMehrEinst .kc-me-wahl > button.aktiv { background: #2e7d32 !important; border-color: #2e7d32 !important; color: #fff !important; }
+#kcMehrEinst .kc-me-wahl > button.aktiv[data-kc-wert="aus"] { background: #546e7a !important; border-color: #546e7a !important; }
+#kcMehrEinst .kc-me-wahl > button.kc-me-mehr { background: #fff !important; color: #1565c0 !important; border-color: #1565c0 !important; }
+#kcMehrEinst .kc-me-zeile.kc-me-matt .kc-me-wahl > button.aktiv { background: #94a3b8 !important; border-color: #94a3b8 !important; }
+#kcMehrEinst .kc-me-zeile > .kc-mg-wahl { grid-column: 1 / -1; display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); align-items: center; gap: 12px; margin: 0 !important; font: 800 16px/1.2 Arial, sans-serif; color: #111827; }
+#kcMehrEinst .kc-me-zeile > .kc-mg-wahl small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: #64748b; }
+#kcMehrEinst .kc-me-zeile > .kc-mg-wahl select { width: 100%; min-height: 46px; font-size: 15px !important; padding: 6px !important; border: 2px solid #cbd5e1; border-radius: 10px; }
+@media (max-width: 560px) { #kcMehrEinst .kc-me-zeile, #kcMehrEinst .kc-me-zeile > .kc-mg-wahl { grid-template-columns: minmax(0, 1fr); } #kcMehrEinst .kc-me-wahl { justify-content: flex-start; } }
 #moreDialog .more-grid > .kc-mg-wahl { order: 95; grid-column: 1 / -1; margin: 4px 0 0 !important; font-size: 13px !important; font-weight: 600; color: #64748b; }
 #moreDialog .more-grid > .kc-mg-wahl select { flex: 0 1 320px !important; font-size: 14px !important; padding: 6px !important; }
 /* ---- Rabatt ---- */
@@ -47,7 +75,7 @@
 #discountDialog [data-discount-reason] { min-height: 70px !important; height: auto !important; border: 0 !important; border-radius: 12px !important; color: #fff !important; font-size: 14px !important; font-weight: 900 !important; line-height: 1.15 !important; display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-shadow: 0 2px 4px rgba(0,0,0,.2) !important; text-shadow: 0 1px 2px rgba(0,0,0,.3); padding: 6px 4px !important; transition: opacity .15s; }
 #discountDialog [data-discount-reason]::before { font-size: 22px; line-height: 1; text-shadow: none; }
 #discountDialog [data-discount-reason][data-discount-preset]::after { content: "Vorschlag " attr(data-discount-preset) " %"; font-size: 11px; font-weight: 700; opacity: .9; }
-#discountDialog [data-discount-reason="Bekannter"] { background: #2e7d32 !important; } #discountDialog [data-discount-reason="Bekannter"]::before { content: "\\1F91D"; }
+#discountDialog [data-discount-reason="Bekannte/Freunde"] { background: #2e7d32 !important; } #discountDialog [data-discount-reason="Bekannte/Freunde"]::before { content: "\\1F91D"; }
 #discountDialog [data-discount-reason="Marktbeschicker"] { background: #b26a00 !important; } #discountDialog [data-discount-reason="Marktbeschicker"]::before { content: "\\1F3AA"; }
 #discountDialog [data-discount-reason="Stammgast"] { background: #1565c0 !important; } #discountDialog [data-discount-reason="Stammgast"]::before { content: "\\2B50"; }
 #discountDialog [data-discount-reason="Reklamation"] { background: #c62828 !important; } #discountDialog [data-discount-reason="Reklamation"]::before { content: "\\21A9"; }
@@ -121,12 +149,145 @@
   // ---- 1. Weitere Funktionen: nach Bereichen ordnen ------------------------------------------
   // Die Knoepfe bleiben in .more-grid (dort haengen die Klick-Funktionen); geordnet wird ueber
   // CSS-Reihenfolge und eingeschobene Ueberschriften.
-  const GRUPPEN = [
-    {titel: '💶 Geld', klasse: 'kc-mg-geld', start: 10, wer: ['withdraw', 'tip', 'deposit', 'gutschein', 'wertmarke', 'helfer']},
+const GRUPPEN = [
+    {titel: '💶 Geld', klasse: 'kc-mg-geld', start: 10, wer: ['withdraw', 'tip', 'deposit', 'gutschein', 'wertmarke']},
     {titel: '↩ Rückgabe', klasse: 'kc-mg-geld', start: 20, wer: ['reklamation']},
-    {titel: '🔐 Kasse', klasse: 'kc-mg-kasse', start: 30, wer: ['opening', 'closing', 'cashdeposit', 'rush', 'training', 'central', 'vorfuehrung']},
-    {titel: '🧾 Bon und Übersicht', klasse: 'kc-mg-info', start: 40, wer: ['lastbon', 'xbericht', '#accountBalanceOpen', 'currency', 'operator']}
+    {titel: '🔐 Kasse', klasse: 'kc-mg-kasse', start: 30, wer: ['opening', 'closing', 'cashdeposit', 'rush', 'training', 'central', 'vorfuehrung', '#kcFeierabendBtn']},
+    {titel: '🧾 Bon und Übersicht', klasse: 'kc-mg-info', start: 40, wer: ['lastbon', 'xbericht', '#accountBalanceOpen', 'currency', 'operator']},
+    {titel: '📷 Code mit der Kamera lesen', klasse: 'kc-mg-info', start: 50, wer: ['#kcKameraBtn', '#kcKameraGalerieBtn']}
   ];
+
+  // ---- 1b. Einstellungen als zweiter Reiter (KC-KASSE-MEHR-EINSTELLUNGEN) ---------------------
+  // Jede Zeile bedient die VORHANDENE Einstellung ueber deren eigenes Modul (Schalter oder
+  // Schnittstelle) - kein zweiter Speicher. Die bisherigen Schalter bleiben in .more-grid und werden
+  // nur ausgeblendet, solange die Zeile sie vertritt; fehlt ein Modul, bleibt der alte Schalter sichtbar.
+  const AN_AUS = [['an', 'An'], ['aus', 'Aus']];
+  const knopfSchalter = (id, istAn) => ({
+    quelle: '#' + id, da: () => !!el(id), wahl: () => AN_AUS,
+    ist: () => (istAn() ? 'an' : 'aus'),
+    setze: w => { if ((w === 'an') !== !!istAn()) el(id)?.click(); }
+  });
+  const textAn = id => () => /:\s*an\s*$/i.test(el(id)?.textContent || '');
+  const EINSTELLUNGEN = [
+    {titel: '🖥 Anzeige', zeilen: [
+      {id: 'spalten', name: 'Artikel nebeneinander', hilfe: 'Mehr nebeneinander: kleinere Tasten, weniger Blättern',
+        da: () => !!global.KCArtikelSpalten, wahl: () => [['3', '3'], ['4', '4'], ['auto', 'Automatisch']],
+        ist: () => global.KCArtikelSpalten.wert(), setze: w => global.KCArtikelSpalten.setze(w)},
+      {id: 'ansicht', name: 'Ansicht', hilfe: 'Gilt bis zum Schließen der Kasse', quelle: '#layoutQuickToggle',
+        da: () => typeof global.KCAnsicht?.liste === 'function', wahl: () => global.KCAnsicht.liste().map(a => [a.id, a.name]),
+        ist: () => global.KCAnsicht.aktuelle().id, setze: w => global.KCAnsicht.setze(w)},
+      {id: 'kopf', name: 'Kopfzeile', hilfe: 'Klein: nur Lämpchen, Leiste und Ausgang – Meldungen größer',
+        da: () => !!global.KCKopfKlein, wahl: () => [['klein', 'Klein'], ['ganz', 'Immer ganz']],
+        ist: () => (global.KCKopfKlein.an() ? 'klein' : 'ganz'), setze: w => global.KCKopfKlein.setze(w === 'klein')},
+      {id: 'oberflaeche', platz: '.kc-aufbau-wahl'}
+    ]},
+    {titel: '🛒 Beim Verkaufen', zeilen: [
+      Object.assign({id: 'menge', name: 'Mengenfenster', hilfe: 'Fenster für die Stückzahl neben den Kacheln'},
+        knopfSchalter('kcMengeSchalter', () => el('kcMengeSchalter')?.getAttribute('aria-pressed') === 'true')),
+      {id: 'haken', name: 'Grüner Haken nach dem Verkauf', hilfe: 'Zeigt kurz, dass der Verkauf fertig ist',
+        quelle: 'button[data-action="haken"]', da: () => !!global.KCGruenerHaken && !!hakenKnopf(), wahl: () => AN_AUS,
+        ist: () => (global.KCGruenerHaken.einstellungen().an ? 'an' : 'aus'),
+        setze: w => { global.KCGruenerHaken.speichern({an: w === 'an'}); if (typeof global.kcHakenKnopfBeschriften === 'function') global.kcHakenKnopfBeschriften(); },
+        mehr: {text: 'Dauer …', titel: 'Anzeigedauer wählen und Haken ausprobieren', tun: () => hakenKnopf()?.click()}}
+    ]},
+    {titel: '⏰ Erinnerung „Verkauf abschließen“', zeilen: [
+      Object.assign({id: 'erinnerung', name: 'Erinnerung', hilfe: 'Meldet sich, wenn ein Verkauf offen stehen bleibt'},
+        knopfSchalter('kcErinnerungSchalter', () => el('kcErinnerungSchalter')?.getAttribute('aria-pressed') === 'true')),
+      {id: 'erinnerungZeit', name: 'Erinnerung nach', hilfe: 'Sekunden ohne Tippen', quelle: '#kcErinnerungZeit',
+        da: () => !!el('kcErinnerungZeit') && typeof global.KCAbschlussErinnerung?.setzeSekunden === 'function',
+        wahl: () => global.KCAbschlussErinnerung.stufen.map(s => [String(s), s + ' s']),
+        ist: () => String(global.KCAbschlussErinnerung.zeit()), setze: w => global.KCAbschlussErinnerung.setzeSekunden(Number(w)),
+        matt: () => !global.KCAbschlussErinnerung.istAn()}
+    ]},
+    {titel: '🍽️ Zum Fertigmachen', zeilen: [
+      Object.assign({id: 'fertig', name: 'Zum Fertigmachen', hilfe: 'Nach dem Bezahlen die Artikel zum Fertigmachen zeigen'},
+        knopfSchalter('kcFertigSchalter', textAn('kcFertigSchalter'))),
+      Object.assign({id: 'fertigGross', name: 'Großes Fenster nach BAR', hilfe: 'Öffnet sich nach BAR von selbst'},
+        knopfSchalter('kcFertigGrossSchalter', textAn('kcFertigGrossSchalter'))),
+      Object.assign({id: 'fertigKlein', name: 'Kleines Fenster über dem Warenkorb', hilfe: 'Karte und Knopf „n offen“'},
+        knopfSchalter('kcFertigKleinSchalter', textAn('kcFertigKleinSchalter')))
+    ]}
+  ];
+  const ALLE_ZEILEN = EINSTELLUNGEN.flatMap(g => g.zeilen);
+  function hakenKnopf() { return document.querySelector('#moreDialog .more-grid > button[data-action="haken"]'); }
+  const sicher = (fn, sonst) => { try { return fn(); } catch (e) { return sonst; } };
+
+  function mehrReiter(welcher) {
+    const raster = document.querySelector('#moreDialog .more-grid');
+    if (!raster) return;
+    const einst = welcher === 'einstellungen';
+    raster.classList.toggle('kc-mehr-einst-offen', einst);
+    document.querySelectorAll('#kcMehrReiter > button').forEach(b => {
+      const an = (b.dataset.kcReiter === 'einstellungen') === einst;
+      b.classList.toggle('aktiv', an); b.setAttribute('aria-selected', String(an));
+    });
+    raster.scrollTop = 0;
+    mehrOrdnen();
+  }
+  function einstellungenAufbauen(raster) {
+    if (el('kcMehrEinst')) return;
+    const leiste = document.createElement('div');
+    leiste.id = 'kcMehrReiter'; leiste.className = 'kc-mehr-reiter'; leiste.setAttribute('role', 'tablist');
+    leiste.innerHTML = '<button type="button" role="tab" data-kc-reiter="funktionen" class="aktiv" aria-selected="true">Funktionen</button>'
+      + '<button type="button" role="tab" data-kc-reiter="einstellungen" aria-selected="false">⚙ Einstellungen</button>';
+    raster.insertAdjacentElement('beforebegin', leiste);
+    leiste.addEventListener('click', e => { const b = e.target.closest('[data-kc-reiter]'); if (b) mehrReiter(b.dataset.kcReiter); });
+    const feld = document.createElement('div');
+    feld.id = 'kcMehrEinst';
+    feld.innerHTML = '<p class="kc-me-hinweis">Gilt nur für diese Kasse. Einmal tippen schaltet sofort um – speichern ist nicht nötig.</p>'
+      + EINSTELLUNGEN.map((g, gi) => `<div class="kc-me-titel" data-kc-me-gruppe="${gi}">${esc(g.titel)}</div>`
+        + g.zeilen.map(z => `<div class="kc-me-zeile" data-kc-zeile="${z.id}" data-kc-me-gruppe="${gi}" hidden>`
+          + (z.platz ? '' : `<div class="kc-me-name">${esc(z.name)}${z.hilfe ? `<small>${esc(z.hilfe)}</small>` : ''}</div><div class="kc-me-wahl" role="group" aria-label="${esc(z.name)}"></div>`)
+          + '</div>').join('')).join('');
+    raster.appendChild(feld);
+    feld.addEventListener('click', e => {
+      const b = e.target.closest('button[data-kc-wert], button[data-kc-mehr]');
+      if (!b) return;
+      const z = ALLE_ZEILEN.find(x => x.id === b.closest('.kc-me-zeile')?.dataset.kcZeile);
+      if (!z) return;
+      if (b.dataset.kcMehr) sicher(() => z.mehr.tun());
+      else if (sicher(() => z.ist()) !== b.dataset.kcWert) sicher(() => z.setze(b.dataset.kcWert));
+      einstellungenZeichnen();
+    });
+    document.getElementById('moreDialog')?.addEventListener('close', () => mehrReiter('funktionen'));
+  }
+  function einstellungenZeichnen() {
+    const feld = el('kcMehrEinst'), raster = feld?.parentElement;
+    if (!feld) return;
+    ALLE_ZEILEN.forEach(z => {
+      const zeile = feld.querySelector(`.kc-me-zeile[data-kc-zeile="${z.id}"]`);
+      if (!zeile) return;
+      if (z.platz) {   // fertiges Bedienelement eines anderen Moduls (Auswahl "Oberflaeche") einhaengen
+        const fremd = document.querySelector('#moreDialog ' + z.platz);
+        if (fremd && fremd.parentElement !== zeile) { fremd.classList.add('kc-mg-wahl'); zeile.appendChild(fremd); }
+        zeile.hidden = !zeile.firstElementChild;
+        return;
+      }
+      const da = !!sicher(() => z.da(), false);
+      const alt = z.quelle ? raster.querySelector(':scope > ' + z.quelle) : null;
+      // Die Zeile gibt es nur, wenn auch der bisherige Schalter gerade angeboten wird.
+      const angeboten = da && (!alt || (!alt.hidden && alt.style.display !== 'none'));
+      if (alt) alt.classList.toggle('kc-mg-einst', da);
+      zeile.hidden = !angeboten;
+      if (!angeboten) return;
+      const wahl = sicher(() => z.wahl(), []), ist = sicher(() => z.ist(), '');
+      const kasten = zeile.querySelector('.kc-me-wahl'), merk = JSON.stringify(wahl);
+      if (kasten.dataset.kcWahl !== merk) {
+        kasten.dataset.kcWahl = merk;
+        kasten.innerHTML = wahl.map(([w, t]) => `<button type="button" data-kc-wert="${esc(w)}">${esc(t)}</button>`).join('')
+          + (z.mehr ? `<button type="button" class="kc-me-mehr" data-kc-mehr="1" title="${esc(z.mehr.titel)}">${esc(z.mehr.text)}</button>` : '');
+      }
+      kasten.querySelectorAll('button[data-kc-wert]').forEach(b => {
+        const an = b.dataset.kcWert === ist;
+        b.classList.toggle('aktiv', an); b.setAttribute('aria-pressed', String(an));
+      });
+      zeile.classList.toggle('kc-me-matt', !!(z.matt && sicher(() => z.matt(), false)));
+    });
+    feld.querySelectorAll('.kc-me-titel').forEach(t => {
+      t.hidden = ![...feld.querySelectorAll(`.kc-me-zeile[data-kc-me-gruppe="${t.dataset.kcMeGruppe}"]`)].some(z => !z.hidden);
+    });
+  }
+
   function mehrOrdnen() {
     const raster = document.querySelector('#moreDialog .more-grid');
     if (!raster) return;
@@ -137,26 +298,24 @@
         t.className = 'kc-mg-titel'; t.dataset.gruppe = String(gi); t.textContent = g.titel;
         t.style.order = String(g.start - 1);
         raster.appendChild(t);
-        g.wer.forEach((w, i) => {
-          const b = w.startsWith('#') ? el(w.slice(1)) : raster.querySelector(`:scope > button[data-action="${w}"]`);
-          if (!b) return;
-          b.style.order = String(g.start + i);
-          b.classList.add(g.klasse);
-          b.dataset.kcGruppe = String(gi);
-        });
-      });
-      raster.querySelectorAll(':scope > button').forEach(b => {
-        if (b.dataset.kcGruppe) return;
-        b.style.order = '90'; b.classList.add('kc-mg-fuss');
       });
       const zu = raster.querySelector(':scope > button[value="close"]');
-      if (zu) zu.style.order = '99';
+      if (zu) { zu.style.order = '99'; zu.dataset.kcGruppe = 'zu'; }
+      einstellungenAufbauen(raster);
     }
-    {
-      // Technik-Auswahl ("Oberflaeche · Modul") klein ganz ans Ende - im Raster, damit sie mitscrollt.
-      const wahl = document.querySelector('#moreDialog .kc-aufbau-wahl');
-      if (wahl && wahl.parentElement !== raster) { wahl.classList.add('kc-mg-wahl'); raster.appendChild(wahl); }
-    }
+    // Bei jedem Oeffnen: auch Knoepfe einordnen, die ein Modul erst spaeter eingehaengt hat.
+    GRUPPEN.forEach((g, gi) => g.wer.forEach((w, i) => {
+      const b = w.startsWith('#') ? raster.querySelector(':scope > ' + w) : raster.querySelector(`:scope > button[data-action="${w}"]`);
+      if (!b || b.dataset.kcGruppe === String(gi)) return;
+      b.style.order = String(g.start + i);
+      b.classList.remove('kc-mg-fuss'); b.classList.add(g.klasse);
+      b.dataset.kcGruppe = String(gi);
+    }));
+    raster.querySelectorAll(':scope > button').forEach(b => {
+      if (b.dataset.kcGruppe) return;
+      b.style.order = '90'; b.classList.add('kc-mg-fuss');
+    });
+    einstellungenZeichnen();
     // Ueberschriften nur, wenn in der Gruppe gerade etwas zu sehen ist
     raster.querySelectorAll(':scope > .kc-mg-titel').forEach(t => {
       const sichtbar = [...raster.querySelectorAll(`:scope > button[data-kc-gruppe="${t.dataset.gruppe}"]`)]
@@ -355,5 +514,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', verdrahten);
   else verdrahten();
-  global.KCBedienungFarbig = {mehrOrdnen, rabattPruefen, gutscheinPruefen, bargeldVorschau, kurzcodePruefen};
+  global.KCBedienungFarbig = {mehrOrdnen, mehrReiter, rabattPruefen, gutscheinPruefen, bargeldVorschau, kurzcodePruefen};
 })(window);

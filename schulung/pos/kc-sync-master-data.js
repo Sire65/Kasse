@@ -15,11 +15,33 @@
   'use strict';
   const URL_STAMMDATEN = (global.KCSyncConnection?.buildUrl('/kc-sync-master-data')) || 'http://127.0.0.1:47391/kc-sync-master-data';
 
+  // KC-SYNC-STAMMDATEN-SPARSAM (13.12.2026, Prüfbericht Kassenverkehr A2): bisher kamen jede Minute die kompletten Stammdaten
+  // (bis 2 MB), auch wenn sich nichts geändert hatte. Jetzt schickt das Tablet die Kennung des zuletzt übernommenen Stands mit
+  // (?stand=…); ist sie noch aktuell, antwortet der Kassen-Dienst nur „unverändert“. Die Kennung liegt NUR im Arbeitsspeicher:
+  // nach jedem Neuladen kommt also wie bisher einmal alles. Spätestens jeder 10. Abruf (etwa alle 10 Minuten) holt trotzdem
+  // alles und wendet es an wie bisher - die bisherige Selbstkorrektur bleibt erhalten. Ein älterer Kassen-Dienst kennt ?stand=
+  // nicht und schickt immer alles; dann verhält sich das Tablet genau wie vorher.
+  const VOLL_SPAETESTENS = 10;
+  let bekannterStand = null;
+  let abrufeSeitVoll = 0;
+  function stammdatenUrl() {
+    if (!bekannterStand || abrufeSeitVoll >= VOLL_SPAETESTENS - 1) return URL_STAMMDATEN;
+    try { const u = new URL(URL_STAMMDATEN); u.searchParams.set('stand', bekannterStand); return u.toString(); }
+    catch (e) { return URL_STAMMDATEN; }
+  }
+
   async function holeUndUebernehmeStammdaten() {
     try {
-      const antwort = await fetch(URL_STAMMDATEN, { signal: AbortSignal.timeout(2500) });
+      const antwort = await fetch(stammdatenUrl(), { signal: AbortSignal.timeout(2500) });
       if (!antwort.ok) return;
       const daten = await antwort.json();
+      if (daten.unveraendert === true) {
+        // Nur gültig, wenn es wirklich der Stand ist, den dieses Tablet schon übernommen hat - sonst beim nächsten Mal alles.
+        if (bekannterStand && daten.stand === bekannterStand) abrufeSeitVoll++;
+        else bekannterStand = null;
+        return;
+      }
+      bekannterStand = null; // erst nach vollständiger Übernahme (unten) wieder gesetzt
       if (!daten.vorhanden) return; // Manager hat noch nie Stammdaten gesendet - bisheriger Stand bleibt
       if (Array.isArray(daten.groups) && daten.groups.length) localStorage.setItem('kc_groups_v050', JSON.stringify(daten.groups));
       if (Array.isArray(daten.articles) && daten.articles.length) localStorage.setItem('kc_products_v050', JSON.stringify(daten.articles));
@@ -54,7 +76,13 @@
         if (zt && zt.schema === 'KC_TIME_CLOCK_CONFIG_V1' && Array.isArray(zt.people) && zt.people.length) {
           try {
             const bisher = localStorage.getItem('kc_time_clock_zugaenge_stand_v1');
-            const stand = String(zt.packageId || '') + '|' + zt.people.length;
+            // 09.12.2026: Der Stand umfasst auch den gemeinsamen Stempelstand (sharedState). Vorher galt nur
+            // Paketkennung + Personenzahl - spaetere Stempel anderer Kassen kamen so nie an, und die Kasse
+            // schlug nach einem Kommen an Kasse 2 an Kasse 1 erneut Kommen vor.
+            const gemeinsam = JSON.stringify(Array.isArray(zt.sharedState) ? zt.sharedState : []);
+            let pruef = 5381;
+            for (let i = 0; i < gemeinsam.length; i++) pruef = ((pruef * 33) ^ gemeinsam.charCodeAt(i)) >>> 0;
+            const stand = String(zt.packageId || '') + '|' + zt.people.length + '|' + gemeinsam.length + '.' + pruef.toString(36);
             if (bisher !== stand) {
               localStorage.setItem('kc_time_clock_zugaenge_eingang_v1', JSON.stringify(zt));
               localStorage.setItem('kc_time_clock_zugaenge_stand_v1', stand);
@@ -84,6 +112,9 @@
           }
         } catch (e) { /* Speicher gesperrt - beim nächsten Abgleich erneut */ }
       }
+      // Vollständig übernommen: ab jetzt reicht beim nächsten Abruf „unverändert“.
+      bekannterStand = typeof daten.stand === 'string' && daten.stand ? daten.stand : null;
+      abrufeSeitVoll = 0;
     } catch (e) { /* Companion nicht erreichbar (z. B. offline) - zuletzt bekannter Stand bleibt gültig, kein Fehler für die Kasse */ }
   }
 

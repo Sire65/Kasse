@@ -52,7 +52,7 @@ const KC_BEDIENERSTAMM=[
 // Klarname - an der Kasse gibt es nur Pseudonyme). Ohne angemeldeten Bediener bleibt es "Team".
 function belegBediener(t){return String((t&&t.operator)||state.master.operatorName||"Team").trim()||"Team"}
 Object.defineProperty(window,"KCBelegBediener",{get:()=>belegBediener(null),configurable:true}); // fuer den Gutscheinbon
-const DEFAULTS = {workspaceButtons:null,clubName:"Köcheclub Werne",clubLogo:"",eventName:"Weihnachtsmarkt 2026",registerName:"Kasse 1",operatorName:"Team",operators:KC_BEDIENERSTAMM.map(p=>p.name),operatorProfiles:KC_BEDIENERSTAMM.map(p=>({...p})),requireOperatorConfirmation:false,pinLockEnabled:true,nextBon:123,depositRule:"automatic",showProductInfo:true,highlightAllergens:true,notificationProfile:"standard",buttonSize:"standard",buttonMode:"image",showPrice:true,registerId:"KASSE-01",showStaff:true,showTip:true,showDeposit:true,showPrint:true,showMore:true,digitalBonEnabled:false,showChange:true,showCard:true,showAccount:true,showDiscount:true,showHappyHour:true,showRushMode:true,allowTraining:true,requireChangeFlow:false,rushMode:false,trainingMode:false,autoFavorites:true,groupColorMode:true,fiscalMode:"off",tseProvider:"",tseSerial:"",tseEntwicklungAktiv:false,tseRelayAdresse:"",superAdminAccess:null,healthMonitor:{enabled:true,level:"normal",autoRushProtection:true},receipt:{header:true,head1:"Köcheclub Werne",head2:"Weihnachtsmarkt",vat:"summary",foot1:"Vielen Dank!",autoPrint:true}};
+const DEFAULTS = {workspaceButtons:null,clubName:"Köcheclub Werne",clubLogo:"",eventName:"Weihnachtsmarkt 2026",registerName:"Kasse 1",operatorName:"Team",operators:KC_BEDIENERSTAMM.map(p=>p.name),operatorProfiles:KC_BEDIENERSTAMM.map(p=>({...p})),requireOperatorConfirmation:false,pinLockEnabled:true,nextBon:123,depositRule:"automatic",showProductInfo:true,highlightAllergens:true,notificationProfile:"standard",buttonSize:"standard",articleColumns:"3",buttonMode:"image",showPrice:true,registerId:"KASSE-01",showStaff:true,showTip:true,showDeposit:true,showPrint:true,showMore:true,digitalBonEnabled:false,showChange:true,showCard:true,showAccount:true,showDiscount:true,showHappyHour:true,showRushMode:true,allowTraining:true,requireChangeFlow:false,abschlussErinnerungSek:30,rushMode:false,trainingMode:false,autoFavorites:true,groupColorMode:true,fiscalMode:"off",tseProvider:"",tseSerial:"",tseEntwicklungAktiv:false,tseRelayAdresse:"",superAdminAccess:null,healthMonitor:{enabled:true,level:"normal",autoRushProtection:true},receipt:{header:true,head1:"Köcheclub Werne",head2:"Weihnachtsmarkt",vat:"summary",foot1:"Vielen Dank!",autoPrint:true}};
 DEFAULTS.categoryOrder=null;
 const OPTIONS={
   shot:{title:"Schuss wählen",choices:[
@@ -204,6 +204,15 @@ const REQUIRED_DEPOSIT_RETURNS=[
 let depositReturnMigration=false;
 for(const required of REQUIRED_DEPOSIT_RETURNS){const existing=PRODUCTS.find(p=>p.id===required.id);if(!existing){PRODUCTS.push(required);depositReturnMigration=true}else if(required.id!=="glasminus"&&String(existing.image||"").includes("amaretto_auth")){existing.image=required.image;existing.info=required.info;depositReturnMigration=true}}
 if(depositReturnMigration)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
+// 26.11.2026 (Betreiber: „Großer Fehler. Auf den Kassen wird das Pfand nicht sofort draufgerechnet“, KC-KASSE-PFAND-GLAS):
+// Im PC-Manager fehlte bei Glühwein rot/weiß, Eierlikörpunsch, Apfelpunsch und Roter Feger das Pfand – „Stammdaten senden“
+// ersetzte die Artikel der Kasse und damit auch ihr Glaspfand durch „keins“. Die Kasse rechnete nur noch den Getränkepreis.
+// Sicherheitsnetz bei JEDEM Start: Ein Getränk, das laut Grundstand im Glas ausgegeben wird (Pfand in DEFAULT_PRODUCTS) und
+// überhaupt kein Pfand mehr hat, bekommt das Pfand aus dem Grundstand zurück. Ein vom Manager gesendetes Pfand (anderer Betrag,
+// weitere Teile) bleibt unangetastet.
+{let pfandNeu=false;for(const p of PRODUCTS){const grund=DEFAULT_PRODUCTS.find(d=>d.id===p.id);const soll=(grund?.depositComponents||[]).filter(d=>Number(d.price)>0);
+  if(!soll.length||(p.depositComponents||[]).some(d=>Number(d?.price)>0))continue;p.depositComponents=soll.map(d=>({...d}));pfandNeu=true}
+ if(pfandNeu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS))}
 
 // Freigegebene Speisenbilder und Preise auf bereits gespeicherte Artikel anwenden.
 // Ohne das behielte eine Kasse, die den Artikel schon im Speicher hat, das alte
@@ -228,6 +237,164 @@ let changed=false;for(const product of PRODUCTS){const patch=patches[product.id]
  // muss noch ein Pluszeichen wegen Amaretto und Rum dazu") nur setzen, wenn die Angabe GANZ fehlt (alter
  // Stand). "Keine" aus dem PC-Manager (leerer Wert) bleibt bestehen.
  for(const id of ["roterfeger","apfel"]){const p=PRODUCTS.find(x=>x.id===id);if(p&&p.optionGroup===undefined){p.optionGroup="shot";changed=true}}}
+// 16.11.2026 (Betreiber: "trage auch alles in die Kasse ein und in PC Manager ... damit schon mal alles stimmt"):
+// Allergene/Zutaten Weihnachtsmarkt 2026 EINMALIG je Geraet nachtragen. Quellen: Etiketten Kaub (Roter Feger,
+// Weihnachtsapfel: keine Allergene, KEINE Sulfite), Luana/Weihnachtsmarkt-Gluehwein (Sulfite, Kaliumsorbat),
+// Betreiberangaben (Gruenkohl mit Haferflocken = Gluten, Heringsstip = Fisch/Ei/Milch/Senf, Mettendchen = Senf,
+// Sellerie moeglich). Nur die genannten Allergene werden gesetzt; alle anderen Angaben des Artikels bleiben.
+// Danach gilt wieder, was im PC-Manager gepflegt wird.
+{const MERK="kc_artikelinfo_wm2026_v1";if(!localStorage.getItem(MERK)){const NACHTRAG={
+  roterfeger:{allergens:{gluten:"not-contained",crustaceans:"not-contained",eggs:"not-contained",fish:"not-contained",peanuts:"not-contained",soy:"not-contained",milk:"not-contained",nuts:"not-contained",celery:"not-contained",mustard:"not-contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Keine deklarationspflichtigen Allergene laut Etikett (Kaub „Roter Feger“).",additives:"Säuerungsmittel Citronensäure (laut Etikett)"},
+  apfel:{allergens:{gluten:"not-contained",crustaceans:"not-contained",eggs:"not-contained",fish:"not-contained",peanuts:"not-contained",soy:"not-contained",milk:"not-contained",nuts:"not-contained",celery:"not-contained",mustard:"not-contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Keine deklarationspflichtigen Allergene laut Etikett (Kaub’s Weihnachtsapfel).",additives:"Ohne Farb- und Konservierungsstoffe (laut Etikett)"},
+  grot:{allergens:{...{gluten:"not-contained",crustaceans:"not-contained",eggs:"not-contained",fish:"not-contained",peanuts:"not-contained",soy:"not-contained",milk:"not-contained",nuts:"not-contained",celery:"not-contained",mustard:"not-contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},sulphites:"contained"},legacyAllergens:"Enthält Sulfite.",additives:"Konservierungsstoff und Antioxidationsmittel: Sulfite; Konservierungsstoff: Kaliumsorbat (laut Etikett Luana Glühwein)"},
+  gweiss:{allergens:{...{gluten:"not-contained",crustaceans:"not-contained",eggs:"not-contained",fish:"not-contained",peanuts:"not-contained",soy:"not-contained",milk:"not-contained",nuts:"not-contained",celery:"not-contained",mustard:"not-contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},sulphites:"contained"},legacyAllergens:"Enthält Sulfite.",additives:"Konservierungsstoff und Antioxidationsmittel: Sulfite; Konservierungsstoff: Kaliumsorbat (laut Etikett Weihnachtsmarkt Glühwein Weiß)"},
+  eier:{allergens:{eggs:"contained",milk:"contained",sulphites:"contained"},legacyAllergens:"Enthält Ei, Milch und Sulfite."},
+  feuer:{allergens:{sulphites:"contained"},legacyAllergens:"Enthält Sulfite."},
+  gruenkohl:{allergens:{gluten:"contained",mustard:"traces",celery:"traces"},legacyAllergens:"Enthält Gluten (Haferflocken). Kann Senf und Sellerie enthalten.",ingredients:"Grünkohl, Kartoffeln, Zwiebeln, Haferflocken, Gewürze"},
+  gruenkohlmett:{allergens:{gluten:"contained",mustard:"contained",celery:"traces"},legacyAllergens:"Enthält Gluten (Haferflocken) und Senf (Mettendchen). Kann Sellerie enthalten.",ingredients:"Grünkohleintopf (Grünkohl, Kartoffeln, Zwiebeln, Haferflocken, Gewürze) mit geräuchertem Mettendchen",additives:"Konservierungsstoff (Natriumnitrit/Nitritpökelsalz), Antioxidationsmittel (Ascorbat) – übliche Angaben für geräucherte Mettenden, am Etikett prüfen"},
+  sauerkraut:{allergens:{mustard:"traces",celery:"traces"},legacyAllergens:"Kann Senf und Sellerie enthalten."},
+  sauerkrautmett:{allergens:{mustard:"contained",celery:"traces",gluten:"traces"},legacyAllergens:"Enthält Senf (Mettendchen). Kann Sellerie und Spuren von Gluten enthalten.",ingredients:"Sauerkrauteintopf (Sauerkraut, Kartoffeln, Speck, Gewürze) mit geräuchertem Mettendchen",additives:"Konservierungsstoff (Natriumnitrit/Nitritpökelsalz), Antioxidationsmittel (Ascorbat) – übliche Angaben für geräucherte Mettenden, am Etikett prüfen"},
+  knirpsecreme:{allergens:{milk:"traces"},legacyAllergens:"Creme kann Milch und Milchprodukte enthalten."},
+  hering:{allergens:{fish:"contained",eggs:"contained",milk:"contained",mustard:"contained"},legacyAllergens:"Enthält Fisch, Ei, Milch und Senf.",ingredients:"Kartoffeln, Heringsstip"},
+  mettwurst:{allergens:{mustard:"contained",celery:"traces"},legacyAllergens:"Enthält Senf. Kann Sellerie enthalten.",ingredients:"Geräucherte Mettendchen",additives:"Konservierungsstoff (Natriumnitrit/Nitritpökelsalz), Antioxidationsmittel (Ascorbat) – übliche Angaben für geräucherte Mettenden, am Etikett prüfen"}
+};let neu=false;
+ for(const a of PRODUCTS){const n=NACHTRAG[a.id];if(!n)continue;let alt=(a.info&&typeof a.info==="object")?a.info:{};
+  // Verdorbene Daten ("[object Object]") wie in sanitizeProduct zuerst aus der Grundausstattung wiederherstellen,
+  // sonst gingen Freigabestatus, Kurzbeschreibung und Naehrwerte verloren.
+  if(alt.allergens==="[object Object]"){const std=DEFAULT_PRODUCTS.find(x=>x.id===a.id);if(std&&std.info&&typeof std.info==="object")alt={...std.info}}
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  a.info={...alt,...n,allergens:{...al,...n.allergens},contents:n.additives||alt.contents||alt.additives||"",source:[alt.source,"Allergen-Nachtrag 16.11.2026 (Etiketten/Betreiber)"].filter(Boolean).join("; ")};neu=true}
+ if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));localStorage.setItem(MERK,"1")}}
+// 18.11.2026 (Betreiber: „alles muss soweit auf den neuesten Stand, wie Daten bekannt sind“): Zweiter Nachtrag, EINMALIG je Geraet.
+// Quellen: Rezepte in Supabase (kc_manager_recipe_ingredients: Gruenkohl mit Senf, Kassler, Bauchspeck, Schmelzflocken, CHEF Gemuesefond;
+// Sauerkraut mit Kassler, Bauchspeck, CHEF Gemuesefond), Nestle Professional CHEF Gemuesefond (Aromen mit Weizen, Sellerie; kann Senf, Soja,
+// Milch, Eier enthalten), Betreiber: Senf im Gruenkohl sicher, Heringsstipp-Rezept. Zusatzstoffe aus Kassler/Speck sind uebliche Angaben.
+{const MERK="kc_artikelinfo_wm2026_v2";if(!localStorage.getItem(MERK)){const NACHTRAG={
+  gruenkohl:{allergens:{gluten:"contained",crustaceans:"not-contained",eggs:"traces",fish:"not-contained",peanuts:"not-contained",soy:"traces",milk:"traces",nuts:"not-contained",celery:"contained",mustard:"contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Enthält Gluten (Hafer, Weizen), Senf, Sellerie. Kann Ei, Soja, Milch enthalten.",ingredients:"Grünkohl, Kartoffeln, Bauchspeck, Kassler, Zwiebeln, Schmelzflocken (Hafer), Senf, Zucker, Gemüsefond (CHEF: mit Weizen, Sellerie), Salz, Pfeffer, Wasser",additives:"Konservierungsstoff, Antioxidationsmittel (aus Kassler/Bauchspeck – übliche Angabe, am Etikett prüfen)"},
+  gruenkohlmett:{allergens:{gluten:"contained",crustaceans:"not-contained",eggs:"traces",fish:"not-contained",peanuts:"not-contained",soy:"traces",milk:"traces",nuts:"not-contained",celery:"contained",mustard:"contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Enthält Gluten (Hafer, Weizen), Senf, Sellerie. Kann Ei, Soja, Milch enthalten.",ingredients:"Grünkohleintopf (Grünkohl, Kartoffeln, Bauchspeck, Kassler, Zwiebeln, Schmelzflocken (Hafer), Senf, Zucker, Gemüsefond (CHEF: mit Weizen, Sellerie), Salz, Pfeffer, Wasser) mit geräuchertem Mettendchen",additives:"Konservierungsstoff, Antioxidationsmittel (Kassler/Bauchspeck/Mettendchen – übliche Angabe, am Etikett prüfen)"},
+  sauerkraut:{allergens:{gluten:"contained",crustaceans:"not-contained",eggs:"traces",fish:"not-contained",peanuts:"not-contained",soy:"traces",milk:"traces",nuts:"not-contained",celery:"contained",mustard:"traces",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Enthält Gluten (Weizen), Sellerie. Kann Ei, Soja, Milch, Senf enthalten.",ingredients:"Sauerkraut, Kartoffeln, Bauchspeck, Kassler, Zwiebeln, Gemüsefond (CHEF: mit Weizen, Sellerie), Zucker, Salz, Pfeffer, Lorbeer, Wacholder, Wasser",additives:"Konservierungsstoff, Antioxidationsmittel (aus Kassler/Bauchspeck – übliche Angabe, am Etikett prüfen)"},
+  sauerkrautmett:{allergens:{gluten:"contained",crustaceans:"not-contained",eggs:"traces",fish:"not-contained",peanuts:"not-contained",soy:"traces",milk:"traces",nuts:"not-contained",celery:"contained",mustard:"contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Enthält Gluten (Weizen), Sellerie, Senf. Kann Ei, Soja, Milch enthalten.",ingredients:"Sauerkrauteintopf (Sauerkraut, Kartoffeln, Bauchspeck, Kassler, Zwiebeln, Gemüsefond (CHEF: mit Weizen, Sellerie), Zucker, Salz, Pfeffer, Lorbeer, Wacholder, Wasser) mit geräuchertem Mettendchen",additives:"Konservierungsstoff, Antioxidationsmittel (Kassler/Bauchspeck/Mettendchen – übliche Angabe, am Etikett prüfen)"},
+  hering:{allergens:{gluten:"not-contained",crustaceans:"not-contained",eggs:"contained",fish:"contained",peanuts:"not-contained",soy:"not-contained",milk:"contained",nuts:"not-contained",celery:"not-contained",mustard:"contained",sesame:"not-contained",sulphites:"traces",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Enthält Fisch, Ei, Milch, Senf. Kann Sulfite enthalten.",ingredients:"Kartoffeln; Heringsstipp aus Heringsfilet, saurer Sahne, Mayonnaise, Zwiebeln, Gurken, Apfel, Salz, Pfeffer, Zitronensaft"}
+};let neu=false;
+ for(const a of PRODUCTS){const n=NACHTRAG[a.id];if(!n)continue;const alt=(a.info&&typeof a.info==="object")?a.info:{};
+  a.info={...alt,...n,allergens:{...n.allergens},contents:n.additives||alt.contents||alt.additives||"",source:[alt.source,"Allergen-Nachtrag 18.11.2026 (Rezepte Supabase, CHEF Gemüsefond, Betreiber)"].filter(Boolean).join("; ")};neu=true}
+ if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));localStorage.setItem(MERK,"1")}}
+// 18.11.2026 (Betreiber, Etikett „Kartoffelcreme frisch“ FEINKOST Popp, Art.-Nr. 392858): Kartoffel mit Kartoffelcreme
+// ENTHAELT Milch (Speisequark, Joghurterzeugnis), Ei (Eigelb), Senf (Senfsaaten) und Konservierungsstoffe – bisher nur „Spuren von Milch“.
+// Kartoffeln: Peka Original Garkartoffeln (Hersteller: Kartoffeln, Wasser, Salz, Festigungsmittel Calciumchlorid; ohne Allergene).
+{const MERK="kc_artikelinfo_wm2026_v3";if(!localStorage.getItem(MERK)){const K={allergens:{gluten:"not-contained",crustaceans:"not-contained",eggs:"contained",fish:"not-contained",peanuts:"not-contained",soy:"not-contained",milk:"contained",nuts:"not-contained",celery:"not-contained",mustard:"contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Enthält Milch, Ei, Senf (Kartoffelcreme).",ingredients:"Garkartoffeln (Kartoffeln, Wasser, Salz, Festigungsmittel: Calciumchlorid), Öl, Gewürze; Kartoffelcreme (Speisequark Magerstufe 30 %, Rapsöl, Wasser, Gurken 12 %, Joghurterzeugnis 12 %, Zucker, Maisstärke, Eigelb, Branntweinessig, Zwiebeln, Senfsaaten, Speisesalz, Kräuter, Gewürze, Dextrose, Säuerungsmittel: Citronensäure, Weinsäure L(+); Verdickungsmittel: Guarkernmehl; Konservierungsstoffe: Kaliumsorbat, Natriumbenzoat)",additives:"Mit Konservierungsstoff (Kaliumsorbat, Natriumbenzoat)",supplier:"Peka – Original Garkartoffeln 4 kg; FEINKOST Popp – Kartoffelcreme frisch, 3-kg-Eimer, Art.-Nr. 392858",notes:"Nährwerte Kartoffelcreme je 100 g (Etikett): 1022 kJ / 247 kcal, Fett 22,3 g, davon gesättigte Fettsäuren 1,9 g, Kohlenhydrate 6,8 g, davon Zucker 5 g, Eiweiß 4,4 g, Salz 0,9 g."};
+ for(const a of PRODUCTS){if(a.id!=="knirpsecreme")continue;const alt=(a.info&&typeof a.info==="object")?a.info:{};
+  a.info={...alt,...K,allergens:{...K.allergens},contents:K.additives,notes:String(alt.notes||"").includes("Nährwerte Kartoffelcreme")?alt.notes:[alt.notes,K.notes].filter(Boolean).join(" "),source:[alt.source,"Etikett Kartoffelcreme FEINKOST Popp (18.11.2026)"].filter(Boolean).join("; ")};
+  localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS))}
+ localStorage.setItem(MERK,"1")}}
+// 25.11.2026 (Betreiber: „Feuerzangenbowle besteht aus dem gleichen Glühwein“): Vierter Nachtrag, EINMALIG je Geraet.
+// Die Feuerzangenbowle wird aus dem Glühwein rot (Kaub „Luana Glühwein“) gemacht und traegt daher dieselben
+// Zusatzstoffe wie dieser: Konservierungsstoff und Antioxidationsmittel Sulfite, Konservierungsstoff Kaliumsorbat.
+{const MERK="kc_artikelinfo_wm2026_v4";if(!localStorage.getItem(MERK)){const Z="Konservierungsstoff und Antioxidationsmittel: Sulfite; Konservierungsstoff: Kaliumsorbat (aus dem Glühwein rot, Etikett Luana Glühwein)";
+ for(const a of PRODUCTS){if(a.id!=="feuer")continue;const alt=(a.info&&typeof a.info==="object")?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  a.info={...alt,allergens:{...al,sulphites:"contained"},additives:Z,contents:Z,source:[alt.source,"Allergen-Nachtrag 25.11.2026 (Betreiber: aus dem Glühwein rot)"].filter(Boolean).join("; ")};
+  localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS))}
+ localStorage.setItem(MERK,"1")}}
+// 01.12.2026 (Betreiber: „was du hast, trage schon ein, sonst wird die Zeit zu knapp“, KC-ALLERGENE-KARTOFFEL-SULFIT): Fünfter Nachtrag,
+// EINMALIG je Gerät. Handelshof-Rechnung 27.11.2026, Herstellerangaben aus dem Netz (Etiketten folgen):
+//  - gekochte Kartoffeln 30–50 mm, 2 kg (sehr wahrscheinlich Grocholl/Elbtaler): Kartoffeln, Antioxidationsmittel Natriummetabisulfit
+//    -> SULFITE enthalten, geschwefelt - in beiden Kartoffelgerichten (vorher Peka ohne Sulfit angenommen)
+//  - Hellmann's Professional Salatmayo: Ei; Konservierungsstoff Kaliumsorbat, Antioxidationsmittel E385
+//  - Heringsfilets nach Matjes-Art: Fisch; übliche Gastro-Ware mit Konservierungsstoff (Etikett folgt)
+// Vorsichtig: nur Sulfite auf „enthalten“, Zusatzstoffe/Text neu; alle übrigen Allergen-Stufen bleiben, wie sie sind.
+{const MERK="kc_artikelinfo_wm2026_v5";if(!localStorage.getItem(MERK)){const N={
+  hering:{additives:"Mit Konservierungsstoff, mit Antioxidationsmittel, geschwefelt (Mayonnaise: Kaliumsorbat, E385; Heringsfilets: Konservierungsstoff; Kartoffeln: Natriummetabisulfit)",
+   legacyAllergens:"Enthält Fisch, Ei, Milch, Senf, Sulfite (Kartoffeln).",
+   ingredients:"Kartoffeln (Kartoffeln, Antioxidationsmittel: Natriummetabisulfit); Heringsstipp aus Heringsfilet, Sahne, Mayonnaise, Zwiebeln, Gurken, Apfel, Salz, Pfeffer, Zucker"},
+  knirpsecreme:{additives:"Mit Konservierungsstoff (Kaliumsorbat, Natriumbenzoat), mit Antioxidationsmittel, geschwefelt (Kartoffeln: Natriummetabisulfit)",
+   legacyAllergens:"Enthält Milch, Ei, Senf (Kartoffelcreme), Sulfite (Kartoffeln)."}};
+ let neu=false;
+ for(const a of PRODUCTS){const n=N[a.id];if(!n)continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  let zutaten=n.ingredients||String(alt.ingredients||"");if(a.id==="knirpsecreme")zutaten=zutaten.replace(/Garkartoffeln \(Kartoffeln, Wasser, Salz, Festigungsmittel: Calciumchlorid\)/,"Gekochte Kartoffeln (Kartoffeln, Antioxidationsmittel: Natriummetabisulfit)");
+  a.info={...alt,allergens:{...al,sulphites:"contained"},additives:n.additives,contents:n.additives,legacyAllergens:n.legacyAllergens,ingredients:zutaten,
+   source:[alt.source,"Allergen-Nachtrag 01.12.2026 (Handelshof-Rechnung 27.11.: Grocholl-Kartoffeln mit Natriummetabisulfit, Hellmann's Salatmayo; Herstellerangaben, Etiketten folgen)"].filter(Boolean).join("; ")};neu=true}
+ if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
+ localStorage.setItem(MERK,"1")}}
+// 01.12.2026 (Betreiber: „Bau jetzt die Endversion … sämtliche bekannten Allergene und Nährwerte“, KC-ENDVERSION-ALLERGENE-NAEHRWERTE):
+// Sechster Nachtrag, EINMALIG je Gerät. Nur Belegtes: Herstellerangaben (POTT Rum, Silverstone Rum 54 %, Kaub-Glühwein, ALDI Amaretto/Advocaat:
+// nur Energie angegeben) und daraus berechnete Werte (Feuerzangenbowle, Eierlikörpunsch). Ungeklärtes bleibt „nicht geprüft“.
+{const MERK="kc_artikelinfo_wm2026_v6";if(!localStorage.getItem(MERK)){
+ const NEIN=k=>Object.fromEntries(["gluten","crustaceans","eggs","fish","peanuts","soy","milk","nuts","celery","mustard","sesame","sulphites","lupin","molluscs"].filter(x=>!k.includes(x)).map(x=>[x,"not-contained"]));
+ const N={
+  schussrum:{set:{status:"approved",shortDescription:"POTT Echter Übersee-Rum 40 % vol.; Ausschank über festen Spirituosen-Portionierer.",ingredients:"Rum",additives:"Keine deklarationspflichtigen Zusatzstoffe in den geprüften Primär-/Handelsdaten ausgewiesen.",contents:"Keine deklarationspflichtigen Zusatzstoffe in den geprüften Primär-/Handelsdaten ausgewiesen.",
+    important:"Alkoholhaltig (40 % vol).",legacyAllergens:"Keine deklarationspflichtigen Big-14-Allergene laut geprüfter Produktinformation.",manufacturer:"H.H. Pott Nfgr. Vertriebsgesellschaft mbH, 24944 Flensburg",
+    approvedAt:"2026-09-11",approvedBy:"Hans / Admin",nutritionBasis:"100ml"},al:NEIN([]),nutr:{energyKj:916,energyKcal:221,fat:0,saturates:0,carbohydrate:0,sugars:0,protein:0,salt:0},
+   quelle:"Supabase (geprüfte Artikelinformation) POTT_RUM_40: Nährwerte je 100 ml laut Hersteller (POTT, geprüft 11.09.2026)",ersetzeQuelle:true},
+  schussamaretto:{set:{status:"approved",shortDescription:"RAVINI Amaretto, Likör mit Mandelaroma, 21,5 % vol., 0,7-l-Flasche",ingredients:"Likör mit Mandelaroma (Zutatenliste auf dem Etikett nicht angegeben)",
+    additives:"Keine Zusatzstoffe auf dem Etikett ausgewiesen.",contents:"Keine Zusatzstoffe auf dem Etikett ausgewiesen.",important:"Alkoholhaltig (21,5 % vol).",
+    legacyAllergens:"Keine deklarationspflichtigen Big-14-Allergene laut Etikett (Likör mit Mandelaroma; keine Allergenkennzeichnung auf dem Etikett).",manufacturer:"Abgefüllt von Rola GmbH & Co. KG, 84056 Rottenburg/Laaber; Erzeugnis aus Italien",supplier:"ALDI",
+    approvedAt:"2026-11-27",approvedBy:"Hans / Admin (Etikettfoto)",nutritionBasis:"100g"},al:NEIN([]),nutr:{energyKj:752,energyKcal:180},
+   quelle:"Supabase (geprüfte Artikelinformation) RAVINI_AMARETTO_21_5: Etikettfoto 27.11.2026; Energie je 100 g laut ALDI SÜD, weitere Nährwerte vom Händler nicht angegeben",ersetzeQuelle:true},
+  feuer:{al:NEIN(["sulphites"]),nutr:{energyKj:505,energyKcal:121,fat:0,saturates:0,carbohydrate:12.7,sugars:12.7,protein:0.1,salt:0.01},set:{nutritionBasis:"100ml"},
+   quelle:"Nährwerte je 100 ml berechnet (Richtwert): 0,2 l Glühwein rot (Kaub, Lieferantenangabe) + 3 Würfelzucker (9 g) + 2 cl Rum 54 % (Silverstone, ALDI) ≈ 220 ml; beim Flambieren verbrennt etwas Alkohol"},
+  eier:{al:{crustaceans:"not-contained",fish:"not-contained",celery:"not-contained",mustard:"not-contained",lupin:"not-contained",molluscs:"not-contained"},nutr:{energyKj:546,energyKcal:131},set:{nutritionBasis:"100ml"},
+   quelle:"Energie je 100 ml berechnet (Richtwert, ohne Sahnehaube): 6 l Weißwein halbtrocken (typisch 68 kcal/100 ml) + 2,1 l Eierlikör Advocaat 14 % (ALDI: 290 kcal/100 ml) + 150 g Vanillezucker; Fett/Zucker vom Händler nicht angegeben. Gluten, Erdnüsse, Soja, Schalenfrüchte, Sesam: Spurenhinweis Backkakao prüfen"},
+  mettwurst:{nutr:{energyKj:1303,energyKcal:315,fat:27,saturates:10.1,carbohydrate:0.3,sugars:0.1,protein:16,salt:2},set:{nutritionBasis:"100g"},
+   quelle:"Nährwerte je 100 g: Richtwert Mettwurst gekocht/geräuchert (Bundeslebensmittelschlüssel W331000); Angaben des Metzgers folgen"},
+  grot:{nutr:{energyKj:355,energyKcal:85,fat:0,saturates:0,carbohydrate:9.5,sugars:9.5,protein:0.1,salt:0.01},set:{nutritionBasis:"100ml"},onlyIfEmpty:true,quelle:"Nährwerte je 100 ml laut Lieferant (Kaub)"},
+  gweiss:{nutr:{energyKj:350,energyKcal:84,fat:0,saturates:0,carbohydrate:9.2,sugars:9.2,protein:0.1,salt:0.01},set:{nutritionBasis:"100ml"},onlyIfEmpty:true,quelle:"Nährwerte je 100 ml laut Lieferant (Kaub)"}};
+ let neu=false;
+ for(const a of PRODUCTS){const n=N[a.id];if(!n)continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  const altN=(alt.nutrition&&typeof alt.nutrition==="object")?alt.nutrition:{};const hatN=Object.values(altN).some(v=>v!==null&&v!==""&&v!==undefined&&Number.isFinite(Number(v)));
+  const nutrition=(n.onlyIfEmpty&&hatN)?altN:{...altN,...n.nutr};
+  // vorhandene „enthalten“/„Spuren“ bleiben immer; nur ungeklärte werden gesetzt
+  const al2={...al};for(const [k,v] of Object.entries(n.al||{}))if(al2[k]!=="contained"&&al2[k]!=="traces")al2[k]=v;
+  // Rum/Amaretto: Quelle wie das Supabase-Modul sie schreibt – Supabase bleibt die Quelle und darf später aktualisieren
+  a.info={...alt,...(n.set||{}),allergens:al2,nutrition,source:n.ersetzeQuelle?n.quelle:[alt.source,n.quelle].filter(Boolean).join("; ")};neu=true}
+ if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
+ localStorage.setItem(MERK,"1")}}
+// 01.12.2026 (Fund beim Druck der Kundenpreisliste: aus einem PC-Manager wurde „Kartoffel mit Kartoffelcreme“ mit nur „Milch (Spuren)“
+// veröffentlicht – Ei, Milch, Senf fehlten). Popp-Kartoffelcreme ENTHÄLT laut Etikett Milch (Speisequark, Joghurt), Ei (Eigelb), Senf (Senfsaaten).
+// Siebter Nachtrag, EINMALIG je Gerät: diese drei auf „enthalten“ (nur hochstufen, nie herab), Sulfite (Kartoffeln) bleiben.
+{const MERK="kc_artikelinfo_wm2026_v7";if(!localStorage.getItem(MERK)){let neu=false;
+ for(const a of PRODUCTS){if(a.id!=="knirpsecreme")continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  for(const k of ["eggs","milk","mustard"])if(al[k]!=="contained"){al[k]="contained";neu=true}
+  if(neu)a.info={...alt,allergens:al,legacyAllergens:"Enthält Milch, Ei, Senf (Kartoffelcreme), Sulfite (Kartoffeln).",source:[alt.source,"Allergen-Nachtrag 01.12.2026 (Popp-Etikett: Milch, Ei, Senf enthalten)"].filter(Boolean).join("; ")}}
+ if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
+ localStorage.setItem(MERK,"1")}}
+// 02.12.2026 (Betreiber schickt das Etikett vom Backkakao: Puda „Feines dunkelbraunes Kakaopulver zum Backen“, Penny – Kakaopulver,
+// Säureregulator Kaliumcarbonat/Kaliumhydroxid, „Kann Spuren von Soja enthalten“), KC-ALLERGENE-KAKAO: Achter Nachtrag, EINMALIG je Gerät.
+// Eierlikörpunsch (Sahnehaube mit Backkakao): Soja -> Spuren; Gluten, Erdnüsse, Schalenfrüchte, Sesam -> nicht enthalten (bisher „nicht geprüft“).
+// Vorhandenes „enthalten“/„Spuren“ bleibt immer; Ei, Milch, Sulfite unverändert.
+{const MERK="kc_artikelinfo_wm2026_v8";if(!localStorage.getItem(MERK)){let neu=false;
+ for(const a of PRODUCTS){if(a.id!=="eier")continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  const fest=(k,v)=>{if(al[k]!=="contained"&&al[k]!=="traces")al[k]=v};
+  fest("soy","traces");for(const k of ["gluten","peanuts","nuts","sesame"])fest(k,"not-contained");
+  let zut=String(alt.ingredients||"");if(zut&&!/Säureregulator/.test(zut))zut=zut.replace(/Backkakao/,"Backkakao (Kakaopulver, Säureregulator: Kaliumcarbonat, Kaliumhydroxid; kann Spuren von Soja enthalten)");
+  a.info={...alt,allergens:al,ingredients:zut||alt.ingredients,legacyAllergens:"Enthält Ei, Milch, Sulfite. Kann Spuren von Soja enthalten (Backkakao).",
+   source:[alt.source,"Allergen-Nachtrag 02.12.2026 (Etikett Backkakao Puda/Penny: kann Spuren von Soja enthalten)"].filter(Boolean).join("; ")};neu=true}
+ if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
+ localStorage.setItem(MERK,"1")}}
+// 03.12.2026 (Betreiber schickt die Zutatenliste des Metzgers: „Westfälische Mettwurst“ – Schweinefleisch, Rindfleisch, Nitritpökelsalz
+// (Konservierungsstoff Natriumnitrit E 250), SENFKÖRNER, Glucosesirup, Dextrose, Gewürze, Geschmacksverstärker Mononatriumglutamat (E 621),
+// Antioxidationsmittel Natriumascorbat (E 301), Ascorbinsäure (E 300), Säuerungsmittel Citronensäure, natürliches Aroma; „Allergene: SENF“;
+// mit Buchenholzspänen geräuchert), KC-ALLERGENE-METTWURST: Neunter Nachtrag, EINMALIG je Gerät.
+//  - Mettendchen: alle 14 Allergene laut Etikett – nur Senf enthalten (Sellerie-Spuren fallen weg, nicht auf dem Etikett); Zusatzstoffe neu
+//    mit Geschmacksverstärker (Kennzeichen 4).
+//  - Grünkohl/Sauerkraut mit Mettendchen: Zusatzstoffe um den Geschmacksverstärker ergänzt; ihre Allergene bleiben (Sellerie u. a. aus dem Eintopf).
+{const MERK="kc_artikelinfo_wm2026_v9";if(!localStorage.getItem(MERK)){let neu=false;
+ const ZM="Konservierungsstoff (Natriumnitrit, Nitritpökelsalz), Geschmacksverstärker (Mononatriumglutamat), Antioxidationsmittel (Natriumascorbat, Ascorbinsäure); geräuchert (laut Zutatenliste des Metzgers)";
+ const ZE="Konservierungsstoff, Antioxidationsmittel, Geschmacksverstärker (Mettendchen laut Metzger: Natriumnitrit, Natriumascorbat, Mononatriumglutamat; Kassler/Bauchspeck: übliche Angabe)";
+ const ALLE=["gluten","crustaceans","eggs","fish","peanuts","soy","milk","nuts","celery","mustard","sesame","sulphites","lupin","molluscs"];
+ for(const a of PRODUCTS){if(!["mettwurst","gruenkohlmett","sauerkrautmett"].includes(a.id))continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  if(a.id==="mettwurst"){const al=Object.fromEntries(ALLE.map(k=>[k,k==="mustard"?"contained":"not-contained"]));
+   a.info={...alt,allergens:al,additives:ZM,contents:ZM,legacyAllergens:"Enthält Senf (laut Metzger).",
+    ingredients:"Schweinefleisch, Rindfleisch, Nitritpökelsalz (Konservierungsstoff: Natriumnitrit), Senfkörner, Glucosesirup, Dextrose, Gewürze, Geschmacksverstärker: Mononatriumglutamat, Antioxidationsmittel: Natriumascorbat, Ascorbinsäure, Säuerungsmittel: Citronensäure, natürliches Aroma; mit Buchenholzspänen geräuchert",
+    source:[alt.source,"Zutatenliste Metzger 03.12.2026 (Westfälische Mettwurst)"].filter(Boolean).join("; ")}}
+  else a.info={...alt,additives:ZE,contents:ZE,source:[alt.source,"Zusatzstoffe Mettendchen laut Metzger 03.12.2026"].filter(Boolean).join("; ")};
+  neu=true}
+ if(neu)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
+ localStorage.setItem(MERK,"1")}}
 // Aus dem Sortiment genommen (Betreiber 03.09.2026). Eine Kasse, die sie schon gespeichert
 // hat, behielte sie sonst - der Artikel waere nur auf einem frischen Geraet verschwunden.
 for(const weg of ["knirpse","knirpseher"]){const n=PRODUCTS.findIndex(p=>p.id===weg);if(n>=0){PRODUCTS.splice(n,1);changed=true}}
@@ -402,6 +569,14 @@ function offerCategoryNames(now=new Date()){
 const previousMaster=JSON.parse(localStorage.getItem("kc_master_v040")||localStorage.getItem("kc_master_v030")||"null")||{};
 const state={master:{...DEFAULTS,...previousMaster,...(window.KCSyncConnection?.config?.registerId?{registerId:window.KCSyncConnection.config.registerId}:{})},cart:[],cartStartedAt:null,activeCategory:"Getränke",given:0,cashSelections:[],discount:{percent:0,reason:"",note:"",keys:[]},keypadBuffer:"",lastAdded:null,selectedCartKey:null,operatorConfirmedForSale:previousMaster.requireOperatorConfirmation!==true,role:"cashier",scanBuffer:"",scanTimer:null,pendingProduct:null,groupIndex:0,articleIndex:0,groupEditMode:false,articleEditMode:false,productPage:0,lastSelectedProduct:null,workflowMode:null,keypadMode:"cash"};
 if(window.KCSyncConnection?.config?.registerId&&window.KCSyncConnection.config.registerId!==previousMaster.registerId)saveMaster();
+// KC-KASSE-NAME-AUS-KENNUNG (Wunsch Hansi 08.12.2026 „vorbelegen – es darf nix verwechselt werden“): Der Kassenname (Kopfzeile, Bon,
+// X-Bericht) stand ab Werk auf jedem Tablet auf „Kasse 1“ – auch auf KASSE-02. Er folgt jetzt der Kennung vom Kopplungs-Zettel:
+// KASSE-02 → „Kasse 2“. Nur Namen der Form „Kasse N“ (oder leer) werden angeglichen; ein eigener Name („Getränke“) bleibt.
+// Auswertungen zählen weiter nur nach registerId – der Name ist reine Anzeige, die Kennung wird hier nie geändert.
+function kcNameAusKennung(id){const m=/^KASSE-0*(\d+)$/i.exec(String(id||"").trim());return m?`Kasse ${Number(m[1])}`:null;}
+function kcKassennameAbgleichen(){const soll=kcNameAusKennung(state.master.registerId),ist=String(state.master.registerName||"").trim();
+  if(!soll||ist===soll||(ist&&!/^Kasse\s*0*\d+$/i.test(ist)))return false;state.master.registerName=soll;return true;}
+if(kcKassennameAbgleichen())saveMaster();
 window.__kcPinLockEnabled=state.master.pinLockEnabled!==false;
 const KC_EMBEDDED_TRAINING=new URLSearchParams(location.search).get("embeddedTraining")==="1";
 const DISPLAY_PROFILE_KEY="kc_pos_display_profile_v014";
@@ -542,6 +717,15 @@ async function hydrateTransactionCache(){
     window.KCTransactionStore.reconcile(window.KCTransactionStore.STORE_TRAINING,legacyTraining),
   ]);
   _txCache=salesResult.rows;_trainingTxCache=trainingResult.rows;
+  // Auch nach einem abgebrochenen Schreiben der Einstellungen keine Bonnummer doppelt vergeben.
+  const letzteNummer=_txCache.reduce((max,row)=>{
+    const nr=String(row.bonNumber??row.bon??"");
+    return row.registerId===state.master.registerId&&/^\d+$/.test(nr)?Math.max(max,Number(nr)):max;
+  },0);
+  if(letzteNummer>=Number(state.master.nextBon||0)){
+    state.master.nextBon=letzteNummer+1;try{saveMaster()}catch{}
+  }
+
   if(firstRun)localStorage.setItem(MIGRATION_DONE_KEY,"done");
   if(salesResult.recovered||trainingResult.recovered){
     setSystemHint(`Umsatzdaten aus der dauerhaften Speicherung wiederhergestellt · ${_txCache.length} Vorgänge`,"ok");
@@ -636,6 +820,22 @@ function articleSalesCount(id){
 // Bons neu gezaehlt (bei 3000 Bons ~50 ms je Tipp, am Tablet bis 2 s). Jetzt einmal zaehlen und
 // merken, bis ein neuer Bon dazukommt oder sich die Artikelliste aendert - Ergebnis identisch.
 let _autoFavMerker={liste:null,anzahl:-1,artikel:"",ids:[]};
+// 13.12.2026 KC-KASSE-AUTO-FAVORITEN (Betreiber: „Der Eierpunsch ist laut Verkaufstafel der meistverkaufte Artikel. Warum ist
+// der nicht in Favoriten?“ - „Ja, bau die automatischen Favoriten ein“): der Reiter „Favoriten“ (und die Favoritenleiste)
+// zeigte nur die feste Liste und die im PC-Manager angehakten Artikel. Die automatischen Favoriten (die 6 meistverkauften
+// Artikel dieser Kasse) bekamen nur den Stern auf der Kachel. Jetzt stehen sie auch im Reiter - solange die Einstellung
+// „Automatische Favoriten“ an ist. Pfandartikel (Glasrückgabe usw.) bleiben draussen: die haben ihren eigenen Reiter.
+const FESTE_FAVORITEN=["grot","gweiss","feuer","sauerkrautmett","gruenkohlmett"];
+// 13.12.2026 KC-KASSE-FAVORITEN-OHNE-AUSVERKAUFT, KICC-F-121 (Betreiber: „dass in Favoriten keine Artikel erscheinen die ausverkauft
+// sind“): ausverkaufte Artikel (kc-ausverkauft.js, auch über Grundlage wie Glühwein rot → Feuerzangenbowle oder über
+// Kombi-Bestandteile) stehen weder im Reiter „Favoriten“ noch in der Favoritenleiste, und der Zähler am Reiter zählt sie
+// nicht mit. In ihrer eigenen Warengruppe bleiben sie mit rotem Kreuz sichtbar; nach „Wieder verfügbar“ sind sie zurück.
+function istFavorit(p){
+  if(!p)return false;
+  if(window.KCAusverkauftSammel?.istAusverkauft?.(p))return false;
+  if(FESTE_FAVORITEN.includes(p.id)||p.favorite)return true;
+  return state.master.autoFavorites!==false&&p.category!=="Pfand"&&!p.manualDeposit&&autoFavoriteIds().includes(p.id);
+}
 function autoFavoriteIds(){
   const liste=salesForStats();
   const artikel=PRODUCTS.map(p=>p.id).join("|");
@@ -659,7 +859,7 @@ function setSystemHint(text,type="ok"){
 const WORKSPACE_BUTTONS=[
   {id:"payBtn",label:"BEZAHLEN",symbol:"💳",locked:true,defaultOrder:10,defaultSize:"xl",defaultColor:"#167447"},
   {id:"discountBtn",label:"RABATT",symbol:"🏷",defaultOrder:15,defaultSize:"md",defaultColor:"#b66b00"},
-  {id:"staffBtn",label:"PERSONAL",symbol:"👥",defaultOrder:20,defaultSize:"md",defaultColor:"#315d8d"},
+  {id:"staffBtn",label:"SONDER",symbol:"⭐",defaultOrder:20,defaultSize:"md",defaultColor:"#315d8d"},
   {id:"trainingModeBtn",label:"TESTMODUS",symbol:"🎓",defaultOrder:25,defaultSize:"md",defaultColor:"#075fbd"},
   {id:"depositBtn",label:"PFANDRÜCKGABE",symbol:"♻",defaultOrder:30,defaultSize:"md",defaultColor:"#216b5a"},
   {id:"tipBtn",label:"TRINKGELD",symbol:"💝",defaultOrder:40,defaultSize:"md",defaultColor:"#7b4d8f"},
@@ -671,7 +871,12 @@ function defaultWorkspace(){return Object.fromEntries(WORKSPACE_BUTTONS.map(x=>[
 let workspaceDraft=null;
 function workspaceConfig(){
   const defaults=defaultWorkspace(),saved=state.master.workspaceButtons&&typeof state.master.workspaceButtons==="object"?state.master.workspaceButtons:{};
-  return Object.fromEntries(Object.keys(defaults).map(id=>[id,{...defaults[id],...(saved[id]||{})}]));
+  const cfg=Object.fromEntries(Object.keys(defaults).map(id=>[id,{...defaults[id],...(saved[id]||{})}]));
+  // KC-KASSE-SONDER (15.12.2026): der Knopf PERSONAL heisst jetzt SONDER. Beim Speichern der
+  // Einstellungen wurde die alte Standardbeschriftung mitgespeichert - die gilt weiter als
+  // "Standard" und wird umbenannt. Eine selbst gewaehlte Beschriftung bleibt unberuehrt.
+  if(cfg.staffBtn.label==="PERSONAL"&&(!cfg.staffBtn.symbol||cfg.staffBtn.symbol==="👥")){cfg.staffBtn.label=defaults.staffBtn.label;cfg.staffBtn.symbol=defaults.staffBtn.symbol}
+  return cfg;
 }
 function applyWorkspace(){
   const cfg=workspaceConfig();
@@ -791,7 +996,8 @@ function applyVisibility(){applyModes();
   document.body.classList.toggle("hide-print",state.master.showPrint===false);
   document.body.classList.toggle("hide-more",state.master.showMore===false);
   document.body.classList.toggle("hide-change",state.master.showChange===false&&state.master.requireChangeFlow!==true);
-  document.body.classList.toggle("hide-card",state.master.showCard===false);
+  // EC ist derzeit nur ein Platzhalter ohne Buchungsweg und gehört nicht an den Stand.
+  document.body.classList.add("hide-card");
   document.body.classList.toggle("hide-account",state.master.showAccount===false);
   document.body.classList.toggle("hide-discount",state.master.showDiscount===false);
   document.body.classList.toggle("hide-happyhour",state.master.showHappyHour===false);
@@ -901,14 +1107,14 @@ function renderCategories(){
   ensureActiveCategory();
   el("categories").innerHTML=categories().map(c=>{
     const g=GROUPS.find(x=>x.name===c);
-    const count=c==="Favoriten"?productsForSale().filter(p=>["grot","gweiss","feuer","sauerkrautmett","gruenkohlmett"].includes(p.id)||p.favorite).length:
+    const count=c==="Favoriten"?productsForSale().filter(p=>istFavorit(p)).length:
       c==="Angebote"?dynamicOfferProducts("offer").length:c==="Happy Hour"?dynamicOfferProducts("happyhour").length:productsForSale().filter(p=>productInCategory(p,c)).length;
     const f=gruppenFarben(g?.color||"#173765");
     return `<button class="${c===state.activeCategory?"active":""}" data-cat="${c}" title="${c}" style="--group-color:${f.kraeftig};--group-flaeche:${f.flaeche};--group-vorder:${f.vordergrund};--group-aktiv-vorder:${f.aktivVorder}"><span class="kategorie-symbol" aria-hidden="true">${kategorieSymbol(c)}</span><span class="kategorie-name">${escapeHtml(c)}</span><b class="category-count" aria-label="${count} Artikel">${count}</b></button>`;
   }).join("");el("categories").querySelectorAll("button").forEach(b=>b.onclick=()=>{state.activeCategory=b.dataset.cat;state.productPage=0;el("productSearchInput").value="";renderCategories();renderProducts();window.__kcRenderExpandedProducts?.()})}
 function allProductsForCategory(){
   let list=state.activeCategory==="Favoriten"
-    ? productsForSale().filter(p=>["grot","gweiss","feuer","sauerkrautmett","gruenkohlmett"].includes(p.id)||p.favorite)
+    ? productsForSale().filter(p=>istFavorit(p))
     : state.activeCategory==="Angebote"?dynamicOfferProducts("offer")
     : state.activeCategory==="Happy Hour"?dynamicOfferProducts("happyhour")
     : productsForSale().filter(p=>productInCategory(p,state.activeCategory));
@@ -979,14 +1185,26 @@ function renderProductPager(){
   }else if(leiste){leiste.hidden=false;}
 }
 function hasInfo(p){return !!p; /* Jeder Artikel erhält eine transparente Produktinfo. Fehlende Angaben bleiben ausdrücklich „nicht geprüft“. */}
+// 26.11.2026 (Betreiber: „besser die Kacheln inkl. Pfand anzeigen. Auf dem Bon sollte allerdings Pfand extra ausgewiesen werden“,
+// KC-KASSE-KACHEL-INKL-PFAND): Die Kachel zeigt den Preis MIT Pfand (Glühwein 5,50), auch bei „Pfand automatisch“ – das ist, was
+// der Gast zahlt. Warenkorb und Bon bleiben: Artikel netto, darunter kleiner das Pfand, Summe und Zahlbetrag gesamt.
+// Nur bei „Pfand manuell“ steht der reine Artikelpreis (dann bucht das Team das Pfand selbst).
+function pfandSumme(p){return Array.isArray(p?.depositComponents)?p.depositComponents.reduce((sum,item)=>sum+Number(item?.price||0),0):0}
 function displayPrice(p){
   const base=Number(p?.price||0);
-  if(state.master.depositRule!=="included"||!Array.isArray(p?.depositComponents))return base;
-  return base+p.depositComponents.reduce((sum,item)=>sum+Number(item.price||0),0);
+  if(state.master.depositRule==="manual")return base;
+  return +(base+pfandSumme(p)).toFixed(2);
 }
+// KC-KASSE-SCROLL-STABIL (06.12.2026, Betreiber: „wenn ich weit nach unten scrolle und einen Artikel antippe, springt es
+// wieder ganz nach oben – ich will unten noch was buchen“): #productGrid ist selbst die scrollbare Flaeche. Jeder Neuaufbau
+// (innerHTML, Rasterneuvermessung) setzte dort die Scrollposition auf 0 – beim Artikel-Tipp, aber auch bei Ausverkauft,
+// Happy Hour oder neuen Stammdaten im Hintergrund. Jetzt gilt: dieselbe Sicht (Warengruppe, Seite, Suchtext) behaelt
+// ihre Scrollposition; erst ein Wechsel der Sicht beginnt bewusst wieder oben.
+function artikelSichtSchluessel(){return [state.activeCategory,state.productPage,el("productSearchInput")?.value||""].join("|")}
 function renderProducts(){
   window.KCImagesV3.apply(PRODUCTS);
   const grid=el("productGrid");
+  const sichtVorher=grid.__kcArtikelSicht,scrollVorher=grid.scrollTop;
   grid.className=`product-grid size-${state.master.buttonSize}`;
   document.body.classList.toggle("hide-product-prices",!state.master.showPrice);
   grid.innerHTML=productSet().map(p=>{
@@ -1001,10 +1219,10 @@ function renderProducts(){
           <img class="kombi-unten" src="${p.kombiBilder.unten}" alt="">
           <svg class="kombi-linie" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="100" x2="100" y2="0" vector-effect="non-scaling-stroke"/></svg>${p.kombiBilder.vorne?`<span class="kombi-vorne"><img src="${p.kombiBilder.vorne}" alt=""></span>`:""}
         </span>`:`<img src="${p.image}" alt="">`}
-        <span class="product-price-tag ${p.isOffer?"offer-price-line":""}">${p.isOffer?`<small class="offer-old-price">${money(p.originalPrice)}</small>`:""}${p.isFreieZahlung?"frei":money(displayPrice(p)).replace(/\s?€/,"")}</span>
-        <span class="product-label"><strong>${p.name}</strong>${p.isOffer?`<small class="offer-badge" title="${escapeHtml(p.offerName)}">${p.isHappyHour?"HH":"ANGEBOT"}</small>`:""}${p.isPackage?'<small class="package-tag">beides zusammen</small>':""}${p.optionGroup?'<small class="option-tag" title="Auf den Artikel tippen verkauft die Standardausführung. Das + daneben öffnet die Varianten.">+ = Varianten</small>':""}${p.depositComponents?`<small class="deposit-tag" title="${depositHint(p)}">${depositKurz(p)}</small>`:""}</span>
+        <span class="product-price-tag ${p.isOffer?"offer-price-line":""}">${p.isOffer?`<small class="offer-old-price">${money(state.master.depositRule==="manual"?p.originalPrice:+(Number(p.originalPrice||0)+pfandSumme(p)).toFixed(2))}</small>`:""}${p.isFreieZahlung?"frei":money(displayPrice(p)).replace(/\s?€/,"")}</span>
+        <span class="product-label"><strong>${p.name}</strong>${p.isOffer?`<small class="offer-badge" title="${escapeHtml(p.offerName)}">${p.isHappyHour?"HH":"ANGEBOT"}</small>`:""}${p.isPackage?'<small class="package-tag">beides zusammen</small>':""}${p.optionGroup?'<small class="option-tag" title="Auf den Artikel tippen verkauft die Standardausführung. Das + daneben öffnet die Varianten.">+ = Varianten</small>':""}${pfandSumme(p)>0?`<small class="deposit-tag" title="${depositHint(p)}">${depositKurz(p)}</small>`:""}</span>
       </button>
-      ${p.optionGroup?`<button class="product-variant-button" data-variant-id="${p.id}" title="Varianten zu ${p.name}" aria-label="Varianten zu ${p.name} öffnen">+</button>`:""}
+      ${p.optionGroup&&state.master.showVariantPlus!==false?`<button class="product-variant-button" data-variant-id="${p.id}" title="Varianten zu ${p.name}" aria-label="Varianten zu ${p.name} öffnen">+</button>`:""}
       ${infoVisible?`<button class="product-info-button" data-info-id="${p.id}" title="Artikelinformationen" aria-label="Informationen zu ${p.name}">i</button>`:""}
       ${autoFav?`<span class="auto-favorite-star" data-star-product-id="${p.id}" title="Automatischer Favorit - antippen für Verkaufszeiten" role="button" tabindex="0">★</span>`:""}
     </div>`;
@@ -1020,6 +1238,12 @@ function renderProducts(){
   renderProductPager();
   passeArtikelgroesseAn();
   syncImageV3RowSpans();
+  // KC-KASSE-SCROLL-STABIL: erst NACH Seitenleiste und Rastervermessung zuruecksetzen – vorher stimmt die Hoehe noch nicht.
+  // productSet() kann die Seite begrenzt haben, deshalb wird der Schluessel erst hier gebildet. Der Browser begrenzt
+  // scrollTop selbst auf das untere Ende, falls die Liste kuerzer geworden ist.
+  const sichtJetzt=artikelSichtSchluessel();
+  grid.scrollTop=sichtJetzt===sichtVorher?scrollVorher:0;
+  grid.__kcArtikelSicht=sichtJetzt;
 }
 // Verkaufszeiten eines Artikels heute, stundenweise - antippen des Favoritensterns oeffnet
 // das. Stornos/Reklamationen desselben Artikels (negative Menge) ziehen von der jeweiligen
@@ -1107,8 +1331,8 @@ function passeArtikelgroesseAn(){
   grid.style.setProperty("--kc-spalten",spalten);
   grid.style.setProperty("--kc-zeilen",zeilen);
 }
-function depositKurz(p){if(state.master.depositRule==="automatic")return "zzgl. Pfand";if(state.master.depositRule==="included")return "inkl. Pfand";return "Pfand manuell"}
-function depositHint(p){if(state.master.depositRule==="automatic")return "zzgl. Pfand automatisch";if(state.master.depositRule==="included")return "inkl. Pfand";return "Pfand manuell"}
+function depositKurz(p){if(state.master.depositRule==="automatic")return "inkl. Pfand";/* KC-KASSE-KACHEL-INKL-PFAND */if(state.master.depositRule==="included")return "inkl. Pfand";return "Pfand manuell"}
+function depositHint(p){if(state.master.depositRule==="automatic")return `Preis inkl. ${money(pfandSumme(p))} Pfand – im Bon steht das Pfand extra`;if(state.master.depositRule==="included")return "inkl. Pfand";return "Pfand manuell"}
 
 const ALLERGEN_LABELS={gluten:'Glutenhaltiges Getreide',crustaceans:'Krebstiere',eggs:'Eier',fish:'Fisch',peanuts:'Erdnüsse',soy:'Soja',milk:'Milch',nuts:'Schalenfrüchte',celery:'Sellerie',mustard:'Senf',sesame:'Sesam',sulphites:'Schwefeldioxid / Sulfite',lupin:'Lupinen',molluscs:'Weichtiere'};
 const ALLERGEN_STATUS={contained:'Enthalten',traces:'Spuren möglich','not-contained':'Nicht enthalten','not-checked':'Nicht geprüft'};
@@ -1118,20 +1342,22 @@ function productInfoRecord(p){
   const base={productId:p.id,version:raw.version||'1.0.0',status:raw.status||'incomplete',shortDescription:raw.shortDescription||raw.notes||'',ingredients:raw.ingredients||'',additives:raw.additives||raw.contents||'',important:raw.important||'',allergens:raw.allergens||{},nutrition:raw.nutrition||{},manufacturer:raw.manufacturer||'',supplier:raw.supplier||'',source:raw.source||'',validAt:raw.validAt||'',approvedBy:raw.approvedBy||'',approvedAt:raw.approvedAt||''};
   return window.ProductInfoCore?ProductInfoCore.normalize(base):base;
 }
-function openProductInfo(id){
+async function openProductInfo(id){
+  await _txHydrated;
   const p=PRODUCTS.find(x=>x.id===id)||activePackageProducts().find(x=>x.id===id);if(!p)return;currentInfoProduct=p;
   const r=productInfoRecord(p);el('productInfoTitle').textContent=p.name;el('productInfoImage').src=p.image;
+  const head=el('productInfoTitle').closest('.info-dialog-head');if(head&&!head.contains(el('productInfoImage')))head.insertBefore(el('productInfoImage'),head.querySelector('.icon-close'));
   const allergenSummary=r.legacyAllergens||Object.entries(r.allergens||{}).filter(([,v])=>v==='contained'||v==='traces').map(([k,v])=>`${ALLERGEN_LABELS[k]||k}: ${ALLERGEN_STATUS[v]}`).join(' · ');
   const sections=[];if(r.shortDescription)sections.push(infoSection('Kurzinformation',r.shortDescription,''));if(allergenSummary)sections.push(infoSection('Allergene',allergenSummary,state.master.highlightAllergens?'allergen':''));if(r.important)sections.push(infoSection('Wichtiger Hinweis',r.important,'important'));
   if(r.status!=='approved')sections.push(infoSection('Datenstatus','Produktinformation nicht vollständig geprüft – bitte Marktleitung fragen.','important'));
-  el('productInfoContent').innerHTML=sections.join('')||'<p class="info-empty">Keine freigegebenen Schnellinformationen hinterlegt.</p>';
+  el('productInfoContent').innerHTML=(window.KCVerkaufskurve?.infoHtml?.(p.id)||'')+sections.join('')||'<p class="info-empty">Keine freigegebenen Schnellinformationen hinterlegt.</p>';
   el('productInfoDetailsBtn').hidden=false;el('productInfoDialog').showModal();notify('info',`${p.name}: Information geöffnet`,'product-info');
   // 25.09.2026 (Betreiber: "Jeder Artikel Button hat einen Info Button. Einige haben
   // Favoriten Sterne, der eine Verkaufsauswertung oeffnet. Baue ueberall im Info-Bereich einen
   // Knopf ein, der dieselbe Info aufruft wie der Stern"): ruft dieselbe Funktion auf wie der
   // Favoriten-Stern (openSalesTimeBreakdown) - jetzt bei JEDEM Artikel erreichbar, nicht nur
   // bei den automatisch erkannten Renner-Artikeln mit Stern.
-  el('productInfoSalesBtn').onclick=()=>openSalesTimeBreakdown(p.id);
+  el('productInfoSalesBtn').onclick=()=>{el('productInfoDialog').close();openSalesTimeBreakdown(p.id);};
 }
 function infoSection(title,text,cls){return `<section class="info-section ${cls}"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(text)}</p></section>`}
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -1139,10 +1365,10 @@ function openFullProductInfo(){const p=currentInfoProduct;if(!p)return;const r=p
   const allergenRows=Object.keys(ALLERGEN_LABELS).map(id=>{const status=r.allergens?.[id]||'not-checked';return `<tr><td>${ALLERGEN_LABELS[id]}</td><td class="allergen-status ${status}">${ALLERGEN_STATUS[status]}</td></tr>`}).join('');
   const n=r.nutrition||{},num=(v,unit)=>Number.isFinite(Number(v))?`${Number(v).toLocaleString('de-DE',{maximumFractionDigits:2})} ${unit}`:'–';
   const nutritionRows=[['Energie',`${num(n.energyKj,'kJ')} / ${num(n.energyKcal,'kcal')}`],['Fett',num(n.fat,'g')],['davon gesättigte Fettsäuren',num(n.saturates,'g')],['Kohlenhydrate',num(n.carbohydrate,'g')],['davon Zucker',num(n.sugars,'g')],['Eiweiß',num(n.protein,'g')],['Salz',num(n.salt,'g')]].map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('');
-  el('productDetailsContent').innerHTML=`<section class="info-section"><h3>Übersicht</h3><p>${escapeHtml(r.shortDescription||'Keine Kurzbeschreibung hinterlegt.')}</p></section><section class="info-section"><h3>Zutaten</h3><p>${escapeHtml(r.ingredients||'Nicht hinterlegt')}</p></section><section class="info-section"><h3>Zusatzstoffe</h3><p>${escapeHtml(r.additives||'Nicht hinterlegt')}</p></section><section class="info-section"><h3>Big 14 – Allergene</h3><table class="allergen-table"><thead><tr><th>Allergen</th><th>Status</th></tr></thead><tbody>${allergenRows}</tbody></table></section><section class="info-section"><h3>Nährwerte je 100 g / 100 ml</h3><table class="nutrition-table"><tbody>${nutritionRows}</tbody></table></section><section class="info-section"><h3>Verantwortung, Quelle und Freigabe</h3><p>Hersteller: ${escapeHtml(r.manufacturer||'Nicht hinterlegt')}<br>Lieferant: ${escapeHtml(r.supplier||'Nicht hinterlegt')}<br>Quelle: ${escapeHtml(r.source||'Nicht hinterlegt')}<br>Gültig ab: ${escapeHtml(r.validAt||'Nicht hinterlegt')}<br>Freigegeben von: ${escapeHtml(r.approvedBy||'Nicht hinterlegt')}<br>Freigabe: ${escapeHtml(r.approvedAt||'Nicht hinterlegt')}<br>Datensatz-Version: ${escapeHtml(r.version||'1.0.0')}</p></section>`;el('productDetailsDialog').showModal();}
+  el('productDetailsContent').innerHTML=`<section class="info-section"><h3>Übersicht</h3><p>${escapeHtml(r.shortDescription||'Keine Kurzbeschreibung hinterlegt.')}</p></section><section class="info-section"><h3>Zutaten</h3><p>${escapeHtml(r.ingredients||'Nicht hinterlegt')}</p></section><section class="info-section"><h3>Zusatzstoffe</h3><p>${escapeHtml(r.additives||'Nicht hinterlegt')}</p></section><section class="info-section"><h3>Big 14 – Allergene</h3><table class="allergen-table"><thead><tr><th>Allergen</th><th>Status</th></tr></thead><tbody>${allergenRows}</tbody></table></section><section class="info-section"><h3>Nährwerte je 100 g / 100 ml</h3>${['energyKj','energyKcal','fat','saturates','carbohydrate','sugars','protein','salt'].some(k=>Number.isFinite(Number(n[k]))&&n[k]!==null&&n[k]!=='')?`<table class="nutrition-table"><tbody>${nutritionRows}</tbody></table>`:'<p>Für dieses Gericht liegen keine Nährwerte vor: hausgemacht und lose abgegeben (keine Nährwert-Kennzeichnungspflicht). Allergene und Zusatzstoffe stehen oben vollständig.</p>'}</section><section class="info-section"><h3>Verantwortung, Quelle und Freigabe</h3><p>Hersteller: ${escapeHtml(r.manufacturer||'Nicht hinterlegt')}<br>Lieferant: ${escapeHtml(r.supplier||'Nicht hinterlegt')}<br>Quelle: ${escapeHtml(r.source||'Nicht hinterlegt')}<br>Gültig ab: ${escapeHtml(r.validAt||'Nicht hinterlegt')}<br>Freigegeben von: ${escapeHtml(r.approvedBy||'Nicht hinterlegt')}<br>Freigabe: ${escapeHtml(r.approvedAt||'Nicht hinterlegt')}<br>Datensatz-Version: ${escapeHtml(r.version||'1.0.0')}</p></section>`;el('productDetailsDialog').showModal();}
 function notify(type,message,key='',duration){setSystemHint(message,type==='error'?'error':type==='warning'?'warn':type==='info'?'info':'ok');return true;}
 function operatorReadyForArticle(){if(state.master.requireOperatorConfirmation!==true||state.operatorConfirmedForSale)return true;showMessage("Bediener bestätigen","👤","Bitte vor dem ersten Artikel den Bediener-QR scannen oder oben die Bedienertaste verwenden.");el("operatorBtn").classList.add("needs-confirmation");return false}
-function selectProduct(id){if(!operatorReadyForArticle())return;const p=productsForSale().find(x=>x.id===id);if(!p)return;if(p.isFreieZahlung)return openFreieZahlung();state.lastSelectedProduct=id;addConfiguredProduct(p,null)}
+function selectProduct(id){if(state.saleInProgress)return;if(!operatorReadyForArticle())return;const p=productsForSale().find(x=>x.id===id);if(!p)return;if(p.isFreieZahlung)return openFreieZahlung();state.lastSelectedProduct=id;addConfiguredProduct(p,null)}
 // Freie Zahlung: kein fester Preis wie bei einem normalen Artikel, deshalb kein
 // addConfiguredProduct - stattdessen wird derselbe Zahlenblock unten (Cent-Eingabe) auf die
 // Erfassung eines Divers-Postens umgeschaltet.
@@ -1409,17 +1635,19 @@ function updateStaffButtonState(){
   // die vorherige Beschriftung darauf (auch eine eigene aus den Knopf-Einstellungen, mit Bild).
   const isPayout=state.cart.length>0&&toCents(total())<0;
   const blockiert=isPayout?[]:staffBlockedCartItems();
-  button.disabled=blockiert.length>0;
-  button.classList.toggle("staff-blocked",blockiert.length>0);
+  // KC-KASSE-SONDER (15.12.2026): der Knopf oeffnet jetzt das Sonder-Fenster; dort ist bei einer
+  // gesperrten Position nur der GRATIS-Block grau, Rabatt bleibt moeglich - der Knopf selbst bleibt an.
+  button.disabled=false;
+  button.classList.remove("staff-blocked");
   const SPENDE="\u2665 ALS SPENDE";
   if(isPayout){
     if(button.textContent!==SPENDE){button.dataset.kcPersonalText=button.innerHTML;button.textContent=SPENDE}
   }else if(button.classList.contains("staff-spende")||button.textContent===SPENDE){
     const vorher=button.dataset.kcPersonalText;delete button.dataset.kcPersonalText;
-    button.innerHTML=vorher&&vorher.indexOf("ALS SPENDE")<0?vorher:"\uD83D\uDC65 PERSONAL";
+    button.innerHTML=vorher&&vorher.indexOf("ALS SPENDE")<0?vorher:"\u2B50 SONDER";
   }
   button.classList.toggle("staff-spende",isPayout);
-  button.title=isPayout?"Pfandbetrag als Spende an den Köcheclub verbuchen (kein Geld auszahlen)":blockiert.length?`Nicht auf Personal buchbar: ${blockiert.join(", ")}`:"";
+  button.title=isPayout?"Pfandbetrag als Spende an den Köcheclub verbuchen (kein Geld auszahlen)":blockiert.length?`Sonderbuchung · nicht gratis buchbar: ${blockiert.join(", ")}`:"Sonderbuchung: Personal, Helfer oder Rabatt";
 }
 function cartAction(a,i){
   const item=state.cart[i];if(!item)return;
@@ -1650,11 +1878,13 @@ function openPositionDiscount(index){
 }
 function recordDiscountAudit(operation){const entry={haendlerausweis:haendlerBeleg(),discountId:crypto.randomUUID(),time:new Date().toISOString(),operation,registerId:state.master.registerId,operator:state.master.operatorName,percent:Number(state.discount.percent||0),amount:discountAmount(),reason:state.discount.reason||null,note:state.discount.note||null,keys:Array.isArray(state.discount.keys)?state.discount.keys:[],cartItems:state.cart.map(item=>({id:item.id,name:item.name,qty:item.qty}))};
   if(window.KCHashChain){const rows=safeArray("kc_discount_audit_v020");window.KCHashChain.appendChained(rows,entry).then(()=>localStorage.setItem("kc_discount_audit_v020",JSON.stringify(rows.slice(-2000))))}else{const rows=safeArray("kc_discount_audit_v020");rows.push(entry);localStorage.setItem("kc_discount_audit_v020",JSON.stringify(rows.slice(-2000)))}}
-el("discountBtn").onclick=()=>{positionDiscountTargetKey=null;openDiscountDialog()};
+// KC-KASSE-SONDER (15.12.2026): RABATT im Warenkorb oeffnet dasselbe Sonder-Fenster. Ausnahme:
+// mit gescanntem Haendler-Ausweis bleibt es beim Rabattfenster (Prozentsatz aendern/entfernen).
+el("discountBtn").onclick=()=>{positionDiscountTargetKey=null;if(state.discount.haendlerausweis||!state.cart.length)return openDiscountDialog();openSonder()};
 el("discountDialog").addEventListener("close",()=>{positionDiscountTargetKey=null;el("discountDialog").querySelector(".discount-card")?.classList.remove("position-discount-mode")});
 document.querySelectorAll("[data-discount-percent]").forEach(button=>button.onclick=()=>{discountDraftPercent=Number(button.dataset.discountPercent);el("discountCustomPercent").value=String(discountDraftPercent).replace(".",",");renderDiscountDraft()});
 // 26.09.2026 (Betreiber: "voreingestellte Werte, die aber geändert werden können"): Empfänger
-// waehlen setzt automatisch den vereinbarten Prozentsatz (BEKANNTER 100/MARKTBESCHICKER 20/
+// waehlen setzt automatisch den vereinbarten Prozentsatz (BEKANNTE/FREUNDE 100/MARKTBESCHICKER 20/
 // STAMMGAST 10/REKLAMATION 10/KULANZ 10, SONSTIGES ohne Vorgabe) - bleibt danach ganz normal
 // über die Prozent-Knöpfe oder das Ziffernfeld änderbar, wird dadurch nicht gesperrt.
 document.querySelectorAll("[data-discount-reason]").forEach(button=>button.onclick=()=>{
@@ -1784,6 +2014,7 @@ function saveTipRecord(amount,source,bonNumber=null,note=""){
   const list=tipRecords();
   list.push(record);
   localStorage.setItem("kc_tip_records",JSON.stringify(list));
+  kcSicherMeldenBeleg("trinkgeld",record);
   return record;
 }
 
@@ -1853,25 +2084,163 @@ function playCompletedSaleSound(){
 }
 
 function canonicalTransaction(row){const copy=cloneData(row);delete copy.recordHash;return JSON.stringify(copy)}
+// KC-KASSE-GRUENER-HAKEN (10.12.2026, Betreiber): Ist der Kassenton (Lautsprecher-Knopf 🔊) aus,
+// fehlt am Stand die hoerbare Bestaetigung, dass der Verkauf durch ist. Dann erscheint nach jedem
+// gespeicherten Verkauf kurz ein grosser gruener Haken. Ist der Ton an, bleibt alles wie bisher.
+// Einschalten/Ausschalten und Einblendezeit: Mehr -> "✅ Grüner Haken". Rein lokal am Tablet,
+// keine Auswirkung auf Buchung, Bon oder Abschluss. Der Haken faengt keine Beruehrung ab.
+const KC_HAKEN_SCHLUESSEL="kc_gruener_haken_v1";
+const KC_HAKEN_ZEITEN=[0.5,1,1.5,2,3,5];
+const KC_HAKEN_STANDARD={an:true,sekunden:1.5};
+function kcHakenEinstellungen(){
+  try{
+    const roh=JSON.parse(localStorage.getItem(KC_HAKEN_SCHLUESSEL)||"{}")||{};
+    const sekunden=KC_HAKEN_ZEITEN.includes(Number(roh.sekunden))?Number(roh.sekunden):KC_HAKEN_STANDARD.sekunden;
+    return {an:roh.an!==false,sekunden};
+  }catch(_){return {...KC_HAKEN_STANDARD}}
+}
+function kcHakenSpeichern(patch){
+  const neu={...kcHakenEinstellungen(),...patch};
+  try{localStorage.setItem(KC_HAKEN_SCHLUESSEL,JSON.stringify(neu))}catch(_){}
+  return neu;
+}
+function kcKassentonIstAus(){
+  const ton=window.KCSoundCore;
+  if(!ton)return false;
+  if(ton.isEnabled?.()===false)return true;
+  const lautstaerke=Number(ton.read?.().volume);
+  return Number.isFinite(lautstaerke)&&lautstaerke<=0;
+}
+let kcHakenTimer=null;
+function kcHakenElement(){
+  let node=document.getElementById("kcGruenerHaken");
+  if(node)return node;
+  if(!document.getElementById("kcGruenerHakenStil")){
+    const stil=document.createElement("style");stil.id="kcGruenerHakenStil";
+    stil.textContent=`#kcGruenerHaken{position:fixed;top:0;right:0;bottom:0;left:0;margin:auto;width:min(62vmin,420px);height:min(62vmin,420px);border:0;padding:0;background:transparent;display:none;align-items:center;justify-content:center;pointer-events:none;z-index:2147483000;overflow:visible}
+#kcGruenerHaken.sichtbar{display:flex}
+#kcGruenerHaken .kc-haken-kreis{width:100%;height:100%;border-radius:50%;background:#16a34a;box-shadow:0 0 0 12px rgba(22,163,74,.25),0 18px 50px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;animation:kcHakenRein .18s ease-out}
+#kcGruenerHaken svg{width:62%;height:62%}
+#kcGruenerHaken.weg .kc-haken-kreis{opacity:0;transform:scale(.9);transition:opacity .25s,transform .25s}
+@keyframes kcHakenRein{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}`;
+    document.head.appendChild(stil);
+  }
+  node=document.createElement("div");
+  node.id="kcGruenerHaken";node.setAttribute("role","status");node.setAttribute("aria-label","Verkauf erfolgreich");
+  if("popover" in node)node.setAttribute("popover","manual");
+  node.innerHTML=`<div class="kc-haken-kreis"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M22 53 L42 72 L79 31" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
+  document.body.appendChild(node);
+  return node;
+}
+function kcHakenAnzeigen(sekunden,was=""){
+  const node=kcHakenElement();
+  node.setAttribute("aria-label",was?`${was} gespeichert`:"Verkauf erfolgreich");
+  clearTimeout(kcHakenTimer);
+  node.classList.remove("weg");node.classList.add("sichtbar");
+  // Ueber Meldungsfenster legen: die liegen in der obersten Ebene, ein Popover kommt danach darueber.
+  try{if(node.hidePopover&&node.matches(":popover-open"))node.hidePopover();node.showPopover?.()}catch(_){}
+  const ms=Math.max(300,Math.round(Number(sekunden||1.5)*1000));
+  kcHakenTimer=setTimeout(()=>{
+    node.classList.add("weg");
+    kcHakenTimer=setTimeout(()=>{node.classList.remove("sichtbar","weg");try{node.hidePopover?.()}catch(_){}},260);
+  },ms);
+}
+// KC-KASSE-GRUENER-HAKEN-UEBERALL (10.12.2026, Betreiber: "Mach, dass der grüne Haken auch bei Trinkgeld usw.
+// kommt, wo bisher keine Meldung kommt"): Trinkgeld (Fenster und direkt), Entnahme/Auszahlung und Reklamation
+// zeigten nur die kleine Meldungszeile. Diese Buchungen haben auch keinen Kassenton - darum erscheint der Haken
+// dort IMMER (solange er eingeschaltet ist), nicht nur bei ausgeschaltetem Ton. Verkaeufe: unveraendert.
+function kcGruenerHakenZeigen(was=""){
+  const einstellung=kcHakenEinstellungen();
+  if(!einstellung.an||(!was&&!kcKassentonIstAus()))return false;
+  // Erst nach dem Meldungsfenster des Verkaufs einblenden, damit der Haken obenauf liegt.
+  setTimeout(()=>{try{kcHakenAnzeigen(einstellung.sekunden,was)}catch(err){console.warn("Grüner Haken",err)}},0);
+  return true;
+}
+function kcGruenerHakenEinstellungenOeffnen(){
+  let dialog=document.getElementById("kcHakenDialog");
+  if(!dialog){
+    dialog=document.createElement("dialog");dialog.id="kcHakenDialog";
+    dialog.innerHTML=`<form method="dialog" class="dialog-card">
+      <button type="button" class="dialog-close-x" data-haken="zu" aria-label="Schließen" title="Schließen">×</button>
+      <h2>✅ Grüner Haken nach dem Verkauf</h2>
+      <p>Nach einem <strong>Verkauf</strong> erscheint er, wenn der Kassenton (🔊) <strong>aus</strong> ist – als stille Bestätigung. Bei <strong>Trinkgeld, Entnahme und Reklamation</strong> (dort gibt es keinen Kassenton) erscheint er immer.</p>
+      <p id="kcHakenTonStand" style="font-weight:700"></p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin:10px 0">
+        <button type="button" data-haken="an" style="min-height:52px;padding:0 18px;border-radius:7px;font-weight:900">Haken EIN</button>
+        <button type="button" data-haken="aus" style="min-height:52px;padding:0 18px;border-radius:7px;font-weight:900">Haken AUS</button>
+      </div>
+      <p style="margin:12px 0 6px;font-weight:700">Einblendezeit</p>
+      <div id="kcHakenZeiten" style="display:flex;gap:8px;flex-wrap:wrap">${KC_HAKEN_ZEITEN.map(s=>`<button type="button" data-sekunden="${s}" style="min-height:52px;min-width:70px;border-radius:7px;font-weight:900">${String(s).replace(".",",")} s</button>`).join("")}</div>
+      <div class="dialog-actions" style="margin-top:16px">
+        <button type="button" data-haken="probe">Vorschau zeigen</button>
+        <button value="close" class="primary-action">Fertig</button>
+      </div>
+    </form>`;
+    document.body.appendChild(dialog);
+    dialog.addEventListener("click",ereignis=>{
+      const knopf=ereignis.target.closest("button");if(!knopf)return;
+      if(knopf.dataset.haken==="zu")return dialog.close();
+      if(knopf.dataset.haken==="an")kcHakenSpeichern({an:true});
+      if(knopf.dataset.haken==="aus")kcHakenSpeichern({an:false});
+      if(knopf.dataset.sekunden)kcHakenSpeichern({sekunden:Number(knopf.dataset.sekunden)});
+      if(knopf.dataset.haken==="probe")kcHakenAnzeigen(kcHakenEinstellungen().sekunden);
+      kcHakenDialogZeichnen();
+    });
+  }
+  kcHakenDialogZeichnen();
+  dialog.showModal();
+}
+function kcHakenKnopfBeschriften(){
+  const knopf=document.querySelector('.more-grid button[data-action="haken"]');
+  if(knopf)knopf.textContent=kcHakenEinstellungen().an?"✅ Grüner Haken: an":"✅ Grüner Haken: aus";
+}
+function kcHakenDialogZeichnen(){
+  kcHakenKnopfBeschriften();
+  const dialog=document.getElementById("kcHakenDialog");if(!dialog)return;
+  const e=kcHakenEinstellungen();
+  const farbe=(aktiv)=>aktiv?"background:#16a34a;color:#fff":"background:#e7e9ec;color:#111";
+  dialog.querySelectorAll("[data-haken='an'],[data-haken='aus']").forEach(b=>{
+    const aktiv=(b.dataset.haken==="an")===e.an;b.setAttribute("aria-pressed",String(aktiv));
+    b.style.cssText=b.style.cssText.replace(/background:[^;]*;?|color:[^;]*;?/g,"")+";"+farbe(aktiv);
+  });
+  dialog.querySelectorAll("[data-sekunden]").forEach(b=>{
+    const aktiv=Number(b.dataset.sekunden)===e.sekunden;b.setAttribute("aria-pressed",String(aktiv));
+    b.style.cssText=b.style.cssText.replace(/background:[^;]*;?|color:[^;]*;?/g,"")+";"+farbe(aktiv);
+  });
+  const stand=dialog.querySelector("#kcHakenTonStand");
+  if(stand)stand.textContent=!e.an?"Der Haken ist ausgeschaltet.":kcKassentonIstAus()?"Kassenton ist gerade AUS → der Haken erscheint nach jedem Verkauf.":"Kassenton ist gerade AN → nach Verkäufen kein Haken (der Ton bestätigt), bei Trinkgeld, Entnahme und Reklamation schon.";
+}
+// KC-KASSE-MEHR-EINSTELLUNGEN: dieselbe Einstellung wie "Artikel nebeneinander" in den geschuetzten Einstellungen,
+// damit Mitglieder sie unter MEHR > Einstellungen selbst umstellen koennen. Wirkt sofort.
+window.KCArtikelSpalten=Object.freeze({
+  wert(){const w=String(state.master.articleColumns||"3");return ["3","4","auto"].includes(w)?w:"3"},
+  setze(w){w=String(w);if(!["3","4","auto"].includes(w))return false;state.master.articleColumns=w;saveMaster();renderProducts();return true}
+});
+window.KCGruenerHaken=Object.freeze({einstellungen:kcHakenEinstellungen,speichern:kcHakenSpeichern,zeigen:kcGruenerHakenZeigen,oeffnen:kcGruenerHakenEinstellungenOeffnen});
 async function completeSale(method,{type="sale",silent=false,changeTarget=null,directSettlement=false,payoutHandledWithoutCash=false,helperGroup=null}={}){
+  if(state.saleInProgress)return false;
   if(!state.cart.length)return keinBonMeldung();
   if(!haendlerNochGueltig())return false;
   {const gsFehler=kcGutscheinZeilenPruefen(type);if(gsFehler){showMessage("Gutschein","!",gsFehler);return}}
-  if(state.saleInProgress)return;
   state.saleInProgress=true;
-  await _txHydrated; // Sicherheitsnetz: garantiert vollständig geladenen Umsatzspeicher vor der ersten echten Buchung
+  document.body.classList.add("sale-in-progress");el("app")?.setAttribute("aria-busy","true");
   try{
+    if(!await _txHydrated)throw new Error("Umsatzspeicher nicht bereit. Bitte den Betreiber informieren.");
     const training=!!state.master.trainingMode,endTime=new Date().toISOString();
     const trainingCounter=Number(localStorage.getItem("kc_training_next_bon_v018")||1);
     const current=training?`T-${String(trainingCounter).padStart(6,"0")}`:bonText();
     const grossDue=+grossTotal().toFixed(2),globalDiscountValue=+globalDiscountAmount().toFixed(2),positionDiscountValue=+totalPositionDiscountAmount().toFixed(2),discountValue=+(globalDiscountValue+positionDiscountValue).toFixed(2),due=+total().toFixed(2),unbar=method==="account-charge"||method==="voucher",given=(type==="personal"||type==="helfer"||unbar)?0:+state.given.toFixed(2),settlementTarget=changeTarget!==null&&Number.isFinite(Number(changeTarget))?Number(changeTarget):due,isPayout=toCents(due)<0,payout=isPayout&&!payoutHandledWithoutCash?+Math.abs(due).toFixed(2):0,change=type==="personal"||type==="helfer"||payoutHandledWithoutCash||unbar?0:(isPayout?payout:+Math.max(0,given-settlementTarget).toFixed(2));
-    const rows=training?readTrainingTransactions():readTransactions(),previousHash=rows[rows.length-1]?.recordHash||null;
+    const rows=[...(training?readTrainingTransactions():readTransactions())],previousHash=rows[rows.length-1]?.recordHash||null;
     const items=state.cart.map(item=>({...cloneData(item),unitTotal:+(lineUnit(item)+(state.master.depositRule==="automatic"?item.deposits.reduce((sum,d)=>sum+Number(d.price||0),0):0)).toFixed(2),lineTotal:+((lineUnit(item)+(state.master.depositRule==="automatic"?item.deposits.reduce((sum,d)=>sum+Number(d.price||0),0):0))*item.qty).toFixed(2)}));
     if(globalDiscountValue>0)items.push({id:"DISCOUNT",name:`Rabatt ${Number(state.discount.percent).toLocaleString("de-DE")} %${state.discount.reason?` · ${state.discount.reason}`:""}${state.discount.haendlerausweis?` · Händler-Ausweis Nr. ${state.discount.haendlerausweis.nr}`:""}`,category:"Rabatt",price:-globalDiscountValue,qty:1,unitTotal:-globalDiscountValue,lineTotal:-globalDiscountValue,discountLine:true});
     state.cart.filter(item=>item.positionDiscount?.percent).forEach(item=>{const value=+positionDiscountAmount(item).toFixed(2);if(value>0)items.push({id:`POSITION-DISCOUNT-${item.id}`,name:`Positionsrabatt ${Number(item.positionDiscount.percent).toLocaleString("de-DE")} % · ${item.name}`,category:"Positionsrabatt",price:-value,qty:1,unitTotal:-value,lineTotal:-value,discountLine:true,sourceItemKey:item.key,reason:item.positionDiscount.reason||null,note:item.positionDiscount.note||null})});
     const rec={transactionId:crypto.randomUUID(),formatVersion:6,bon:current,bonNumber:current,startTime:state.cartStartedAt||endTime,time:endTime,endTime,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,type,training,method,payment:method,...(helperGroup?{helperGroup}:{}),grossDue,grossDueCents:toCents(grossDue),discount:{haendlerausweis:haendlerBeleg(),percent:Number(state.discount.percent||0),amount:discountValue,amountCents:toCents(discountValue),globalAmount:globalDiscountValue,positionAmount:positionDiscountValue,base:discountBase(),reason:state.discount.reason||null,note:state.discount.note||null,keys:Array.isArray(state.discount.keys)?state.discount.keys:[],positions:state.cart.filter(item=>item.positionDiscount?.percent).map(item=>({key:item.key,id:item.id,name:item.name,percent:Number(item.positionDiscount.percent),amount:positionDiscountAmount(item),reason:item.positionDiscount.reason||null}))},due,total:due,dueCents:toCents(due),given,givenCents:toCents(given),settlementTarget:+settlementTarget.toFixed(2),isPayout,payout,payoutCents:toCents(payout),change,changeCents:toCents(change),depositRule:state.master.depositRule,items,previousHash};
     {const gs=items.filter(i=>i.voucherCredit);if(gs.length)rec.voucherPayments=gs.map(i=>({code:i.voucherCredit.code,amount:+(-Number(i.lineTotal||0)).toFixed(2)}))}
-    rec.recordHash=await sha256Hex(canonicalTransaction(rec));rows.push(rec);saveTransactions(rows,training);
+    rec.recordHash=await sha256Hex(canonicalTransaction(rec));rows.push(rec);
+    // Erst die lokale, dauerhafte Speicherung bestätigen. Kein Warten auf Netz/Manager.
+    if(!window.KCTransactionStore)throw new Error("Dauerhafter Umsatzspeicher fehlt");
+    await window.KCTransactionStore.replaceAll(training?window.KCTransactionStore.STORE_TRAINING:window.KCTransactionStore.STORE_SALES,rows,{verbindlich:true});
+    if(training)_trainingTxCache=rows;else _txCache=rows;
     // Gutschein-Teilzahlung: Guthaben erst jetzt abziehen, wo der Bon sicher gespeichert ist.
     // Trainingsbons verbrauchen kein echtes Guthaben.
     // 08.10.2026 (Gesamtpruefung): ab hier ist der Bon gespeichert. Jeder weitere Schritt ist einzeln
@@ -1886,8 +2255,9 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
     // Duplikatschutz) - das war die eigentliche Lücke, die dazu führte, dass die Aktivitäts-LED
     // bei echten Verkäufen nie reagierte. Ebenfalls NICHT awaited, aber anders als der
     // Live-Monitor-Kanal mit echter Wiederholungslogik bei Fehlschlag (siehe kc-sync-live-event.js).
-    sicher(()=>{if(!training&&window.KCSyncLiveEvent)window.KCSyncLiveEvent.recordReliable("sale",rec)},"Nachreichen");
+    sicher(()=>{if(!training)kcSicherMelden(rec)},"Nachreichen");
     sicher(()=>playCompletedSaleSound(),"Ton");
+    sicher(()=>kcGruenerHakenZeigen(),"Grüner Haken");
     if(training)sicher(()=>localStorage.setItem("kc_training_next_bon_v018",String(trainingCounter+1)),"Trainingsnummer");else{state.master.nextBon++;sicher(()=>saveMaster(),"Bonnummer speichern")}
     resetDiscount();state.cart=[];state.cartStartedAt=null;state.lastAdded=null;state.selectedCartKey=null;state.given=0;state.cashSelections=[];state.keypadBuffer="";quantityUndoStack.length=0;updateQuantityUndoButton();if(state.master.requireOperatorConfirmation===true)state.operatorConfirmedForSale=false;
     try{
@@ -1900,7 +2270,7 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
     if(silent)setSystemHint(`${training?"Training":"Verkauf"} abgeschlossen · bereit für den nächsten Verkauf`);
     else if(type==="personal")showMessageAuto("Personalverbrauch",money(due),`${training?"Trainingsvorgang":"Vorgang"} ${current} wurde protokolliert.`);
     else if(type==="helfer")showMessageAuto("Helfer-Verpflegung",money(due),`${training?"Trainingsvorgang":"Vorgang"} ${current} für ${helperGroup||"Helfer"} wurde protokolliert.`);
-    else if(isPayout)showMessage(training?"Training abgeschlossen":"Auszahlung",money(payout),`${training?"Trainingsbon":"Bon"} ${current} gespeichert. Betrag an den Kunden auszahlen.`);
+    else if(isPayout){showMessage(training?"Training abgeschlossen – Auszahlung":"Auszahlung",money(payout),`${training?"Trainingsbon":"Bon"} ${current} gespeichert. Betrag an den Kunden auszahlen.`,"auszahlung");setSystemHint(`AUSZAHLEN: ${money(payout)} an den Kunden · Bon ${current}`,"error");}
     else if(state.master.requireChangeFlow===true)showMessageAuto(training?"Training abgeschlossen":"Rückgeld",money(change),`${training?"Trainingsbon":"Bon"} ${current} gespeichert.`);
     else showMessageAuto(training?"Training abgeschlossen":"Verkauf abgeschlossen","✓",`${training?"Trainingsbon":"Bon"} ${current} gespeichert.`);
     // Bondruck nach dem Verkauf.
@@ -1918,7 +2288,11 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
     if(!training&&state.master.digitalBonEnabled===true){try{zeigeDigitalenBon(rec)}catch(err){console.warn("Digitaler Bon",err)}}
     }catch(err){console.error(`Anzeige nach Bon ${current}`,err);notify("warning",`Bon ${current} ist gespeichert – Anzeige wurde neu aufgebaut`,"sale-after-error",6000);try{renderHeader();renderCart()}catch(e){}}
     return rec;
-  }finally{state.saleInProgress=false}
+  }catch(err){
+    console.error("Verkauf nicht gespeichert",err);
+    showMessage("Nicht gebucht","!","Der Bon wurde nicht abgeschlossen. Warenkorb bleibt erhalten. Bitte erneut versuchen; bei erneutem Fehler den Betreiber informieren.");
+    return false;
+  }finally{state.saleInProgress=false;document.body.classList.remove("sale-in-progress");el("app")?.removeAttribute("aria-busy")}
 }
 
 // Fragt oder druckt, je nach Einstellung. Bewusst NACH der Abschlussmeldung, damit der
@@ -1930,7 +2304,7 @@ function kcBonDruckModus(){
 }
 function kcBonDruckAnbieten(bonNummer){
   const modus=kcBonDruckModus();
-  if(modus==="nie")return;
+  if(modus==="nie"||(state.master.rushMode&&modus==="fragen"))return;
   if(modus==="immer"){setTimeout(()=>printBonByNumber(bonNummer),350);return;}
   // "fragen": kleine Rückfrage, die den Verkauf nicht aufhält - sie lässt sich mit einem
   // Fingertipp beantworten und verschwindet nach 12 Sekunden von selbst mit "nein".
@@ -1952,8 +2326,17 @@ function kcBonDruckAnbieten(bonNummer){
 // HTML-Druckvorlage, weil ein QR-Code mit möglichst wenig Zeichen auskommen soll.
 function digitalBonText(rec){
   const zeilen=[rec.registerName||state.master.clubName||"",`Bon ${rec.bon}`,new Date(rec.time).toLocaleString("de-DE")];
-  rec.items.filter(i=>!i.discountLine).forEach(i=>zeilen.push(`${i.qty}x ${i.name} ${money(i.lineTotal)}`));
-  if(rec.discount&&rec.discount.amount>0)zeilen.push(`Rabatt -${money(rec.discount.amount)}`);
+  // KC-KASSE-BON-PFAND (26.11.2026): wie der gedruckte Bon – Artikelpreis, darunter das Pfand, unten Waren/Pfand; geht die Aufteilung
+  // nicht genau auf, wie bisher eine Zeile je Artikel
+  const cent=v=>Math.round(Number(v||0)*100),z=[];let waren=0,pfand=0;
+  for(const i of rec.items.filter(x=>!x.discountLine)){const qty=Number(i.qty||0),line=cent(i.lineTotal),teile=(Array.isArray(i.deposits)?i.deposits:[]).filter(d=>cent(d?.price));
+    const pj=teile.reduce((s,d)=>s+cent(d.price),0)*qty;
+    if(String(i.category||"")==="Pfand"&&!teile.length){pfand+=line;z.push(`${qty}x ${i.name} ${money(line/100)}`);continue;}
+    waren+=line-pj;pfand+=pj;z.push(`${qty}x ${i.name} ${money((line-pj)/100)}`);teile.forEach(d=>z.push(`   + ${d.name||"Pfand"}${qty>1?` ${qty} x ${money(cent(d.price)/100)}`:""} ${money(cent(d.price)*qty/100)}`));}
+  const rab=cent(rec.discount&&rec.discount.amount);
+  if(pfand!==0&&Math.abs(waren+pfand-rab-cent(rec.due))<=1){zeilen.push(...z,`Waren ${money(waren/100)}`);if(rab>0)zeilen.push(`Rabatt -${money(rab/100)}`);zeilen.push(`Pfand ${money(pfand/100)}`);}
+  else{rec.items.filter(i=>!i.discountLine).forEach(i=>zeilen.push(`${i.qty}x ${i.name} ${money(i.lineTotal)}`));
+  if(rec.discount&&rec.discount.amount>0)zeilen.push(`Rabatt -${money(rec.discount.amount)}`);}
   zeilen.push(`SUMME ${money(rec.due)}`);
   return zeilen.join("\n");
 }
@@ -1986,19 +2369,11 @@ function zeigeDigitalenBon(rec){
   const uhr=setTimeout(weg,20000);
 }
 // 09.10.2026 (Betreiber: "Meldungen nach der Buchung sollen von alleine weggehen" - "Bau ein in beide"):
-// showMessageAuto() zeigt dasselbe Fenster mit einer ablaufenden Leiste und schliesst es nach einigen Sekunden.
-// "Fertig" schliesst sofort. Jede andere Meldung (z. B. Auszahlung) bleibt wie bisher stehen, bis "Fertig".
-function showMessageAuto(t,v,txt,sekunden=4){
-  showMessage(t,v,txt);
-  const d=el("messageDialog");if(!d)return;
-  const kennung={};d._kcAuto=kennung;
-  const leiste=document.createElement("div");leiste.className="kc-auto-zu";leiste.setAttribute("aria-hidden","true");
-  leiste.style.cssText="height:6px;border-radius:3px;background:#16a34a;margin-top:12px;width:100%;transition:width "+sekunden+"s linear";
-  (d.querySelector("form")||d).appendChild(leiste);
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{leiste.style.width="0%"}));
-  setTimeout(()=>{if(d._kcAuto===kennung&&d.open)d.close()},sekunden*1000);
-}
-function showMessage(t,v,txt){{const d=el("messageDialog");if(d){d._kcAuto=null;d.querySelectorAll(".kc-auto-zu").forEach(x=>x.remove())}}el("messageTitle").textContent=t;el("messageValue").textContent=v;el("messageText").textContent=txt;el("messageDialog").showModal()}
+// Erfolgsinformationen stehen im Statusbereich. Wichtige Fehler und Auszahlungen bleiben ausdrücklich sichtbar.
+// Erfolgreiche Buchungen unterbrechen keine weitere Bedienung. Fehler bleiben als Dialog sichtbar.
+function showMessageAuto(t,v,txt){setSystemHint(`${t}${v&&v!=="✓"?` · ${v}`:""} · ${txt}`,"ok");}
+
+function showMessage(t,v,txt,art){{const d=el("messageDialog");if(d){d._kcAuto=null;d.querySelectorAll(".kc-auto-zu").forEach(x=>x.remove());d.classList.toggle("kc-auszahlung",art==="auszahlung"||art==="fehler")}}el("messageTitle").textContent=t;el("messageValue").textContent=v;el("messageText").textContent=txt;el("messageDialog").showModal()} // KC-KASSE-AUSZAHLUNG-ROT (26.11.2026, Betreiber: „Auszahlungen sollen immer in Rot sein“): art "auszahlung" färbt das Fenster rot
 // Betreiber: bei "Freie Zahlung" mitten in der Eingabe (Betrag getippt, aber OK noch nicht
 // gedrueckt) zeigte ein Tipp auf BAR/PERSONAL/etc. das allgemeine "Bitte zuerst Artikel
 // wählen" - fachlich richtig (der Warenkorb ist ja noch leer), aber irrefuehrend in genau
@@ -2096,6 +2471,8 @@ function openSettings(){
     el("showPrintToggle").checked=state.master.showPrint!==false;
   if(el("bonDruckModus"))el("bonDruckModus").value=kcBonDruckModus();
     el("buttonSizeSelect").value=state.master.buttonSize;
+    el("articleColumnsSelect").value=["3","4","auto"].includes(String(state.master.articleColumns))?String(state.master.articleColumns):"3";
+    if(el("showVariantPlusToggle"))el("showVariantPlusToggle").checked=state.master.showVariantPlus!==false;
     el("buttonModeSelect").value=state.master.buttonMode;
     el("showPriceSelect").value=state.master.showPrice?"yes":"no";
     el("fiscalModeSelect").value=state.master.fiscalMode||"off";
@@ -2406,6 +2783,8 @@ el("saveTestSettings").onclick=e=>{
     digitalBonEnabled:el("digitalBonToggle").checked,
     showPrint:el("showPrintToggle").checked,
     buttonSize:el("buttonSizeSelect").value,
+    articleColumns:el("articleColumnsSelect").value,
+    showVariantPlus:el("showVariantPlusToggle")?el("showVariantPlusToggle").checked:state.master.showVariantPlus!==false,
     buttonMode:el("buttonModeSelect").value,
     showPrice:el("showPriceSelect").value==="yes",
     fiscalMode:el("fiscalModeSelect").value,
@@ -2416,6 +2795,7 @@ el("saveTestSettings").onclick=e=>{
     healthMonitor:{enabled:el("healthEnabledSetting")?.checked!==false,level:el("healthLevelSetting")?.value||"normal",autoRushProtection:el("healthRushProtectionSetting")?.checked!==false},
     workspaceButtons:cloneData(workspaceDraft||workspaceConfig())
   });
+  kcKassennameAbgleichen(); // KC-KASSE-NAME-AUS-KENNUNG: „Kasse 1“ auf KASSE-02 wird beim Speichern zu „Kasse 2“
   state.operatorConfirmedForSale=state.master.requireOperatorConfirmation!==true;
   saveMaster();window.KCHealthCore?.saveSettings?.(state.master.healthMonitor||{});renderHeader();renderCategories();renderProducts();renderCart();
   // TSE-Relay (Entwicklung): Passwort nur bei Neueingabe ersetzen (Feld bleibt leer = unverändert), Takt an/aus.
@@ -2442,9 +2822,16 @@ function requirePermission(permission,action){
   if(!decision.allowed){appendAdminAudit(permission,"rejected",{message:decision.code});return false}
   return typeof action==="function"?action(decision):true;
 }
-function b64(bytes){return btoa(String.fromCharCode(...bytes))}
+// In Stücken: String.fromCharCode(...bytes) wirft bei großen Dateien (Sicherung mit Bildern) „Maximum call stack size exceeded“.
+function b64(bytes){let s="";for(let i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));return btoa(s)}
 function unb64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
-async function encryptObject(obj,password){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:250000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt"]);const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(obj)));return{format:"KC_ENCRYPTED_V1",salt:b64(salt),iv:b64(iv),data:b64(new Uint8Array(cipher))}}
+// KC-KASSE-SICHERUNG-OHNE-HTTPS (15.12.2026, am Tablet nach dem Weihnachtsmarkt gefunden): Über die WLAN-Adresse (http, kein https)
+// gibt der Browser crypto.subtle nicht frei (siehe shared/kc-krypto.js). Alle passwortgeschützten Exporte brachen dort nach der
+// Passwort-Frage OHNE JEDE MELDUNG ab. Jetzt: vorher prüfen und klar sagen, was geht. Die vollständige Sicherung gibt es dort
+// nach Rückfrage ohne Passwort - die Daten müssen vom Tablet herunterkommen können.
+function verschluesselungVerfuegbar(){return !!(globalThis.crypto&&globalThis.crypto.subtle&&typeof globalThis.crypto.subtle.importKey==="function")}
+function meldeKeineVerschluesselung(){showMessage("Hier nicht möglich","!","Dieses Gerät ruft die Kasse über die WLAN-Adresse auf (ohne https). Dort kann der Browser keine Datei mit Passwort schützen. Bitte diesen Export am PC machen – oder unter „Sicherungsdatei“ die vollständige Sicherung ohne Passwort speichern.")}
+async function encryptObject(obj,password){if(!verschluesselungVerfuegbar())throw new Error("Verschlüsselung auf diesem Gerät nicht verfügbar (kein https)");const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:250000,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,["encrypt"]);const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(JSON.stringify(obj)));return{format:"KC_ENCRYPTED_V1",salt:b64(salt),iv:b64(iv),data:b64(new Uint8Array(cipher))}}
 async function decryptObject(wrapper,password){
   if(wrapper?.format!=="KC_ENCRYPTED_V1")return wrapper;
   const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveKey"]);
@@ -2641,7 +3028,7 @@ function normalizeIncomingConfig(raw){
       showHappyHour:sourceSettings.showHappyHour??state.master.showHappyHour,
       showRushMode:sourceSettings.showRushMode??state.master.showRushMode,
       allowTraining:sourceSettings.allowTraining??state.master.allowTraining,
-      requireChangeFlow:sourceSettings.requireChangeFlow??state.master.requireChangeFlow,
+      requireChangeFlow:sourceSettings.requireChangeFlow??state.master.requireChangeFlow,abschlussErinnerungSek:sourceSettings.abschlussErinnerungSek??state.master.abschlussErinnerungSek,
       requireOperatorConfirmation:sourceSettings.requireOperatorConfirmation??state.master.requireOperatorConfirmation,
       operators:sourceSettings.operators??state.master.operators,
       operatorProfiles:sourceSettings.operatorProfiles??state.master.operatorProfiles,
@@ -2925,6 +3312,7 @@ el("previewSalesReport").onclick=renderReportPreview;
 ["salesDateMode","salesDateSingle","salesDateFrom","salesDateTo","salesGroupFilter","salesReportType"].forEach(id=>el(id).addEventListener("change",renderReportPreview));
 el("exportConfigPackage").onclick=async()=>{
   if(!secureAuthOk())return showMessage("Nicht erlaubt","!","Bitte zuerst als Superadmin anmelden.");
+  if(!verschluesselungVerfuegbar())return meldeKeineVerschluesselung();
   const password=prompt("Passwort für verschlüsselte Konfigurationsdatei:");
   if(!password)return;
   const pkg=await buildConfigPackage(el("configIncludeImages").checked);
@@ -2934,6 +3322,7 @@ el("exportConfigPackage").onclick=async()=>{
 
 el("exportEncryptedSales").onclick=async()=>{
   if(!secureAuthOk())return showMessage("Nicht erlaubt","!","Bitte zuerst als Superadmin anmelden.");
+  if(!verschluesselungVerfuegbar())return meldeKeineVerschluesselung();
   const password=el("salesExportPassword").value;if(!password)return showMessage("Passwort fehlt","!","Bitte Dateipasswort eingeben.");
   const payload={format:"KC_SALES_EXPORT",version:5,createdAt:new Date().toISOString(),registerId:state.master.registerId||"KASSE-01",registerName:state.master.registerName||"Kasse 1",transactions:readTransactions(),tips:tipRecords(),donations:donationRecords(),withdrawals:safeArray(WITHDRAWAL_KEY),discountAudit:safeArray("kc_discount_audit_v020"),cashMovements:safeArray("kc_cash_movements"),cashImportAudit:safeArray("kc_cash_import_audit")};
   const encrypted=await encryptObject(payload,password);
@@ -2967,6 +3356,7 @@ function validatePosExchange(pkg){
   return errors;
 }
 el("exportKCExchangeSales").onclick=async()=>{
+  if(!verschluesselungVerfuegbar())return meldeKeineVerschluesselung();
   const password=prompt("Übertragungscode für die geschützte Austauschdatei:");
   if(!password||password.length<8)return showMessage("Übertragung abgebrochen","!","Der Übertragungscode muss mindestens 8 Zeichen haben.");
   const pkg=buildPosExchangeSales();
@@ -2976,6 +3366,7 @@ el("exportKCExchangeSales").onclick=async()=>{
 };
 el("exportAdminChanges").onclick=async()=>{
   if(!adminChanges().length)return showMessage("Keine Änderungen","✓","Es liegen keine Vor-Ort-Änderungen für das externe Zielsystem vor.");
+  if(!verschluesselungVerfuegbar())return meldeKeineVerschluesselung();
   const password=prompt("Übertragungscode für die geschützte Austauschdatei:");
   if(!password||password.length<8)return showMessage("Übertragung abgebrochen","!","Der Übertragungscode muss mindestens 8 Zeichen haben.");
   appendAdminAudit("changeset-export","success",{message:`${adminChanges().length} Änderung(en)`});
@@ -3008,14 +3399,72 @@ el("importKCExchangeFile").onchange=async e=>{
   e.target.value="";
 };
 
-el("exportFullBackup").onclick=async()=>{
-  const password=prompt("Passwort für die geschützte Sicherungsdatei:");
-  if(!password||password.length<10)return showMessage("Sicherung abgebrochen","!","Das Sicherungspasswort muss mindestens 10 Zeichen haben.");
+async function baueVollsicherung(){
   const pkg=await buildConfigPackage(true);
   const backup={format:"KCB_BACKUP_1",formatVersion:5,createdAt:new Date().toISOString(),config:pkg,transactions:readTransactions(),trainingTransactions:readTrainingTransactions(),voids:safeArray("kc_voids_v040"),withdrawals:safeArray(WITHDRAWAL_KEY),discountAudit:safeArray("kc_discount_audit_v020"),closings:safeArray(CLOSING_KEY)};
   backup.checksum=await sha256Hex(JSON.stringify(backup));
-  const encrypted=await encryptObject(backup,password);
-  downloadText(`KC_Bildrechner_Sicherung_${new Date().toISOString().slice(0,10)}.kcbak`,JSON.stringify(encrypted),"application/octet-stream");
+  return backup;
+}
+async function speichereVollsicherung(password){
+  try{
+  const backup=await baueVollsicherung();
+  const inhalt=password?await encryptObject(backup,password):backup;
+  const name=`KC_Bildrechner_Sicherung_${state.master.registerId||"KASSE"}_${new Date().toISOString().slice(0,10)}${password?"":"_ohne_Passwort"}.kcbak`;
+  downloadText(name,JSON.stringify(inhalt),"application/octet-stream");
+  showMessage("Sicherung gespeichert","✓",`${name} · Verkäufe: ${backup.transactions.length}, Abschlüsse: ${backup.closings.length}${password?"":" · OHNE Passwort – bitte sicher aufbewahren"}. Die Datei liegt bei den Downloads dieses Geräts.`);
+  }catch(err){showMessage("Sicherung fehlgeschlagen","!",`Es wurde keine Datei gespeichert: ${err&&err.message?err.message:err}`)}
+}
+// KC-KASSE-SICHERUNG-AN-PC (15.12.2026, Wunsch Hansi: „Knopf Sicherung an Mini-PC senden mit ID und Kassenname zur Unterscheidung“).
+// Dieselbe vollständige Sicherung wie die Datei oben, nur geht sie über den vorhandenen Kassen-Dienst an den Mini-PC und liegt
+// dort als <Kassen-ID>_<Kassenname>_<Datum>_<Uhrzeit>.kcbak. Der PC meldet die Prüfsumme der gespeicherten Datei zurück;
+// erst wenn sie mit der hier berechneten übereinstimmt, heißt es „liegt auf dem Mini-PC“.
+// KC-KASSE-SICHERUNG-ZEITBALKEN (15.12.2026, Wunsch Hansi): Balken, während die Datei hinübergeht. Er zeigt nur, was wirklich
+// gemessen ist: beim Senden die übertragenen Bytes (Upload-Fortschritt des Browsers). Beim Zusammenstellen und während der
+// Mini-PC speichert und prüft, gibt es keinen Messwert - dann läuft der Balken ohne Prozentzahl.
+function sendeAnPcMitFortschritt(url,text,beiFortschritt){
+  return new Promise((ok,nein)=>{
+    const x=new XMLHttpRequest();
+    x.open("POST",url);x.setRequestHeader("Content-Type","application/json");x.timeout=180000;
+    x.upload.onprogress=e=>{if(e.lengthComputable)beiFortschritt(e.loaded,e.total)};
+    x.upload.onload=()=>beiFortschritt(null,null);
+    x.onload=()=>{let d={};try{d=JSON.parse(x.responseText)}catch(e){}ok({status:x.status,ok:x.status>=200&&x.status<300,d})};
+    x.onerror=x.ontimeout=x.onabort=()=>nein(new Error("Der Mini-PC ist nicht erreichbar. Läuft das schwarze Fenster, und ist das Tablet im WLAN vom Stand?"));
+    x.send(text);
+  });
+}
+async function sendeVollsicherungAnPc(){
+  const knopf=el("sendBackupToPc"),status=el("sendBackupToPcStatus"),balken=el("sendBackupToPcBalken");
+  if(knopf.disabled)return;
+  const mb=n=>(n/1048576).toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1});
+  const schritt=(text,anteil)=>{status.textContent=text;balken.hidden=false;if(anteil==null)balken.removeAttribute("value");else balken.value=Math.round(anteil*100)};
+  knopf.disabled=true;schritt("Schritt 1 von 3: Sicherung wird zusammengestellt …",null);
+  try{
+    if(!window.KCSyncConnection||typeof window.KCSyncConnection.buildUrl!=="function")throw new Error("Diese Kasse ist nicht mit dem Mini-PC verbunden.");
+    const kasseId=window.KCSyncConnection.kasseId?.()||state.master.registerId||"KASSE",kasseName=state.master.registerName||"";
+    const backup=await baueVollsicherung(),text=JSON.stringify(backup);
+    const url=new URL(window.KCSyncConnection.buildUrl("/kc-sync-sicherung"));
+    url.searchParams.set("registerId",kasseId);url.searchParams.set("registerName",kasseName);
+    schritt("Schritt 2 von 3: Sicherung wird gesendet … 0 %",0);
+    const antwort=await sendeAnPcMitFortschritt(url.toString(),text,(da,gesamt)=>{
+      if(da==null)schritt("Schritt 3 von 3: Der Mini-PC speichert und prüft …",null);
+      else schritt(`Schritt 2 von 3: Sicherung wird gesendet … ${Math.floor(da/gesamt*100)} % (${mb(da)} von ${mb(gesamt)} MB)`,da/gesamt);
+    });
+    const d=antwort.d;
+    if(!antwort.ok||!d.ok)throw new Error(d.text||(antwort.status===404?"Der Mini-PC kennt diese Funktion noch nicht – bitte das schwarze Fenster schließen und neu starten (Update).":`Der Mini-PC hat abgelehnt (Fehler ${antwort.status}).`));
+    if(d.sha256!==await sha256Hex(text))throw new Error("Die Datei auf dem Mini-PC stimmt nicht mit der Sicherung überein. Bitte noch einmal senden.");
+    status.textContent=`Zuletzt gesendet: ${new Date().toLocaleString("de-DE")} · ${d.datei}`;
+    showMessage("Sicherung liegt auf dem Mini-PC","✓",`${kasseId}${kasseName?` · ${kasseName}`:""} · Verkäufe: ${d.verkaeufe}, Abschlüsse: ${d.abschluesse} · Datei ${d.datei} im Ordner ${d.ordner} · geprüft.`);
+  }catch(err){
+    status.textContent="Nicht gesendet.";
+    showMessage("Sicherung nicht gesendet","!",`Auf dem Mini-PC liegt keine neue Sicherung: ${err&&err.message?err.message:err}`);
+  }finally{knopf.disabled=false;balken.hidden=true;balken.value=0}
+}
+el("sendBackupToPc").onclick=sendeVollsicherungAnPc;
+el("exportFullBackup").onclick=()=>{
+  if(!verschluesselungVerfuegbar())return askConfirm("Sicherung ohne Passwort speichern?","Dieses Gerät ruft die Kasse über die WLAN-Adresse auf (ohne https) und kann die Datei nicht mit Passwort schützen. Die Sicherung enthält Verkäufe, Abschlüsse und Einstellungen – bitte sicher aufbewahren.",()=>speichereVollsicherung(null));
+  const password=prompt("Passwort für die geschützte Sicherungsdatei:");
+  if(!password||password.length<10)return showMessage("Sicherung abgebrochen","!","Das Sicherungspasswort muss mindestens 10 Zeichen haben.");
+  return speichereVollsicherung(password);
 };
 el("selectConfigImport").onclick=()=>el("configImportFile").click();
 el("configImportFile").addEventListener("change",async e=>{
@@ -3051,7 +3500,13 @@ el("backupImportFile").addEventListener("change",e=>{
   const f=e.target.files[0];if(!f)return;
   const r=new FileReader();r.onload=async()=>{
     try{
-      const b=JSON.parse(r.result);if(b.format!=="KC_MARKTKASSE_BACKUP")throw new Error("Ungültiges Backup");
+      let b=JSON.parse(r.result);
+      if(b&&b.format==="KC_ENCRYPTED_V1"){
+        if(!verschluesselungVerfuegbar())throw new Error("Diese Sicherung ist mit Passwort geschützt. Dieses Gerät kann sie nicht öffnen (kein https) – bitte am PC wiederherstellen.");
+        const pw=prompt("Passwort der Sicherungsdatei:");if(!pw)throw new Error("Kein Passwort eingegeben");
+        try{b=await decryptObject(b,pw)}catch(e){throw new Error("Passwort falsch oder Datei beschädigt")}
+      }
+      if(!b||(b.format!=="KC_MARKTKASSE_BACKUP"&&b.format!=="KCB_BACKUP_1"))throw new Error("Ungültiges Backup");
       if(b.formatVersion>=3){const copy=cloneData(b),supplied=copy.checksum;delete copy.checksum;if(!supplied||await sha256Hex(JSON.stringify(copy))!==supplied)throw new Error("Backup-Prüfsumme stimmt nicht")}
       const configErrors=validateConfig(b.config);if(configErrors.length)throw new Error(configErrors.join(" · "));
       if(!Array.isArray(b.transactions)||!Array.isArray(b.trainingTransactions||[]))throw new Error("Transaktionsdaten fehlen");
@@ -3075,7 +3530,10 @@ el("applyBackupImport").onclick=()=>{
 };
 
 
-function allTransactions(){return readTransactions()}
+// 28.11.2026 (Betreiber: „In der Trainingsversion habe ich keine Bons – Mehr, Letzter Bon bekomme ich keine“): Im Trainingsmodus
+// landen alle Bons in der getrennten Trainingsliste; Bon-Anzeige, -Suche und -Druck lasen nur die echten Bons. Jetzt im
+// Trainingsmodus die Trainingsbons (nie gemischt – echte Bons bleiben in der echten Liste, Abschluss/Berichte unberührt).
+function allTransactions(){return state.master.trainingMode?readTrainingTransactions():readTransactions()}
 function renderRecentBons(){
   const tx=allTransactions().slice(-5).reverse();
   el("recentBons").innerHTML=tx.map(t=>`<div class="recent-bon"><span class="recent-bon-view" data-view-bon="${t.bon||t.bonNumber}" role="button" tabindex="0" title="Bon ansehen">Bon ${String(t.bon||t.bonNumber||"").padStart(6,"0")} · ${money(t.due||t.total||0)}</span><button type="button" data-print-bon="${t.bon||t.bonNumber}">Drucken</button>${t.type!=="reversal"?`<button type="button" class="superadmin-only" data-reverse-bon="${t.bon||t.bonNumber}">Stornieren</button>`:""}</div>`).join("")||"<p>Keine Bons vorhanden.</p>";
@@ -3116,6 +3574,21 @@ function bonSeite(t,autoPrint){
     const line=Number(item.lineTotal??Number(item.price||0)*qty);
     return `<tr><td class="qty">${esc(qty)}×</td><td class="name">${esc(item.name||"Artikel")}</td><td class="sum">${money(line)}</td></tr>`;
   }).join("");
+  // 26.11.2026 (Betreiber: „auf dem Kundenbon Artikelpreis und Pfandpreis extra ausweisen … mit Zwischensummen“, KC-KASSE-BON-PFAND):
+  // Jede Zeile zeigt den reinen Artikelpreis, darunter eingerückt das Pfand (aus item.deposits, so wie gebucht). Unten „Waren“, „Pfand“
+  // (inkl. Pfand-Artikel und Rückgaben) und die SUMME. Gerechnet wird NUR aus den gespeicherten Beträgen; geht die Aufteilung nicht
+  // genau auf (alter Bon, unbekannte Daten), druckt der Bon wie bisher – die SUMME ist immer der gebuchte Betrag.
+  const cent=v=>Math.round(Number(v||0)*100);
+  const pfandTeile=item=>{const m=new Map();for(const d of (Array.isArray(item.deposits)?item.deposits:[])){const p=cent(d?.price);if(!p)continue;const k=`${d?.name||"Pfand"}|${p}`;m.set(k,{name:d?.name||"Pfand",cent:p,anzahl:(m.get(k)?.anzahl||0)+1});}return [...m.values()];};
+  let warenCent=0,pfandCent=0;
+  const geteilteRows=items.map(item=>{
+    const qty=Number(item.qty||0),lineCent=cent(item.lineTotal??Number(item.price||0)*qty);
+    const teile=pfandTeile(item),pfandJe=teile.reduce((s,t)=>s+t.cent*t.anzahl,0),pfandZeile=pfandJe*qty;
+    if(String(item.category||"")==="Pfand"&&!teile.length){pfandCent+=lineCent;return `<tr><td class="qty">${esc(qty)}×</td><td class="name">${esc(item.name||"Pfand")}</td><td class="sum">${money(lineCent/100)}</td></tr>`;}
+    warenCent+=lineCent-pfandZeile;pfandCent+=pfandZeile;
+    return `<tr><td class="qty">${esc(qty)}×</td><td class="name">${esc(item.name||"Artikel")}</td><td class="sum">${money((lineCent-pfandZeile)/100)}</td></tr>`
+      +teile.map(t=>{const n=t.anzahl*qty;return `<tr class="pfand"><td></td><td class="name">+ ${esc(t.name)}${n>1?` <small>${esc(n)} × ${money(t.cent/100)}</small>`:""}</td><td class="sum">${money(t.cent*n/100)}</td></tr>`;}).join("");
+  }).join("");
   const discountRows=(t.items||[]).filter(item=>item.discountLine).map(item=>
     `<tr class="discount"><td></td><td>${esc(item.name||"Rabatt")}</td><td class="sum">${money(Number(item.lineTotal??item.price??0))}</td></tr>`
   ).join("");
@@ -3126,6 +3599,8 @@ function bonSeite(t,autoPrint){
   const given=Number(t.given||0);
   const change=Number(t.change||0);
   const date=new Date(t.time||t.endTime||Date.now());
+  // nur wenn Waren + Pfand genau den gebuchten Betrag vor Rabatt ergeben, wird geteilt gedruckt
+  const geteilt=pfandCent!==0&&Math.abs(warenCent+pfandCent-cent(discount)-cent(due))<=1;
 
   const page=`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Bon ${esc(t.bon||t.bonNumber)}</title>
   <style>
@@ -3147,6 +3622,7 @@ function bonSeite(t,autoPrint){
     td{padding:.7mm 0;vertical-align:top}
     .qty{width:10mm}.name{padding-right:2mm;overflow-wrap:anywhere}.sum{width:22mm;text-align:right;white-space:nowrap}
     .discount td{font-size:8.8pt}
+    .pfand td{font-size:8.8pt;padding-top:0}.pfand .name{padding-left:3mm}.pfand small{display:block;white-space:nowrap;font-size:8pt;margin-left:1.6em}
     .line{display:flex;justify-content:space-between;gap:3mm;margin:.7mm 0}
     .total strong{font-size:13pt}
     footer{text-align:center;margin-top:4mm;font-size:9pt}
@@ -3166,9 +3642,10 @@ function bonSeite(t,autoPrint){
       <div>Bediener: ${esc(belegBediener(t))}</div>
     </section>
     <div class="rule"></div>
-    <table><tbody>${normalRows}${discountRows}</tbody></table>
+    <table><tbody>${geteilt?geteilteRows:normalRows}${discountRows}</tbody></table>
     <div class="rule"></div>
-    ${discount>0?`<div class="line"><span>Zwischensumme</span><span>${money(gross)}</span></div><div class="line"><span>Rabatt</span><span>− ${money(discount)}</span></div>`:""}
+    ${geteilt?`<div class="line"><span>Waren</span><span>${money(warenCent/100)}</span></div>${discount>0?`<div class="line"><span>Rabatt</span><span>− ${money(discount)}</span></div>`:""}<div class="line"><span>Pfand</span><span>${money(pfandCent/100)}</span></div>`
+      :discount>0?`<div class="line"><span>Zwischensumme</span><span>${money(gross)}</span></div><div class="line"><span>Rabatt</span><span>− ${money(discount)}</span></div>`:""}
     <div class="line total"><strong>SUMME</strong><strong>${money(due)}</strong></div>
     <div class="line"><span>Zahlart</span><span>${esc(zahlartLabel(t.method||t.payment))}</span></div>
     ${given>0?`<div class="line"><span>Gegeben</span><span>${money(given)}</span></div>`:""}
@@ -3192,6 +3669,24 @@ el("productInfoDetailsBtn").onclick=openFullProductInfo;
 
 el("printBonBtn").onclick=()=>{renderRecentBons();el("bonSearchResult").innerHTML="";el("bonPrintDialog").showModal()};
 el("bonSearchBtn").onclick=()=>{const n=el("bonSearchInput").value.trim(),t=allTransactions().find(x=>String(x.bon||x.bonNumber).padStart(6,"0")===n.padStart(6,"0"));el("bonSearchResult").innerHTML=t?`<div class="recent-bon"><span class="recent-bon-view" id="foundBonView" role="button" tabindex="0" title="Bon ansehen">Bon ${n.padStart(6,"0")} · ${money(t.due||t.total||0)}</span><button type="button" id="printFoundBon">Drucken</button>${t.type!=="reversal"?'<button type="button" id="reverseFoundBon" class="superadmin-only">Stornieren</button>':""}</div>`:"<p>Bon nicht gefunden.</p>";if(t){const oeffnen=()=>openBonView(t.bon||t.bonNumber);el("foundBonView").onclick=oeffnen;el("foundBonView").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();oeffnen()}};el("printFoundBon").onclick=()=>printBonByNumber(t.bon||t.bonNumber);if(el("reverseFoundBon"))el("reverseFoundBon").onclick=()=>requestCompletedReversal(t.bon||t.bonNumber)}};
+// 26.11.2026 KC-MANAGER-VERKAEUFE-ABHOLEN: Storno- und Reklamations-Bons gehen wie jeder Verkauf ueber den sicheren Weg
+// (Mini-PC -> Manager-Dienst), damit die Auswertung im PC-Manager sie automatisch mitzaehlt. Erst NACH dem Speichern, Fehler
+// werden nur protokolliert - die Buchung selbst ist davon nie betroffen.
+// 26.11.2026 KC-BON-SCHLANK: Der Manager-Dienst nimmt je Meldung höchstens 8 KB an, sonst lehnt er sie DAUERHAFT ab. Ein Bon mit mehr als
+// etwa 16 Artikelzeilen ist größer und fehlte dann im PC-Manager. Nur dann wird eine schlanke Fassung geschickt - genau die Felder,
+// die der PC-Manager übernimmt (KCSalesImportCore.transaction/item); auf dem Tablet bleibt der vollständige Bon.
+function kcSchlankerBon(rec){const o={kcSchlank:true};for(const k of ["transactionId","bon","bonNumber","time","endTime","startTime","registerId","registerName","operator","type","training","method","payment","helperGroup","due","total","grossDue","originalTransactionId","originalBon"])if(rec[k]!==undefined&&rec[k]!==null)o[k]=rec[k];
+  o.items=(Array.isArray(rec.items)?rec.items:[]).map(i=>{const x={id:i.id,name:i.name,qty:i.qty,price:i.price};if(i.category)x.category=i.category;const leih=Array.isArray(i.leihPfand)?i.leihPfand.length:Number(i.leih||0);if(leih)x.leih=leih;if(i.discountLine)x.discountLine=true;return x});return o}
+function kcSicherMelden(rec){try{if(rec&&!rec.training&&window.KCSyncLiveEvent?.recordReliable){const p=!rec.kcArt&&JSON.stringify(rec).length>7500?kcSchlankerBon(rec):rec;Promise.resolve(window.KCSyncLiveEvent.recordReliable("sale",p)).catch(err=>console.error("Nachreichen",err))}}catch(err){console.error("Nachreichen",err)}}
+// 26.11.2026 KC-MANAGER-TRINKGELD-ENTNAHME (Betreiber: „Ja aber vorsichtig“): Trinkgeld und Entnahmen ebenfalls über den sicheren Weg.
+// Bewusst als bekannte Meldungsart "sale" mit Kennzeichen kcArt - jeder Manager-Dienst nimmt sie an (unbekannte Arten lehnt er
+// dauerhaft ab), der Mini-PC braucht kein Update. Ältere PC-Manager übergehen sie (keine Bon-Positionen). Belegfoto nie mitsenden
+// (Grenze 8 KB je Meldung); "id" = eigene Kennung, damit die Warteschlange des Tablets sie nie mit einem Bon verwechselt.
+function kcSicherMeldenBeleg(art,record){try{if(!record||record.training)return;const p={...cloneData(record),kcArt:art};delete p.receiptAttachment;
+  if(art==="entnahme")p.id=record.withdrawalId;if(!p.id)return;
+  if(JSON.stringify(p).length>7000){p.note=String(p.note||"").slice(0,80);if(p.complaint)p.complaint={...p.complaint,articles:(p.complaint.articles||[]).slice(0,10)};}
+  if(JSON.stringify(p).length>7800)return console.error("Nachreichen: Beleg zu groß",art,p.id);
+  kcSicherMelden(p)}catch(err){console.error("Nachreichen",err)}}
 async function reverseCompletedTransaction(original,reason){
   await _txHydrated;
   const rows=readTransactions();if(rows.some(row=>row.type==="reversal"&&row.originalTransactionId===original.transactionId))throw new Error("Dieser Bon wurde bereits vollständig storniert.");
@@ -3225,7 +3720,7 @@ async function reverseCompletedTransaction(original,reason){
   if(originalBon){
     const tips=tipRecords(),linkedTips=tips.filter(t=>String(t.bonNumber||"")===originalBon&&Number(t.amount||0)>0&&!t.reversalOf);
     for(const t of linkedTips)tips.push({...cloneData(t),id:crypto.randomUUID(),time:endTime,amount:-Math.abs(Number(t.amount||0)),source:`${t.source}-storno`,bonNumber:rec.bon,reversalOf:t.id,originalBon,note:`Storno zu ${originalBon}: ${reason}`});
-    if(linkedTips.length)localStorage.setItem("kc_tip_records",JSON.stringify(tips));
+    if(linkedTips.length){localStorage.setItem("kc_tip_records",JSON.stringify(tips));tips.slice(-linkedTips.length).forEach(t=>kcSicherMeldenBeleg("trinkgeld",t));}
     const donations=donationRecords(),linkedDonations=donations.filter(d=>String(d.bonNumber||"")===originalBon&&Number(d.amount||0)>0&&!d.reversalOf);
     for(const d of linkedDonations)donations.push({...cloneData(d),id:crypto.randomUUID(),time:endTime,amount:-Math.abs(Number(d.amount||0)),source:`${d.source}-storno`,bonNumber:rec.bon,reversalOf:d.id,originalBon,note:`Storno zu ${originalBon}: ${reason}`});
     if(linkedDonations.length)localStorage.setItem("kc_donation_records",JSON.stringify(donations));
@@ -3248,7 +3743,7 @@ async function reverseCompletedTransaction(original,reason){
       originalBon,
       note:`Storno zu Reklamationsbon ${originalBon}: ${reason}`
     });
-    if(linkedWithdrawals.length)localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(withdrawals));
+    if(linkedWithdrawals.length){localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(withdrawals));withdrawals.slice(-linkedWithdrawals.length).forEach(w=>kcSicherMeldenBeleg("entnahme",w));}
     if(linkedAccountEvent){
       const accountEvents=kcEvents();
       const accountIndex=accountEvents.findIndex(e=>e.eventId===linkedAccountEvent.eventId);
@@ -3258,7 +3753,7 @@ async function reverseCompletedTransaction(original,reason){
       }
     }
   }
-  state.master.nextBon++;saveMaster();recordAdminChange("transaction","reversal",rec.transactionId,original,rec);renderHeader();return rec;
+  state.master.nextBon++;saveMaster();recordAdminChange("transaction","reversal",rec.transactionId,original,rec);renderHeader();if(!original.training)kcSicherMelden(rec);return rec;
 }
 function requestCompletedReversal(no){
   if(state.role!=="superadmin"||!adminSession)return showMessage("Nicht erlaubt","!","Gebuchte Bons dürfen nur im Superadmin-Bereich storniert werden.");
@@ -3416,7 +3911,8 @@ function applyCashPayload(text,source="unknown"){
 
   const key=cashTransferKey(p);
   const used=JSON.parse(localStorage.getItem("kc_cash_used_transfers")||"[]");
-  if(used.includes(key)){
+  const movements=JSON.parse(localStorage.getItem("kc_cash_movements")||"[]");
+  if(used.includes(key)||movements.some(row=>row.transferId===key)){
     recordCashImportAttempt({
       time:new Date().toISOString(),
       result:"rejected-duplicate",
@@ -3425,10 +3921,9 @@ function applyCashPayload(text,source="unknown"){
       registerId:p.registerId,
       total:p.total
     });
-    throw new Error("Diese Bargeldübergabe wurde bereits eingelesen. Eine doppelte Buchung wurde verhindert.");
+    const fehler=new Error("Diese Bargeldübergabe wurde bereits eingelesen. Eine doppelte Buchung wurde verhindert.");fehler.code="KC_CASH_DUPLICATE";throw fehler;
   }
 
-  const movements=JSON.parse(localStorage.getItem("kc_cash_movements")||"[]");
   if(p.type==="opening"&&movements.some(row=>row.type==="opening"&&((p.scope==="shared"&&row.poolId===p.poolId)||(p.scope!=="shared"&&row.registerId===p.registerId))&&cashMovementDate(row)===p.effectiveDate)){
     recordCashImportAttempt({time:new Date().toISOString(),result:"rejected-second-opening",source,transferId:key,registerId:p.registerId,effectiveDate:p.effectiveDate,total:p.total});
     throw new Error(`Für ${displayBusinessDate(p.effectiveDate)} wurde bereits ein Anfangsbestand übernommen. Weiteres Wechselgeld bitte als Nachfüllung erzeugen.`);
@@ -3513,10 +4008,13 @@ function drawRealQr(canvas,text){
   if(!ergebnis.ok)console.warn("QR-Code konnte nicht erzeugt werden:",ergebnis.grund);
   return ergebnis;
 }
-function closingSnapshot(){
+function closingSnapshot(endAt=null){
   const prior=safeArray(CLOSING_KEY).filter(c=>c.registerId===state.master.registerId).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0];
-  const startAt=prior?.createdAt||null;
-  const inRange=time=>!startAt||String(time)>startAt;
+  // KC-KASSE-ABSCHLUSS-PRUEFUNG (12.12.2026): Ein Abschluss „nur bis zum Markttagwechsel“ endet VOR seinem Erstellzeitpunkt
+  // (periodEnd < createdAt). Der nächste Abschluss beginnt deshalb bei periodEnd. Bei allen bisherigen Abschlüssen ist
+  // periodEnd = createdAt – für sie bleibt alles wie bisher. endAt (optional) begrenzt den Stand nach oben.
+  const startAt=(prior?.periodEnd&&String(prior.periodEnd)<=String(prior.createdAt)?prior.periodEnd:prior?.createdAt)||null;
+  const inRange=time=>(!startAt||String(time)>startAt)&&(!endAt||String(time)<=endAt);
   const tx=readTransactions().filter(t=>(!t.registerId||t.registerId===state.master.registerId)&&inRange(t.time));
   const movements=safeArray("kc_cash_movements").filter(m=>m.registerId===state.master.registerId&&inRange(m.importedAt||m.time));
   const withdrawals=safeArray(WITHDRAWAL_KEY).filter(m=>m.registerId===state.master.registerId&&!m.training&&inRange(m.time));
@@ -3540,7 +4038,7 @@ function closingSnapshot(){
   // bleiben aus dieser lokalen Abschlussperiode heraus.
   const accountTx=tx.filter(t=>t.type!=="personal"&&t.type!=="helfer"&&String(t.method||t.payment)==="account-charge");
   const accountSales=accountTx.reduce((sum,t)=>sum+Number(t.due??t.total??0),0);
-  const accountBreakdown=(()=>{const je={};kcEvents().filter(e=>e.status!=="void"&&!e.training&&(!e.registerId||e.registerId===state.master.registerId)&&(!startAt||e.date>=startAt)).forEach(e=>{const k=e.accountName||e.accountId;je[k]=(je[k]||0)+Number(e.amount||0)});return Object.entries(je).map(([name,amount])=>({name,amount:+amount.toFixed(2)}))})();
+  const accountBreakdown=(()=>{const je={};kcEvents().filter(e=>e.status!=="void"&&!e.training&&(!e.registerId||e.registerId===state.master.registerId)&&(!startAt||e.date>=startAt)&&(!endAt||String(e.date)<=endAt)).forEach(e=>{const k=e.accountName||e.accountId;je[k]=(je[k]||0)+Number(e.amount||0)});return Object.entries(je).map(([name,amount])=>({name,amount:+amount.toFixed(2)}))})();
   // 08.10.2026 (Gesamtpruefung): Gutschein-VERKAUF bringt Bargeld, aber keinen Umsatz - fehlte bisher im
   // erwarteten Kassenbestand (Ueberschuss beim Zaehlen). Gutschein-EINLOESEN ist Umsatz ohne Bargeld.
   const voucherSalesCash=(window.KCGutschein?.alle?.()||[]).filter(g=>!g.training&&(!g.registerId||g.registerId===state.master.registerId)&&inRange(g.issuedAt)).reduce((sum,g)=>sum+Number(g.amount||0),0);
@@ -3675,15 +4173,31 @@ function openClosingDialog(){
   pflegeAnfangsbestandHinweis();
   try{if(el("closingDetails"))el("closingDetails").innerHTML=xBerichtHtml(xBerichtAbschnitte(closingSnapshot()).slice(1))}catch(e){/* Details sind Zusatz - der Abschluss darf daran nie scheitern */}
   window.KCClosingCountUI?.setMode?.("defer");
-  const s=closingSnapshot();el("closingCashIn").textContent=money(s.cashIn);el("closingCashSales").textContent=money(s.cashSales);el("closingCashTips").textContent=money(s.cashTips);el("closingCashOut").textContent=money(s.cashOut);el("closingExpected").textContent=money(s.expectedCash);if(el("closingAccountSales"))el("closingAccountSales").innerHTML=`${money(s.accountSales)}${s.accountBreakdown.length?`<small class="closing-konten">${s.accountBreakdown.map(k=>`${escapeHtml(k.name)}: ${money(k.amount)}`).join(" · ")}</small>`:""}`;if(el("closingTotalSales"))el("closingTotalSales").textContent=money(s.totalSales);if(el("closingStaffTotal"))el("closingStaffTotal").textContent=`${money(s.staffTotal)} (${s.staffCount} ${s.staffCount===1?"Vorgang":"Vorgänge"})`;if(el("closingHelperTotal"))el("closingHelperTotal").innerHTML=helferZeile(s);if(el("closingReceiptExpected"))el("closingReceiptExpected").textContent=`${s.receiptExpected} ${s.receiptExpected===1?"Beleg":"Belege"}`;el("closingPayload").value="";el("closingQrCanvas").classList.remove("ready");el("closingDialog").showModal();
+  const s=closingSnapshot();
+  // KC-KASSE-ABSCHLUSS-MARKTTAG: liegen die Verkaeufe vor heute (Abschluss nachgeholt), fragt der Dialog nach dem Markttag
+  try{window.KCAbschlussMarkttag?.vorbereiten?.(s)}catch(e){/* Zusatz - der Abschluss darf daran nie scheitern */}
+  el("closingCashIn").textContent=money(s.cashIn);el("closingCashSales").textContent=money(s.cashSales);el("closingCashTips").textContent=money(s.cashTips);el("closingCashOut").textContent=money(s.cashOut);el("closingExpected").textContent=money(s.expectedCash);if(el("closingAccountSales"))el("closingAccountSales").innerHTML=`${money(s.accountSales)}${s.accountBreakdown.length?`<small class="closing-konten">${s.accountBreakdown.map(k=>`${escapeHtml(k.name)}: ${money(k.amount)}`).join(" · ")}</small>`:""}`;if(el("closingTotalSales"))el("closingTotalSales").textContent=money(s.totalSales);if(el("closingStaffTotal"))el("closingStaffTotal").textContent=`${money(s.staffTotal)} (${s.staffCount} ${s.staffCount===1?"Vorgang":"Vorgänge"})`;if(el("closingHelperTotal"))el("closingHelperTotal").innerHTML=helferZeile(s);if(el("closingReceiptExpected"))el("closingReceiptExpected").textContent=`${s.receiptExpected} ${s.receiptExpected===1?"Beleg":"Belege"}`;el("closingPayload").value="";el("closingQrCanvas").classList.remove("ready");el("closingDialog").showModal();
 }
-function createClosing(){
-  const s=closingSnapshot(),createdAt=new Date().toISOString(),businessDate=localBusinessDate(),closingId=crypto.randomUUID();
+let letzterAbschlussFehler="";
+function createClosing(opts={}){
+  letzterAbschlussFehler="";
+  // KC-KASSE-ABSCHLUSS-PRUEFUNG: opts.bisZeit = nur bis zum Markttagwechsel abschließen (Rest bleibt für den nächsten Abschluss)
+  const bisZeit=opts&&typeof opts.bisZeit==="string"&&!Number.isNaN(Date.parse(opts.bisZeit))&&opts.bisZeit<new Date().toISOString()?opts.bisZeit:null;
+  // KC-KASSE-ABSCHLUSS-MARKTTAG (06.12.2026): nachgeholter Abschluss -> gewaehlter Markttag (Tag der Verkaeufe), sonst heute wie bisher
+  const heute=localBusinessDate();let businessDate=heute;
+  try{const tag=window.KCAbschlussMarkttag?.gewaehlterTag?.();if(isBusinessDate(tag)&&tag<=heute)businessDate=tag}catch(e){businessDate=heute}
+  const s=closingSnapshot(bisZeit),createdAt=new Date().toISOString(),closingId=crypto.randomUUID();
   let cashCount=null;
   try{cashCount=window.KCClosingCountUI?.buildPayload?.({registerId:state.master.registerId,businessDate,closingId})||null}
-  catch(err){setSystemHint(err.message||String(err),"warn");return null}
+  catch(err){letzterAbschlussFehler=err.message||String(err);setSystemHint(letzterAbschlussFehler,"warn");return null}
   if(cashCount)cashCount.checksum=checksumObject(cashCount);
-  const payload={format:"KC_CASH_CLOSING",version:4,closingId,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,businessDate,createdAt,periodStart:s.startAt,periodEnd:createdAt,cashIn:s.cashIn,cashSales:s.cashSales,cashTips:s.cashTips,cashOut:s.cashOut,expectedCash:s.expectedCash,voucherSalesCash:s.voucherSalesCash,voucherRedeemed:s.voucherRedeemed,staffTotal:s.staffTotal,staffCount:s.staffCount,helperTotal:s.helperTotal,helperCount:s.helperCount,helperBreakdown:s.helperBreakdown,accountSales:s.accountSales,accountBreakdown:s.accountBreakdown,totalSales:s.totalSales,transactionCount:s.tx.length,receiptExpected:s.receiptExpected,firstTransactionId:s.tx[0]?.transactionId||null,lastTransactionId:s.tx[s.tx.length-1]?.transactionId||null,note:el("closingNote").value.trim(),cashCount};
+  const payload={format:"KC_CASH_CLOSING",version:4,closingId,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,businessDate,createdAt,periodStart:s.startAt,periodEnd:bisZeit||createdAt,cashIn:s.cashIn,cashSales:s.cashSales,cashTips:s.cashTips,cashOut:s.cashOut,expectedCash:s.expectedCash,voucherSalesCash:s.voucherSalesCash,voucherRedeemed:s.voucherRedeemed,staffTotal:s.staffTotal,staffCount:s.staffCount,helperTotal:s.helperTotal,helperCount:s.helperCount,helperBreakdown:s.helperBreakdown,accountSales:s.accountSales,accountBreakdown:s.accountBreakdown,totalSales:s.totalSales,transactionCount:s.tx.length,receiptExpected:s.receiptExpected,firstTransactionId:s.tx[0]?.transactionId||null,lastTransactionId:s.tx[s.tx.length-1]?.transactionId||null,note:el("closingNote").value.trim(),cashCount};
+  if(businessDate!==heute){payload.closedOn=heute;payload.businessDateSource="markttag-wahl"}
+  // KC-KASSE-ABSCHLUSS-PRUEFUNG: nur bei Auffälligkeiten zusätzlich vermerkt (sonst Feld für Feld wie bisher)
+  if(bisZeit)payload.bisMarkttagwechsel=true;
+  if(Array.isArray(opts?.warnungen)&&opts.warnungen.length)payload.pruefungTrotzdem=opts.warnungen.map(w=>String(w.code||w)).slice(0,10);
+  // KC-KASSE-ABSCHLUSS-FERN (08.12.2026): von zu Hause ausgelöst -> ausgeloest:"fern". Ohne Feld = am Gerät (wie bisher, Feld für Feld unverändert)
+  try{if(window.KCAbschlussFern?.ausloeser?.()==="fern")payload.ausgeloest="fern"}catch(e){}
   payload.checksum=checksumObject(payload);const code=encodePayload("KCLOSE1:",payload);
   const closings=safeArray(CLOSING_KEY);closings.push(payload);localStorage.setItem(CLOSING_KEY,JSON.stringify(closings));el("closingPayload").value=code;
   try{drawRealQr(el("closingQrCanvas"),code);el("closingQrCanvas").classList.add("ready")}catch(err){setSystemHint(`Abschluss gespeichert, QR nicht darstellbar: ${err.message}`,"warn")}
@@ -3697,8 +4211,8 @@ function createClosing(){
   //
   // Nach aussen ist davon nichts zu sehen: kein Fenster, kein Knopf, und die Statuszeile sagt
   // nur "Sicherung" - kein Hinweis darauf, wohin das geht.
-  meldeAbschluss(payload);
-  setSystemHint(`Tagesabschluss ${payload.closingId.slice(0,8)} gespeichert`);return {payload,code};
+  const meldung=meldeAbschluss(payload);
+  setSystemHint(`Tagesabschluss ${payload.closingId.slice(0,8)} gespeichert${businessDate!==heute?` für Markttag ${displayBusinessDate(businessDate)}`:""}`);return {payload,code,meldung};
 }
 // Abschluss sichern - still, ueber denselben zuverlaessigen Weg wie jeder Verkauf.
 // Klappt es gerade nicht (kein Netz, Companion aus), bleibt der Abschluss auf dem Geraet und
@@ -3733,7 +4247,47 @@ window.KCAbschlussSicherung={meldeAbschluss,sichereOffeneAbschluesse,
       &&String(c.createdAt||"").slice(0,10)===heute).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0]||null;
   }};
 window.KCClosingCountUI?.init?.();
-el("createClosingCode").onclick=createClosing;
+// KC-KASSE-ABSCHLUSS-RUECKMELDUNG (09.12.2026, Wunsch Hansi: „nach Tagesabschluss eine Erfolgsmeldung oder Fehlermeldung“):
+// Nach dem Tippen auf „Abschließen“ kommt immer ein Fenster: ❌ NICHT gespeichert (mit Grund) oder ✅ gespeichert, danach der
+// Stand der Übergabe an den PC-Manager (Regel 11: „übergeben“ erst nach Bestätigung, sonst „wartet“). Die schlichte Ansicht
+// (kc-abschluss-schnell.js) zeigt den Erfolg selbst im Abschluss-Fenster – dort hier nur die Fehlermeldung.
+// Der Fern-Abschluss (kc-abschluss-fern.js) ruft createClosing direkt auf und bleibt unverändert.
+// KC-KASSE-ABSCHLUSS-PRUEFUNG (12.12.2026): vor dem Abschluss prüfen. Bei Auffälligkeiten klare Meldung mit „Trotzdem
+// abschließen“ / „Abbrechen“ (ggf. „Nur bis zum Markttagwechsel“). Ohne Auffälligkeit bleibt alles wie bisher.
+function abschliessenMitRueckmeldung(opts={}){
+  if(!opts.geprueft&&window.KCAbschlussPruefung?.pruefe){
+    let s=null,warnungen=[];
+    try{s=closingSnapshot();warnungen=window.KCAbschlussPruefung.pruefe(s)||[]}catch(e){warnungen=[]}
+    if(warnungen.length){
+      window.KCAbschlussPruefung.frage(warnungen,s).then(wahl=>{
+        if(wahl==="trotzdem")abschliessenMitRueckmeldung({geprueft:true,warnungen});
+        else if(wahl==="bis_markttag")abschliessenMitRueckmeldung({geprueft:true,warnungen,bisZeit:warnungen.find(w=>w.bisZeit)?.bisZeit});
+        else setSystemHint("Tagesabschluss abgebrochen – es wurde nichts abgeschlossen.","warn");
+      });
+      return null;
+    }
+  }
+  let erg=null,grund="";
+  try{erg=createClosing({bisZeit:opts.bisZeit||null,warnungen:opts.warnungen||null})}catch(err){erg=null;grund=err?.message||String(err)}
+  if(!erg?.payload){
+    grund=grund||letzterAbschlussFehler||"unbekannter Fehler";
+    showMessage("Tagesabschluss","❌",`NICHT gespeichert: ${grund} Bitte korrigieren und noch einmal „Abschließen“ tippen. Die Verkäufe bleiben sicher auf dieser Kasse.`,"fehler");
+    return null;
+  }
+  if(el("closingDialog")?.classList.contains("kc-schnell")){if(opts.geprueft)try{window.KCAbschlussSchnell?.fertigMelden?.()}catch(e){}return erg}
+  const p=erg.payload,tag=p.businessDate!==localBusinessDate()?` für Markttag ${displayBusinessDate(p.businessDate)}`:"";
+  const kopf=`Tagesabschluss gespeichert${tag}. Soll in der Kasse: ${money(p.expectedCash)} · ${p.transactionCount} ${p.transactionCount===1?"Vorgang":"Vorgänge"}`;
+  showMessage("Tagesabschluss","✅",`${kopf} ⏳ Wird an den PC-Manager (Mini-PC) übergeben …`);
+  const nochOffen=()=>el("messageDialog")?.open&&el("messageTitle")?.textContent==="Tagesabschluss"&&el("messageValue")?.textContent==="✅";
+  Promise.resolve(erg.meldung).catch(()=>false).then(ok=>{
+    if(!nochOffen())return;
+    el("messageText").textContent=ok
+      ?`${kopf} ✅ An den PC-Manager übergeben.`
+      :`${kopf} ⏳ Gerade keine Verbindung zum PC-Manager. Der Abschluss bleibt sicher auf dieser Kasse und geht von selbst raus, sobald die Verbindung wieder da ist. Notweg: Abschluss-Code / Zettel.`;
+  });
+  return erg;
+}
+el("createClosingCode").onclick=()=>abschliessenMitRueckmeldung();
 el("copyClosingCode").onclick=async()=>{const code=el("closingPayload").value;if(!code)return setSystemHint("Zuerst Abschlusscode erzeugen","warn");try{await navigator.clipboard.writeText(code);setSystemHint("Abschlusscode kopiert")}catch{setSystemHint("Kopieren nicht möglich – bitte Datei speichern","warn")}};
 el("saveClosingFile").onclick=()=>{const code=el("closingPayload").value;if(!code)return setSystemHint("Zuerst Abschlusscode erzeugen","warn");downloadText(`${state.master.registerId}_Abschluss_${new Date().toISOString().slice(0,10)}.kcclosing`,code)};
 el("printClosingCode").onclick=()=>{const code=el("closingPayload").value;if(!code)return setSystemHint("Zuerst Abschlusscode erzeugen","warn");const image=el("closingQrCanvas").toDataURL("image/png"),s=closingSnapshot(),w=window.open("","_blank");w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Tagesabschluss</title><style>body{font-family:Arial;max-width:720px;margin:30px auto}img{width:280px;image-rendering:pixelated}dl{display:grid;grid-template-columns:1fr auto;gap:8px}dt,dd{border-bottom:1px solid #ddd;padding:6px}dd{font-weight:bold}</style></head><body><h1>Tagesabschluss ${state.master.registerName}</h1><p>${new Date().toLocaleString("de-DE")}</p><dl><dt>Anfangsbestand + Nachfüllungen</dt><dd>${money(s.cashIn)}</dd><dt>Barverkäufe</dt><dd>${money(s.cashSales)}</dd><dt>Bar-Trinkgeld / Aufrundung</dt><dd>${money(s.cashTips)}</dd><dt>Entnahmen</dt><dd>${money(s.cashOut)}</dd><dt>Erwarteter Bestand</dt><dd>${money(s.expectedCash)}</dd></dl><img src="${image}" alt="Abschluss-QR"><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()};
@@ -3762,8 +4316,32 @@ function beschrifteWithdrawKnopf(){
 }
 function resetComplaint(){complaintReason="";complaintArticles=new Map();complaintCategory="Alle";el("complaintPanel").hidden=true;el("complaintBonReference").value="";if(el("complaintArticleSearch"))el("complaintArticleSearch").value="";el("complaintArticleTotal").textContent=money(0);document.querySelectorAll("[data-complaint-reason]").forEach(button=>button.classList.remove("active"));renderComplaintArticles()}
 function resetWithdrawalReceipt(){withdrawalReceiptAvailable=false;withdrawalReceiptAttachment=null;el("withdrawReceiptToggle").classList.remove("active");el("withdrawReceiptToggle").setAttribute("aria-pressed","false");el("withdrawReceiptToggle").textContent="☐ BON / QUITTUNG VORHANDEN";el("withdrawReceiptActions").hidden=true;el("withdrawReceiptFile").value="";el("withdrawReceiptStatus").textContent="Noch kein Beleg erfasst."}
-function openWithdrawal(){el("withdrawAmount").value="";el("withdrawNote").value="";withdrawalReason="";document.querySelectorAll("[data-withdraw-reason]").forEach(button=>button.classList.remove("active"));resetComplaint();resetWithdrawalReceipt();el("withdrawDialog").showModal();setTimeout(()=>el("withdrawAmount").focus(),50)}
-document.querySelectorAll("[data-withdraw-reason]").forEach(button=>button.onclick=()=>{withdrawalReason=button.dataset.withdrawReason;document.querySelectorAll("[data-withdraw-reason]").forEach(x=>x.classList.toggle("active",x===button));el("complaintPanel").hidden=withdrawalReason!=="Reklamation";beschrifteWithdrawKnopf();if(withdrawalReason==="Reklamation"){renderComplaintArticles();el("withdrawAmount").value=complaintArticleTotal()?complaintArticleTotal().toFixed(2):""}});
+function openWithdrawal(){el("withdrawAmount").value="";el("withdrawNote").value="";withdrawalReason="";aushilfeZuruecksetzen();document.querySelectorAll("[data-withdraw-reason]").forEach(button=>button.classList.remove("active"));resetComplaint();resetWithdrawalReceipt();el("withdrawDialog").showModal();setTimeout(()=>el("withdrawAmount").focus(),50)}
+// 09.12.2026 (Betreiber): "Direktbezahlung Aushilfe" - Aushilfe bekommt ihr Geld direkt aus der Kasse.
+// Nach dem Antippen des Grundes fragt ein eigenes Fenster, welche Aushilfe es ist. An der Kasse stehen
+// nur Pseudonyme (Klarnamen nie). Weitere Aushilfen: Mitgliedsnummer hier ergaenzen.
+const KC_AUSHILFEN_IDS=["kc-0016","kc-0018"];   // Maus, Simba
+const KC_AUSHILFE_GRUND="Direktbezahlung Aushilfe";
+let withdrawalAushilfe=null;
+function kcAushilfen(){return KC_AUSHILFEN_IDS.map(id=>KC_BEDIENERSTAMM.find(p=>p.id===id)).filter(Boolean)}
+function aushilfeKnopf(){return document.querySelector(`[data-withdraw-reason="${KC_AUSHILFE_GRUND}"]`)}
+function aushilfeBeschriften(){const k=aushilfeKnopf();if(!k)return;k.innerHTML=withdrawalAushilfe?`👛 DIREKTBEZAHLUNG<br>AUSHILFE · ${escapeHtml(String(withdrawalAushilfe.name).toUpperCase())}`:"👛 DIREKTBEZAHLUNG<br>AUSHILFE"}
+function aushilfeZuruecksetzen(){withdrawalAushilfe=null;aushilfeBeschriften()}
+function aushilfeWaehlen(button){
+  const dlg=el("aushilfeDialog"),liste=el("aushilfeAuswahl");
+  if(!dlg||!liste){withdrawalAushilfe=null;return}
+  liste.innerHTML=kcAushilfen().map(p=>`<button type="button" data-aushilfe-id="${escapeHtml(p.id)}" class="${withdrawalAushilfe?.id===p.id?"active":""}">${escapeHtml(p.name)}</button>`).join("");
+  liste.querySelectorAll("[data-aushilfe-id]").forEach(b=>b.onclick=()=>{const p=KC_BEDIENERSTAMM.find(x=>x.id===b.dataset.aushilfeId);withdrawalAushilfe=p?{id:p.id,name:p.name,memberNo:p.memberNo||null}:null;dlg.close("ok")});
+  dlg.onclose=()=>{
+    if(!withdrawalAushilfe){   // abgebrochen: Grund wieder abwaehlen
+      withdrawalReason="";button.classList.remove("active");
+    }
+    aushilfeBeschriften();
+    el("withdrawAmount").dispatchEvent(new Event("input"));   // Schritt-Anzeige im Entnahmefenster nachziehen
+  };
+  dlg.showModal();
+}
+document.querySelectorAll("[data-withdraw-reason]").forEach(button=>button.onclick=()=>{withdrawalReason=button.dataset.withdrawReason;if(withdrawalReason!==KC_AUSHILFE_GRUND)aushilfeZuruecksetzen();else setTimeout(()=>aushilfeWaehlen(button),0);document.querySelectorAll("[data-withdraw-reason]").forEach(x=>x.classList.toggle("active",x===button));el("complaintPanel").hidden=withdrawalReason!=="Reklamation";beschrifteWithdrawKnopf();if(withdrawalReason==="Reklamation"){renderComplaintArticles();el("withdrawAmount").value=complaintArticleTotal()?complaintArticleTotal().toFixed(2):""}});
 document.querySelectorAll("[data-complaint-reason]").forEach(button=>button.onclick=()=>{complaintReason=complaintReason===button.dataset.complaintReason?"":button.dataset.complaintReason;document.querySelectorAll("[data-complaint-reason]").forEach(item=>item.classList.toggle("active",item.dataset.complaintReason===complaintReason))});
 el("complaintArticleSearch").oninput=renderComplaintArticles;
 el("complaintClearSelection").onclick=()=>{
@@ -3804,7 +4382,11 @@ async function recordComplaintRefund(amount){
   if(toCents(adjustment)!==0)items.push({id:"REFUND-ADJUSTMENT",name:"Reklamationsausgleich",category:"Reklamation",price:adjustment,qty:-1,unitTotal:adjustment,lineTotal:-adjustment,refund:true});
   const training=!!state.master.trainingMode,rows=training?readTrainingTransactions():readTransactions(),current=training?`T-REK-${String(rows.length+1).padStart(5,"0")}`:bonText(),endTime=new Date().toISOString(),previousHash=rows[rows.length-1]?.recordHash||null,reference=safeText(el("complaintBonReference").value,40),original=reference?rows.find(row=>String(row.bon||row.bonNumber)===reference||row.transactionId===reference):null,due=-Math.abs(Number(amount));
   const rec={transactionId:crypto.randomUUID(),formatVersion:5,bon:current,bonNumber:current,startTime:endTime,time:endTime,endTime,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,type:"refund",training,method:"complaint-refund",payment:"complaint-refund",grossDue:due,grossDueCents:toCents(due),discount:{percent:0,amount:0,amountCents:0,base:0,reason:null,note:null},due,total:due,dueCents:toCents(due),given:0,givenCents:0,change:0,changeCents:0,depositRule:state.master.depositRule,items,reason:`Reklamation: ${complaintReason}`,complaint:{reason:complaintReason,reference:reference||null,articleTotal,adjustment,note:safeText(el("withdrawNote").value,300)},originalTransactionId:original?.transactionId||null,originalBon:original?.bon||original?.bonNumber||reference||null,previousHash};
-  rec.recordHash=await sha256Hex(canonicalTransaction(rec));rows.push(rec);saveTransactions(rows,training);if(!training){state.master.nextBon++;saveMaster()}return rec;
+  rec.recordHash=await sha256Hex(canonicalTransaction(rec));rows.push(rec);
+    // Erst die lokale, dauerhafte Speicherung bestätigen. Kein Warten auf Netz/Manager.
+    if(!window.KCTransactionStore)throw new Error("Dauerhafter Umsatzspeicher fehlt");
+    await window.KCTransactionStore.replaceAll(training?window.KCTransactionStore.STORE_TRAINING:window.KCTransactionStore.STORE_SALES,rows,{verbindlich:true});
+    if(training)_trainingTxCache=rows;else _txCache=rows;if(!training){state.master.nextBon++;saveMaster();kcSicherMelden(rec)}return rec;
 }
 // 09.10.2026 (Betreiber: "unter Reklamation die Warengruppen wie auf der Kassenseite, darunter die Bilder
 // der Artikel mit einer Anzahl - z. B. 3 kalte Glühwein, die zusammen bestellt wurden; Schuss Rum und
@@ -3844,7 +4426,7 @@ async function kcReklamationBuchenPosten(posten,grund,ergebnis,bonReferenz){
   const articleTotal=+articles.reduce((s,a)=>s+a.total,0).toFixed(2);
   const rows=safeArray(WITHDRAWAL_KEY);
   const eintrag={withdrawalId:crypto.randomUUID(),time:new Date().toISOString(),registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,amount:0,amountCents:0,erstattungImBon:+betrag.toFixed(2),reason:"Reklamation",note:"",receiptAvailable:false,receiptAttachment:null,training:!!state.master.trainingMode,complaint:{reason:grund,outcome:ergebnis,reference:bonReferenz||null,articles,articleTotal,adjustment:0,refundTransactionId:transactionId,refundBon:bon}};
-  rows.push(eintrag);localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(rows));
+  rows.push(eintrag);localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(rows));kcSicherMeldenBeleg("entnahme",eintrag);
   return eintrag;
 }
 async function kcReklamationBuchen(produktId,grund,ergebnis,bonReferenz){
@@ -3883,7 +4465,7 @@ async function kcReklamationBuchen(produktId,grund,ergebnis,bonReferenz){
   // es dieselbe Auswertung findet wie die bisherigen Reklamationsauszahlungen.
   const rows=safeArray(WITHDRAWAL_KEY);
   const eintrag={withdrawalId:crypto.randomUUID(),time:new Date().toISOString(),registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,amount:0,amountCents:0,erstattungImBon:+betrag.toFixed(2),reason:"Reklamation",note:"",receiptAvailable:false,receiptAttachment:null,training:!!state.master.trainingMode,complaint:{reason:grund,outcome:ergebnis,reference:bonReferenz||null,articles:[{id:produkt.id,name:produkt.name,qty:1,unitPrice:preis,total:preis}],articleTotal:preis,adjustment:0,refundTransactionId:transactionId,refundBon:bon}};
-  rows.push(eintrag);localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(rows));
+  rows.push(eintrag);localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(rows));kcSicherMeldenBeleg("entnahme",eintrag);
   return eintrag;
 }
 function addComplaintToCurrentCart(amount){
@@ -3900,6 +4482,7 @@ el("saveWithdrawal").onclick=async()=>{
   const saveButton=el("saveWithdrawal");
   if(saveButton.disabled)return;
   if(!withdrawalReason)return setSystemHint("Bitte einen Entnahmegrund auswählen","warn");
+  if(withdrawalReason===KC_AUSHILFE_GRUND&&!withdrawalAushilfe)return setSystemHint("Bitte die Aushilfe auswählen","warn");
   if(withdrawalReason==="Reklamation"){
     const selected=[...complaintArticles.entries()].filter(([,qty])=>qty>0);
     if(!selected.length)return setSystemHint("Bitte mindestens einen Rückgabeartikel und dessen Menge auswählen","warn");
@@ -3926,6 +4509,7 @@ el("saveWithdrawal").onclick=async()=>{
       reason:withdrawalReason,note:safeText(el("withdrawNote").value,500),
       receiptAvailable:withdrawalReceiptAvailable,receiptAttachment:withdrawalReceiptAttachment,
       training:!!state.master.trainingMode,
+      aushilfe:withdrawalReason===KC_AUSHILFE_GRUND&&withdrawalAushilfe?{...withdrawalAushilfe}:null,
       complaint:withdrawalReason==="Reklamation"?{
         reason:complaintReason,reference:safeText(el("complaintBonReference").value,40)||null,
         articles:[...complaintArticles.entries()].map(([id,qty])=>{const product=PRODUCTS.find(item=>item.id===id);return{id,name:product?.name||id,qty,unitPrice:Number(product?.price||0),total:fromCents(toCents(Number(product?.price||0)*qty))}}),
@@ -3935,9 +4519,11 @@ el("saveWithdrawal").onclick=async()=>{
     };
     rows.push(record);
     localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(rows));
+    kcSicherMeldenBeleg("entnahme",record);
     el("withdrawDialog").close();
     if(withdrawalReason==="Reklamation")resetComplaint();
-    setSystemHint(`${money(record.amount)} ${record.reason==="Reklamation"?`Reklamationsauszahlung · ${record.complaint.reason}`:`Entnahme · ${record.reason}`} gespeichert`,"ok");
+    setSystemHint(`${money(record.amount)} ${record.reason==="Reklamation"?`Reklamationsauszahlung · ${record.complaint.reason}`:`Entnahme · ${record.reason}${record.aushilfe?` · ${record.aushilfe.name}`:""}`} gespeichert`,record.reason==="Reklamation"?"error":"ok"); // KC-KASSE-AUSZAHLUNG-ROT
+    kcGruenerHakenZeigen(record.reason==="Reklamation"?"Reklamationsauszahlung":"Entnahme");
   }catch(err){
     console.error(err);
     setSystemHint(err?.message||"Entnahme konnte nicht gespeichert werden","error");
@@ -4260,7 +4846,7 @@ function updateScreenSaverCountdown(){
   const node=el("screenSaverCountdown");
   if(!node)return;
   if(screenSaverActive){
-    node.textContent="Zum Entsperren Bildschirm berühren";
+    node.textContent="Zum Aufwecken Bildschirm berühren – keine PIN nötig";
     return;
   }
   if(state.master.rushMode){
@@ -4273,8 +4859,8 @@ function updateScreenSaverCountdown(){
   node.textContent=`Automatische Abdunklung in ${String(min).padStart(2,"0")}:${String(sec).padStart(2,"0")}`;
 }
 function showScreenSaver(reason="manual"){
-  if(KC_EMBEDDED_TRAINING)return;
-  if(state.master.rushMode&&reason==="idle")return;
+  if(KC_EMBEDDED_TRAINING||state.master.rushMode)return;
+  if(reason==="idle"&&(state.cart.length||state.saleInProgress||state.discount.haendlerausweis||document.querySelector('dialog[open],#kcPinLockOverlay,#kcStartkarteOverlay'))){resetScreenSaverTimer();return;}
   const saver=el("screenSaver");
   if(!saver)return;
   screenSaverActive=true;
@@ -4309,16 +4895,23 @@ function resetScreenSaverTimer(){
   if(screenSaverActive||state.master.rushMode)return;
   screenSaverTimer=setTimeout(()=>showScreenSaver("idle"),SCREEN_SAVER_IDLE_MS);
 }
+let wakeTouch=false,wakeTouchTimer=null;
 function registerScreenActivity(event){
+  if(wakeTouch&&['pointerup','touchend','click'].includes(event.type)){
+    event.preventDefault();event.stopImmediatePropagation();
+    if(event.type==='click'){wakeTouch=false;clearTimeout(wakeTouchTimer);}return;
+  }
   if(screenSaverActive){
-    event?.preventDefault?.();
-    hideScreenSaver();
-    return;
+    const pointer=['pointerdown','touchstart'].includes(event.type);
+    if(pointer){wakeTouch=true;clearTimeout(wakeTouchTimer);wakeTouchTimer=setTimeout(()=>{wakeTouch=false},700);}
+    event.preventDefault();hideScreenSaver();
+    // Ein Scan weckt auf UND wird vollständig verarbeitet. Enter/Touch weckt nur auf.
+    if(pointer||event.key==='Enter'||event.key===' '||event.key==='Escape'){event.stopImmediatePropagation();return;}
   }
   resetScreenSaverTimer();
 }
-["pointerdown","touchstart","keydown"].forEach(type=>{
-  document.addEventListener(type,registerScreenActivity,{passive:type!=="keydown"});
+['pointerdown','pointerup','touchstart','touchend','click','keydown'].forEach(type=>{
+  document.addEventListener(type,registerScreenActivity,{capture:true,passive:false});
 });
 el("screenSaver")?.addEventListener("click",hideScreenSaver);
 el("screenSaver")?.addEventListener("keydown",event=>{
@@ -4330,12 +4923,29 @@ if(el("screenLockBtn")){
 }
 resetScreenSaverTimer();
 setInterval(updateScreenSaverCountdown,1000);
+// Unterstützte Browser können in Stoßzeiten auch die Geräte-Abschaltung verhindern.
+let rushWakeLock=null,rushWakePending=false;
+async function updateRushWakeLock(){
+  if(!state.master.rushMode||document.visibilityState!=="visible"){
+    const old=rushWakeLock;rushWakeLock=null;try{await old?.release?.()}catch{}return;
+  }
+  if(rushWakeLock||rushWakePending||!navigator.wakeLock?.request)return;
+  rushWakePending=true;
+  try{const lock=await navigator.wakeLock.request('screen');
+    if(!state.master.rushMode||document.visibilityState!=="visible"){await lock.release();return;}
+    rushWakeLock=lock;lock.addEventListener('release',()=>{if(rushWakeLock===lock)rushWakeLock=null;});
+  }catch{}finally{rushWakePending=false;}
+}
+document.addEventListener('visibilitychange',updateRushWakeLock);
+document.addEventListener('pointerdown',()=>{if(state.master.rushMode)updateRushWakeLock()},{passive:true});
+updateRushWakeLock();
 
 el("rushModeBtn").onclick=()=>{
   const activating=!state.master.rushMode;
   state.master.rushMode=activating;
   if(activating&&state.master.trainingMode){state.master.trainingMode=false;notify("warning","Trainingsmodus wurde beendet, weil Stoßzeiten aktiviert wurden","training-rush-exclusive",5000)}
   if(state.master.rushMode){clearTimeout(screenSaverTimer);if(screenSaverActive)hideScreenSaver()}else resetScreenSaverTimer();
+  updateRushWakeLock();
   saveMaster();applyModes();renderCategories();renderProducts();
   setSystemHint(state.master.rushMode?"Stoßzeiten aktiv – Trainingsmodus und automatische Displayabdunklung sind pausiert":"Normalbetrieb aktiv");
 };
@@ -4390,6 +5000,7 @@ function saveManualTip(amount){
   setGiven(0);state.keypadBuffer="";
   el("tipDialog").close();
   setSystemHint(`${money(record.amount)} Trinkgeld gespeichert`);
+  kcGruenerHakenZeigen("Trinkgeld");
 }
 el("tipBtn").onclick=()=>{
   // Im Bargeldmodus darf TRINKGELD direkt auf den gerade eingetippten Ziffernblockwert reagieren.
@@ -4415,6 +5026,7 @@ el("tipBtn").onclick=()=>{
     const record=saveTipRecord(betrag,"manual-direct",bon,state.cart.length?"Direkt erfasster Trinkgeldbetrag bei offenem Bon":"Trinkgeld ohne offenen Verkaufsbon");
     if(!record)return setSystemHint("Trinkgeld konnte nicht gespeichert werden","warn");
     setGiven(0);state.keypadBuffer="";renderKeypadDisplay();
+    kcGruenerHakenZeigen("Trinkgeld");
     return setSystemHint(`${money(betrag)} Trinkgeld sofort verbucht`,"success","ein");
   }
   // Bei offenem Bon darf ein bereits erfasster Zahlbetrag nicht versehentlich komplett als
@@ -4716,7 +5328,7 @@ el("voidBonBtn").onclick=voidBon;
   }
   // Favoriten unabhaengig vom gewaehlten Reiter - sie sollen immer erreichbar sein.
   function favoritenArtikel(){
-    return productsForSale().filter(p=>["grot","gweiss","feuer","sauerkrautmett","gruenkohlmett"].includes(p.id)||p.favorite);
+    return productsForSale().filter(p=>istFavorit(p));
   }
   function renderFavoritenleiste(){
     const liste=favoritenArtikel();
@@ -4764,6 +5376,7 @@ el("voidBonBtn").onclick=voidBon;
 })();
 el("undoLastBtn").onclick=()=>{const i=state.cart.findIndex(x=>x.key===state.lastAdded);if(i>=0){state.cart[i].qty--;if(state.cart[i].qty<=0){const removed=state.cart.splice(i,1)[0];if(state.selectedCartKey===removed.key)state.selectedCartKey=state.cart.at(-1)?.key||null}if(!state.cart.length)state.cartStartedAt=null;renderCart()}};
 async function checkoutSale(source="button"){
+  if(state.saleInProgress)return false;
   if(!state.cart.length)return keinBonMeldung();
   const due=total(),isPayout=toCents(due)<0;
   let result;
@@ -4798,6 +5411,12 @@ el("staffBtn").onclick=()=>{
   // 08.10.2026 (Gesamtpruefung): Bei einem Minus-Bon (Pfandrueckgabe) bucht dieser Knopf eine SPENDE statt
   // auszuzahlen - ein Fehltipp kostete den Kunden sein Pfand. Jetzt erst nachfragen.
   if(toCents(total())<0)return askConfirm("Pfand als Spende buchen?",`${money(Math.abs(total()))} Pfand NICHT auszahlen, sondern als Spende für den Verein buchen? (Zum Auszahlen: Abbrechen und BAR antippen.)`,()=>pfandAlsSpendeVerbuchen());
+  // KC-KASSE-SONDER (15.12.2026): der Knopf heisst jetzt SONDER und oeffnet das Sonder-Fenster
+  // (Personal, Helfer, Rabatt) - gebucht wird erst dort.
+  openSonder();
+};
+function personalBuchen(){
+  if(!state.cart.length)return keinBonMeldung();
   const gesperrt=staffBlockedCartItems();if(gesperrt.length)return showMessage("Personalverbrauch nicht möglich",money(total()),`Nicht auf Personal buchbar: ${gesperrt.join(", ")}. Bitte diese Position${gesperrt.length>1?"en":""} entfernen oder normal abrechnen.`);const betragOhnePfand=internOhnePfand(()=>total());askConfirm("Personalverbrauch speichern",`${money(betragOhnePfand)} als Personalverbrauch protokollieren? (Pfand wird nicht berechnet - das Glas ist nur geliehen.)`,()=>{internPfandEntfernen();completeSale("internal-personal",{type:"personal"}).then(r=>{if(!r)internPfandZurueck()})})
 };
 // 23.09.2026 (Betreiber): "Personal bucht evtl. einen Gluehwein am Stand trinken, dann wird Pfand
@@ -4812,25 +5431,76 @@ function internOhnePfand(fn){const alt=state.cart.map(i=>i.deposits);state.cart.
 function internPfandZurueck(){state.cart.forEach(i=>{if(Array.isArray(i.leihPfand)&&i.leihPfand.length&&!(i.deposits||[]).length){i.deposits=i.leihPfand;delete i.leihPfand}});renderCart()}
 function internPfandEntfernen(){state.cart.forEach(i=>{if(!internPfandBleibt(i)&&Array.isArray(i.deposits)&&i.deposits.length){i.leihPfand=i.deposits;i.deposits=[]}})}
 // 23.09.2026 (Betreiber): Helfer bekommen Essen und Getraenke gratis. Erst den Warenkorb buchen,
-// dann MEHR -> HELFER -> Gruppe antippen. Eigene Buchungsart "helfer" (kein Geld in der Kasse,
+// dann SONDER -> Gruppe antippen (bis 15.12.2026: MEHR -> HELFER). Eigene Buchungsart "helfer" (kein Geld in der Kasse,
 // nicht im Umsatz), eigene Zeile im X-Bericht und im Tagesabschluss, je Gruppe aufgeteilt.
 const HELFER_GRUPPEN_STANDARD=["Bauhof","Stadtmarketing","Feuerwehr","Wachpersonal","Bühnenpersonal","Künstler","Artisten","Küche DO"];
 function helferGruppen(){const eigene=state.master.helperGroups;return Array.isArray(eigene)&&eigene.length?eigene:HELFER_GRUPPEN_STANDARD}
-function openHelfer(){
-  if(!state.cart.length)return keinBonMeldung();
-  if(toCents(total())<0)return showMessage("Helfer nicht möglich",money(total()),"Im Bon steht eine Auszahlung (z. B. Pfandrückgabe). Bitte zuerst normal abrechnen.");
-  const gesperrt=staffBlockedCartItems();if(gesperrt.length)return showMessage("Helfer-Buchung nicht möglich",money(total()),`Nicht gratis buchbar: ${gesperrt.join(", ")}. Bitte diese Position${gesperrt.length>1?"en":""} entfernen oder normal abrechnen.`);
-  el("helferBetrag").textContent=money(internOhnePfand(()=>total()));
-  el("helferGruppen").innerHTML=helferGruppen().map(g=>`<button type="button" data-helfer-gruppe="${String(g).replace(/"/g,"&quot;")}">${g}</button>`).join("");
-  el("helferDialog").showModal();
+// KC-KASSE-SONDER (15.12.2026, Betreiber: "Personal umbenennen in Sonder ... alle Sondersachen
+// auflisten: Helfer, Personal und die Sachen unter Prozente"): ein Fenster, zwei Bloecke.
+//   GRATIS  - Personal oder Helfergruppe antippen, kurze Rueckfrage, gebucht (wie bisher:
+//             "internal-personal" bzw. "internal-helfer" mit Gruppe; kein Geld, kein Pfand).
+//   RABATT  - Empfaenger mit festem Prozentsatz antippen: der Rabatt steht sofort auf dem ganzen
+//             Warenkorb, danach wird normal kassiert. "ANDERER RABATT" oeffnet das bisherige
+//             Rabattfenster (freier Prozentsatz, Sonstiges, Ergaenzung zum Grund).
+// Liegt eine fuer Personal gesperrte Position im Bon, ist nur der GRATIS-Block grau (mit Grund);
+// Rabatt bleibt moeglich. Der Weg MEHR -> Helfer entfaellt, es gibt nur noch diesen einen Weg.
+function sonderRabattTasten(){
+  prepareDiscountDialog();
+  const tasten=[...document.querySelectorAll("#discountReasonButtons [data-discount-reason][data-discount-preset]")].map(b=>{
+    const grund=b.dataset.discountReason,prozent=Number(b.dataset.discountPreset);
+    const aktiv=globalDiscountAmount()>0&&state.discount.reason===grund&&Number(state.discount.percent)===prozent;
+    return `<button type="button" class="${aktiv?"active":""}" data-sonder-rabatt="${escapeHtml(grund)}" data-sonder-prozent="${prozent}"><span>${escapeHtml(grund.toUpperCase())}</span><b>${prozent.toLocaleString("de-DE")} %</b></button>`;
+  });
+  tasten.push('<button type="button" id="sonderAndererRabatt" class="sonder-anderer"><span>ANDERER RABATT</span><b>…</b></button>');
+  return tasten.join("");
 }
+function openSonder(){
+  if(!state.cart.length)return keinBonMeldung();
+  if(toCents(total())<0)return showMessage("Sonderbuchung nicht möglich",money(total()),"Im Bon steht eine Auszahlung (z. B. Pfandrückgabe). Bitte zuerst normal abrechnen.");
+  positionDiscountTargetKey=null;
+  el("sonderBetrag").textContent=money(total());
+  const gesperrt=staffBlockedCartItems();
+  el("sonderGratis").disabled=gesperrt.length>0;
+  el("sonderGratisHinweis").hidden=!gesperrt.length;
+  el("sonderGratisHinweis").textContent=gesperrt.length?`Nicht gratis buchbar: ${gesperrt.join(", ")}. Bitte diese Position${gesperrt.length>1?"en":""} entfernen oder normal abrechnen.`:"";
+  el("helferGruppen").innerHTML=helferGruppen().map(g=>`<button type="button" data-helfer-gruppe="${String(g).replace(/"/g,"&quot;")}">${g}</button>`).join("");
+  const rabattMoeglich=eligibleDiscountItems().length>0,rabattAktiv=globalDiscountAmount()>0;
+  el("sonderRabatt").disabled=!rabattMoeglich;
+  el("sonderRabattHinweis").hidden=rabattMoeglich&&!rabattAktiv;
+  el("sonderRabattHinweis").textContent=!rabattMoeglich?"Für diesen Einkaufswagen ist kein Rabatt möglich.":rabattAktiv?`Aktuell: ${Number(state.discount.percent).toLocaleString("de-DE")} % Rabatt${state.discount.reason?` · ${state.discount.reason}`:""} · − ${money(globalDiscountAmount())}`:"";
+  el("sonderRabattKnoepfe").innerHTML=sonderRabattTasten();
+  el("sonderRabattEntfernen").hidden=!rabattAktiv;
+  el("sonderDialog").showModal();
+}
+// Alter Name bleibt als Einstieg erhalten (Schulung, Fernbedienung): fuehrt in dasselbe Fenster.
+function openHelfer(){return openSonder()}
+function leaveSonder(action){el("sonderDialog").close();setTimeout(action,20)}
+el("sonderPersonalBtn")?.addEventListener("click",()=>leaveSonder(personalBuchen));
 el("helferGruppen")?.addEventListener("click",ev=>{
   const b=ev.target.closest("button[data-helfer-gruppe]");if(!b)return;
-  el("helferDialog").close();
-  internPfandEntfernen();
-  completeSale("internal-helfer",{type:"helfer",helperGroup:b.dataset.helferGruppe}).then(r=>{if(!r)internPfandZurueck()});
+  const gruppe=b.dataset.helferGruppe;
+  leaveSonder(()=>{
+    if(!state.cart.length||staffBlockedCartItems().length)return;
+    askConfirm("Helfer-Verpflegung speichern",`${money(internOhnePfand(()=>total()))} für ${gruppe} als Helfer-Verpflegung protokollieren? (Kein Geld, kein Pfand - das Glas ist nur geliehen.)`,()=>{
+      internPfandEntfernen();
+      completeSale("internal-helfer",{type:"helfer",helperGroup:gruppe}).then(r=>{if(!r)internPfandZurueck()});
+    });
+  });
 });
-el("helferDialogCloseX")?.addEventListener("click",()=>el("helferDialog")?.close());
+el("sonderRabattKnoepfe")?.addEventListener("click",ev=>{
+  if(ev.target.closest("#sonderAndererRabatt"))return leaveSonder(openDiscountDialog);
+  const b=ev.target.closest("button[data-sonder-rabatt]");if(!b)return;
+  el("sonderDialog").close();
+  // Derselbe Weg wie "Rabatt übernehmen" im Rabattfenster - keine zweite Rabattlogik.
+  positionDiscountTargetKey=null;
+  discountDraftKeys=eligibleDiscountItems().map(item=>item.key);
+  discountDraftPercent=Number(b.dataset.sonderProzent);
+  discountDraftReason=b.dataset.sonderRabatt;
+  el("discountReasonNote").value="";
+  el("applyDiscountBtn").onclick();
+});
+el("sonderRabattEntfernen")?.addEventListener("click",()=>{el("sonderDialog").close();positionDiscountTargetKey=null;el("clearDiscountBtn").onclick()});
+el("sonderDialogCloseX")?.addEventListener("click",()=>el("sonderDialog")?.close());
 el("depositBtn").onclick=()=>{state.activeCategory="Pfand";renderCategories();renderProducts()};
 el("complaintBtn").onclick=()=>{window.KCReklamation?window.KCReklamation.oeffnen():openWithdrawal()};   /* schneller 3-Schritt-Reklamationsweg, Rückfall auf alten Dialog falls Modul fehlt */
 el("moreBtn").onclick=()=>el("moreDialog").showModal();el("menuBtn").onclick=()=>el("moreDialog").showModal();
@@ -4839,6 +5509,7 @@ el("withdrawDialogCloseX")?.addEventListener("click",()=>el("withdrawDialog")?.c
 
 el("applyDisplaySettings").onclick=applyDisplaySettings;
 function leaveMore(action){el("moreDialog").close();setTimeout(action,20)}
+kcHakenKnopfBeschriften();
 document.querySelectorAll('.more-grid button[data-action]').forEach(button=>button.onclick=()=>{
   const action=button.dataset.action;
   // Wertmarke: der Knopf ist bewusst schon vorhanden, damit der Platz im Bedienablauf steht -
@@ -4855,7 +5526,6 @@ document.querySelectorAll('.more-grid button[data-action]').forEach(button=>butt
   if(action==="staff")return leaveMore(()=>el("staffBtn").click());
   if(action==="tip")return leaveMore(()=>el("tipBtn").click());
   if(action==="deposit")return leaveMore(()=>el("depositBtn").click());
-  if(action==="helfer")return leaveMore(openHelfer);
   if(action==="lastbon")return leaveMore(()=>el("printBonBtn").click());
   if(action==="operator")return leaveMore(()=>el("operatorBtn").click());
   if(action==="rush")return leaveMore(()=>el("rushModeBtn").click());
@@ -4864,6 +5534,7 @@ document.querySelectorAll('.more-grid button[data-action]').forEach(button=>butt
   if(action==="central")return leaveMore(()=>openService());
   if(action==="opening")return leaveMore(()=>el("openingAssistantBtn").click());
   if(action==="xbericht")return leaveMore(openXBerichtDialog);
+  if(action==="haken")return leaveMore(kcGruenerHakenEinstellungenOeffnen);
   if(action==="closing")return leaveMore(openClosingDialog);
   if(action==="cashdeposit")return leaveMore(()=>el("cashDepositDialog").showModal());
   if(action==="withdraw")return leaveMore(openWithdrawal);
@@ -4895,7 +5566,23 @@ document.addEventListener("keydown",async e=>{if(["INPUT","TEXTAREA","SELECT"].i
     };
     // Die Kasse arbeitet normal weiter und sagt EINMAL dazu, was am Scanner zu tun ist.
     const layoutHinweis=()=>{if(layoutRepariert)setSystemHint("Scanner steht auf amerikanischer Tastatur - Seite 12 im Heft, Code \u201eGerman Keyboard\u201c scannen. Die Kasse rechnet es bis dahin selbst zurueck.")};
-    if(ersterTreffer(c=>/^CMD-CHECKOUT$/i.test(c))){layoutHinweis();return checkoutSale("qr")}
+    // 23.11.2026: Bindestrich darf fehlen oder ein anderes Zeichen sein (Scanner-Tastatur) - „CMDCHECKOUT“, „CMD_CHECKOUT“ …
+    if(ersterTreffer(c=>/^CMD[^A-Z0-9]?CHECKOUT$/i.test(c.trim()))){layoutHinweis();return checkoutSale("qr")}
+    // KC-KASSE-ABSCHLUSS-QR (29.11.2026, Wunsch Hansi "ein QR-Code, der genau nur den Tagesabschluss aufmacht" - "eine Karte fuer
+    // alle"): Die Abschluss-Karte CMD-TAGESABSCHLUSS oeffnet direkt den Tagesabschluss in der schlichten Ansicht (kc-abschluss-schnell.js).
+    // Ohne PIN (Antwort Hansi F2: wer die Karte aus der Kassette hat und angemeldet ist). Der Kassenfunktionen-QR mit PIN bleibt.
+    if(ersterTreffer(c=>/^CMD[^A-Z0-9]?TAGESABSCHLUSS$/i.test(c.trim()))){
+      layoutHinweis();
+      if(!window.KCAbschlussSchnell?.oeffnen?.())showMessage("Tagesabschluss","!","Die Abschluss-Ansicht ist auf dieser Kasse nicht verfügbar. Tagesabschluss bitte über die Kassenfunktionen öffnen.");
+      return}
+    // KC-KASSE-KASSENFUNKTIONEN-QR (29.11.2026, Betreiber: "Bau den QR-Code, aber mit PIN-Abfrage"): Der QR-Code
+    // CMD-KASSENFUNKTIONEN oeffnet NUR die vorhandene PIN-Abfrage des Geheimwegs (kc-oberflaechen-anwenden.js) - erst mit
+    // richtiger PIN erscheint die Seite "Kassenfunktionen" mit dem Tagesabschluss. Der Code allein gibt nichts frei.
+    if(ersterTreffer(c=>/^CMD[^A-Z0-9]?KASSENFUNKTIONEN$/i.test(c.trim()))){
+      layoutHinweis();
+      if(!window.KCAufbau?.pinSeite){showMessage("Kassenfunktionen","!","Die PIN-Abfrage ist auf dieser Kasse nicht verfügbar. Tagesabschluss bitte über MEHR öffnen.");return}
+      document.querySelectorAll("dialog[open]").forEach(d=>{try{d.close()}catch{}});
+      window.KCAufbau.pinSeite(true);return}
     // Ein Handscanner ist eine TASTATUR. Steht sein Tastaturlayout auf einer anderen Sprache
     // als das Tablet, kommen Ziffern zwar richtig an, Sonderzeichen aber nicht: aus "|" wird
     // je nach Layout ein anderes Zeichen, aus ":" ebenso. Manche Scanner koennen ausserdem
@@ -4924,6 +5611,14 @@ document.addEventListener("keydown",async e=>{if(["INPUT","TEXTAREA","SELECT"].i
     // Ein unbekannter Code sagt jetzt IMMER etwas - und nennt dabei, was tatsaechlich
     // angekommen ist. Das ist die schnellste Selbstauskunft bei einem falsch eingestellten
     // Scanner: steht dort Buchstabensalat statt der Nummer, stimmt sein Tastaturlayout nicht.
+    // KC-KASSE-ANMELDECODE-HINWEIS (08.12.2026, Hansi: „Am Stand wollten sie damit den Tagesabschluss machen. Bau die Meldung um.“):
+    // Der Anmeldecode der Kasse (Start-Adresse mit kcPort/kcToken vom Kassen-PC) ist hier kein Befehl. Statt „Code nicht erkannt“
+    // sagt die Kasse, was gemeint war. Der gelesene Code wird NICHT angezeigt - er enthält den Zugangsschlüssel (Regel 15).
+    // Buchstaben bleiben auch bei falschem Scanner-Layout gleich (kein y/z), Sonderzeichen nicht - daher nur auf die Namen prüfen.
+    if(/kc\W?(token|port|registerid)|pos.index\.html/i.test(code)){
+      showMessage("Das ist der Anmeldecode","\u{1F9FE}","Dieser Code meldet die Kasse an \u2013 damit wird kein Tagesabschluss gemacht.\n\n"
+        +"F\u00fcr den Tagesabschluss bitte die R\u00dcCKSEITE der Kassenkarte scannen.");
+      return}
     if(code.length>=3){
       // Sieht der gelesene Text nach vertauschtem Layout aus, wird das GESAGT statt angedeutet -
       // samt der Seite im Heft. Sonst bleibt es beim allgemeinen Hinweis.
@@ -5387,6 +6082,7 @@ function haendlerWagenOeffnen(){
   window.KCAufbau?.funktionenSeite?.(false);window.KCAufbau?.sammelSeite?.(false);window.KCAufbau?.zahlenSeite?.(false);
 }
 function haendlerScan(code){
+  if(state.saleInProgress)return false;
   // Die Liste wird direkt aus dem letzten Stammdaten-Abgleich gelesen, auch ohne Neustart.
   const master=haendlerMaster();
   const r=window.KCHaendlerausweis.pruefen(code,master,!!state.master.trainingMode);

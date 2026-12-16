@@ -9,6 +9,9 @@ const fs = require('fs');
 const path = require('path');
 const { Bonjour } = require('bonjour-service');
 const { openManagerDb } = require('./db');
+const { KassenStatistik } = require('./kassen-statistik');
+const { VerkehrsZaehler } = require('./verkehr-zaehler');
+const { AusgabeStelle } = require('./ausgabe-stelle');
 const { loadOrCreateIdentity, renewCertificate } = require('./identity');
 const { protectSecretFile } = require('./secure-file');
 
@@ -26,8 +29,100 @@ function isCompatibleVersion(requested) {
   const major = String(requested).split('.')[0];
   return major === API_MAJOR;
 }
+// KC-FINANCE-WARTESCHLANGE-TAG (05.12.2026): Geschaeftstag wie an der Kasse (Kalendertag in
+// Deutschland) und Auswahl der naechsten Geldfuellung aus der Warteschlange einer Kasse.
+function geschaeftstagBerlin(jetzt = new Date()) {
+  return jetzt.toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+}
+// rows: offene Eintraege einer Kasse, aelteste zuerst. Liefert die aelteste Uebergabe fuer
+// heute (oder ohne Datum, aeltere Pakete) - Eintraege fuer andere Tage blockieren nicht mehr.
+function waehleFinanceUebergabe(rows, heute) {
+  for (const row of rows || []) {
+    let payload;
+    try { payload = JSON.parse(row.payload); } catch { continue; }
+    const tag = payload && (payload.businessDate || payload.effectiveDate);
+    if (tag && tag !== heute) continue;
+    return { transferId: row.transfer_id, payload };
+  }
+  return null;
+}
+// KC-KASSE-WECHSELGELD-MELDUNGEN (10.12.2026, Wunsch Hansi „in der Auflistung auch das Bestätigen bzw. den Empfang von Wechselgeld sehen –
+// in der Club App und im Live-Monitor“): Betrag einer Geldübergabe für EINE Kasse – dieselbe Rechnung wie an der Kasse (kc-finance-transfer-kasse.js
+// betragFuerKasse): Geldkassette (scope split) → nur der Anteil dieser Kasse, sonst amount/total. Unklar → null (nie ein geratener Betrag).
+function wechselgeldBetrag(payload, registerId) {
+  if (!payload || typeof payload !== 'object') return null;
+  if (payload.scope !== 'split') { const b = Number(payload.amount ?? payload.total); return Number.isFinite(b) ? Math.round(b * 100) / 100 : null; }
+  const teilung = payload.split, id = String(registerId || '').toUpperCase();
+  const ziele = Array.isArray(payload.registerIds) ? payload.registerIds.map((k) => String(k).toUpperCase()) : [];
+  if (!teilung || !ziele.includes(id)) return null;
+  const erste = id === String(teilung.ersteKasse || '').toUpperCase();
+  let summe = 0;
+  for (const [rawWert, rawGesamt] of Object.entries(payload.looseBreakdown || {})) {
+    const wert = Number(rawWert), gesamt = Math.max(0, Number(rawGesamt) || 0), beiErster = Math.min(Math.max(0, Number(teilung.lose?.[rawWert]) || 0), gesamt);
+    summe += (erste ? beiErster : gesamt - beiErster) * wert;
+  }
+  for (const [rawWert, rolle] of Object.entries(payload.coinRolls || {})) {
+    const wert = Number(rawWert), gesamt = Math.max(0, Number(rolle?.rolls) || 0), proRolle = Math.max(0, Number(rolle?.coinsPerRoll) || 0);
+    const beiErster = Math.min(Math.max(0, Number(teilung.rollen?.[rawWert]) || 0), gesamt);
+    summe += (erste ? beiErster : gesamt - beiErster) * proRolle * wert;
+  }
+  return Number.isFinite(summe) ? +summe.toFixed(2) : null;
+}
+// KC-PCM-BARGELD-TAGESSTAND (Wunsch Hansi 07.12.2026: „Entnahme, Trinkgeld etc. auch anzeigen, dann brauche ich nicht auf den
+// Tagesabschluss warten“): Summen je Kasse und Markttag aus den Trinkgeld- und Entnahme-Meldungen, die seit 26.11.2026 über den
+// sicheren Weg ankommen (received_events, type 'sale' mit kcArt, KC-MANAGER-TRINKGELD-ENTNAHME). Nur lesen, nur Summen und
+// Anzahl – keine Notizen, Gründe oder Belegfotos. Markttag wie im Live-Monitor: 06:00 bis 06:00 (deutsche Zeit).
+const BARGELD_MARKTTAG_STUNDE = 6;
+const BARGELD_TAGE = 14;
+function bargeldMarkttag(zeit) {
+  const ms = Date.parse(zeit);
+  if (!Number.isFinite(ms)) return null;
+  return new Date(ms - BARGELD_MARKTTAG_STUNDE * 3600000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+}
+function bargeldTagesstand(payloads, jetzt = new Date()) {
+  const heute = bargeldMarkttag(jetzt.toISOString());
+  const grenze = bargeldMarkttag(new Date(jetzt.getTime() - BARGELD_TAGE * 86400000).toISOString());
+  const tage = {};
+  const zahl = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  for (const p of payloads || []) {
+    if (!p || typeof p !== 'object' || p.training) continue;
+    const art = p.kcArt === 'trinkgeld' ? 'trinkgeld' : p.kcArt === 'entnahme' ? 'entnahme' : null;
+    const kasse = typeof p.registerId === 'string' && p.registerId ? p.registerId.toUpperCase() : null;
+    const tag = bargeldMarkttag(p.time);
+    if (!art || !kasse || !tag || tag < grenze || tag > heute) continue;
+    const k = ((tage[tag] = tage[tag] || {})[kasse] = tage[tag][kasse] || {
+      registerName: null, trinkgeld: 0, trinkgeldKasse: 0, trinkgeldAnzahl: 0, entnahmen: 0, entnahmenAnzahl: 0, letzteUm: null });
+    if (typeof p.registerName === 'string' && p.registerName) k.registerName = p.registerName.slice(0, 40);
+    const betrag = zahl(p.amount);
+    if (art === 'trinkgeld') {
+      k.trinkgeld += betrag; k.trinkgeldAnzahl += 1;
+      // wie im Tagesabschluss (closingSnapshot): Pfand als Trinkgeld bewegt kein Bargeld
+      if (!String(p.source || '').startsWith('pfand-behalten')) k.trinkgeldKasse += betrag;
+    } else if (betrag !== 0) { k.entnahmen += betrag; k.entnahmenAnzahl += 1; }
+    if (!k.letzteUm || String(p.time) > k.letzteUm) k.letzteUm = String(p.time);
+  }
+  for (const t of Object.values(tage)) for (const k of Object.values(t)) {
+    k.trinkgeld = +k.trinkgeld.toFixed(2); k.trinkgeldKasse = +k.trinkgeldKasse.toFixed(2); k.entnahmen = +k.entnahmen.toFixed(2);
+  }
+  return { markttag: heute, tage, abgefragtUm: jetzt.toISOString() };
+}
 const SERVICE_TYPE = 'kcsync';
 const ROTATION_GRACE_MS = 10 * 60 * 1000; // Übergangsfrist nach einer Rotation
+
+// KASSE-AKKU-LIVE (04.12.2026): Akku-Angabe aus dem Lebenszeichen einer Kasse pruefen. Nur ein
+// Prozentwert 0..100 mit eindeutigem "laedt ja/nein" gilt als bekannt; alles andere wird
+// "unbekannt" (KICC-Regel 11: unbekannt nie als ok). gemeldetUm ist die Uhr des Mini-PCs.
+const AKKU_GRUENDE = new Set(['nicht_unterstuetzt', 'keine_sichere_seite', 'nicht_verfuegbar', 'noch_nicht_gemessen', 'wert_ungueltig', 'unbekannt']);
+function normalisiereAkku(akku, gemeldetUm) {
+  const um = typeof gemeldetUm === 'string' ? gemeldetUm : new Date().toISOString();
+  if (!akku || typeof akku !== 'object') return { stand: null, laedt: null, unbekannt: true, grund: 'kasse_meldet_nicht', gemeldetUm: um };
+  const stand = akku.stand;
+  if (typeof stand === 'number' && Number.isFinite(stand) && stand >= 0 && stand <= 100 && typeof akku.laedt === 'boolean' && !akku.unbekannt) {
+    return { stand: Math.round(stand), laedt: akku.laedt, gemeldetUm: um };
+  }
+  const grund = AKKU_GRUENDE.has(akku.grund) ? akku.grund : 'unbekannt';
+  return { stand: null, laedt: null, unbekannt: true, grund, gemeldetUm: um };
+}
 
 function newId(prefix) { return `${prefix}_${crypto.randomBytes(8).toString('hex')}`; }
 // Befund N-05: 64 Bit sind für online prüfbare, langfristige Bearer-Geheimnisse zu knapp
@@ -47,6 +142,20 @@ class ManagerCompanion {
     this.bonjour = null;
     this.mdnsService = null;
     this.server = null;
+    // KC-PCM-LIVE-LEDS Stufe 3: Gerät/Zeit/Größe je echter Meldung -> höchstens 1 Paket "verkehr" je Sekunde an die
+    // Live-Monitor-Fenster (nur Technik, keine Inhalte; wird selbst nicht gezählt). Siehe verkehr-zaehler.js.
+    this.verkehr = new VerkehrsZaehler({ senden: (paket) => this.broadcastLiveEvent({ type: 'verkehr', receivedAt: new Date().toISOString(), payload: paket }) });
+    const {TimeClockCloudQueue} = require('./time-clock-cloud-queue');
+    this.timeClockCloud = new TimeClockCloudQueue({db:this.db,
+      send:async() => {throw new Error('Bitte den PC-Manager bei Supabase anmelden, damit die Buchungen übertragen werden.');},
+      people:() => {const row=this.db.prepare('SELECT settings_json FROM master_data ORDER BY id LIMIT 1').get();
+        return JSON.parse(row?.settings_json || '{}').zeiterfassung?.people || [];},
+      // KC-STEMPEL-WAECHTER (13.12.2026): ein hängender Abgleich wird abgebrochen und im schwarzen Fenster gemeldet
+      onHaenger:({frist}) => { try { console.error(`[Stempel-Übertrag] Übertragung ins Stempelbuch hing länger als ${Math.round(frist / 1000)} s – abgebrochen, wird automatisch neu angestoßen. Am Stand wird normal weiter gestempelt; nichts geht verloren.`); } catch (e) { /* */ } }});
+    // KC-KASSE-AUSGABE-TABLET (07.12.2026): offene Bons zum Fertigmachen für das Ausgabe-Tablet - nur im Arbeitsspeicher.
+    // Auswahl am Ausgabe-Tablet: alle gekoppelten Kassen (run-manager-service.js setzt bei Tablet-Kassen die Namen dazu).
+    this.ausgabe = new AusgabeStelle({ kassenListe: () => this.db.prepare(
+      "SELECT DISTINCT register_label AS id FROM credentials WHERE revoked = 0 AND register_label IS NOT NULL AND register_label <> ''").all() });
   }
 
   async start(port = 0) {
@@ -70,7 +179,14 @@ class ManagerCompanion {
     this.server.headersTimeout = 8000;
     this.server.keepAliveTimeout = 5000;
     this._pairAttempts = new Map(); // einfacher Ratenschutz für den sensibelsten unauthentifizierten Endpunkt
-    await new Promise(resolve => this.server.listen(port, '0.0.0.0', resolve));
+    // KS-02: ein belegter Port (zweites Fenster) loeste bisher ein unbehandeltes 'error'-Ereignis
+    // aus - der Prozess stuerzte mit rohem Node-Absturz ab, statt den Fehler zu melden. Jetzt wird
+    // er als Fehler zurueckgegeben, der Start meldet ihn mit Ursache und Loesung.
+    await new Promise((resolve, reject) => {
+      const fehler = (err) => reject(err);
+      this.server.once('error', fehler);
+      this.server.listen(port, '0.0.0.0', () => { this.server.off('error', fehler); resolve(); });
+    });
     this.port = this.server.address().port;
     // BEFUND 01.09.2026 beim Verein: der Live-Kanal kam nicht hoch, der Fehler wurde hier
     // verschluckt, und der Start meldete trotzdem "ALLES BEREIT". Im PC-Manager blieben die
@@ -102,7 +218,11 @@ class ManagerCompanion {
     } catch (err) {
       console.error('[KC Sync] mDNS-Ankündigung fehlgeschlagen, Manager bleibt trotzdem erreichbar (statische Ausweichadresse nötig):', err.message);
     }
-    this._verbindungsPruefTimer = setInterval(() => this._pruefeVerbindungen(), 5000);
+    // KC-STAND-STEMPEL (08.12.2026): mit Stand-Zugang sendet der Dienst selbst; ohne Stand-Zugang wie bisher (Fenster-Weg).
+    this._timeClockCloudTimer = setInterval(() => this._stempelTakt(), 30000);
+    this._timeClockCloudTimer.unref?.();
+    this._stempelTakt();
+    this._verbindungsPruefTimer = setInterval(() => { this._pruefeVerbindungen(); this._statistikTick(); }, 5000);
     return { port: this.port, managerId: this.identity.managerId, fingerprint: this.identity.fingerprint };
   }
 
@@ -125,8 +245,56 @@ class ManagerCompanion {
     return token;
   }
 
+  // KC-STAND-STEMPEL (08.12.2026, Freigabe Hansi): Stechuhr-Buchungen gingen bisher nur über das geöffnete, bei Supabase
+  // angemeldete PC-Manager-Fenster nach Supabase (Anlass: am 08.12. blieb eine Kommen-Buchung nach einem Neustart liegen).
+  // Ist dieser PC als Stand angemeldet (stand-zugang.json), überträgt der Dienst offene Buchungen jetzt selbst mit dem
+  // Stand-Zugang. Dieselbe Warteschlange, dieselben Quittungen: quittiert wird nur, was Supabase angenommen hat; alles
+  // andere bleibt gespeichert und wird erneut gesendet. Der Fenster-Weg (/zeiterfassung/cloud-senden) bleibt unverändert.
+  _stempelTakt() {
+    try {
+      let zugang = null;
+      try { zugang = typeof this.standZugangQuelle === 'function' ? this.standZugangQuelle() : null; } catch (e) { zugang = null; }
+      const { standClockTransport } = require('./time-clock-stand-transport');
+      const weg = Date.now() < (this._standStempelPauseBis || 0) ? null : standClockTransport({ zugang });
+      // KC-STAND-STEMPEL-ANZEIGE: Zustand des Stand-Wegs für die Anzeige im PC-Manager
+      this.timeClockCloud.standWeg = weg ? 'aktiv' : (Date.now() < (this._standStempelPauseBis || 0) ? 'pausiert' : 'aus');
+      if (!weg) return this.timeClockCloud.flush(); // ohne Stand-Zugang: unverändert, wartet auf das Fenster
+      let offen = 0;
+      try { offen = this.timeClockCloud.pending().length; } catch (e) { offen = 1; } // im Zweifel senden
+      // KC-STEMPEL-WAECHTER: seit zu langer Zeit kein Abgleich begonnen → melden und sofort einen anstoßen
+      let haengt = false;
+      try { haengt = !!this.timeClockCloud.haengt?.(); } catch (e) { haengt = false; }
+      if (haengt && !this.timeClockCloud.busy) {
+        try { console.error('[Stempel-Übertrag] Wächter: Übertragung ins Stempelbuch war angehalten – wird neu angestoßen.'); } catch (e) { /* */ }
+        this._standStempelStandZuletzt = 0;
+      }
+      const standFaellig = Date.now() - (this._standStempelStandZuletzt || 0) >= 5 * 60 * 1000;
+      if (!offen && !standFaellig) return Promise.resolve(null); // nichts offen: Datenvolumen sparen
+      if (standFaellig) this._standStempelStandZuletzt = Date.now();
+      return this.timeClockCloud.flush({ send: weg.send, readState: weg.readState, weg: 'stand' }).then((r) => {
+        // Migration fehlt (z. B. Schulungsumgebung): eine Stunde Pause, solange gilt der Fenster-Weg wie bisher.
+        if (r && r.error && /kennt den Stand-Zugang noch nicht/.test(r.error)) { this._standStempelPauseBis = Date.now() + 60 * 60 * 1000; this.timeClockCloud.standWeg = 'pausiert'; }
+        return r;
+      });
+    } catch (e) {
+      return Promise.resolve(null);
+    }
+  }
+
+  // Neue Stempelung angekommen: kurz bündeln, dann sofort übertragen (nicht erst im 30-s-Takt).
+  _stempelBald() {
+    if (this._stempelBaldTimer) return;
+    this._stempelBaldTimer = setTimeout(() => { this._stempelBaldTimer = null; this._stempelTakt(); }, 1500);
+    this._stempelBaldTimer.unref?.();
+  }
+
   async stop() {
+    clearInterval(this._timeClockCloudTimer);
+    if (this._stempelBaldTimer) { clearTimeout(this._stempelBaldTimer); this._stempelBaldTimer = null; }
+    try { this.verkehr.stop(); } catch (e) { /* */ }
+    await this.timeClockCloud.stop();
     if (this._verbindungsPruefTimer) clearInterval(this._verbindungsPruefTimer);
+    this._statistikTick({ erzwingen: true }); // KASSE-STATISTIK: angefangene Fenster beim Beenden sichern
     if (this.mdnsService) this.mdnsService.stop();
     if (this.bonjour) this.bonjour.destroy();
     if (this._liveMonitorClients) { for (const ws of this._liveMonitorClients) { try { ws.close(); } catch (e) {} } this._liveMonitorClients.clear(); }
@@ -161,6 +329,14 @@ class ManagerCompanion {
     let bytes = 0;
     let oversized = false;
     const deadline = setTimeout(() => { try { req.socket.destroy(); } catch (e) { /* bereits zu */ } }, 15000);
+    // KC-PCM-LIVE-LEDS Stufe 3: jede Anfrage einer angemeldeten Kasse zählt (Größe: Anfrage + Antwort). Welche Kasse, sagt
+    // allein die Kopplung (_authenticate setzt req.__kcKasse) - nie der Inhalt.
+    const geschriebenVorher = req.socket ? req.socket.bytesWritten : 0;
+    res.on('finish', () => {
+      if (!req.__kcKasse) return;
+      const aus = req.socket ? Math.max(0, req.socket.bytesWritten - geschriebenVorher) : 0;
+      try { this.verkehr.notiere('kasse:' + req.__kcKasse, bytes + aus); } catch (e) { /* nie die Kasse stören */ }
+    });
     req.on('data', (c) => {
       bytes += c.length;
       if (bytes > MAX_BODY_BYTES) {
@@ -194,7 +370,7 @@ class ManagerCompanion {
       return this._json(res, 200, { pairingToken: this.issuePairingToken(), fingerprint: this.identity.fingerprint });
     }
     if (req.method === 'POST' && url.pathname === '/api/v1/sync/push') return this._push(req, res, body);
-    if (req.method === 'GET' && url.pathname === '/api/v1/master-data') return this._masterDataGet(req, res);
+    if (req.method === 'GET' && url.pathname === '/api/v1/master-data') return this._masterDataGet(req, res, url);
     // Dienstplan (Sollplan aus dp2, siehe Dienstplan-Bruecke): dieselbe Authentisierung wie
     // Stammdaten - jede gekoppelte Kasse darf ihn abrufen, er soll fuer ALLE Kollegen frei
     // einsehbar sein (kein PIN-Bereich), nur eben nur ueber eine echt gekoppelte Kasse.
@@ -220,6 +396,10 @@ class ManagerCompanion {
     if (req.method === 'GET' && url.pathname === '/api/v1/admin/diagnostics') return this._diagnostics(req, res);
     if (req.method === 'POST' && url.pathname === '/api/v1/admin/dead-letter/action') return this._deadLetterAction(req, res, body);
     if (req.method === 'POST' && url.pathname === '/api/v1/live-event') return this._liveEvent(req, res, body);
+    // KC-FEIERABEND: Feierabend-Knopf an der Kasse (über den gekoppelten Kassen-Dienst) - nur angemeldete Kassen.
+    if (req.method === 'POST' && url.pathname === '/api/v1/feierabend') return this._feierabend(req, res, body);
+    // KC-KASSE-AUSGABE-TABLET: Bon ans Ausgabe-Tablet, Abgleich, "ausgegeben" - nur angemeldete Kassen (Kasse aus der Kopplung).
+    if (req.method === 'POST' && url.pathname === '/api/v1/ausgabe') return this._ausgabe(req, res, body);
     if (req.method === 'POST' && url.pathname === '/api/v1/cash-transfer/queue') return this._cashTransferQueue(req, res, body);
     if (req.method === 'GET' && url.pathname === '/api/v1/cash-transfer/pending') return this._cashTransferPending(req, res);
     if (req.method === 'POST' && url.pathname === '/api/v1/cash-transfer/ack') return this._cashTransferAck(req, res, body);
@@ -376,6 +556,7 @@ class ManagerCompanion {
     if (!row.claimed) {
       this.db.prepare('UPDATE credentials SET claimed = 1, pending_secret = NULL, pending_resume_key = NULL WHERE credential_id = ?').run(row.credential_id);
     }
+    if (row.register_label) { try { req.__kcKasse = String(row.register_label); } catch (e) { /* */ } } // KC-PCM-LIVE-LEDS Stufe 3
     return { ok: true, row, legacyUpgrade };
   }
 
@@ -411,7 +592,7 @@ class ManagerCompanion {
     // Meldeweg wie Verkauf/Abschluss/Zeiterfassung/Gutschein - keine neue Datenlogik.
     const ALLOWED_TYPES = new Set(['sale', 'void', 'closing', 'time_clock', 'voucher', 'cash_transfer_confirmed']);
 
-    const acknowledged = [], duplicates = [], rejected = [];
+    const acknowledged = [], duplicates = [], rejected = [], neueWechselgeldBestaetigungen = [], neueBons = [];
     const insertEvent = this.db.prepare(
       'INSERT INTO received_events (event_id, device_instance_id, sequence_number, type, payload, received_at) VALUES (?, ?, ?, ?, ?, ?)'
     );
@@ -473,6 +654,8 @@ class ManagerCompanion {
         // die Kasse haengt bewusst NICHT daran, sonst wuerde sie ewig nachmelden.
         try { this._uebernehmeFachereignis(ev); }
         catch (fachFehler) { /* Auswertungssicht ist nachrangig, die Buchung selbst steht */ }
+        if (ev.type === 'cash_transfer_confirmed') neueWechselgeldBestaetigungen.push(ev.payload || {}); // KC-KASSE-WECHSELGELD-MELDUNGEN
+        if (ev.type === 'sale') neueBons.push(ev.payload || {}); // KICC-F-118: nur neu gespeicherte Bons (Doppelte oben schon abgewiesen)
         highestSeen = Math.max(highestSeen, ev.sequenceNumber);
         acknowledged.push(ev.eventId);
       }
@@ -491,6 +674,22 @@ class ManagerCompanion {
     } catch (err) {
       this.db.exec('ROLLBACK');
       return this._json(res, 500, { error: 'internal_error', message: err.message });
+    }
+    // KICC-F-118 KASSE-STATISTIK-AUSLASTUNG: Buchungen je 5-Minuten-Fenster zaehlen (nur die Anzahl, nach Bon-Zeit). Kasse wie bei den
+    // Lebenszeichen = Kopplung (KASSE-EINE-KENNUNG), nicht der mitgeschickte Name. Nach dem COMMIT und nachrangig: die Bestaetigung an die
+    // Kasse haengt nie daran.
+    if (neueBons.length) {
+      const kasse = auth.row.register_label || null;
+      for (const bon of neueBons) {
+        try { this._statistik()?.buchung(kasse || (typeof bon.registerId === 'string' ? bon.registerId.slice(0, 40) : null), bon); } catch (e) { /* nachrangig */ }
+      }
+    }
+    // KC-KASSE-WECHSELGELD-MELDUNGEN: jede NEU gespeicherte Empfangsbestätigung (nicht Wiederholungen) als Meldung „Wechselgeld bestätigt“
+    for (const b of neueWechselgeldBestaetigungen) {
+      const kasse = String(b.registerId || String(b.transferId || '').split('#')[1] || '').toUpperCase().slice(0, 40);
+      const betrag = Number(b.amount);
+      if (kasse) this._protokolliereMiniPc('wechselgeld_bestaetigt', kasse, { betrag: Number.isFinite(betrag) ? Math.round(betrag * 100) / 100 : null,
+        transferId: String(b.transferId || '').slice(0, 140), businessDate: b.businessDate || null, bestaetigtUm: b.confirmedAt || null });
     }
 
     if (this._dropNextResponse) { this._dropNextResponse = false; req.socket.destroy(); return; }
@@ -605,8 +804,26 @@ class ManagerCompanion {
           try {
             const daten = JSON.parse(koerper);
             if (!daten.registerId || !daten.command) throw new Error('payload_invalid');
+            // KC-KASSE-ABSCHLUSS-IRRTUM (12.12.2026): „Abschluss als Irrtum kennzeichnen“ kommt über DIESEN, schon freigegebenen
+            // Auftragsweg (zu Hause: Fernmodus → Stand-Brücke). Er ist KEIN Befehl an die Kasse: hier als eigener Vermerk gespeichert.
+            if (String(daten.command).startsWith('abschluss_vermerk:')) {
+              const erg = this._abschlussVermerk(daten.registerId, String(daten.command).slice('abschluss_vermerk:'.length));
+              res.writeHead(erg.ok ? 200 : (erg.status || 400), { 'Content-Type': 'application/json' });
+              res.end(JSON.stringify(erg.ok ? { eingereiht: true, vermerk: erg.vermerk } : { error: erg.error }));
+              return;
+            }
             this.db.prepare('INSERT INTO remote_commands (register_id, command, created_at) VALUES (?, ?, ?)')
               .run(daten.registerId, daten.command, new Date().toISOString());
+            // KC-KASSE-NACHRICHT: Nachricht an eine Kasse auch in Live-Monitor/Protokoll („gesendet“; gelesen meldet die Kasse selbst)
+            if (String(daten.command).startsWith('nachricht:')) {
+              let n = {}; try { n = JSON.parse(String(daten.command).slice(10)) || {}; } catch (e) { n = {}; }
+              // KC-KASSE-MITGLIEDER-NACHRICHT (11.12.2026): persönliche Nachricht (Feld „an“) OHNE Text ins Protokoll – das Protokoll sehen
+              // auch Live-Monitor und Club-App „Kassen live“; dort steht nur, dass und an wie viele sie ging.
+              this._protokolliereMiniPc('nachricht_gesendet', String(daten.registerId).toUpperCase().slice(0, 40), n.an && typeof n.an === 'object'
+                ? { nachrichtId: String(n.id || '').slice(0, 60), persoenlich: true, empfaenger: n.an.alle === true ? 'alle'
+                  : String((Array.isArray(n.an.nr) ? n.an.nr.length : 0) + (Array.isArray(n.an.ps) ? n.an.ps.length : 0)) }
+                : { nachrichtId: String(n.id || '').slice(0, 60), text: String(n.text || '').slice(0, 200) });
+            }
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ eingereiht: true }));
           } catch (e) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'payload_invalid' })); }
@@ -642,10 +859,12 @@ class ManagerCompanion {
           FROM credentials ORDER BY issued_at DESC
         `).all();
         // Letzte Meldung je Kasse aus dem Ereignisprotokoll - fuer "zuletzt gesehen".
+        // KC-KASSE-WECHSELGELD-MELDUNGEN: die vom Mini-PC selbst erzeugten Wechselgeld-/Nachricht-Meldungen zaehlen nicht als Meldung der Kasse.
         let letzte = [];
         try {
           letzte = this.db.prepare(`
-            SELECT register_id, MAX(received_at) AS zuletzt FROM live_event_log GROUP BY register_id
+            SELECT register_id, MAX(received_at) AS zuletzt FROM live_event_log
+            WHERE type NOT IN ('wechselgeld_geschickt', 'wechselgeld_bestaetigt', 'nachricht_gesendet') GROUP BY register_id
           `).all();
         } catch (e) { /* Protokoll evtl. leer - dann gibt es nur den Kopplungszustand */ }
         const zuletztNach = Object.fromEntries(letzte.map((z) => [z.register_id, z.zuletzt]));
@@ -654,6 +873,10 @@ class ManagerCompanion {
         res.end(JSON.stringify({
           managerLaeuft: true,
           abgefragtUm: new Date().toISOString(),
+          // KASSE-LEBENSZEICHEN (05.12.2026): "zuletztGemeldet" oben kommt aus dem Ereignisprotokoll, also ohne Lebenszeichen.
+          // Hier, wann der Dienst jede Kasse wirklich zuletzt gehoert hat und ob sie im Standby ist (je registerId). Steht in
+          // dieser Uebersicht, weil die Stand-Bruecke sie ohnehin alle 30 s spiegelt - so stimmt es auch im Fernmodus zu Hause.
+          lebenszeichen: this._kassenLebenszeichen(jetzt).kassen,
           kassen: zeilen.filter((z) => !z.revoked).map((z) => {
             const kasse = z.register_label || z.device_instance_id;
             const zuletzt = zuletztNach[kasse] || null;
@@ -664,6 +887,8 @@ class ManagerCompanion {
               gekoppeltSeit: z.issued_at,
               zuletztGemeldet: zuletzt,
               zuletztGemeldetVorSek: alterSek,
+              // KASSE-AKKU-LIVE: Akkustand aus dem letzten Lebenszeichen (gemeldetUm = Uhr des Mini-PCs)
+              akku: this._akkuFuer(z.credential_id),
               // "verbunden" heisst hier: gekoppelt. Ob gerade Daten fliessen, sagt zuletztGemeldet.
               zustand: alterSek === null ? 'gekoppelt_ohne_meldung'
                      : alterSek < 90 ? 'aktiv'
@@ -674,6 +899,72 @@ class ManagerCompanion {
         return;
       }
       if (req.method === 'OPTIONS' && url.pathname === '/kassen-verbindungen') {
+        if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+        res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+        res.writeHead(204); res.end(); return;
+      }
+      // KC-PCM-LIVE-LEDS Stufe 2 (06.12.2026): Geräte am Stand für die Geräte-Leiste im PC-Manager – nur Technik, keine Inhalte.
+      //   fernseher:      Wächter-Zustand + letzte Abfrage des Fernsehers (vom Startprozess, run-manager-service.js)
+      //   kassenGesperrt: Kassen, deren Kopplung vollständig widerrufen ist ("Gerät verloren") - Wartung, nicht "nicht gekoppelt"
+      if (req.method === 'GET' && url.pathname === '/stand-geraete') {
+        if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(this.standGeraete()));
+        return;
+      }
+      // KC-PCM-LED-DETAILS Stufe 2: Neustart-Knöpfe im Infofenster (feste Aktionsliste, geraete-neustart.js). Nur vom PC selbst und
+      // nur mit eigenem Kopf X-KC-Aktion (erzwingt bei fremden Webseiten eine Vorabfrage, die nur für den PC selbst erlaubt wird).
+      // KC-PCM-LED-DETAILS Stufe 3: Auftrag von zu Hause (über die Stand-Brücke, die auf demselben PC läuft). Nur Loopback und
+      // ohne Origin – ein Browser schickt bei POST immer einen Origin-Kopf, kann diesen Weg also nicht nutzen. Nur harmlose Aktionen.
+      if (url.pathname === '/geraete/neustart-harmlos') {
+        const addr = req.socket.remoteAddress || '';
+        const isLoopback = addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+        const json = (status, o) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+        if (!isLoopback || req.headers.origin) return json(403, { error: 'nur_stand_bruecke' });
+        if (req.method !== 'POST') return json(405, { error: 'nur_post' });
+        if (!this.geraeteNeustart) return json(503, { error: 'neustart_nicht_bereit' });
+        let koerper = '';
+        req.on('data', (c) => { koerper += c; if (koerper.length > 2048) req.destroy(); });
+        req.on('end', async () => {
+          let d = {};
+          try { d = JSON.parse(koerper || '{}') || {}; } catch (e) { return json(400, { error: 'json_ungueltig' }); }
+          const erg = await this.geraeteNeustart.ausfuehren({ aktion: String(d.aktion || ''), ziel: d.ziel == null ? null : String(d.ziel), von: 'zuhause', nurHarmlos: true });
+          json(erg.status || (erg.ok ? 200 : 409), erg);
+        });
+        return;
+      }
+      if (url.pathname === '/geraete/neustart' || url.pathname === '/geraete/neustart-protokoll') {
+        const addr = req.socket.remoteAddress || '';
+        const isLoopback = addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
+        const herkunft = req.headers.origin;
+        const herkunftOk = !herkunft || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(herkunft);
+        if (herkunft && herkunftOk) res.setHeader('Access-Control-Allow-Origin', herkunft);
+        const json = (status, o) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+        if (!isLoopback || !herkunftOk) return json(403, { error: 'nur_am_pc_selbst' });
+        if (req.method === 'OPTIONS') {
+          res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+          res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-KC-Aktion');
+          res.writeHead(204); res.end(); return;
+        }
+        if (!this.geraeteNeustart) return json(503, { error: 'neustart_nicht_bereit' });
+        if (req.method === 'GET' && url.pathname === '/geraete/neustart-protokoll') {
+          return json(200, { abgefragtUm: new Date().toISOString(), eintraege: this.geraeteNeustart.protokoll(Number(url.searchParams.get('limit')) || 30) });
+        }
+        if (req.method === 'POST' && url.pathname === '/geraete/neustart') {
+          if (req.headers['x-kc-aktion'] !== '1') return json(403, { error: 'herkunft_abgelehnt' });
+          let koerper = '';
+          req.on('data', (c) => { koerper += c; if (koerper.length > 2048) req.destroy(); });
+          req.on('end', async () => {
+            let d = {};
+            try { d = JSON.parse(koerper || '{}') || {}; } catch (e) { return json(400, { error: 'json_ungueltig' }); }
+            const erg = await this.geraeteNeustart.ausfuehren({ aktion: String(d.aktion || ''), ziel: d.ziel == null ? null : String(d.ziel), von: 'stand' });
+            json(erg.status || (erg.ok ? 200 : 409), erg);
+          });
+          return;
+        }
+        return json(405, { error: 'methode_nicht_erlaubt' });
+      }
+      if (req.method === 'OPTIONS' && url.pathname === '/stand-geraete') {
         if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
         res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
         res.writeHead(204); res.end(); return;
@@ -722,6 +1013,17 @@ class ManagerCompanion {
         }
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ verkaeufe, anzahl: verkaeufe.length, abgefragtUm: new Date().toISOString() }));
+        return;
+      }
+      // KC-PCM-BARGELD-TAGESSTAND: Trinkgeld und Entnahmen je Kasse und Markttag (Summen) - für Live-Monitor, Stand-Brücke, Club-App.
+      if (req.method === 'GET' && url.pathname === '/bargeld/tagesstand') {
+        if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+        const ab = new Date(Date.now() - (BARGELD_TAGE + 2) * 86400000).toISOString();
+        const zeilen = this.db.prepare(`SELECT payload FROM received_events WHERE type = 'sale' AND received_at > ? AND payload LIKE '%"kcArt":%'`).all(ab);
+        const payloads = [];
+        for (const z of zeilen) { try { payloads.push(JSON.parse(z.payload)); } catch (e) { /* defekt - Rest bleibt nutzbar */ } }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(bargeldTagesstand(payloads)));
         return;
       }
       if (req.method === 'OPTIONS' && url.pathname === '/verkaeufe-abholen') {
@@ -895,11 +1197,11 @@ class ManagerCompanion {
             const jetzt = new Date().toISOString();
             const einfuegen = this.db.prepare(`
               INSERT INTO time_clock_events
-                (event_id, person_id, person_type, kind, recorded_at, effective_at,
+                (event_id, person_id, member_no, person_type, kind, recorded_at, effective_at,
                  register_id, event_name, source, correction_reason, shift_reason, voided_at, received_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
               ON CONFLICT(event_id) DO UPDATE SET
-                effective_at=excluded.effective_at, correction_reason=excluded.correction_reason,
+                member_no=COALESCE(excluded.member_no,time_clock_events.member_no), effective_at=excluded.effective_at, correction_reason=excluded.correction_reason,
                 shift_reason=excluded.shift_reason, voided_at=excluded.voided_at
             `);
             const angekommen = [];
@@ -907,7 +1209,7 @@ class ManagerCompanion {
             try {
               for (const e of ereignisse) {
                 if (!e || !e.id || !e.personId || !e.kind || !e.effectiveAt) continue;
-                einfuegen.run(String(e.id), String(e.personId), e.personType || null, String(e.kind),
+                einfuegen.run(String(e.id), String(e.personId), e.credential || null, e.personType || null, String(e.kind),
                   String(e.recordedAt || e.effectiveAt), String(e.effectiveAt),
                   e.registerId || null, e.eventId || null, e.source || null,
                   e.correctionReason || null, e.shiftReason || null, e.voidedAt || null, jetzt);
@@ -918,6 +1220,7 @@ class ManagerCompanion {
               try { this.db.exec('ROLLBACK'); } catch (e2) { /* nichts zu verwerfen */ }
               throw fehler;
             }
+            if (angekommen.length) this._stempelBald();
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ ok: true, angekommen, gesamt: angekommen.length }));
           } catch (e) {
@@ -1113,11 +1416,19 @@ class ManagerCompanion {
         const zeilen = this.db.prepare(`
           SELECT closing_id, register_id, register_name, created_at, period_start, period_end, status,
                  cash_in, cash_sales, cash_tips, cash_out, expected_cash, staff_total, staff_count,
-                 transaction_count, note, received_at, account_sales, total_sales, account_breakdown, cash_count_json
+                 transaction_count, note, received_at, account_sales, total_sales, account_breakdown, cash_count_json, payload
           FROM closings ORDER BY created_at DESC LIMIT 500
         `).all();
+        // KC-KASSE-ABSCHLUSS-IRRTUM: Vermerke als eigene Liste neben den unveränderten Abschlüssen (ältere PC-Manager ignorieren sie)
+        let vermerke = [];
+        try { vermerke = this.db.prepare('SELECT payload FROM closing_vermerke ORDER BY created_at ASC LIMIT 1000').all().map((z) => JSON.parse(z.payload)); } catch (e) { vermerke = []; }
         res.writeHead(200, { 'Content-Type': 'application/json' });
+        // KC-KASSE-ABSCHLUSS-QR (29.11.2026, Durchlauf „ganzer Weg“): Die Liste enthielt nur einzelne Spalten – ohne
+        // format:"KC_CASH_CLOSING" und ohne Geschäftstag. Der PC-Manager nimmt aber nur Abschlüsse mit dieser Kennung an
+        // (ingestClosingPayload) und verwarf darum jeden gemeldeten Abschluss still. Jetzt kommt der vollständige, unverändert
+        // gespeicherte Abschluss der Kasse mit (Spalte payload); die Spalten darunter bleiben wie bisher maßgeblich.
         res.end(JSON.stringify({ abschluesse: zeilen.map((z) => ({
+          ...(() => { try { const g = JSON.parse(z.payload || '{}'); return g && typeof g === 'object' ? g : {}; } catch (e) { return {}; } })(),
           closingId: z.closing_id, registerId: z.register_id, registerName: z.register_name,
           createdAt: z.created_at, periodStart: z.period_start, periodEnd: z.period_end, status: z.status,
           cashIn: z.cash_in, cashSales: z.cash_sales, cashTips: z.cash_tips, cashOut: z.cash_out,
@@ -1126,20 +1437,52 @@ class ManagerCompanion {
           accountSales: z.account_sales, totalSales: z.total_sales,
           accountBreakdown: (() => { try { return JSON.parse(z.account_breakdown || '[]'); } catch (e) { return []; } })(),
           cashCount: (() => { try { return z.cash_count_json ? JSON.parse(z.cash_count_json) : null; } catch (e) { return null; } })(),
-          cashCount: (() => { try { return z.cash_count_json ? JSON.parse(z.cash_count_json) : null; } catch (e) { return null; } })(),
-        })) }));
+        })), vermerke }));
         return;
+      }
+      if (url.pathname === '/zeiterfassung/cloud-senden' && ['POST','OPTIONS'].includes(req.method)) {
+        const local=['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '');
+        const origin=req.headers.origin;
+        let allowedOrigin=!origin || origin==='null';
+        try {const parsed=new URL(origin);allowedOrigin=['http:','https:'].includes(parsed.protocol)&&['127.0.0.1','localhost','[::1]'].includes(parsed.hostname);}catch(_){}
+        if(!local||!allowedOrigin){res.writeHead(403);res.end();return;}
+        if(origin)res.setHeader('Access-Control-Allow-Origin',origin);
+        res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type');
+        res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS');
+        if(req.method==='OPTIONS'){res.writeHead(204);res.end();return;}
+        const token=String(req.headers.authorization || '').replace(/^Bearer /,'');
+        if(!req.headers.authorization?.startsWith('Bearer ')||!token){res.writeHead(401);res.end();return;}
+        let body='';
+        req.on('data',chunk=>{body+=chunk;if(body.length>8192)req.destroy();});
+        req.on('end',async()=>{
+          try {
+            const input=JSON.parse(body);
+            const {authenticatedClockTransport}=require('./time-clock-auth-relay');
+            const transport=authenticatedClockTransport({token,publishableKey:input.publishableKey});
+            const result=await this.timeClockCloud.flush(transport);
+            res.writeHead(result.ok?200:503,{'Content-Type':'application/json'});
+            res.end(JSON.stringify({...result,...this.timeClockCloud.status()}));
+          }catch(_){res.writeHead(503,{'Content-Type':'application/json'});res.end(JSON.stringify({error:'Zentraler Abgleich derzeit nicht bestätigt.'}));}
+        });
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/zeiterfassung/cloud-status') {
+        const addr=req.socket.remoteAddress || '';
+        if (!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(addr)) {res.writeHead(403);res.end();return;}
+        if(req.headers.origin)res.setHeader('Access-Control-Allow-Origin',req.headers.origin);
+        res.writeHead(200, {'Content-Type':'application/json'});
+        res.end(JSON.stringify(this.timeClockCloud.status()));return;
       }
       if (req.method === 'GET' && url.pathname === '/zeiterfassung/liste') {
         if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
         const zeilen = this.db.prepare(`
-          SELECT event_id, person_id, person_type, kind, recorded_at, effective_at, register_id,
+          SELECT event_id, person_id, member_no, person_type, kind, recorded_at, effective_at, register_id,
                  event_name, source, correction_reason, shift_reason, voided_at, received_at
           FROM time_clock_events ORDER BY effective_at DESC LIMIT 2000
         `).all();
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ zeiten: zeilen.map((z) => ({
-          id: z.event_id, personId: z.person_id, personType: z.person_type, kind: z.kind,
+          id: z.event_id, personId: z.person_id, credential: z.member_no, personType: z.person_type, kind: z.kind,
           recordedAt: z.recorded_at, effectiveAt: z.effective_at, registerId: z.register_id,
           eventId: z.event_name, source: z.source, correctionReason: z.correction_reason,
           shiftReason: z.shift_reason, voidedAt: z.voided_at, receivedAt: z.received_at,
@@ -1181,6 +1524,17 @@ class ManagerCompanion {
       if (req.method === 'GET' && url.pathname === '/health') {
         res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
         res.end(JSON.stringify({ status: 'ok', managerId: this.identity && this.identity.managerId, serverTime: new Date().toISOString() }));
+        return;
+      }
+      // KASSE-STATISTIK: 5-Minuten-Fenster und Tagessummen je Kasse (nur technische Werte). ?seit=<geaendertUm>
+      // liefert nur Neues - fuer die Stand-Bruecke (Stufe 2) und den PC-Manager (Stufe 4).
+      if (req.method === 'GET' && url.pathname === '/kassen-statistik') {
+        if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+        const st = this._statistik();
+        if (!st) { res.writeHead(503, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'keine_datenbank' })); return; }
+        st.tick(Date.now(), { erzwingen: true }); // das laufende Fenster mitliefern
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ abgefragtUm: new Date().toISOString(), ...st.lesen({ seit: url.searchParams.get('seit'), limit: url.searchParams.get('limit') }) }));
         return;
       }
       if (req.method === 'GET' && url.pathname === '/verbindungsqualitaet') {
@@ -1262,20 +1616,21 @@ class ManagerCompanion {
     if (ev.type === 'time_clock') {
       const einfuegen = this.db.prepare(`
         INSERT INTO time_clock_events
-          (event_id, person_id, person_type, kind, recorded_at, effective_at,
+          (event_id, person_id, member_no, person_type, kind, recorded_at, effective_at,
            register_id, event_name, source, correction_reason, shift_reason, voided_at, received_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(event_id) DO UPDATE SET
-          effective_at=excluded.effective_at, correction_reason=excluded.correction_reason,
+          member_no=COALESCE(excluded.member_no,time_clock_events.member_no), effective_at=excluded.effective_at, correction_reason=excluded.correction_reason,
           shift_reason=excluded.shift_reason, voided_at=excluded.voided_at
       `);
       for (const e of (Array.isArray(p.ereignisse) ? p.ereignisse : [p])) {
         if (!e || !e.id || !e.personId || !e.kind || !e.effectiveAt) continue;
-        einfuegen.run(String(e.id), String(e.personId), e.personType || null, String(e.kind),
+        einfuegen.run(String(e.id), String(e.personId), e.credential || null, e.personType || null, String(e.kind),
           String(e.recordedAt || e.effectiveAt), String(e.effectiveAt), e.registerId || null,
           e.eventId || null, e.source || null, e.correctionReason || null,
           e.shiftReason || null, e.voidedAt || null, jetzt);
       }
+      this._stempelBald();
       return;
     }
 
@@ -1336,6 +1691,37 @@ class ManagerCompanion {
     this._json(res, 200, { registerId: kopplung.register_label, dataKey: zeile.data_key, ausgabe: zeile.ausgabe || 1 });
   }
 
+  async _feierabend(req, res, body) {
+    const auth = this._authenticate(req);
+    if (!auth.ok) return this._json(res, 401, { error: auth.error });
+    const fa = this.feierabend;
+    if (!fa) return this._json(res, 503, { error: 'feierabend_nicht_verfuegbar' });
+    const aktion = String(body?.aktion || 'status');
+    const von = `kasse:${String(body?.registerId || auth.row.device_instance_id || 'unbekannt').slice(0, 40)}`;
+    try {
+      if (aktion === 'status') return this._json(res, 200, fa.status());
+      if (aktion === 'pruefen') return this._json(res, 200, await fa.pruefen());
+      if (aktion === 'starten') return this._json(res, 200, await fa.starten({ von }));
+      if (aktion === 'abbrechen') return this._json(res, 200, fa.abbrechen({ von }));
+      if (aktion === 'verschieben') return this._json(res, 200, fa.verschieben({ von, minuten: 60 }));
+      return this._json(res, 400, { error: 'aktion_unbekannt' });
+    } catch (e) { return this._json(res, 500, { error: 'feierabend_fehler', text: e.message }); }
+  }
+
+  // KC-KASSE-AUSGABE-TABLET (07.12.2026): Welche Kasse spricht, sagt allein ihre Kopplung - eine Kasse kann so weder Bons
+  // einer anderen Kasse melden noch deren Bons als ausgegeben markieren.
+  _ausgabe(req, res, body) {
+    const auth = this._authenticate(req);
+    if (!auth.ok) return this._json(res, 401, { error: auth.error });
+    const kasse = auth.row.register_label;
+    if (!kasse) return this._json(res, 403, { error: 'unknown_device' });
+    const aktion = String(body?.aktion || '');
+    if (aktion === 'bon') return this._json(res, 200, this.ausgabe.bonMelden(kasse, { bon: body.bon, zeit: body.zeit, teile: body.teile, kasseName: body.kasseName }));
+    if (aktion === 'erledigt') return this._json(res, 200, this.ausgabe.erledigtMelden(kasse, body.bon, 'kasse'));
+    if (aktion === 'abgleich') return this._json(res, 200, this.ausgabe.abgleich(kasse, body.offen));
+    return this._json(res, 400, { error: 'aktion_unbekannt' });
+  }
+
   _liveEvent(req, res, body) {
     const auth = this._authenticate(req);
     if (!auth.ok) return this._json(res, 401, { error: auth.error });
@@ -1349,11 +1735,25 @@ class ManagerCompanion {
       receivedAt: new Date().toISOString(),
       payload: body.payload || {},
     };
+    // KASSE-EINE-KENNUNG (04.12.2026): massgeblich ist die Kasse der Kopplung (wer sich angemeldet hat), nicht
+    // der Name, den die Seite mitschickt. Aeltere Kassen-Staende schickten bei Kommen/Gehen den Kopfzeilen-Namen
+    // ("Kasse 1" - ab Werk auf JEDEM Tablet) -> eigenes Phantom-Geraet mit Fehlalarm "Verbindung verloren"
+    // 30 s spaeter. Der mitgeschickte Wert bleibt zur Fehlersuche als registerIdGemeldet erhalten.
+    const kennung = auth.row.register_label || null;
+    if (kennung && ereignis.payload && typeof ereignis.payload === 'object' && !Array.isArray(ereignis.payload) && ereignis.payload.registerId !== kennung) {
+      const gemeldet = ereignis.payload.registerId;
+      ereignis.payload = { ...ereignis.payload, registerId: kennung, ...(gemeldet ? { registerIdGemeldet: String(gemeldet).slice(0, 40) } : {}) };
+    }
     this.broadcastLiveEvent(ereignis);
     this._json(res, 200, { received: true });
     // Grundlage für die Verbindungsüberwachung (siehe _pruefeVerbindungen()) - JEDES
     // Live-Ereignis zählt als Lebenszeichen dieser Kasse, nicht nur der Herzschlag.
-    if (ereignis.payload.registerId) this._markKasseGesehen(ereignis.payload.registerId);
+    // KASSE-STANDBY (05.12.2026): "screen_off" = Bildschirm des Tablets ist aus, die Kasse schweigt ab jetzt mit Absicht.
+    if (ereignis.payload.registerId) {
+      if (ereignis.type === 'screen_off') this._kasseImStandby(ereignis.payload.registerId);
+      else this._markKasseGesehen(ereignis.payload.registerId);
+      this._statistikEreignis(ereignis.type, ereignis.payload.registerId, ereignis.payload);
+    }
     if (ereignis.type === 'sold_out_changed' && ereignis.payload.articleId) {
       try {
         this.db.prepare(`
@@ -1362,6 +1762,12 @@ class ManagerCompanion {
         `).run(ereignis.payload.articleId, ereignis.payload.soldOut ? 1 : 0, ereignis.receivedAt, ereignis.payload.registerId || null);
       } catch (e) { /* nachrangig, Live-Anzeige/Kassenbedienung nie beeinträchtigen */ }
     }
+    // KC-KASSE-MITGLIEDER-NACHRICHT (11.12.2026): persönliche Nachricht an EINER Kasse gelesen → den anderen Kassen, die sie bekommen
+    // haben, Bescheid geben, damit sie dort nicht noch einmal erscheint.
+    if (ereignis.type === 'nachricht_bestaetigt' && ereignis.payload.persoenlich) this._nachrichtGelesenVerteilen(ereignis.payload);
+    // KASSE-AKKU-LIVE (04.12.2026): Akkustand aus dem Lebenszeichen je Kopplung merken (nur im
+    // Speicher - das naechste Lebenszeichen kommt nach 15-30 s). /kassen-verbindungen gibt ihn aus.
+    if (ereignis.type === 'heartbeat') this._merkeAkku(auth.row.credential_id, ereignis.payload.akku, ereignis.receivedAt);
     if (ereignis.type === 'heartbeat' && typeof ereignis.payload.letzteBekannteLagMs === 'number') {
       try {
         this.db.prepare('INSERT INTO connection_quality_log (register_id, lag_ms, recorded_at) VALUES (?, ?, ?)')
@@ -1376,6 +1782,32 @@ class ManagerCompanion {
     }
   }
 
+  // Akkustand einer Kasse (KASSE-AKKU-LIVE). Nur geprueft uebernehmen; alles andere ist "unbekannt",
+  // nie ein angenommener guter Wert. Aeltere Kassen ohne Akku-Feld: grund 'kasse_meldet_nicht'.
+  _merkeAkku(credentialId, akku, empfangenUm) {
+    if (!credentialId) return;
+    if (!this._kassenAkku) this._kassenAkku = new Map();
+    this._kassenAkku.set(credentialId, normalisiereAkku(akku, empfangenUm));
+  }
+
+  _akkuFuer(credentialId) {
+    const a = this._kassenAkku?.get(credentialId);
+    return a ? { ...a } : { stand: null, laedt: null, unbekannt: true, grund: 'keine_meldung', gemeldetUm: null };
+  }
+
+  // KASSE-STATISTIK Stufe 1 (05.12.2026): 5-Minuten-Fenster je Kasse, siehe kassen-statistik.js.
+  // Nachrangig: ein Fehler hier darf nie die Live-Anzeige oder den Kassenbetrieb stoeren.
+  _statistik() {
+    if (!this._kassenStatistik && this.db) this._kassenStatistik = new KassenStatistik(this.db);
+    return this._kassenStatistik || null;
+  }
+  _statistikEreignis(type, registerId, payload) {
+    try { this._statistik()?.ereignis(type, registerId, payload); } catch (e) { /* nachrangig */ }
+  }
+  _statistikTick(opt) {
+    try { this._statistik()?.tick(Date.now(), opt); } catch (e) { /* nachrangig */ }
+  }
+
   // Serverseitige Verbindungsüberwachung (User-Wunsch: "Verbindung verloren/wiederhergestellt"
   // soll zuverlässig protokolliert werden, nicht nur wenn zufällig gerade ein PC-Manager-Fenster
   // offen ist). Der Manager selbst sieht JEDES Ereignis (auch den Herzschlag alle 15s) - erkennt
@@ -1386,13 +1818,101 @@ class ManagerCompanion {
     this._kassenLetzteAktivitaet.set(registerId, Date.now());
     if (!this._kassenAlsVerbundenMarkiert.has(registerId)) {
       this._kassenAlsVerbundenMarkiert.add(registerId);
-      this._protokolliereVerbindungsEreignis('connection_regained', registerId);
+      // KASSE-STANDBY: kam die Kasse aus dem Standby zurueck, war die Verbindung nie weg - "Bildschirm wieder an"
+      const ausStandby = !!this._kassenImStandby?.delete(registerId);
+      this._protokolliereVerbindungsEreignis(ausStandby ? 'screen_on' : 'connection_regained', registerId);
     }
+  }
+
+  // KC-PCM-LIVE-LEDS Stufe 2: Inhalt von GET /stand-geraete. Ohne Startprozess (Tests, Entwicklung) ist der Fernseher unbekannt (null).
+  standGeraete(jetzt = Date.now()) {
+    let fernseher = null, miniPc = null;
+    try {
+      const q = typeof this.standGeraeteQuelle === 'function' ? this.standGeraeteQuelle() || {} : {};
+      fernseher = q.fernseher || null;
+      miniPc = q.miniPc || null; // KC-PCM-LED-DETAILS: Werte für das Infofenster (nur Technik)
+    } catch (e) { fernseher = null; miniPc = null; }
+    let kassenGesperrt = [];
+    try {
+      kassenGesperrt = this.db.prepare(`
+        SELECT MAX(register_label) AS kasse FROM credentials WHERE register_label IS NOT NULL AND register_label <> ''
+        GROUP BY LOWER(register_label) HAVING SUM(CASE WHEN revoked = 0 THEN 1 ELSE 0 END) = 0
+      `).all().map((z) => z.kasse);
+    } catch (e) { kassenGesperrt = []; }
+    return { managerLaeuft: true, abgefragtUm: new Date(jetzt).toISOString(), programmVersion: process.env.KC_PROGRAMM_VERSION || null, fernseher, kassenGesperrt, miniPc };
+  }
+
+  // KC-PCM-LED-DETAILS Stufe 2: Fernbefehl für eine Kasse einreihen (derselbe Weg wie POST /remote-command/queue; die Kasse holt
+  // ihn selbst ab). Für „Kasse neu laden“ (Befehl neu_laden – die Kasse lädt erst in der nächsten Ruhepause).
+  fernbefehlEinreihen(registerId, befehl) {
+    if (!registerId || !befehl) throw new Error('payload_invalid');
+    this.db.prepare('INSERT INTO remote_commands (register_id, command, created_at) VALUES (?, ?, ?)').run(String(registerId), String(befehl), new Date().toISOString());
+    return true;
+  }
+
+  // KASSE-LEBENSZEICHEN: wann hat der Dienst jede Kasse zuletzt gehoert (jedes Ereignis inkl. Lebenszeichen) und ist sie
+  // im Standby? Nur im Speicher. Steht in GET /kassen-verbindungen (Feld lebenszeichen) - PC-Manager "Verbindung pruefen".
+  _kassenLebenszeichen(jetzt = Date.now()) {
+    const kassen = [...(this._kassenLetzteAktivitaet || new Map())].map(([registerId, zuletzt]) => ({
+      registerId,
+      zuletztGehoert: new Date(zuletzt).toISOString(),
+      zuletztGehoertVorSek: Math.max(0, Math.round((jetzt - zuletzt) / 1000)),
+      standby: !!this._kassenImStandby?.has(registerId),
+    }));
+    return { abgefragtUm: new Date(jetzt).toISOString(), kassen };
+  }
+
+  // KASSE-STANDBY (05.12.2026, Fund Hansi am Weihnachtsmarkt: 5x "Verbindung verloren" an einem Vormittag, die Buchungen
+  // liefen aber): der Bildschirm des Tablets ging aus, Android hielt den Browser an, die Lebenszeichen blieben aus und
+  // _pruefeVerbindungen() meldete nach 30 s einen Abbruch. Jetzt meldet die Kasse sich vorher ab ("screen_off"). Sie gilt
+  // dann als "im Standby": kein "Verbindung verloren", beim naechsten Lebenszeichen "Bildschirm wieder an". Das
+  // screen_off-Ereignis selbst landet wie jedes Ereignis im Protokoll (live_event_log) und geht ueber die Stand-Bruecke hoch.
+  _kasseImStandby(registerId) {
+    if (!this._kassenLetzteAktivitaet) this._kassenLetzteAktivitaet = new Map();
+    if (!this._kassenAlsVerbundenMarkiert) this._kassenAlsVerbundenMarkiert = new Set();
+    if (!this._kassenImStandby) this._kassenImStandby = new Set();
+    this._kassenLetzteAktivitaet.set(registerId, Date.now());
+    this._kassenAlsVerbundenMarkiert.delete(registerId); // nicht mehr ueberwacht -> _pruefeVerbindungen() meldet keinen Abbruch
+    this._kassenImStandby.add(registerId);
+  }
+
+  // KC-KASSE-WECHSELGELD-MELDUNGEN / KC-KASSE-NACHRICHT: vom Mini-PC selbst erzeugte Meldung zu einer Kasse (Wechselgeld geschickt/bestätigt, Nachricht gesendet) – Live-Monitor + Protokoll (→ Stand-Brücke →
+  // Club App). Zählt bewusst NICHT als Lebenszeichen der Kasse (kein _markKasseGesehen, keine Verbindungsstatistik). quelle 'mini-pc' zur Unterscheidung.
+  // KC-KASSE-MITGLIEDER-NACHRICHT: „nachricht_gelesen:{id,k}“ an jede andere Kasse, die dieselbe Nachricht (Kennung) bekommen hat.
+  // Nur Kennung + Schlüssel (Mitgliedsnummer bzw. „ps:<pseudonym>“) – kein Text. Fehler sind nachrangig (schlimmstenfalls erscheint
+  // die Nachricht an der anderen Kasse noch einmal).
+  _nachrichtGelesenVerteilen(payload) {
+    try {
+      const id = String(payload.nachrichtId || '').slice(0, 60), k = String(payload.schluessel || '').slice(0, 64);
+      const von = String(payload.registerId || '').toLowerCase();
+      if (!/^[A-Za-z0-9._:-]+$/.test(id) || !k) return 0;
+      const zeilen = this.db.prepare("SELECT DISTINCT register_id FROM remote_commands WHERE command LIKE 'nachricht:%' AND instr(command, ?) > 0")
+        .all('"id":"' + id + '"');
+      const befehl = 'nachricht_gelesen:' + JSON.stringify({ id, k });
+      const jetzt = new Date().toISOString();
+      let n = 0;
+      for (const z of zeilen) {
+        if (String(z.register_id || '').toLowerCase() === von) continue;
+        this.db.prepare('INSERT INTO remote_commands (register_id, command, created_at) VALUES (?, ?, ?)').run(z.register_id, befehl, jetzt);
+        n++;
+      }
+      return n;
+    } catch (e) { return 0; }
+  }
+
+  _protokolliereMiniPc(type, registerId, daten) {
+    const ereignis = { type, deviceInstanceId: null, receivedAt: new Date().toISOString(), payload: { registerId, quelle: 'mini-pc', ...(daten || {}) } };
+    try { this.broadcastLiveEvent(ereignis); } catch (e) { /* Anzeige nachrangig */ }
+    try {
+      this.db.prepare('INSERT INTO live_event_log (type, register_id, payload, received_at) VALUES (?, ?, ?, ?)')
+        .run(type, registerId, JSON.stringify(ereignis.payload), ereignis.receivedAt);
+    } catch (e) { /* Verlaufsspeicherung ist nachrangig */ }
   }
 
   _protokolliereVerbindungsEreignis(type, registerId) {
     const ereignis = { type, deviceInstanceId: null, receivedAt: new Date().toISOString(), payload: { registerId } };
     this.broadcastLiveEvent(ereignis);
+    if (type === 'connection_lost') this._statistikEreignis(type, registerId, {});
     try {
       this.db.prepare('INSERT INTO live_event_log (type, register_id, payload, received_at) VALUES (?, ?, ?, ?)')
         .run(type, registerId, JSON.stringify(ereignis.payload), ereignis.receivedAt);
@@ -1539,9 +2059,17 @@ class ManagerCompanion {
     });
   }
 
-  _masterDataGet(req, res) {
+  _masterDataGet(req, res, url = null) {
     const auth = this._authenticate(req);
     if (!auth.ok) return this._json(res, 401, { error: auth.error });
+    // KC-SYNC-STAMMDATEN-SPARSAM (13.12.2026, Prüfbericht Kassenverkehr A2): schickt der Kassen-Dienst die Revision mit, die er
+    // schon hat (?seit=N), und ist sie noch aktuell, kommt nur die Revision zurück statt bis zu 2 MB. Der Kassen-Dienst verwirft
+    // gleiche Revisionen ohnehin (bisher.revision >= antwort.revision). Ohne ?seit= (ältere Kassen-Dienste) wie bisher alles.
+    const seit = url && url.searchParams ? url.searchParams.get('seit') : null;
+    if (seit !== null && /^\d+$/.test(seit)) {
+      const kopf = this.db.prepare('SELECT revision, updated_at FROM master_data WHERE id = 1').get();
+      if (kopf && Number(seit) === kopf.revision) return this._json(res, 200, { unveraendert: true, revision: kopf.revision, updatedAt: kopf.updated_at });
+    }
     const zeile = this.db.prepare('SELECT groups_json, articles_json, packages_json, accounts_json, settings_json, revision, updated_at FROM master_data WHERE id = 1').get();
     if (!zeile) return this._json(res, 200, { groups: [], articles: [], packages: [], accounts: [], settings: {}, revision: 0, updatedAt: null });
     this._json(res, 200, {
@@ -1549,10 +2077,47 @@ class ManagerCompanion {
       articles: JSON.parse(zeile.articles_json),
       packages: JSON.parse(zeile.packages_json),
       accounts: (() => { try { return JSON.parse(zeile.accounts_json || '[]'); } catch (e) { return []; } })(),
-      settings: (() => { try { return JSON.parse(zeile.settings_json || '{}'); } catch (e) { return {}; } })(),
+      settings: (() => { try { const settings=JSON.parse(zeile.settings_json || '{}');
+        const shared=this.db.prepare('SELECT payload FROM time_clock_shared_state WHERE id=1').get();
+        if(settings.zeiterfassung&&shared)settings.zeiterfassung.sharedState=JSON.parse(shared.payload);
+        return settings; } catch (e) { return {}; } })(),
       revision: zeile.revision,
       updatedAt: zeile.updated_at,
     });
+  }
+
+  // KC-KASSE-ABSCHLUSS-IRRTUM (12.12.2026, Anlass: Kasse 1 am 12.12. um 09:46 versehentlich von zu Hause abgeschlossen).
+  // Speichert einen Vermerk zu einem vorhandenen Abschluss. Der Abschluss selbst wird NICHT verändert (Kassenbeleg).
+  // art "irrtum": umfang "ganz" (das ganze Soll bleibt in der Kasse) oder "teil" (nur betrag, z. B. Wechselgeld vom neuen
+  // Markttag); dieser Betrag wird beim nächsten Abschluss derselben Kasse zum Soll dazugerechnet (Rechnung im PC-Manager,
+  // shared/kc-abschluss-vermerk.js). art "aufgehoben": nimmt einen Irrtum-Vermerk zurück (Recovery, ebenfalls ein Eintrag).
+  _abschlussVermerk(registerId, text) {
+    let v = null;
+    try { v = JSON.parse(text || '{}'); } catch (e) { return { ok: false, error: 'payload_invalid' }; }
+    if (!v || typeof v !== 'object') return { ok: false, error: 'payload_invalid' };
+    const s = (x, n) => String(x == null ? '' : x).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+    const art = v.art === 'aufgehoben' ? 'aufgehoben' : v.art === 'irrtum' ? 'irrtum' : null;
+    const closingId = s(v.closingId, 80), vermerkId = s(v.vermerkId, 80), name = s(v.name, 80), grund = s(v.grund, 300);
+    if (!art || !closingId || !vermerkId || !name || !grund) return { ok: false, error: 'payload_invalid' };
+    const abschluss = this.db.prepare('SELECT closing_id, register_id, expected_cash FROM closings WHERE closing_id = ?').get(closingId);
+    if (!abschluss) return { ok: false, status: 404, error: 'abschluss_unbekannt' };
+    if (String(abschluss.register_id).toLowerCase() !== String(registerId).toLowerCase()) return { ok: false, error: 'kasse_passt_nicht' };
+    const soll = Number(abschluss.expected_cash || 0);
+    let umfang = null, betrag = null;
+    if (art === 'irrtum') {
+      umfang = v.umfang === 'teil' ? 'teil' : 'ganz';
+      betrag = umfang === 'ganz' ? soll : Math.round(Number(v.betrag) * 100) / 100;
+      if (!Number.isFinite(betrag) || betrag < 0 || (umfang === 'teil' && (betrag <= 0 || betrag > soll))) return { ok: false, error: 'betrag_ungueltig' };
+    }
+    const vorhanden = this.db.prepare('SELECT payload FROM closing_vermerke WHERE vermerk_id = ?').get(vermerkId);
+    if (vorhanden) return { ok: true, vermerk: JSON.parse(vorhanden.payload) };   // doppelt gesendet → derselbe Vermerk
+    const zeit = new Date().toISOString();
+    const vermerk = { vermerkId, closingId, registerId: abschluss.register_id, art, ...(art === 'irrtum' ? { umfang, betrag } : {}),
+      grund, name, ort: v.ort === 'zuhause' ? 'zuhause' : 'stand', zeit, ...(art === 'aufgehoben' ? { hebtAuf: s(v.hebtAuf, 80) || null } : {}) };
+    this.db.prepare('INSERT INTO closing_vermerke (vermerk_id, closing_id, register_id, art, payload, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(vermerkId, closingId, abschluss.register_id, art, JSON.stringify(vermerk), zeit);
+    try { this._protokolliereMiniPc('abschluss_vermerk', String(abschluss.register_id).toUpperCase().slice(0, 40), { closingId, art, umfang, betrag, name }); } catch (e) { /* Protokoll ist Zusatz */ }
+    return { ok: true, vermerk };
   }
 
   // Fernbefehl für DIESE Kasse abholen (z.B. "Stammdaten sofort neu laden") - dieselbe
@@ -1591,7 +2156,7 @@ class ManagerCompanion {
       FROM time_clock_events ORDER BY effective_at DESC LIMIT 2000
     `).all();
     this._json(res, 200, { ereignisse: zeilen.map((z) => ({
-      id: z.event_id, personId: z.person_id, personType: z.person_type,
+      id: z.event_id, personId: z.person_id, credential: z.member_no, personType: z.person_type,
       kind: z.kind, effectiveAt: z.effective_at, voidedAt: z.voided_at,
     })) });
   }
@@ -1719,13 +2284,12 @@ class ManagerCompanion {
     if (!auth.ok) return this._json(res, 401, { error: auth.error });
     const label = String(auth.row.register_label || '').trim().toLowerCase();
     if (!label) return this._json(res, 200, { pending: null });
-    const row = this.db.prepare(
-      'SELECT transfer_id, payload FROM cash_transfer_queue WHERE register_label = ? AND delivered = 0 ORDER BY created_at ASC LIMIT 1'
-    ).get(label);
-    if (!row) return this._json(res, 200, { pending: null });
-    let payload;
-    try { payload = JSON.parse(row.payload); } catch { return this._json(res, 200, { pending: null }); }
-    this._json(res, 200, { pending: { transferId: row.transfer_id, payload } });
+    // KC-FINANCE-WARTESCHLANGE-TAG (05.12.2026): wie bei der Finance Bridge - die Kasse nimmt
+    // nur Geld fuer heute an; eine liegengebliebene Uebergabe vom Vortag darf nicht blockieren.
+    const pending = waehleFinanceUebergabe(this.db.prepare(
+      'SELECT transfer_id, payload FROM cash_transfer_queue WHERE register_label = ? AND delivered = 0 ORDER BY created_at ASC'
+    ).all(label), geschaeftstagBerlin());
+    this._json(res, 200, { pending });
   }
 
   // Die Kasse bestätigt, dass sie die Übergabe wirklich übernommen hat - erst danach gilt sie
@@ -1761,6 +2325,10 @@ class ManagerCompanion {
       this.db.prepare(
         'INSERT INTO finance_bridge_transfers (transfer_id, register_label, payload, created_at, delivered) VALUES (?, ?, ?, ?, 0)'
       ).run(body.transferId, body.registerLabel.trim().toLowerCase(), JSON.stringify(body.payload), new Date().toISOString());
+      // KC-KASSE-WECHSELGELD-MELDUNGEN: neu in der Warteschlange = „an die Kasse geschickt“ (ein zweites Ablegen derselben Übergabe meldet nichts)
+      const kasse = body.registerLabel.trim().toUpperCase();
+      this._protokolliereMiniPc('wechselgeld_geschickt', kasse, { betrag: wechselgeldBetrag(body.payload, kasse), art: body.payload.type === 'topup' ? 'topup' : 'opening',
+        transferId: body.transferId.slice(0, 140), businessDate: body.payload.businessDate || body.payload.effectiveDate || null });
     } catch (e) {
       // dieselbe transferId nochmal abgelegt (z.B. Doppelklick auf "freigeben") - kein Fehler.
       if (!String(e.message || '').includes('UNIQUE')) return this._json(res, 500, { error: 'queue_write_failed' });
@@ -1775,13 +2343,14 @@ class ManagerCompanion {
     if (!auth.ok) return this._json(res, 401, { error: auth.error });
     const label = String(auth.row.register_label || '').trim().toLowerCase();
     if (!label) return this._json(res, 200, { pending: null });
-    const row = this.db.prepare(
-      'SELECT transfer_id, payload FROM finance_bridge_transfers WHERE register_label = ? AND delivered = 0 ORDER BY created_at ASC LIMIT 1'
-    ).get(label);
-    if (!row) return this._json(res, 200, { pending: null });
-    let payload;
-    try { payload = JSON.parse(row.payload); } catch { return this._json(res, 200, { pending: null }); }
-    this._json(res, 200, { pending: { transferId: row.transfer_id, payload } });
+    // KC-FINANCE-WARTESCHLANGE-TAG (05.12.2026, Befund Weihnachtsmarkt): Die Kasse nimmt nur
+    // Uebergaben fuer HEUTE an. Bisher kam immer die aelteste offene Uebergabe - lag dort noch
+    // eine vom Vortag, lehnte die Kasse sie bei jedem Takt still ab, und die Uebergabe von heute
+    // kam nie an die Reihe. Andere Tage bleiben unveraendert liegen - nichts wird geloescht.
+    const pending = waehleFinanceUebergabe(this.db.prepare(
+      'SELECT transfer_id, payload FROM finance_bridge_transfers WHERE register_label = ? AND delivered = 0 ORDER BY created_at ASC'
+    ).all(label), geschaeftstagBerlin());
+    this._json(res, 200, { pending });
   }
 
   // Die Kasse bestaetigt hier ausdruecklich "Uebernehmen" angetippt UND den Betrag lokal
@@ -2056,7 +2625,15 @@ class ManagerCompanion {
   // ohne fachlichen Wert mehr (reine Betriebsdiagnose); das Auditprotokoll wird NICHT gelöscht
   // (Manipulationsschutz durch Hash-Kette wäre sonst zwecklos), sondern nur summarisch
   // gemeldet, wenn es sehr groß wird.
-  pruneOperationalData(retentionDays = 90, liveEventRetentionDays = 30, lagRetentionDays = 7) {
+  //
+  // KC-DB-AUFRAEUMEN (13.12.2026, A4): optional opt = { maxZeilen, liveEventBisId } für den täglichen Lauf (aufraeumen-taeglich.js):
+  //   maxZeilen      höchstens so viele Zeilen je Tabelle und Aufruf (schonend, in Portionen; die Kassenstatistik räumt sich
+  //                  in diesem Fall selbst auf, siehe kassen-statistik.js)
+  //   liveEventBisId live_event_log NUR bis zu dieser id - das ist, was die Stand-Brücke schon nach Hause geschickt hat. Noch nicht
+  //                  Gesendetes wird nie gelöscht, egal wie alt. null = keine Stand-Brücke eingerichtet (keine Grenze).
+  // Ohne opt verhält sich die Funktion genau wie bisher.
+  pruneOperationalData(retentionDays = 90, liveEventRetentionDays = 30, lagRetentionDays = 7, statistikRetentionDays = 90, opt = null) {
+    if (opt && typeof opt === 'object') return this._pruneOperationalDataPortion(retentionDays, liveEventRetentionDays, lagRetentionDays, opt);
     const cutoff = new Date(Date.now() - retentionDays * 24 * 3600 * 1000).toISOString();
     const anomalies = this.db.prepare('DELETE FROM sequence_anomalies WHERE detected_at < ?').run(cutoff);
     const deadLetterActions = this.db.prepare('DELETE FROM dead_letter_actions WHERE at < ?').run(cutoff);
@@ -2064,8 +2641,27 @@ class ManagerCompanion {
     const liveEvents = this.db.prepare('DELETE FROM live_event_log WHERE received_at < ?').run(liveEventCutoff);
     const lagCutoff = new Date(Date.now() - lagRetentionDays * 24 * 3600 * 1000).toISOString();
     const lagEintraege = this.db.prepare('DELETE FROM connection_quality_log WHERE recorded_at < ?').run(lagCutoff);
-    return { prunedAnomalies: anomalies.changes, prunedDeadLetterActions: deadLetterActions.changes, prunedLiveEvents: liveEvents.changes, prunedLag: lagEintraege.changes };
+    // KASSE-STATISTIK: 5-Minuten-Fenster 90 Tage; die Tagessummen bleiben (ganze Saison, wenige Zeilen).
+    let statistikFenster = 0;
+    try { statistikFenster = this._statistik()?.aufraeumen(statistikRetentionDays) || 0; } catch (e) { /* nachrangig */ }
+    return { prunedAnomalies: anomalies.changes, prunedDeadLetterActions: deadLetterActions.changes, prunedLiveEvents: liveEvents.changes, prunedLag: lagEintraege.changes, prunedStatistikFenster: statistikFenster };
+  }
+
+  _pruneOperationalDataPortion(retentionDays, liveEventRetentionDays, lagRetentionDays, { maxZeilen = 2000, liveEventBisId = null } = {}) {
+    const n = Math.max(1, Math.floor(Number(maxZeilen) || 2000));
+    const vor = (tage) => new Date(Date.now() - tage * 24 * 3600 * 1000).toISOString();
+    // Immer nur die ältesten n passenden Zeilen; received_events (Buchungen) und das Auditprotokoll kommen hier nicht vor.
+    const portion = (tabelle, spalte, grenze, extra = '', extraWert = []) => this.db.prepare(
+      `DELETE FROM ${tabelle} WHERE id IN (SELECT id FROM ${tabelle} WHERE ${spalte} < ?${extra} ORDER BY id LIMIT ?)`).run(grenze, ...extraWert, n).changes;
+    const bis = liveEventBisId === null || liveEventBisId === undefined ? null : Math.max(0, Math.floor(Number(liveEventBisId) || 0));
+    return {
+      prunedAnomalies: portion('sequence_anomalies', 'detected_at', vor(retentionDays)),
+      prunedDeadLetterActions: portion('dead_letter_actions', 'at', vor(retentionDays)),
+      prunedLiveEvents: bis === null ? portion('live_event_log', 'received_at', vor(liveEventRetentionDays))
+        : portion('live_event_log', 'received_at', vor(liveEventRetentionDays), ' AND id <= ?', [bis]),
+      prunedLag: portion('connection_quality_log', 'recorded_at', vor(lagRetentionDays)),
+    };
   }
 }
 
-module.exports = { ManagerCompanion };
+module.exports = { ManagerCompanion, normalisiereAkku, waehleFinanceUebergabe, geschaeftstagBerlin, bargeldTagesstand, wechselgeldBetrag };

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1d5a37">
+<title>Ausgabe · Fertigmachen</title>
+<!--
+  KC-KASSE-AUSGABE-TABLET (Wunsch Hansi 07.12.2026): zweites Tablet im Stand-WLAN zeigt die Bons zum Fertigmachen.
+  Einmal den Ausgabe-QR-Zettel scannen (PC-Manager → QR-Zettel), danach reicht das Symbol auf dem Home-Bildschirm.
+  - Oben wählbar: alle Kassen oder eine bestimmte Kasse (gemerkt auf diesem Tablet).
+  - Ältester offener Bon groß: links Getränke, rechts Speisen (Kombis in Teile zerlegt). „✓ AUSGEGEBEN“ → der nächste
+    kommt von selbst. Ausgegeben hier gilt auch an der Kasse und umgekehrt.
+  - Fragt alle 2 s beim Stand-PC nach; das ist zugleich das Lebenszeichen („verbunden“ an der Kasse).
+  - Ohne Antwort steht oben rot „Keine Verbindung“ mit Uhrzeit, die Anzeige gilt dann als veraltet (KICC-Regel 11).
+  Bewusst ohne Zwischenspeicher (kein Service-Worker): die Seite gibt es nur zusammen mit dem Stand-PC.
+-->
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#eef5f0;color:#111;-webkit-tap-highlight-color:transparent}
+  body{display:flex;flex-direction:column;overflow:hidden}
+  header{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#1d5a37;color:#fff;flex:0 0 auto}
+  header h1{margin:0;font-size:1.15rem;font-weight:800;white-space:nowrap}
+  #kasseWahl{min-height:44px;padding:0 14px;border-radius:12px;border:2px solid #fff;background:#2e7d4f;color:#fff;font-size:1.05rem;font-weight:700;cursor:pointer}
+  #zaehler{margin-left:auto;font-size:1.05rem;font-weight:700;white-space:nowrap}
+  #verbindung{padding:6px 12px;font-size:.95rem;font-weight:700;flex:0 0 auto}
+  #verbindung.gut{background:#d9f0e1;color:#1d5a37}
+  #verbindung.warte{background:#e8e8e8;color:#444}
+  #verbindung.schlecht{background:#b3261e;color:#fff}
+  main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px}
+  .kasten{flex:1;min-height:0;display:flex;flex-direction:column;background:#fff;border:4px solid #2e7d4f;border-radius:18px;overflow:hidden}
+  .kasten.neu{animation:neu 1.2s ease-out 1}
+  @keyframes neu{0%{box-shadow:0 0 0 10px rgba(46,125,79,.6)}100%{box-shadow:0 0 0 0 rgba(46,125,79,0)}}
+  @media (prefers-reduced-motion:reduce){.kasten.neu{animation:none}}
+  .kasten.veraltet{opacity:.55;border-color:#b3261e}
+  .kopf{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;background:#f2fbf5;border-bottom:2px solid #cfe6d7;font-weight:800;color:#1d5a37;font-size:1.45rem}
+  .kopf .kasse{font-size:1.1rem;background:#1d5a37;color:#fff;border-radius:999px;padding:4px 14px;white-space:nowrap}
+  .spalten{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr)}
+  .spalte{display:flex;flex-direction:column;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:8px 18px 12px}
+  .spalte.getraenke{border-right:2px solid #cfe6d7}
+  .spalte h2{margin:6px 0 4px;font-size:1.25rem;color:#1d5a37;position:sticky;top:-8px;background:#fff;padding:4px 0}
+  .pos{display:flex;align-items:baseline;gap:12px;font-size:1.9rem;line-height:1.25;padding:10px 4px;border-bottom:1px solid #e2efe6}
+  .pos b{min-width:2.6em;text-align:right;color:#1d5a37}
+  .leer{font-size:1.4rem;color:#999}
+  .fuss{display:flex;gap:12px;align-items:center;padding:12px 18px;border-top:2px solid #cfe6d7;background:#f2fbf5}
+  .naechste{flex:0 1 40%;font-size:1rem;color:#1d5a37;line-height:1.3}
+  #ausgegeben{flex:1;min-height:76px;font-size:1.9rem;font-weight:800;border-radius:16px;border:0;background:#2e7d4f;color:#fff;cursor:pointer}
+  #ausgegeben:disabled{opacity:.5}
+  .ruhe{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#1d5a37;font-size:1.6rem;gap:10px;padding:20px}
+  .ruhe small{font-size:1.05rem;color:#444;max-width:40em}
+  .ruhe.fehler{color:#b3261e}
+  #wahl{position:fixed;inset:0;top:0;right:0;bottom:0;left:0;background:rgba(10,20,15,.55);display:flex;align-items:center;justify-content:center;z-index:10}
+  #wahl[hidden]{display:none}
+  #wahl .karte{background:#fff;border-radius:18px;padding:18px;min-width:min(90vw,420px);max-height:90vh;overflow:auto}
+  #wahl h2{margin:0 0 12px;color:#1d5a37}
+  #wahl button{display:block;width:100%;min-height:58px;margin:0 0 10px;font-size:1.3rem;border-radius:14px;border:2px solid #2e7d4f;background:#f2fbf5;color:#1d5a37;font-weight:700;cursor:pointer;text-align:left;padding:0 16px}
+  #wahl button.an{background:#2e7d4f;color:#fff}
+  #wahl button.zu{border-color:#777;background:#fff;color:#333;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <h1>🍽️ Ausgabe</h1>
+  <button type="button" id="kasseWahl" aria-haspopup="dialog">Kasse: alle ▾</button>
+  <span id="zaehler" aria-live="polite"></span>
+</header>
+<div id="verbindung" class="warte" role="status">Verbinde mit dem Stand-PC …</div>
+<main id="inhalt"><div class="ruhe">Verbinde …</div></main>
+<div id="wahl" hidden role="dialog" aria-modal="true" aria-label="Kasse wählen"><div class="karte" id="wahlKarte"></div></div>
+<script>
+(function () {
+  'use strict';
+  var SPEICHER = 'kc_ausgabe_tablet_v1', TAKT_MS = 2000, ZEIT_MS = 5000, VERALTET_MS = 8000, SPERRE_MS = 800;
+  var el = function (id) { return document.getElementById(id); };
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function uhr(iso) { try { return new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+  function uhrSek(ms) { try { return new Date(ms).toLocaleTimeString('de-DE'); } catch (e) { return ''; } }
+
+  function lesen() { try { return JSON.parse(localStorage.getItem(SPEICHER) || '{}') || {}; } catch (e) { return {}; } }
+  function schreiben(d) { try { localStorage.setItem(SPEICHER, JSON.stringify(d)); } catch (e) { /* nur diese Sitzung */ } }
+  var einst = lesen();
+  // Schlüssel vom QR-Zettel übernehmen und aus der Adresszeile nehmen (das Home-Bildschirm-Symbol braucht ihn nicht mehr)
+  try {
+    var p = new URLSearchParams(location.search), s = p.get('kcAusgabe');
+    if (s) { einst.schluessel = s; schreiben(einst); history.replaceState(null, '', location.pathname); }
+  } catch (e) { /* alter Browser */ }
+  if (!einst.tabletId) { einst.tabletId = 'ausgabe-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); schreiben(einst); }
+  if (!einst.filter) einst.filter = 'ALLE';
+  if (!Array.isArray(einst.erledigtMelden)) einst.erledigtMelden = [];
+
+  var letztesHtml = '';
+  // Nur neu aufbauen, wenn sich der Inhalt ändert - sonst ginge jede Sekunde die Scroll-Stelle in langen Spalten verloren
+  function inhaltSetzen(html, neu) {
+    var main = el('inhalt');
+    if (html !== letztesHtml) { letztesHtml = html; main.innerHTML = html; if (neu && main.firstChild && main.firstChild.classList) main.firstChild.classList.add('neu'); }
+  }
+  var stand = null, letzteAntwort = 0, fehler = null, laeuft = false, aktuellerSchluessel = '', sperreBis = 0, ausgeblendet = {};
+
+  function bonSchluessel(b) { return b.kasse + '|' + b.bon; }
+  function sichtbareBons() { return ((stand && stand.bons) || []).filter(function (b) { return !ausgeblendet[bonSchluessel(b)]; }); }
+  function kassenName(id) {
+    if (id === 'ALLE') return 'alle';
+    var k = ((stand && stand.kassen) || []).filter(function (x) { return x.id === id; })[0];
+    return k ? k.name : id;
+  }
+
+  function anfrage(pfad, daten) {
+    var ctrl = null; try { ctrl = typeof AbortController === 'function' ? new AbortController() : null; } catch (e) { ctrl = null; }
+    return new Promise(function (fertig) {
+      var t = setTimeout(function () { try { if (ctrl) ctrl.abort(); } catch (e) {} fertig({ ok: false, status: 0 }); }, ZEIT_MS);
+      try {
+        fetch(pfad, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(daten), signal: ctrl ? ctrl.signal : undefined })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, status: r.status, daten: j }; }); })
+          .then(function (a) { clearTimeout(t); fertig(a); }, function () { clearTimeout(t); fertig({ ok: false, status: 0 }); });
+      } catch (e) { clearTimeout(t); fertig({ ok: false, status: 0 }); }
+    });
+  }
+  function grunddaten() { return { schluessel: einst.schluessel || '', tabletId: einst.tabletId, filter: einst.filter }; }
+
+  function antwortUebernehmen(a) {
+    if (a.ok && a.daten && Array.isArray(a.daten.bons)) {
+      stand = a.daten; letzteAntwort = Date.now(); fehler = null;
+      // Was hier schon ausgegeben wurde, verschwindet erst, wenn der Stand-PC es auch nicht mehr kennt
+      var noch = {}; stand.bons.forEach(function (b) { noch[bonSchluessel(b)] = true; });
+      Object.keys(ausgeblendet).forEach(function (k) { if (!noch[k]) delete ausgeblendet[k]; });
+    } else if (a.status === 403) fehler = 'schluessel';
+    else fehler = 'netz';
+  }
+
+  // „Ausgegeben“, das noch nicht beim Stand-PC angekommen ist, wird bei jedem Takt erneut gemeldet
+  function erledigtNachreichen() {
+    var offen = einst.erledigtMelden.slice(0, 5);
+    return offen.reduce(function (kette, e) {
+      return kette.then(function (weiter) {
+        if (!weiter) return false;
+        var d = grunddaten(); d.kasse = e.kasse; d.bon = e.bon;
+        return anfrage('/kc-ausgabe/erledigt', d).then(function (a) {
+          if (!a.ok) return false;
+          einst.erledigtMelden = einst.erledigtMelden.filter(function (x) { return !(x.kasse === e.kasse && x.bon === e.bon); }); schreiben(einst);
+          antwortUebernehmen(a); return true;
+        });
+      });
+    }, Promise.resolve(true));
+  }
+
+  function takt() {
+    if (laeuft) return; laeuft = true;
+    if (!einst.schluessel) { fehler = 'kein_schluessel'; laeuft = false; zeichnen(); return; }
+    erledigtNachreichen().then(function () { return anfrage('/kc-ausgabe/abfrage', grunddaten()); })
+      .then(function (a) { antwortUebernehmen(a); laeuft = false; zeichnen(); }, function () { fehler = 'netz'; laeuft = false; zeichnen(); });
+  }
+
+  function spalte(titel, teile, klasse) {
+    return '<div class="spalte ' + klasse + '"><h2>' + titel + '</h2>' + (teile.length ? teile.map(function (t) {
+      return '<div class="pos"><b>' + esc(t.q) + '×</b> <span>' + esc(t.n) + '</span></div>';
+    }).join('') : '<p class="leer">–</p>') + '</div>';
+  }
+
+  function zeichnen() {
+    var v = el('verbindung'), veraltet = !letzteAntwort || Date.now() - letzteAntwort > VERALTET_MS;
+    if (fehler === 'kein_schluessel' || fehler === 'schluessel') {
+      v.className = 'schlecht'; v.textContent = fehler === 'schluessel' ? '⚠ Zugangsschlüssel ungültig' : '⚠ Noch nicht eingerichtet';
+      inhaltSetzen('<div class="ruhe fehler">📷 Bitte den Ausgabe-QR-Zettel scannen<small>' + (fehler === 'schluessel'
+        ? 'Der Schlüssel dieses Tablets gilt nicht mehr (im PC-Manager wurde ein neuer Ausgabe-Zettel erzeugt). Neuen Zettel drucken: PC-Manager → Verbindung prüfen → „QR-Zettel drucken / prüfen“ → Ausgabe-Tablet.'
+        : 'Den Zettel gibt es im PC-Manager → Verbindung prüfen → „QR-Zettel drucken / prüfen“ → Ausgabe-Tablet. Mit der Kamera scannen, Link öffnen, dann „Zum Home-Bildschirm“.') + '</small></div>');
+      el('zaehler').textContent = ''; return;
+    }
+    if (!letzteAntwort) { v.className = 'warte'; v.textContent = fehler ? '⚠ Stand-PC antwortet nicht – neuer Versuch läuft …' : 'Verbinde mit dem Stand-PC …'; }
+    else if (veraltet) { v.className = 'schlecht'; v.textContent = '⚠ Keine Verbindung zum Stand-PC seit ' + uhrSek(letzteAntwort) + ' – Anzeige ist VERALTET, neue Bons kommen gerade nicht an'; }
+    else { v.className = 'gut'; v.textContent = '● Verbunden mit dem Stand-PC · Stand ' + uhrSek(letzteAntwort); }
+    el('kasseWahl').textContent = 'Kasse: ' + kassenName(einst.filter) + ' ▾';
+    if (!stand) { inhaltSetzen('<div class="ruhe">' + (fehler ? 'Warte auf den Stand-PC …' : 'Verbinde …') + '</div>'); el('zaehler').textContent = ''; return; }
+    var bons = sichtbareBons();
+    el('zaehler').textContent = bons.length === 1 ? '1 Bon offen' : bons.length + ' Bons offen';
+    if (!bons.length) {
+      aktuellerSchluessel = '';
+      inhaltSetzen('<div class="ruhe">✓ Alles ausgegeben<small>Neue Bons erscheinen hier von selbst, sobald an der Kasse ' + (einst.filter === 'ALLE' ? '' : esc(kassenName(einst.filter)) + ' ') + 'BAR gedrückt wird.</small></div>');
+      return;
+    }
+    var b = bons[0], sl = bonSchluessel(b), neu = sl !== aktuellerSchluessel;
+    if (neu) { aktuellerSchluessel = sl; sperreBis = Date.now() + SPERRE_MS; }
+    var teile = b.teile || [];
+    var g = teile.filter(function (t) { return t.s === 'g'; }), sp = teile.filter(function (t) { return t.s === 's'; }), o = teile.filter(function (t) { return t.s !== 'g' && t.s !== 's'; });
+    var rechts = spalte('🍲 Speisen', sp, 'speisen');
+    if (o.length) rechts = rechts.replace(/<\/div>$/, '') + '<h2>Sonstiges</h2>' + o.map(function (t) { return '<div class="pos"><b>' + esc(t.q) + '×</b> <span>' + esc(t.n) + '</span></div>'; }).join('') + '</div>';
+    var weiter = bons.slice(1, 4).map(function (x) { return 'Bon ' + esc(x.bon) + (einst.filter === 'ALLE' ? ' (' + esc(x.kasseName || x.kasse) + ')' : ''); }).join(' · ');
+    inhaltSetzen('<div class="kasten" data-bon="' + esc(b.bon) + '" data-kasse="' + esc(b.kasse) + '">'
+      + '<div class="kopf"><span>Bon ' + esc(b.bon) + ' · ' + esc(uhr(b.zeit)) + '</span><span class="kasse">' + esc(b.kasseName || b.kasse) + '</span></div>'
+      + '<div class="spalten">' + spalte('🥤 Getränke', g, 'getraenke') + rechts + '</div>'
+      + '<div class="fuss"><div class="naechste">' + (weiter ? 'Danach: ' + weiter + (bons.length > 4 ? ' …' : '') : 'Kein weiterer Bon') + '</div>'
+      + '<button type="button" id="ausgegeben">✓ AUSGEGEBEN</button></div></div>', neu);
+    var kasten = el('inhalt').firstChild;
+    if (kasten && kasten.classList) kasten.classList.toggle('veraltet', veraltet);
+  }
+
+  function ausgegeben() {
+    if (Date.now() < sperreBis) return; // Doppeltipp: nie gleich den nächsten Bon mit abhaken
+    var b = sichtbareBons()[0]; if (!b) return;
+    ausgeblendet[bonSchluessel(b)] = true;
+    einst.erledigtMelden.push({ kasse: b.kasse, bon: b.bon }); einst.erledigtMelden = einst.erledigtMelden.slice(-50); schreiben(einst);
+    zeichnen();
+    erledigtNachreichen().then(zeichnen);
+  }
+
+  function wahlZeigen() {
+    var kassen = (stand && stand.kassen) || [];
+    el('wahlKarte').innerHTML = '<h2>Welche Kasse zeigt dieses Tablet?</h2>'
+      + '<button type="button" data-filter="ALLE" class="' + (einst.filter === 'ALLE' ? 'an' : '') + '">Alle Kassen</button>'
+      + kassen.map(function (k) { return '<button type="button" data-filter="' + esc(k.id) + '" class="' + (einst.filter === k.id ? 'an' : '') + '">' + esc(k.name) + (k.name !== k.id ? ' <small>(' + esc(k.id) + ')</small>' : '') + (k.offen ? ' · ' + k.offen + ' offen' : '') + '</button>'; }).join('')
+      + (kassen.length ? '' : '<p>Noch keine Kassen bekannt – erst wenn der Stand-PC antwortet, stehen sie hier.</p>')
+      + '<button type="button" class="zu" data-filter="">Schließen</button>';
+    el('wahl').hidden = false;
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('button') : null; if (!t) return;
+    if (t.id === 'ausgegeben') return ausgegeben();
+    if (t.id === 'kasseWahl') return wahlZeigen();
+    if (t.hasAttribute('data-filter')) {
+      var f = t.getAttribute('data-filter');
+      el('wahl').hidden = true;
+      if (f && f !== einst.filter) { einst.filter = f; schreiben(einst); stand = null; aktuellerSchluessel = ''; zeichnen(); takt(); }
+    }
+  });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) takt(); });
+  // Bildschirm anlassen, wo der Browser es erlaubt (nur auf sicheren Seiten - sonst Bildschirmzeit am Tablet hochsetzen)
+  try { if (navigator.wakeLock && navigator.wakeLock.request) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) { /* egal */ }
+
+  setInterval(takt, TAKT_MS);
+  setInterval(zeichnen, 1000); // Verbindungsanzeige altert sichtbar, auch wenn keine Antwort mehr kommt
+  takt(); zeichnen();
+  window.KCAusgabeTablet = { takt: takt, zustand: function () { return { stand: stand, letzteAntwort: letzteAntwort, fehler: fehler, filter: einst.filter }; } };
+})();
+</script>
+</body>
+</html>

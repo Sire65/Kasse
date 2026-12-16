@@ -5,6 +5,8 @@
 'use strict';
 const https = require('https');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const { Bonjour } = require('bonjour-service');
 const { openDeviceDb } = require('./db');
 
@@ -16,8 +18,11 @@ const VOUCHER_STOCK_TARGET = 40;
 const API_MAJOR = API_VERSION.split('.')[0];
 
 class DeviceCompanion {
-  constructor({ dbPath = ':memory:' } = {}) {
+  constructor({ dbPath = ':memory:', sicherungsOrdner = null } = {}) {
     this.db = openDeviceDb(dbPath);
+    // KC-KASSE-SICHERUNG-AN-PC: Ablage für Sicherungen, die das Tablet herüberschickt - neben der Kassen-Datenbank,
+    // also im Datenordner, der ohnehin gesichert wird. Ohne Datei-Datenbank (Tests im Speicher) gibt es keine Ablage.
+    this.sicherungsOrdner = sicherungsOrdner || (dbPath && dbPath !== ':memory:' ? path.join(path.dirname(path.resolve(dbPath)), 'tablet-sicherungen') : null);
     this._ensureIdentity();
     this.knownManagerHost = null; // {host, port} der zuletzt erfolgreich erreichten Adresse
     // Mehrgeräte-Betrieb: erkennt, wenn ein ZWEITES physisches Gerät dieselbe Kassen-Adresse
@@ -200,8 +205,15 @@ class DeviceCompanion {
   // den Manager, nicht über die lokale Outbox) und würden die Kassen-Datenbank sonst über
   // Monate hinweg unbegrenzt wachsen lassen. dead_letter/oversized bleiben unangetastet, bis
   // der Betreiber sie bewusst bearbeitet hat.
-  pruneAcked(retentionDays = 30) {
+  // KC-DB-AUFRAEUMEN (A4): optional opt = { maxZeilen } - höchstens so viele Zeilen je Aufruf (täglicher Lauf in Portionen,
+  // aufraeumen-taeglich.js). Gelöscht wird weiterhin NUR 'acked' (vom Manager bestätigt); pending/dead_letter/oversized nie.
+  pruneAcked(retentionDays = 30, opt = null) {
     const cutoff = new Date(Date.now() - retentionDays * 24 * 3600 * 1000).toISOString();
+    if (opt && typeof opt === 'object') {
+      const n = Math.max(1, Math.floor(Number(opt.maxZeilen) || 2000));
+      const r = this.db.prepare("DELETE FROM outbox WHERE rowid IN (SELECT rowid FROM outbox WHERE status = 'acked' AND created_at_device < ? ORDER BY rowid LIMIT ?)").run(cutoff, n);
+      return { pruned: r.changes };
+    }
     const result = this.db.prepare("DELETE FROM outbox WHERE status = 'acked' AND created_at_device < ?").run(cutoff);
     return { pruned: result.changes };
   }
@@ -417,14 +429,33 @@ class DeviceCompanion {
     if (!pinned.credentialId) return;
     const target = this.knownManagerHost;
     if (!target) return;
-    const antwort = await this._request(target, 'GET', '/api/v1/master-data', undefined, { 'X-KC-Credential': pinned.credentialId }, pinned.fingerprint);
+    // KC-SYNC-STAMMDATEN-SPARSAM (A2): die vorhandene Revision mitschicken - ist sie aktuell, antwortet der Manager nur mit der
+    // Revision (ein paar Byte statt bis zu 2 MB alle 15 s). Ein älterer Manager kennt ?seit= nicht und schickt wie bisher alles.
+    const vorher = this.db.prepare('SELECT revision FROM master_data_cache WHERE id = 1').get();
+    const pfad = vorher && Number.isInteger(vorher.revision) ? `/api/v1/master-data?seit=${vorher.revision}` : '/api/v1/master-data';
+    const antwort = await this._request(target, 'GET', pfad, undefined, { 'X-KC-Credential': pinned.credentialId }, pinned.fingerprint);
     if (!antwort || typeof antwort.revision !== 'number') return;
+    if (antwort.unveraendert === true) return; // Kurzantwort: nie in den Zwischenspeicher schreiben
     const bisher = this.db.prepare('SELECT revision FROM master_data_cache WHERE id = 1').get();
     if (bisher && bisher.revision >= antwort.revision) return; // schon aktuell
     this.db.prepare(`
       INSERT INTO master_data_cache (id, groups_json, articles_json, packages_json, accounts_json, settings_json, revision, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET groups_json=excluded.groups_json, articles_json=excluded.articles_json, packages_json=excluded.packages_json, accounts_json=excluded.accounts_json, settings_json=excluded.settings_json, revision=excluded.revision, updated_at=excluded.updated_at
     `).run(JSON.stringify(antwort.groups || []), JSON.stringify(antwort.articles || []), JSON.stringify(antwort.packages || []), JSON.stringify(antwort.accounts || []), JSON.stringify(antwort.settings || {}), antwort.revision, antwort.updatedAt || new Date().toISOString());
+    this._stammdatenStandNeu();
+  }
+
+  // KC-SYNC-STAMMDATEN-SPARSAM (A2): Kennung des zwischengespeicherten Stammdaten-Stands für die Tablets. Sie ändert sich bei
+  // JEDEM Schreiben oder Löschen des Zwischenspeichers (auch bei „Stammdaten neu laden“ mit gleicher Revision) und bei jedem
+  // Neustart dieses Dienstes - im Zweifel bekommt das Tablet also einmal zu viel die vollen Daten, nie zu wenig.
+  _stammdatenStandNeu() {
+    this._stammdatenStandNr = (this._stammdatenStandNr || 0) + 1;
+    if (!this._stammdatenStart) this._stammdatenStart = crypto.randomBytes(6).toString('hex');
+    this._stammdatenStand = `${this._stammdatenStart}.${this._stammdatenStandNr}`;
+  }
+  stammdatenStand(revision) {
+    if (!this._stammdatenStand) this._stammdatenStandNeu();
+    return `${revision}-${this._stammdatenStand}`;
   }
 
   async _syncRemoteCommand() {
@@ -440,6 +471,7 @@ class DeviceCompanion {
       // Revisionsnummer seitdem geändert hat - für den Fall, dass der Betreiber gezielt
       // "jetzt neu laden" ausgelöst hat, auch ohne echte inhaltliche Änderung.
       try { this.db.prepare('DELETE FROM master_data_cache WHERE id = 1').run(); } catch (e) { /* nicht kritisch */ }
+      this._stammdatenStandNeu();
     }
   }
 
@@ -693,6 +725,24 @@ class DeviceCompanion {
         });
         return;
       }
+      // KC-KASSE-AUSGABE-TABLET (07.12.2026): Bon ans Ausgabe-Tablet, Abgleich und "ausgegeben" - sofort an den Manager
+      // weitergereicht (angemeldet mit der Kopplung dieser Kasse) und die Antwort ehrlich zurück. Kurze Zeitgrenze: die
+      // Kasse fragt nur nebenbei, Kassieren wartet nie darauf. Nicht erreichbar = "nicht verbunden", nie ein Fehler am Tablet.
+      if (req.method === 'POST' && req.url.split('?')[0] === '/kc-sync-ausgabe') {
+        let koerper = '';
+        req.on('data', (c) => { koerper += c; if (koerper.length > 32768) req.destroy(); });
+        req.on('end', async () => {
+          let daten;
+          try { daten = JSON.parse(koerper); } catch (e) { daten = null; }
+          if (!daten || !['bon', 'erledigt', 'abgleich'].includes(daten.aktion)) {
+            res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'payload_invalid' })); return;
+          }
+          const antwort = await this._ausgabeAnManager(daten);
+          res.writeHead(antwort ? 200 : 503, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(antwort || { error: 'manager_nicht_erreichbar' }));
+        });
+        return;
+      }
       // Eine Nummer aus dem Vorrat an die Kasse geben. Sie wird dabei sofort aus dem Vorrat
       // entfernt - lieber eine Nummer verlieren, wenn die Kasse danach abstuerzt, als
       // dieselbe Nummer zweimal fuer zwei verschiedene Gutscheine zu vergeben.
@@ -702,6 +752,24 @@ class DeviceCompanion {
         const rest = this.db.prepare('SELECT COUNT(*) AS n FROM voucher_number_stock').get().n;
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ nummer: naechste?.code || null, qr: naechste?.qr || null, vorrat: rest }));
+        return;
+      }
+      // KC-FEIERABEND: Feierabend-Knopf der Kasse -> Manager-Dienst auf dem Kassen-PC (gekoppelter, verschlüsselter Kanal).
+      if (req.method === 'POST' && req.url.split('?')[0] === '/kc-sync-feierabend') {
+        let koerper = '';
+        req.on('data', (c) => { koerper += c; if (koerper.length > 1024) req.destroy(); });
+        req.on('end', async () => {
+          let daten = {};
+          try { daten = JSON.parse(koerper || '{}'); } catch (e) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'payload_invalid' })); return; }
+          const ergebnis = await this._feierabendAnManager(String(daten.aktion || 'status'), daten.registerId || null);
+          res.writeHead(ergebnis.ok ? 200 : 502, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(ergebnis));
+        });
+        return;
+      }
+      // KC-KASSE-SICHERUNG-AN-PC (15.12.2026): Das Tablet schickt seine vollständige Sicherung an diesen PC.
+      if (req.method === 'POST' && req.url.split('?')[0] === '/kc-sync-sicherung') {
+        this._sicherungEmpfangen(req, res);
         return;
       }
       if (req.method === 'GET' && req.url.split('?')[0] === '/kc-sync-pending-command') {
@@ -723,11 +791,20 @@ class DeviceCompanion {
       }
 
       if (req.method === 'GET' && req.url.split('?')[0] === '/kc-sync-master-data') {
-        const zeile = this.db.prepare('SELECT groups_json, articles_json, packages_json, accounts_json, settings_json, revision, updated_at FROM master_data_cache WHERE id = 1').get();
         res.writeHead(200, { 'Content-Type': 'application/json' });
+        // KC-SYNC-STAMMDATEN-SPARSAM (A2): kennt das Tablet diesen Stand schon (?stand=…), nur „unverändert“ statt bis zu 2 MB.
+        // Ältere Tablets schicken kein ?stand= und bekommen wie bisher alles.
+        const kopf = this.db.prepare('SELECT revision FROM master_data_cache WHERE id = 1').get();
+        if (kopf && new URL(req.url, 'http://x').searchParams.get('stand') === this.stammdatenStand(kopf.revision)) {
+          res.end(JSON.stringify({ vorhanden: true, unveraendert: true, stand: this.stammdatenStand(kopf.revision), revision: kopf.revision }));
+          return;
+        }
+        const zeile = this.db.prepare('SELECT groups_json, articles_json, packages_json, accounts_json, settings_json, revision, updated_at FROM master_data_cache WHERE id = 1').get();
         if (!zeile) { res.end(JSON.stringify({ vorhanden: false })); return; }
+        const stand = this.stammdatenStand(zeile.revision);
         res.end(JSON.stringify({
           vorhanden: true,
+          stand,
           groups: JSON.parse(zeile.groups_json),
           articles: JSON.parse(zeile.articles_json),
           packages: JSON.parse(zeile.packages_json),
@@ -768,7 +845,8 @@ class DeviceCompanion {
           if (prev && prev.sessionId !== sessionId && (Date.now() - prev.lastSeenAt) < 8000) conflict = true;
           this._activeSession = { sessionId, lastSeenAt: Date.now() };
         }
-        const body = JSON.stringify({ connection: this.connectionStatus(), activity: this.activityStatus(), multiDeviceConflict: conflict });
+        // KC-FEIERABEND: Zahl der noch nicht beim Manager angekommenen Ereignisse (für „Alles übertragen?“ vor dem Herunterfahren).
+        const body = JSON.stringify({ connection: this.connectionStatus(), activity: this.activityStatus(), multiDeviceConflict: conflict, pending: this.pendingCount() });
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(body);
         return;
@@ -914,10 +992,99 @@ class DeviceCompanion {
     } catch (e) { /* bewusst ignoriert - siehe Funktionskommentar oben */ }
   }
 
+  // KC-KASSE-AUSGABE-TABLET: eine Anfrage an die Ausgabe-Sammelstelle des Managers. null = nicht erreichbar/abgelehnt.
+  async _ausgabeAnManager(daten, zeitgrenzeMs = 4000) {
+    const pinned = this.pinned;
+    if (!pinned.credentialId) return null;
+    let uhr;
+    const zeitgrenze = () => new Promise((_, nein) => { uhr = setTimeout(() => nein(new Error('zeitueberschreitung')), zeitgrenzeMs); });
+    // Gleich nach dem Start kennt der Dienst die Adresse des Managers erst nach seinem ersten Sync (bis zu 15 s) -
+    // dann wie der Sync selbst suchen (nur eine Suche gleichzeitig), statt die ersten Bons als "nicht erreichbar" zu melden.
+    let target = this.knownManagerHost;
+    if (!target) {
+      if (!this._ausgabeSuche) {
+        this._ausgabeSuche = this.discoverPinnedManager().then((t) => { if (t && !this.knownManagerHost) this.knownManagerHost = t; return t; })
+          .catch(() => null).finally(() => { this._ausgabeSuche = null; });
+      }
+      try { target = await Promise.race([this._ausgabeSuche, zeitgrenze()]); } catch (e) { target = null; } finally { clearTimeout(uhr); }
+      if (!target) return null;
+    }
+    const nutzlast = { aktion: daten.aktion, bon: daten.bon, zeit: daten.zeit, teile: daten.teile, kasseName: daten.kasseName, offen: daten.offen };
+    try {
+      const antwort = await Promise.race([
+        this._request(target, 'POST', '/api/v1/ausgabe', nutzlast, { 'X-KC-Credential': pinned.credentialId }, pinned.fingerprint),
+        zeitgrenze(),
+      ]);
+      if (!antwort || antwort.error) return null;
+      const { apiVersion, ...rest } = antwort; // eslint-disable-line no-unused-vars
+      return rest;
+    } catch (e) { return null; } finally { clearTimeout(uhr); }
+  }
+
   // Fragt beim Manager nach, ob eine Bargeldübergabe (Money Butler) für DIESE Kasse bereitliegt.
   // Anders als der Live-Event-Kanal wird ein Fehlschlag hier ehrlich als "nichts gefunden"
   // behandelt (kein stiller Fehler), damit die Kassenoberfläche weiß, dass sie es später
   // nochmal versuchen soll, statt fälschlich "keine Übergabe vorhanden" anzunehmen.
+  // KC-KASSE-SICHERUNG-AN-PC: nimmt die Sicherung eines Tablets entgegen und legt sie als Datei ab.
+  // Der Dateiname trägt Kassen-ID, Kassenname und Zeitpunkt, damit sich die Sicherungen mehrerer Tablets unterscheiden.
+  // Gespeichert wird genau, was ankam (Byte für Byte); die Antwort nennt die SHA-256-Summe, das Tablet vergleicht sie.
+  // Erst in eine Zwischendatei, dann umbenennen: eine halbe Datei bleibt nie unter dem endgültigen Namen liegen.
+  _sicherungEmpfangen(req, res) {
+    const antworte = (status, daten) => { if (res.writableEnded) return; res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(daten)); };
+    if (!this.sicherungsOrdner) { req.resume(); return antworte(503, { ok: false, reason: 'kein_speicherort', text: 'Auf dem PC ist kein Ordner für Sicherungen eingerichtet.' }); }
+    const MAX_BYTES = 64 * 1024 * 1024, BEHALTEN = 30;
+    const umlaut = { 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue', 'ß': 'ss' };
+    const sauber = (t, ersatz) => (String(t || '').replace(/[äöüÄÖÜß]/g, (c) => umlaut[c]).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40)) || ersatz;
+    const frage = new URL(req.url, 'http://x').searchParams;
+    const kasseId = sauber(frage.get('registerId'), 'KASSE'), kasseName = sauber(frage.get('registerName'), 'ohne_Name');
+    const teile = []; let bytes = 0, zuGross = false;
+    req.on('data', (c) => { if (zuGross) return; bytes += c.length; if (bytes > MAX_BYTES) { zuGross = true; teile.length = 0; antworte(413, { ok: false, reason: 'zu_gross', text: 'Die Sicherung ist größer als 64 MB.' }); req.destroy(); return; } teile.push(c); });
+    req.on('error', () => {});
+    req.on('end', () => {
+      if (zuGross) return;
+      let zwischen = null;
+      try {
+        const roh = Buffer.concat(teile);
+        let s; try { s = JSON.parse(roh.toString('utf8')); } catch (e) { return antworte(400, { ok: false, reason: 'payload_invalid', text: 'Die Sicherung ist nicht lesbar angekommen.' }); }
+        if (!s || s.format !== 'KCB_BACKUP_1' || !Array.isArray(s.transactions) || !s.config) return antworte(400, { ok: false, reason: 'payload_invalid', text: 'Das ist keine vollständige Kassen-Sicherung.' });
+        fs.mkdirSync(this.sicherungsOrdner, { recursive: true });
+        const d = new Date(), z = (n) => String(n).padStart(2, '0');
+        const stempel = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}-${z(d.getMinutes())}-${z(d.getSeconds())}`;
+        const datei = `${kasseId}_${kasseName}_${stempel}.kcbak`, ziel = path.join(this.sicherungsOrdner, datei);
+        zwischen = ziel + '.teil';
+        const fd = fs.openSync(zwischen, 'w');
+        try { fs.writeSync(fd, roh); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+        fs.renameSync(zwischen, ziel); zwischen = null;
+        // Nachlesen: die Summe stammt von der Datei auf der Platte, nicht aus dem Arbeitsspeicher.
+        const sha256 = crypto.createHash('sha256').update(fs.readFileSync(ziel)).digest('hex');
+        // Je Kasse bleiben die neuesten Sicherungen; ältere dieser Kasse werden entfernt, damit die Platte nicht vollläuft.
+        try {
+          const eigene = fs.readdirSync(this.sicherungsOrdner).filter((n) => n.startsWith(kasseId + '_') && n.endsWith('.kcbak'))
+            .map((n) => ({ n, t: fs.statSync(path.join(this.sicherungsOrdner, n)).mtimeMs })).sort((a, b) => b.t - a.t);
+          for (const alt of eigene.slice(BEHALTEN)) fs.unlinkSync(path.join(this.sicherungsOrdner, alt.n));
+        } catch (e) { /* Aufräumen ist nachrangig */ }
+        antworte(200, { ok: true, datei, ordner: this.sicherungsOrdner, bytes: roh.length, sha256, kasseId, kasseName,
+          verkaeufe: s.transactions.length, abschluesse: Array.isArray(s.closings) ? s.closings.length : 0, gespeichertAm: d.toISOString() });
+      } catch (e) {
+        if (zwischen) { try { fs.unlinkSync(zwischen); } catch (x) { /* nichts zu entfernen */ } }
+        antworte(500, { ok: false, reason: 'schreibfehler', text: `Der PC konnte die Sicherung nicht speichern: ${e && e.message ? e.message : e}` });
+      }
+    });
+  }
+
+  async _feierabendAnManager(aktion, registerId) {
+    if (!['status', 'pruefen', 'starten', 'abbrechen', 'verschieben'].includes(aktion)) return { ok: false, reason: 'aktion_unbekannt' };
+    const pinned = this.pinned;
+    if (!pinned.credentialId) return { ok: false, reason: 'not_paired' };
+    const target = this.knownManagerHost || (await this.discoverPinnedManager());
+    if (!target) return { ok: false, reason: 'unreachable' };
+    try {
+      const daten = await this._request(target, 'POST', '/api/v1/feierabend', { aktion, registerId },
+        { 'X-KC-Credential': pinned.credentialId }, pinned.fingerprint);
+      return { ok: true, daten };
+    } catch (e) { return { ok: false, reason: 'request_failed', text: String(e && e.message || e).slice(0, 200) }; }
+  }
+
   async _fetchPendingCashTransfer() {
     const pinned = this.pinned;
     if (!pinned.credentialId) return { ok: false, reason: 'not_paired' };

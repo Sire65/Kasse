@@ -24,7 +24,8 @@ const managerBlock=(js.match(/const MANAGER_KEYS=\[([\s\S]*?)\];/)||[])[1]||'';
 for(const forbidden of ['kc_products_v050','kc_groups_v050','kc_master_v040','kcm_articles','kcm_accounts','kc_cash_measure_settings_v1']){
   ok(!posBlock.includes(forbidden)&&!managerBlock.includes(forbidden),'Geschützter Key steht in Löschliste: '+forbidden);
 }
-ok(js.includes("if(!previewReady||$('confirmText').value!==CONFIRM)return"),'Vorschau-/Bestätigungsschutz fehlt');
+// KC-MARKTSTART-MINIPC: Schutz erweitert – zusätzlich gesperrt, solange Vorführdaten geladen sind.
+ok(js.includes("if(!previewReady||demoAktiv().length||$('confirmText').value!==CONFIRM)return"),'Vorschau-/Bestätigungs-/Vorführdatenschutz fehlt');
 ok(js.includes("CONFIRM='MARKTSTART 2026'"),'Exakter Bestätigungstext fehlt');
 ok(js.includes("createObjectStore('transactions'"),'POS IndexedDB-Schema-Schutz fehlt');
 ok(js.includes("createObjectStore('trainingTransactions'"),'Training IndexedDB-Schema-Schutz fehlt');

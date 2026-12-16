@@ -250,6 +250,8 @@
     } else {
       zahlenEbene.hidden = true;
       document.body.classList.remove('kc-zahlenseite-offen');
+      /* 28.11.2026: Zahlen-Seite verlassen = es wird nicht mehr gezählt -> Zoom (Artikel ausgeblendet) beenden */
+      try { if (global.KCZahlZoom) global.KCZahlZoom.schliesse(); } catch (e) { /* */ }
       /* 23.09.2026: Sonderverkauf ohne OK verlassen -> Zahlenblock zurueck auf Bargeld */
       keypadAufBargeld();
       verteile(seiteFinden(aktiv, 'kasse') || { bausteine: [] }, hauptRaster, aktiv);
@@ -316,7 +318,13 @@
         if (g) {
           const f = g.getBoundingClientRect();
           const abstand = parseFloat(getComputedStyle(g).gap) || 8;
-          const sp = Math.min(3, Math.max(1, Math.floor((f.width + abstand) / (140 + abstand))));
+          /* KC-KASSE-ARTIKEL-SPALTEN (15.12.2026, Betreiber: "flexibel und voreinstellbar, ob 3 oder 4"):
+             Einstellung "Artikel nebeneinander" (state.master.articleColumns, je Gerät).
+             "3" = wie bisher, "4" = vier kleinere Kacheln, "auto" = vier nur, wenn jede Kachel
+             mindestens 150 px breit bleibt (großes Tablet), sonst drei. */
+          let wahl = '3'; try { wahl = String(state.master.articleColumns || '3'); } catch (e) { wahl = '3'; }
+          const passt = (mindestBreite) => Math.max(1, Math.floor((f.width + abstand) / (mindestBreite + abstand)));
+          const sp = wahl === '4' ? Math.min(4, passt(110)) : wahl === 'auto' ? Math.min(4, passt(150)) : Math.min(3, passt(140));
           r.classList.add('fliessend');
           r.style.setProperty('--kcs', sp);
           return 9999;
@@ -834,6 +842,27 @@
     return liste.filter((p) => !SAMMEL_AUSBLENDEN.includes(p.id));
   }
   const SAMMEL_AUSBLENDEN = ['zangeminus'];
+  // 28.11.2026 (Betreiber: „In der gesamten Übersicht Artikel wählen und BAR: ich muss in der Übersicht bleiben, jetzt geht das
+  // Programm in die normale Ansicht zurück. Übernehmen → normale Ansicht. Rückgeld → nach dem Kassieren zurück zur gesamten
+  // Übersicht. Pfeil und Abbrechen → normale Ansicht.“): nach BAR bzw. Rückgeld wartet die Sammelbestellung, bis der Verkauf
+  // abgeschlossen ist (Bon leer, Zahlen-Seite zu, kein Fenster offen), und öffnet sich dann wieder für die nächste Bestellung.
+  // Wird nicht kassiert (z. B. Zahlen-Seite mit „← Zurück zur Kasse“ verlassen, Bon noch voll), bleibt die normale Ansicht.
+  let sammelRueckkehrUhr = null;
+  function sammelRueckkehr(art) {
+    clearInterval(sammelRueckkehrUhr);
+    const start = Date.now(), frist = art === 'bar' ? 20000 : 15 * 60000;
+    sammelRueckkehrUhr = setInterval(() => {
+      const st = (typeof state !== 'undefined') ? state : null; // eslint-disable-line no-undef
+      const stop = () => { clearInterval(sammelRueckkehrUhr); sammelRueckkehrUhr = null; };
+      if (!st || !document.body.classList.contains('kc-aufbau') || Date.now() - start > frist) return stop();
+      if (sammelEbene && !sammelEbene.hidden) return stop();              // schon wieder offen
+      if (st.saleInProgress) return;
+      const leer = !st.cart.length, zahlenOffen = document.body.classList.contains('kc-zahlenseite-offen');
+      const fensterOffen = !!document.querySelector('dialog[open]');
+      if (leer && !zahlenOffen && !fensterOffen) { stop(); sammelSeite(true); return; }
+      if (!leer && !zahlenOffen && !fensterOffen && Date.now() - start > (art === 'bar' ? 2500 : 800)) stop();   // nicht kassiert
+    }, 250);
+  }
   function sammelSeite(auf) {
     if (!sammelEbene) {
       sammelEbene = document.createElement('div'); sammelEbene.id = 'kcSammelEbene'; sammelEbene.className = 'kc-ebene'; sammelEbene.hidden = true;
@@ -856,8 +885,8 @@
         else if (f.dataset.sammel === 'abbruch') { sammelWahl = {}; sammelSeite(false); }
         else if (f.dataset.sammel === 'uebernehmen') { sammelUebernehmen(); sammelSeite(false); }
         /* 08.09. (Betreiber): direkt aus der Sammelbestellung kassieren bzw. abschließen */
-        else if (f.dataset.sammel === 'bar') { sammelUebernehmen(); sammelSeite(false); setTimeout(() => { const b = $('#payBtn'); if (b) b.click(); }, 150); }
-        else if (f.dataset.sammel === 'rueckgeld') { sammelUebernehmen(); sammelSeite(false); setTimeout(() => { keypadAufBargeld(); zahlenSeite(true); }, 150); }
+        else if (f.dataset.sammel === 'bar') { sammelUebernehmen(); sammelSeite(false); setTimeout(() => { const b = $('#payBtn'); if (b) b.click(); sammelRueckkehr('bar'); }, 150); }
+        else if (f.dataset.sammel === 'rueckgeld') { sammelUebernehmen(); sammelSeite(false); setTimeout(() => { keypadAufBargeld(); zahlenSeite(true); sammelRueckkehr('rueckgeld'); }, 150); }
         // 10.09.2026: MEHR oeffnet/schliesst das kleine Einblendfeld mit Bild/Farbe/Text.
         else if (f.dataset.sammel === 'mehr') { sammelMehrUmschalten(f); }
       });
@@ -1063,7 +1092,7 @@
     if (!P || P.gewaehlte() || $('#kcAufbauHinweis')) return;
     const h = document.createElement('button'); h.type = 'button'; h.id = 'kcAufbauHinweis'; h.className = 'kc-aufbau-hinweis';
     h.innerHTML = '<b>Neue Oberfläche verfügbar (' + (typeof KC_AUFBAU_STAND !== 'undefined' ? KC_AUFBAU_STAND : 'Aufbau') + ')</b> – hier tippen, dann unter „Oberfläche“ wählen. Ohne Wahl bleibt die Standardansicht.';
-    h.addEventListener('click', () => { h.remove(); mehrOeffnen(); const s = $('#kcAufbauWahl'); if (s) s.focus(); });
+    h.addEventListener('click', () => { h.remove(); mehrOeffnen(); global.KCBedienungFarbig?.mehrReiter?.('einstellungen'); const s = $('#kcAufbauWahl'); if (s) s.focus(); });
     document.body.appendChild(h);
     setTimeout(() => { if (h.isConnected) h.remove(); }, 45000);
   }
@@ -1170,7 +1199,12 @@
     pfeilfeldPflegen($('.kc-bereich.bon .grand-total'));
     /* BAR-Taste zeigt den Betrag: "BAR 9,00 €" bzw. "AUSZAHLUNG 2,00 €" */
     const pl = $('#payBtn .pay-label');
-    if (pl) { const geldT = (v) => { try { return money(Math.abs(v)); } catch (e) { return Math.abs(v).toFixed(2) + ' €'; } }; const t = cart.length ? (gesamt < 0 ? 'AUSZAHLUNG ' + geldT(gesamt) : 'BAR ' + geldT(gesamt)) : 'BAR'; if (pl.dataset.kcBetrag !== t) { pl.dataset.kcBetrag = t; } }
+    if (pl) { const geldT = (v) => { try { return money(Math.abs(v)); } catch (e) { return Math.abs(v).toFixed(2) + ' €'; } }; const t = cart.length ? (gesamt < 0 ? 'AUSZAHLUNG ' + geldT(gesamt) : 'BAR ' + geldT(gesamt)) : 'BAR'; if (pl.dataset.kcBetrag !== t) { pl.dataset.kcBetrag = t; }
+      /* 06.12.2026 KC-ZAHLBETRAG-GROSS: Art und Betrag getrennt, damit der Betrag die Knopffläche füllen kann */
+      const art = cart.length ? (gesamt < 0 ? 'AUSZAHLUNG' : 'BAR') : '', summe = cart.length ? geldT(gesamt) : '';
+      if (pl.dataset.kcArt !== art) pl.dataset.kcArt = art;
+      if (pl.dataset.kcSumme !== summe) pl.dataset.kcSumme = summe;
+      zahlBetragEinpassen(); }
     const rabatt = cart.filter((x) => x.positionDiscount && x.positionDiscount.percent).length;
     /* Trinkgeld heute sichtbar machen - am Tablet war der Hinweis nach dem Buchen zu unauffällig
        ("Trinkgeld klappt nicht", 08.09.): es war gebucht, nur nirgends zu sehen. */
@@ -1182,6 +1216,54 @@
     if (zeile.dataset.kcHtml !== html) { zeile.dataset.kcHtml = html; zeile.innerHTML = html; }
     belegPflegen();
   }
+
+  /* ------------------------------------------------------------- Zahlbetrag groß im BAR-Knopf
+     06.12.2026 KC-ZAHLBETRAG-GROSS (Wunsch Hansi): „Der Zahlbetrag muss dort größer erscheinen. So maximal wie
+     möglich, damit der Button selbst nicht größer wird.“ Neben dem QR-Code steht jetzt oben klein BAR bzw.
+     AUSZAHLUNG und darunter der Betrag so groß, wie die freie Fläche zwischen linkem Rand, QR-Code und
+     Laufpfeil es zulässt. Gemessen wird nur – der Knopf, der QR-Code und die Nachbarn bleiben exakt so groß
+     wie vorher (der Knopf hat eine feste Höhe aus dem Raster, overflow hidden). Breite UND Höhe begrenzen;
+     Grenzen 16…72 px. Ohne Messmöglichkeit bleibt die bisherige einzeilige Anzeige (data-kc-betrag). */
+  let zahlMessLeinwand = null, zahlLetzt = '';
+  function zahlTextBreite(text, font) {
+    try {
+      zahlMessLeinwand = zahlMessLeinwand || document.createElement('canvas');
+      const c = zahlMessLeinwand.getContext('2d'); if (!c) return 0;
+      c.font = font; return c.measureText(text).width;
+    } catch (e) { return 0; }
+  }
+  function zahlBetragEinpassen() {
+    const pl = $('.kc-bereich.zahlen.arten > #payBtn .pay-label');
+    if (!pl) return;
+    const knopf = pl.parentElement, summe = pl.dataset.kcSumme || '', art = pl.dataset.kcArt || '';
+    /* Größe des Knopfs ändert sich mit dem Raster (Minus-Bon: BEHALTEN kommt dazu, Drehen, Zahlen-Seite) */
+    if (knopf && !knopf.kcZahlBeobachter && global.ResizeObserver) {
+      knopf.kcZahlBeobachter = new ResizeObserver(() => { zahlLetzt = ''; zahlBetragEinpassen(); });
+      knopf.kcZahlBeobachter.observe(knopf);
+    }
+    if (!summe || !knopf) { pl.classList.remove('kc-zahl-gross'); zahlLetzt = ''; return; }
+    const ks = getComputedStyle(knopf);
+    const hoehe = knopf.clientHeight - (parseFloat(ks.paddingTop) || 0) - (parseFloat(ks.paddingBottom) || 0);
+    const breite = pl.clientWidth;
+    const schluessel = [summe, art, breite, hoehe].join('|');
+    if (schluessel === zahlLetzt && pl.classList.contains('kc-zahl-gross')) return;
+    if (breite < 40 || hoehe < 30) { pl.classList.remove('kc-zahl-gross'); zahlLetzt = ''; return; }
+    const familie = getComputedStyle(pl).fontFamily || 'sans-serif';
+    const proPx = zahlTextBreite(summe, '900 100px ' + familie) / 100;
+    if (!(proPx > 0)) { pl.classList.remove('kc-zahl-gross'); zahlLetzt = ''; return; }
+    /* Art-Zeile: klein, aber lesbar; bei AUSZAHLUNG zusätzlich auf die Breite begrenzt */
+    let klein = Math.max(12, Math.min(20, Math.round(hoehe * 0.2)));
+    const artPx = zahlTextBreite(art, '800 100px ' + familie) / 100 + 0.06 * art.length;   /* + letter-spacing .06em */
+    if (artPx > 0) klein = Math.max(10, Math.min(klein, Math.floor((breite - 2) / artPx)));
+    const nachBreite = (breite - 10) / proPx;             /* Betrag in EINER Zeile, etwas Luft zum QR-Code */
+    const nachHoehe = (hoehe - klein * 1.1 - 2) / 1.02;  /* Art-Zeile + Betrag (line-height 1) */
+    const gross = Math.max(16, Math.min(72, Math.floor(Math.min(nachBreite, nachHoehe))));
+    pl.style.setProperty('--kc-zahl-px', gross + 'px');
+    pl.style.setProperty('--kc-zahl-art-px', klein + 'px');
+    pl.classList.add('kc-zahl-gross');
+    zahlLetzt = schluessel;
+  }
+  global.addEventListener('resize', () => { zahlLetzt = ''; zahlBetragEinpassen(); });
 
   /* ------------------------------------------------------------- Beleg wie im Ausdruck
      24 Zeichen breit wie der Bondrucker; Pfand hier in voller Länge (Betreiber: im Druck darf es
@@ -1262,7 +1344,11 @@
     let feld = $('.kc-pfeilfeld', kopf);
     if (!feld) { feld = document.createElement('span'); feld.className = 'kc-pfeilfeld kc-pfeilfeld-klein'; feld.setAttribute('aria-hidden', 'true'); kopf.appendChild(feld); }
     const insufficient = card.classList.contains('payment-insufficient');
-    const auszahlend = card.classList.contains('payment-sufficient') || card.classList.contains('payment-payout');
+    // 28.11.2026 (Betreiber: „stimmt der gegebene Betrag mit dem Zahlbetrag überein, dürfen keine blinkenden Pfeile neben den
+    // 0,00 erscheinen, weil ja nix rauszugeben ist“): Pfeile nach rechts nur, wenn wirklich Rückgeld (> 0 ct) fällig ist.
+    let rueckgeldCent = 1;
+    try { if (typeof state !== 'undefined' && typeof total === 'function') rueckgeldCent = Math.round((Number(state.given || 0) - Number(total())) * 100); } catch (e) { rueckgeldCent = 1; } // eslint-disable-line no-undef
+    const auszahlend = (card.classList.contains('payment-sufficient') && rueckgeldCent > 0) || card.classList.contains('payment-payout');
     const richtung = insufficient ? '◀' : auszahlend ? '▶' : null;
     const schluessel = richtung || 'aus';
     if (feld.dataset.kcStand === schluessel) return;

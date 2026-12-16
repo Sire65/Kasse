@@ -25,6 +25,47 @@
     setTimeout(() => { global.KCSyncStatusLeds?.poll({ silent: true }); }, 900);
   }
 
+  // ---- Akkustand (KASSE-AKKU-LIVE, 04.12.2026) ----------------------------------------------
+  // Anlass: am 04.12. ging Kasse 1 um 17:43 aus, vermutlich war der Akku leer. Darum meldet jedes
+  // Lebenszeichen den Akkustand mit (Prozent und ob das Tablet laedt) - der Mini-PC fuehrt ihn in
+  // /kassen-verbindungen, die Club-App zeigt ihn in "Kassen live".
+  // Quelle ist die Batterie-Schnittstelle des Browsers (navigator.getBattery). Wo der Browser sie
+  // nicht anbietet (z. B. Safari auf dem iPad) oder sie verweigert, wird ehrlich "unbekannt"
+  // gemeldet - niemals ein angenommener guter Wert (KICC-Regel 11: UNKNOWN nie als OK).
+  const akku = { bekannt: false, stand: null, laedt: null, gemessenUm: null, grund: 'noch_nicht_gemessen' };
+  function akkuLesen(b) {
+    const stufe = Number(b?.level);
+    if (!Number.isFinite(stufe) || stufe < 0 || stufe > 1 || typeof b.charging !== 'boolean') {
+      akku.bekannt = false; akku.stand = null; akku.laedt = null; akku.grund = 'wert_ungueltig';
+      return;
+    }
+    akku.bekannt = true; akku.stand = Math.round(stufe * 100); akku.laedt = b.charging;
+    akku.gemessenUm = new Date().toISOString(); akku.grund = null;
+  }
+  function akkuBeobachten() {
+    try {
+      // Chrome gibt die Schnittstelle nur auf sicheren Seiten (https/localhost) heraus - die Tablets oeffnen die
+      // Kasse aber ueber http://<Mini-PC>. Safari (iPad) kennt sie gar nicht. Beides getrennt melden, damit man
+      // in der Club-App sieht, warum der Wert fehlt.
+      if (typeof navigator === 'undefined' || typeof navigator.getBattery !== 'function') {
+        akku.grund = global.isSecureContext === false ? 'keine_sichere_seite' : 'nicht_unterstuetzt';
+        return;
+      }
+      navigator.getBattery().then((b) => {
+        akkuLesen(b);
+        const neu = () => akkuLesen(b);
+        b.addEventListener?.('levelchange', neu);
+        b.addEventListener?.('chargingchange', neu);
+      }).catch(() => { akku.grund = 'nicht_verfuegbar'; });
+    } catch (e) { akku.grund = 'nicht_verfuegbar'; }
+  }
+  function akkuMeldung() {
+    return akku.bekannt
+      ? { stand: akku.stand, laedt: akku.laedt, gemessenUm: akku.gemessenUm }
+      : { stand: null, laedt: null, unbekannt: true, grund: akku.grund || 'unbekannt' };
+  }
+  akkuBeobachten();
+
   // ---- Lebenszeichen ---------------------------------------------------------------------
   // BEFUND aus dem Betrieb: der Manager erfuhr nur dann von einer Kasse, wenn diese ein
   // Ereignis meldete - also praktisch erst nach dem ersten Verkauf. Bis dahin stand dort
@@ -36,6 +77,7 @@
   // Lebenszeichen ist als eigene Art gekennzeichnet, damit es im Live-Monitor nicht die
   // echten Verkaeufe ueberdeckt - es dient nur der Verbindungsanzeige.
   function sendeLebenszeichen() {
+    if (global.document?.hidden) return; // KASSE-STANDBY: bei dunklem Bildschirm meldet sich die Kasse ab (screen_off), siehe unten
     try {
       sendLiveEvent('heartbeat', {
         registerId: global.KCSyncConnection?.config?.registerId || null,
@@ -48,6 +90,8 @@
           catch (e) { return null; }
         })(),
         offenSeit: startZeit,
+        akku: akkuMeldung(),
+        antwortMs: nimmAntwortMs(), // KASSE-STATISTIK: Antwortzeit des vorigen Lebenszeichens (null = nicht gemessen)
       });
     } catch (e) { /* wie alle Live-Ereignisse: Fehler sind hinnehmbar */ }
   }
@@ -55,19 +99,35 @@
   setTimeout(sendeLebenszeichen, 3000);      // gleich nach dem Start, damit man nicht 30s wartet
   setInterval(sendeLebenszeichen, 30000);
 
+  // ---- Antwortzeit (KASSE-STATISTIK Stufe 1, 05.12.2026) ----------------------------------
+  // Der Browser kann keine WLAN-Staerke oder Datenrate lesen, wohl aber messen, wie lange der Mini-PC fuer die
+  // Antwort auf ein Lebenszeichen braucht. Gemessen wird nur, ohne zu warten (die Kasse bleibt "fire and forget");
+  // der Wert reist im NAECHSTEN Lebenszeichen mit (antwortMs) und wird genau einmal gemeldet. Ging der Bildschirm
+  // waehrend der Anfrage aus, wird nicht gemessen - die Zeit waere die Pause des Browsers, nicht die Leitung.
+  let letzteAntwortMs = null;
+  let bildschirmWechsel = 0;
+  const uhrMs = () => (global.performance && typeof global.performance.now === 'function' ? global.performance.now() : Date.now());
+  function nimmAntwortMs() { const ms = letzteAntwortMs; letzteAntwortMs = null; return ms; }
+
   function sendLiveEvent(type, payload) {
     try {
       markRealActivity();
-      fetch(LIVE_EVENT_URL, {
+      const messen = type === 'heartbeat';
+      const start = messen ? uhrMs() : 0;
+      const wechselVorher = bildschirmWechsel;
+      const anfrage = fetch(LIVE_EVENT_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type, payload }),
         keepalive: true, // Anfrage darf auch überleben, falls die Seite direkt danach etwas anderes tut
-      }).catch(() => { /* KC Sync nicht eingerichtet/nicht erreichbar - bewusst kein Fehler für die Kasse */ });
+      });
+      (messen && anfrage && typeof anfrage.then === 'function' ? anfrage.then((r) => {
+        if (r && r.ok && wechselVorher === bildschirmWechsel && !global.document?.hidden) letzteAntwortMs = Math.max(0, Math.round(uhrMs() - start));
+      }) : anfrage).catch(() => { /* KC Sync nicht eingerichtet/nicht erreichbar - bewusst kein Fehler für die Kasse */ });
     } catch (e) { /* dito - niemals eine Ausnahme nach außen durchreichen */ }
   }
 
-  global.KCSyncLiveEvent = { send: sendLiveEvent };
+  global.KCSyncLiveEvent = { send: sendLiveEvent, akku: akkuMeldung };
 
   // Zuverlässige Aufzeichnung über den echten KC-Sync-Kanal (Outbox, Wiederholung,
   // Duplikatschutz - alles bereits im Companion vorhanden). Anders als sendLiveEvent() oben
@@ -215,6 +275,10 @@
   // auch als data-register-id an den LED-Gruppen hinterlegt ist. Beide passten nie zusammen,
   // der Herzschlag lief dadurch ins Leere.
   function registerIdFromHeader() {
+    // KASSE-EINE-KENNUNG: zuerst die Kennung vom Kopplungs-Zettel. app.js wird nachgeladen - beim ersten
+    // Lebenszeichen gibt es "state" oft noch nicht, dann stand hier der Kopfzeilen-Text "Kasse 1".
+    const kennung = global.KCSyncConnection?.kasseId?.();
+    if (kennung) return kennung;
     if (typeof state !== 'undefined' && state?.master?.registerId) return state.master.registerId;
     return document.getElementById('registerName')?.textContent?.trim() || null; // Rückfallweg, falls state (noch) nicht verfügbar ist
   }
@@ -227,10 +291,33 @@
     if (/Macintosh/.test(ua)) return 'Mac';
     return 'Unbekanntes Gerät';
   }
+  // KC-KASSE-HAENGER-MESSUNG: Zahlen der Hänger-Messung abholen; fehlt sie oder klemmt sie -> undefined (= unbekannt).
+  function nimmTempo() { try { return global.KCHaengerMessung?.nimm?.() || undefined; } catch (e) { return undefined; } }
+  function updateWartet() { try { return !!global.KCProgrammVersion?.status?.().neu; } catch (e) { return false; } }
   function heartbeat() {
+    if (document.hidden) return; // KASSE-STANDBY: siehe bildschirmGeaendert()
     const registerId = registerIdFromHeader();
-    if (registerId) sendLiveEvent('heartbeat', { registerId, geraeteart: erkenneGeraeteart(), operator: (typeof state !== 'undefined' ? state?.master?.operatorName : null) || null });
+    if (registerId) sendLiveEvent('heartbeat', { registerId, geraeteart: erkenneGeraeteart(), operator: (typeof state !== 'undefined' ? state?.master?.operatorName : null) || null, akku: akkuMeldung(), antwortMs: nimmAntwortMs(), training: (typeof state !== 'undefined' ? !!state?.master?.trainingMode : false), update: updateWartet(), tempo: nimmTempo() });
+    // KC-KASSE-HAENGER-MESSUNG (13.12.2026): tempo = Hänger/Bon-Dauer seit dem letzten Lebenszeichen (kc-haenger-messung.js)
+    // KC-PCM-LIVE-LEDS (06.12.2026): training = Wartung -> im PC-Manager blaue LED fuer diese Kasse
+    // KC-PCM-LIVE-LEDS Stufe 2: update = neue Programmversion erkannt, laedt in der naechsten Ruhepause neu (kc-programm-version.js) -> blau
   }
+  // KASSE-STANDBY (05.12.2026, Fund Hansi am Weihnachtsmarkt: „Warum geht zwischendurch die Verbindung immer verloren?“):
+  // Geht der Bildschirm des Tablets aus (Bildschirm-Timeout), haelt Android den Browser an - es kommen keine Lebenszeichen
+  // mehr, und der Mini-PC trug nach 30 s „Verbindung verloren“ ein, obwohl nur der Bildschirm dunkel war (5x an einem
+  // Vormittag). Darum meldet die Kasse sich beim Dunkelwerden ausdruecklich ab („screen_off“, keepalive - die Anfrage
+  // geht auch noch raus, waehrend die Seite angehalten wird) und schweigt danach bewusst, auch wenn der Browser noch ein
+  // gedrosseltes Lebenszeichen ausloesen wuerde. Wird der Bildschirm wieder hell, geht sofort ein Lebenszeichen raus;
+  // der Mini-PC traegt dann „Bildschirm wieder an“ ein. Ein echter Netzausfall bei hellem Bildschirm bleibt
+  // „Verbindung verloren“. Buchungen sind davon unberuehrt (eigene Warteschlange, recordReliable).
+  function bildschirmGeaendert() {
+    bildschirmWechsel++; // KASSE-STATISTIK: laufende Antwortzeit-Messung verwerfen
+    if (document.hidden) {
+      const registerId = registerIdFromHeader();
+      if (registerId) sendLiveEvent('screen_off', { registerId, geraeteart: erkenneGeraeteart(), akku: akkuMeldung() });
+    } else heartbeat();
+  }
+  document.addEventListener('visibilitychange', bildschirmGeaendert);
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => { heartbeat(); setInterval(heartbeat, 15000); });
   } else {

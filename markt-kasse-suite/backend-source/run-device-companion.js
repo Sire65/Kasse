@@ -4,6 +4,7 @@
 const path = require('path');
 const { DeviceCompanion } = require('./device-companion');
 const { KiccRuntimeTelemetry } = require('./kicc-runtime-telemetry');
+const { starteTaeglichesAufraeumen } = require('./aufraeumen-taeglich');
 
 function parseArgs(argv) {
   const out = {};
@@ -49,6 +50,8 @@ async function main() {
   }
 
   telemetry.start();
+  // KC-DB-AUFRAEUMEN (A4): vom Manager bestätigte Ereignisse nach 30 Tagen aus der Outbox (Frist wie bisher in pruneAcked).
+  starteTaeglichesAufraeumen({ name: 'Kassen-Datenbank', log: console.log, schritt: (portion) => dev.pruneAcked(30, { maxZeilen: portion }) });
   let stopping = false;
   const syncTimer = setInterval(async () => {
     if (stopping) return;

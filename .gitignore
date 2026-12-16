@@ -1,3 +1,21 @@
 
 dist/
 node_modules/
+
+# KS-01: enthaelt Zugangsschluessel der Tablet-Kassen - nie einchecken
+pc-manager/kassen-verbindungen.json
+schulung/pc-manager/kassen-verbindungen.json
+# Laufzeit-Datenbanken des Manager-Dienstes
+markt-kasse-suite/backend-source/*.sqlite
+markt-kasse-suite/backend-source/*.sqlite-*
+markt-kasse-suite/backend-source/*.admin-token.txt
+# Testbilder, die tests/haendlerausweis*.test.cjs ins Hauptverzeichnis schreibt
+/haendler-*.png
+test-results/
+
+/supabase/.temp/
+
+# KC-PCM-AUTO-ANMELDUNG: Supabase-Zugang des Stand-PCs nie ins (oeffentliche) Repository
+supabase-manager-zugang.json
+router-zugang.json
+stand-zugang.json

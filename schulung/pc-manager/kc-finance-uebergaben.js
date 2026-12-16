@@ -14,14 +14,72 @@
     const ziel = el('ftListe'); if (!ziel) return;
     if (!transfers.length) { ziel.innerHTML = '<p class="hint">Keine offenen Geldübergaben.</p>'; return; }
     const freigegeben = freigegebeneIds();
-    ziel.innerHTML = `<div class="table-card"><table><thead><tr><th>Datum</th><th>Kasse</th><th>Betrag</th><th>Status</th><th></th></tr></thead><tbody>${transfers.map((t) => {let statusText = '', aktion = '';if (t.status === 'pending_manager') {statusText = 'Neu';aktion = `<button type="button" data-ft-uebernehmen="${t.id}" class="primary">Übernehmen</button>`;} else if (t.status === 'manager_received' && !freigegeben[t.id]) {statusText = 'Übernommen';aktion = `<button type="button" data-ft-freigeben="${t.id}" class="primary">An Kasse freigeben</button>`;} else if (t.status === 'manager_received' && freigegeben[t.id]) statusText = 'An Kasse freigegeben – wartet auf Bestätigung'; else if (t.status === 'handed_to_register') statusText = 'Von Kasse bestätigt ✓';return `<tr><td>${t.business_date || '–'}</td><td>${t.register_id}</td><td>${geld(t.amount)}</td><td>${statusText}</td><td>${aktion}</td></tr>`;}).join('')}</tbody></table></div>`;
+    // 20.11.2026: Weitergabe an die Kasse laeuft automatisch (kc-money-butler-cloud-intake.js). Hier nur
+    // der Stand - ein Knopf erscheint nur noch als Notweg, wenn eine Uebergabe laenger als 5 Minuten haengt.
+    const haengt = (t) => Date.now() - new Date(t.manager_received_at || t.created_at || Date.now()).getTime() > 5 * 60000;
+    ziel.innerHTML = `<div class="table-card"><table><thead><tr><th>Datum</th><th>Kasse</th><th>Betrag</th><th>Status</th><th></th></tr></thead><tbody>${transfers.map((t) => {
+      let statusText = '', aktion = '';
+      if (t.status === 'pending_manager') statusText = '⏳ Neu – wird automatisch an die Kasse gegeben';
+      else if (t.status === 'manager_received' && !freigegeben[t.id]) {
+        statusText = '⏳ Wird an die Kasse gegeben …';
+        if (haengt(t)) aktion = `<button type="button" data-ft-freigeben="${t.id}" title="Nur nötig, wenn die automatische Weitergabe hängt">Erneut senden</button>`;
+      } else if (t.status === 'manager_received' && freigegeben[t.id]) statusText = '📨 An der Kasse – wartet auf Bestätigung';
+      else if (t.status === 'handed_to_register') statusText = '✅ Von der Kasse bestätigt';
+      // KC-FINANCE-UEBERGABE-ERLEDIGT (05.12.2026): offene Uebergaben von VORTAGEN kann der Manager als
+      // erledigt abhaken (z. B. per QR an der Kasse gebucht). Kein Loeschen - Eintrag bleibt fuer Statistik/Nachweis.
+      if (istErledigbar(t)) aktion += `<button type="button" data-ft-erledigt="${t.id}" title="Aus der Liste nehmen – der Eintrag bleibt für Statistik und Nachweis erhalten">Erledigt</button>`;
+      return `<tr><td>${t.business_date || '–'}</td><td>${t.register_id}</td><td>${geld(t.amount)}</td><td>${statusText}</td><td>${aktion}</td></tr>`;
+    }).join('')}</tbody></table></div>`;
     ziel.querySelectorAll('[data-ft-uebernehmen]').forEach((btn) => btn.addEventListener('click', () => uebernehmen(btn.dataset.ftUebernehmen)));
     ziel.querySelectorAll('[data-ft-freigeben]').forEach((btn) => btn.addEventListener('click', () => freigeben(btn.dataset.ftFreigeben, transfers.find((t) => t.id === btn.dataset.ftFreigeben))));
+    ziel.querySelectorAll('[data-ft-erledigt]').forEach((btn) => btn.addEventListener('click', () => erledigen(btn.dataset.ftErledigt, transfers.find((t) => t.id === btn.dataset.ftErledigt))));
   }
-  async function listeLaden(manuell = false) { const fb = bridge(); if (!fb) return meldung('KC-Communication-Bausteine nicht geladen.', 'fehler'); try { const antwort = await fb.listCashTransfers({ statuses: ['pending_manager', 'manager_received', 'handed_to_register'], limit: 100 }); if (!antwort?.ok) throw new Error(antwort?.error || 'Unbekannter Fehler'); zeichneListe(antwort.items || []); if (manuell) meldung(`${(antwort.items || []).length} Geldübergabe(n) geladen.`, 'ok'); await bestaetigungenAbholenUndMelden(); } catch (err) { meldung(`Konnte nicht geladen werden: ${err.message}`, 'fehler'); } }
+  function heute() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  // Nur offene Uebergaben (nicht von der Kasse bestaetigt) mit Datum VOR heute. Heutige und kuenftige nie.
+  function istErledigbar(t, tag = heute()) {
+    return !!t && ['pending_manager', 'manager_received'].includes(t.status)
+      && /^\d{4}-\d{2}-\d{2}$/.test(String(t.business_date || '')) && t.business_date < tag;
+  }
+  async function erledigen(id, transfer) {
+    if (!transfer || !istErledigbar(transfer)) return;
+    const datum = String(transfer.business_date).split('-').reverse().join('.');
+    const ok = global.confirm(`Übergabe als erledigt abhaken?\n\n${geld(transfer.amount)} · ${transfer.register_id} · ${datum}\n\n`
+      + 'Nur abhaken, wenn das Geld an der Kasse gebucht wurde (z. B. per QR-Code) oder die Übergabe nicht mehr gilt.\n\n'
+      + 'Es wird nichts gelöscht und an der Kasse nichts gebucht oder ausgebucht. Der Eintrag bleibt in der Tagesstatistik; '
+      + 'er wird nur nicht mehr angezeigt und nicht mehr an die Kassen geschickt.');
+    if (!ok) return;
+    const fb = bridge();
+    try {
+      const antwort = await fb.markCashTransfer(id, 'manager_closed');
+      if (!antwort?.ok) throw new Error(antwort?.error || 'Unbekannter Fehler');
+      meldung(`Übergabe über ${geld(transfer.amount)} vom ${datum} als erledigt abgehakt.`, 'ok');
+      await listeLaden();
+    } catch (err) {
+      const m = String(err?.message || err);
+      meldung(/INVALID_STATUS/.test(m) ? 'Abhaken ist auf dem Server noch nicht freigeschaltet (Server-Funktion wird nach Marktschluss aktualisiert).'
+        : /NOT_CLOSABLE/.test(m) ? 'Diese Übergabe kann nicht abgehakt werden (schon bestätigt oder von heute).' : `Konnte nicht abgehakt werden: ${m}`, 'fehler');
+    }
+  }
+  async function listeLaden(manuell = false) { const fb = bridge(); if (!fb) return meldung('KC-Communication-Bausteine nicht geladen.', 'fehler'); try { const antwort = await fb.listCashTransfers({ statuses: ['pending_manager', 'manager_received', 'handed_to_register'], limit: 100 }); if (!antwort?.ok) throw new Error(antwort?.error || 'Unbekannter Fehler'); zeichneListe(antwort.items || []); if (manuell) meldung(`${(antwort.items || []).length} Geldübergabe(n) geladen.`, 'ok'); await bestaetigungenAbholenUndMelden(); } catch (err) { const m = String(err?.message || err); meldung(/401|unauth/i.test(m) ? 'Bitte oben rechts bei Supabase anmelden – sonst können Geldübergaben nicht angezeigt und weitergegeben werden.' : `Konnte nicht geladen werden: ${m}`, 'fehler'); } }
   async function uebernehmen(id) { const fb = bridge(); try { const antwort = await fb.markCashTransfer(id, 'manager_received'); if (!antwort?.ok) throw new Error(antwort?.error || 'Unbekannter Fehler'); meldung('Übergabe übernommen.', 'ok'); await listeLaden(); } catch (err) { meldung(`Konnte nicht übernommen werden: ${err.message}`, 'fehler'); } }
   async function freigeben(id, transfer) { if (!transfer) return; try { const antwort = await fetch('http://127.0.0.1:47392/api/v1/finance-transfer/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ registerLabel: transfer.register_id, transferId: transfer.correlation_id || `finance-${transfer.id}`, payload: { registerId: transfer.register_id, amount: transfer.amount, businessDate: transfer.business_date, financeTransferId: transfer.id } }) }); if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`); merkeFreigegeben(id); meldung(`An ${transfer.register_id} freigegeben.`, 'ok'); await listeLaden(); } catch (err) { meldung(`Manager-Dienst gerade nicht erreichbar (läuft das schwarze Fenster?): ${err.message}`, 'fehler'); } }
-  async function bestaetigungenAbholenUndMelden() { const fb = bridge(); if (!fb) return; try { const seit = localStorage.getItem(LETZTE_BESTAETIGUNG_KEY) || ''; const antwort = await fetch(`http://127.0.0.1:47392/gelduebergaben-bestaetigungen-abholen${seit ? `?seit=${encodeURIComponent(seit)}` : ''}`); if (!antwort.ok) return; const daten = await antwort.json(); localStorage.setItem(LETZTE_BESTAETIGUNG_KEY, daten.abgefragtUm || new Date().toISOString()); const bestaetigungen = Array.isArray(daten.bestaetigungen) ? daten.bestaetigungen : []; for (const b of bestaetigungen) { const antwortListe = await fb.listCashTransfers({ statuses: ['manager_received'], limit: 100 }).catch(() => null); const passend = antwortListe?.items?.find((t) => (t.correlation_id || `finance-${t.id}`) === b.transferId); if (passend) await fb.markCashTransfer(passend.id, 'handed_to_register').catch(() => {}); } } catch (e) {} }
+  async function bestaetigungenAbholenUndMelden() { const fb = bridge(); if (!fb) return; try { const seit = localStorage.getItem(LETZTE_BESTAETIGUNG_KEY) || ''; const antwort = await fetch(`http://127.0.0.1:47392/gelduebergaben-bestaetigungen-abholen${seit ? `?seit=${encodeURIComponent(seit)}` : ''}`); if (!antwort.ok) return; const daten = await antwort.json(); localStorage.setItem(LETZTE_BESTAETIGUNG_KEY, daten.abgefragtUm || new Date().toISOString()); const bestaetigungen = Array.isArray(daten.bestaetigungen) ? daten.bestaetigungen : []; for (const b of bestaetigungen) { const antwortListe = await fb.listCashTransfers({ statuses: ['manager_received'], limit: 100 }).catch(() => null); const passend = antwortListe?.items?.find((t) => (t.correlation_id || `finance-${t.id}`) === String(b.transferId || '').split('#')[0]); if (passend && await alleKassenBestaetigt(passend)) await fb.markCashTransfer(passend.id, 'handed_to_register').catch(() => {}); } } catch (e) {} }
+  // KC-FINANCE-ALLE-KASSEN-BESTAETIGT (10.12.2026, Fund Hansi: Kasse 1 hatte das Wechselgeld nicht bestätigt, die Übergabe stand trotzdem auf
+  // „✅ Von der Kasse bestätigt“ – gesetzt von der Bestätigung der Kasse 2): Eine Geldkassette für mehrere Kassen (scope split/shared) gilt erst
+  // als bestätigt, wenn JEDE Zielkasse bestätigt hat (Übergabe-ID „<id>#<Kasse>“). Geprüft an der vollständigen Bestätigungsliste des
+  // Manager-Dienstes seit Anlage der Übergabe. Nicht abrufbar → nicht bestätigt (Regel 11: unbekannt nie als OK). Einzelne Kasse wie bisher.
+  function zielKassen(t) { const p = t?.payload?.cashPayload || {}; return Array.isArray(p.registerIds) && (p.scope === 'split' || p.scope === 'shared') ? p.registerIds.map((k) => String(k).toUpperCase()) : []; }
+  async function alleKassenBestaetigt(t) {
+    const ziele = zielKassen(t); if (ziele.length < 2) return true;
+    try {
+      const seit = new Date(new Date(t.created_at || Date.now()).getTime() - 3600000).toISOString();
+      const antwort = await fetch(`http://127.0.0.1:47392/cash-transfer-confirmations?since=${encodeURIComponent(seit)}`); if (!antwort.ok) return false;
+      const liste = (await antwort.json())?.bestaetigungen; if (!Array.isArray(liste)) return false;
+      const basis = t.correlation_id || `finance-${t.id}`;
+      const bestaetigt = new Set(liste.filter((b) => String(b?.transferId || '').split('#')[0] === basis).map((b) => String(b.registerId || String(b.transferId).split('#')[1] || '').toUpperCase()));
+      return ziele.every((k) => bestaetigt.has(k));
+    } catch (e) { return false; }
+  }
   el('ftAktualisieren')?.addEventListener('click', () => listeLaden(true));
   document.querySelectorAll('[data-view="cashprep"]').forEach((b) => b.addEventListener('click', () => setTimeout(() => listeLaden(false), 150)));
   // KC-RT-PROGRAMME (11.10.2026): Steht die direkte Leitung, meldet jede neue Übergabe sich selbst
@@ -29,5 +87,5 @@
   let zuletztGeladen = 0;
   const laden = (manuell) => { zuletztGeladen = Date.now(); return listeLaden(manuell); };
   setInterval(() => { if (global.KCDirekteLeitungManager?.steht?.() && Date.now() - zuletztGeladen < 120000) return; laden(false); }, 30000);
-  global.KCFinanceUebergaben = { listeLaden: laden };
+  global.KCFinanceUebergaben = { listeLaden: laden, istErledigbar, zeichneListe, alleKassenBestaetigt, bestaetigungenAbholenUndMelden };
 })(window);

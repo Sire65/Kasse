@@ -2,7 +2,7 @@
    Supabase ist führend; localStorage bleibt Offline-Cache. */
 (function(global){
   'use strict';
-  const VERSION='1.0.0';
+  const VERSION='1.0.1';
   const ORG_ID='KC_WERNE';
   const MATERIAL_STORE='kcm_consumables_v1';
   const ASSIGN_STORE='kcm_recipe_serving_materials_v1';
@@ -12,6 +12,9 @@
   const read=(key,fallback)=>{try{const v=JSON.parse(localStorage.getItem(key)||'null');return v??fallback}catch{return fallback}};
   const write=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
   function config(){
+    const sb=global.KCSupabase; // 18.11.2026: Anmeldung oben rechts zuerst (wie recipe-manager.js)
+    if(sb&&typeof sb.istAngemeldet==='function'&&sb.istAngemeldet()&&sb.konfig?.url&&sb.konfig?.publishableKey)
+      return {url:String(sb.konfig.url).replace(/\/$/,''),key:sb.konfig.publishableKey,token:sb.holeZugriffsToken()};
     const s=read('kcm_sync',{})||{};
     if(s.mode!=='online'||s.provider!=='supabase'||!s.url||!s.publicKey)return null;
     return {url:String(s.url).replace(/\/$/,''),key:s.publicKey,token:s.token||s.publicKey};
@@ -71,7 +74,15 @@
     Object.entries(a).forEach(([productCode,rows])=>(Array.isArray(rows)?rows:[]).forEach(x=>links.push({org_id:ORG_ID,product_code:productCode,material_id:x.materialId,qty_per_portion:Number(x.qtyPerPortion||1),role:x.role||'Ausgabegefäß',active:true,updated_at:new Date().toISOString()})));
     if(mats.length)await request('/rest/v1/kc_manager_serving_materials?on_conflict=material_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(mats)});
     if(links.length)await request('/rest/v1/kc_manager_recipe_serving_materials?on_conflict=org_id,product_code,material_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(links)});
-    lastSnapshot=snapshot();
+    // 19.11.2026: entfernte Teile (z. B. versehentlich zugeordnete Feuerzange) auch in Supabase entfernen – sonst kämen sie beim
+    // nächsten Laden zurück. Nur für Artikel mit mindestens einem Teil (ein leerer lokaler Stand löscht nichts).
+    for(const [productCode,rows] of Object.entries(a)){
+      const ids=(Array.isArray(rows)?rows:[]).map(x=>x&&x.materialId).filter(Boolean);if(!ids.length)continue;
+      await request(`/rest/v1/kc_manager_recipe_serving_materials?org_id=eq.${encodeURIComponent(ORG_ID)}&product_code=eq.${encodeURIComponent(productCode)}&material_id=not.in.(${ids.map(x=>'"'+String(x).replace(/"/g,'')+'"').map(encodeURIComponent).join(',')})`,{method:'DELETE',headers:{Prefer:'return=minimal'}});
+    }
+    // 26.11.2026 KC-AUSGABE-FEST: feste Ausgabegefäße überspringt die Datenbank still – danach den festen Stand zurückholen,
+    // damit der PC-Manager nicht einen anderen Stand anzeigt als gespeichert ist.
+    await pull();
     global.dispatchEvent(new CustomEvent('kc-serving-materials-synced',{detail:{direction:'push'}}));
   }
   async function pushPending(){

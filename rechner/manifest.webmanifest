@@ -1,0 +1,36 @@
+{
+  "name": "KC Bilderrechner",
+  "short_name": "KC Rechner",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#07111f",
+  "theme_color": "#07111f",
+  "icons": [
+    {
+      "src": "../pos/icons/kasse-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../pos/icons/kasse-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "scope": "./",
+  "orientation": "any",
+  "id": "./",
+  "lang": "de-DE",
+  "description": "KC Bilderrechner – Taschenrechner mit Bildern, ohne Speicherung von Verkäufen",
+  "categories": [
+    "business",
+    "productivity"
+  ],
+  "display_override": [
+    "fullscreen",
+    "standalone",
+    "minimal-ui"
+  ]
+}

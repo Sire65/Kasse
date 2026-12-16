@@ -50,6 +50,15 @@ zugeordnet werden.
 - Fußnote alkoholfreie Getränke:
   `Alle Getränkepreise ohne Pfand · zzgl. 2,00 € Pfand je Glas.`
 
+## Schlussfolie nur am letzten Abend (04.12.2026)
+
+Die Schlussfolie „Danke und auf Wiedersehen 2027“ mit Feuerwerk und Lasershow erscheint nur am **letzten Abend,
+13.12.2026, ab 16:00 Uhr** (deutsche Zeit; Betreiber 09.12.2026: „Ab 16.00 Uhr mit Feuerwerk und Lasershow“, vorher 17:00). Davor und danach ist sie in keinem Durchgang. Läuft die Präsentation schon
+seit dem Nachmittag, kommt die Folie ab 16:00 mit dem nächsten Durchgang von selbst dazu, ohne Neustart.
+Zum Ausprobieren an anderen Tagen: `?finale=1` an die Adresse hängen.
+Datum und Uhrzeit stehen in `tools/tv-endversion-bauen.cjs` (`LETZTER_ABEND`, `LETZTER_ABEND_AB_STUNDE`);
+Test: `tests/tv-letzter-abend.test.cjs`.
+
 ## Schutz vorhandener Daten
 
 Beim manuellen Laden der Vorlage wird die bisherige TV-Präsentation im lokalen Speicher gesichert. Auf einem neuen, noch leeren Stand wird die Weihnachtsmarkt-Präsentation automatisch eingerichtet. Vorhandene Präsentationen werden nicht automatisch überschrieben.

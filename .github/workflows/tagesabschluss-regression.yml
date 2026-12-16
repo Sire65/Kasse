@@ -9,6 +9,14 @@ on:
       - 'money-butler/**'
       - 'pc-manager/**'
       - 'tests/tagesabschluss-system.test.cjs'
+      - 'tests/abschluss-gesamtweg.test.cjs'
+      - 'markt-kasse-suite/backend-source/manager-companion/**'
+      - 'tests/kasse-nur-scheine.test.cjs'
+      - 'tests/abschluss-zaehlfelder-leer.test.cjs'
+      - 'tests/money-butler-kassette-nachzaehlung.test.cjs'
+      - 'shared/kc-closing-count-ui.*'
+      - 'shared/kc-abschluss-vermerk.js'
+      - 'tests/abschluss-irrtum.test.cjs'
       - '.github/workflows/tagesabschluss-regression.yml'
   pull_request:
     branches: [ main ]
@@ -18,6 +26,14 @@ on:
       - 'money-butler/**'
       - 'pc-manager/**'
       - 'tests/tagesabschluss-system.test.cjs'
+      - 'tests/abschluss-gesamtweg.test.cjs'
+      - 'markt-kasse-suite/backend-source/manager-companion/**'
+      - 'tests/kasse-nur-scheine.test.cjs'
+      - 'tests/abschluss-zaehlfelder-leer.test.cjs'
+      - 'tests/money-butler-kassette-nachzaehlung.test.cjs'
+      - 'shared/kc-closing-count-ui.*'
+      - 'shared/kc-abschluss-vermerk.js'
+      - 'tests/abschluss-irrtum.test.cjs'
       - '.github/workflows/tagesabschluss-regression.yml'
   workflow_dispatch:
 
@@ -26,7 +42,7 @@ permissions:
 
 jobs:
   tagesabschluss-tuev:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # fest: ubuntu-latest (26.04) hat die Schriftpakete fuer "playwright install --with-deps" nicht
     steps:
       - name: Kasse auschecken
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -41,6 +57,28 @@ jobs:
       - name: Kasse und PC Manager Regression
         working-directory: Kasse
         run: node tests/tagesabschluss-system.test.cjs
+
+      - name: Nur Scheine zählen (KC-KASSE-NUR-SCHEINE)
+        working-directory: Kasse
+        run: node tests/kasse-nur-scheine.test.cjs
+      - name: Zaehlfelder leer statt 0 (KASSE-ZAEHLFELDER-LEER)
+        working-directory: Kasse
+        run: node tests/abschluss-zaehlfelder-leer.test.cjs
+      - name: Kassette gemeinsam nachzaehlen (KC-MB-KASSETTE-NACHZAEHLUNG)
+        working-directory: Kasse
+        run: node tests/money-butler-kassette-nachzaehlung.test.cjs
+
+      - name: Ganzer Weg Kasse → Manager-Dienst → PC-Manager → Money Butler → Datenbank → KC Verwaltung (KC-KASSE-ABSCHLUSS-QR)
+        working-directory: Kasse
+        run: |
+          npm install --no-save playwright@1.62.1
+          npx playwright install --with-deps chromium
+          (cd markt-kasse-suite/backend-source && npm install --no-save --no-package-lock --ignore-scripts)
+          node tests/abschluss-gesamtweg.test.cjs
+
+      - name: Abschluss als Irrtum kennzeichnen – Mini-PC, PC-Manager, Live-Monitor, Money Butler (KC-KASSE-ABSCHLUSS-IRRTUM)
+        working-directory: Kasse
+        run: node tests/abschluss-irrtum.test.cjs
 
       - name: Money Butler Konsolidierung
         working-directory: Kasse

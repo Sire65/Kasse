@@ -30,12 +30,17 @@
   function schalterSperren() {
     ['trainingModeTopBtn', 'trainingModeBtn'].forEach((id) => { const b = document.getElementById(id); if (b && !b.dataset.kcSchulung) { b.dataset.kcSchulung = '1'; b.addEventListener('click', (e) => { e.stopImmediatePropagation(); e.preventDefault(); trainingFest(); global.setSystemHint?.('Schulung: Trainingsmodus bleibt an'); }, true); } });
   }
+  /* 02.12.2026 (Betreiber): im Band steht nur noch TRAINING. Mit Kennung und Name wurde es so breit,
+     dass es auf dem alten Samsung-Tablet (ca. 960 Punkte breit) das Schloss in der Kopfzeile verdeckte -
+     damit kam man nicht mehr an "Bildschirm reinigen". Kennung und Name stehen jetzt im Hinweistext;
+     Antippen zum Namen-Eintragen bleibt wie bisher. */
+  function bandTitel() { return `Schulung ${st.kennung || '…'}${st.name ? ' · ' + st.name : ''} · Übungsdaten, kein Umsatz · Tippen: Namen eintragen`; }
   function band() {
     if (document.getElementById('kcSchulungBand')) return;
     const b = document.createElement('div'); b.id = 'kcSchulungBand';
-    b.style.cssText = 'position:fixed;left:50%;top:0;transform:translateX(-50%);z-index:200;background:#b45309;color:#fff;font:700 13px/1 system-ui;padding:5px 14px;border-radius:0 0 10px 10px;box-shadow:0 2px 6px rgba(0,0,0,.4);pointer-events:auto;cursor:pointer';
-    b.textContent = `🎓 SCHULUNG · ${st.kennung || '…'}${st.name ? ' · ' + st.name : ''} · Übungsdaten, kein Umsatz`;
-    b.title = 'Tippen: Namen eintragen'; b.addEventListener('click', () => { const n = prompt('Dein Name für die Schulung:', st.name || ''); if (n !== null) { st.name = n.trim().slice(0, 40); speichern(); b.textContent = `🎓 SCHULUNG · ${st.kennung}${st.name ? ' · ' + st.name : ''} · Übungsdaten, kein Umsatz`; lebenszeichen(); } });
+    b.style.cssText = 'position:fixed;left:50%;top:0;transform:translateX(-50%);z-index:200;background:#b45309;color:#fff;font:700 13px/1 system-ui;padding:5px 14px;white-space:nowrap;border-radius:0 0 10px 10px;box-shadow:0 2px 6px rgba(0,0,0,.4);pointer-events:auto;cursor:pointer';
+    b.textContent = 'TRAINING';
+    b.title = bandTitel(); b.addEventListener('click', () => { const n = prompt('Dein Name für die Schulung:', st.name || ''); if (n !== null) { st.name = n.trim().slice(0, 40); speichern(); b.title = bandTitel(); lebenszeichen(); } });
     document.body.appendChild(b);
   }
   async function lebenszeichen() {
@@ -43,7 +48,7 @@
       let bons = 0; try { bons = readTrainingTransactions().length; } catch (e) { bons = 0; }
       const r = await fetch(basis + '/schulung/anmelden', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kennung: st.kennung, name: st.name, bons, geraet: navigator.platform || '' }) });
       const j = await r.json();
-      if (j && j.kennung && !st.kennung) { st.kennung = j.kennung; speichern(); trainingFest(); const b = document.getElementById('kcSchulungBand'); if (b) b.textContent = `🎓 SCHULUNG · ${st.kennung}${st.name ? ' · ' + st.name : ''} · Übungsdaten, kein Umsatz`; }
+      if (j && j.kennung && !st.kennung) { st.kennung = j.kennung; speichern(); trainingFest(); const b = document.getElementById('kcSchulungBand'); if (b) b.title = bandTitel(); }
     } catch (e) { /* Webserver nicht erreichbar - Schulung laeuft trotzdem, nur ohne Liste */ }
   }
   function start() { trainingFest(); schalterSperren(); band(); lebenszeichen(); setInterval(lebenszeichen, 30000); setInterval(schalterSperren, 3000); }

@@ -70,14 +70,14 @@ function pruefe(name,bedingung,zusatz=''){
 
   const zeilen=await mb.locator('.kckass-zeile').count();
   pruefe('Aufteilungsliste zeigt alle 6 Sorten',zeilen===6,`${zeilen} Zeilen`);
-  await mb.screenshot({path:'/tmp/kc-kassette-bild-1-aufteilung-vorschlag.png',fullPage:true});
+  await mb.screenshot({path:path.join(require('os').tmpdir(),'kc-kassette-bild-1-aufteilung-vorschlag.png'),fullPage:true});
 
   // Bewusst ungleich aufteilen: die 50er komplett an Kasse 1
   await mb.fill('.kckass-zeile[data-wert="50"] input','2');
   await mb.waitForTimeout(150);
   const anteil1=await mb.textContent('[data-kckass-summe="1"]'),anteil2=await mb.textContent('[data-kckass-summe="2"]');
   console.log(`      Anteil Kasse 1: ${anteil1}   Anteil Kasse 2: ${anteil2}`);
-  await mb.screenshot({path:'/tmp/kc-kassette-bild-2-aufteilung-ungleich.png',fullPage:true});
+  await mb.screenshot({path:path.join(require('os').tmpdir(),'kc-kassette-bild-2-aufteilung-ungleich.png'),fullPage:true});
 
   await mb.click('#generate');
   await mb.waitForTimeout(300);
@@ -87,7 +87,7 @@ function pruefe(name,bedingung,zusatz=''){
   pruefe('Code wurde erzeugt',code.startsWith('KCASH1:'));
   pruefe('Zwei Kurzcodes (je Kasse einer)',/Kasse 1:.*Kasse 2:/.test(kurzcode),kurzcode);
   console.log(`      Ziel-Anzeige: ${ziel}`);
-  await mb.screenshot({path:'/tmp/kc-kassette-bild-3-uebergabe.png',fullPage:true});
+  await mb.screenshot({path:path.join(require('os').tmpdir(),'kc-kassette-bild-3-uebergabe.png'),fullPage:true});
 
   const nutzlast=JSON.parse(Buffer.from(code.slice(7),'base64').toString('utf8'));
   pruefe('Payload trägt scope "split"',nutzlast.scope==='split');
@@ -100,7 +100,7 @@ function pruefe(name,bedingung,zusatz=''){
   pruefe('Angezeigte Anteile ergeben den Kassettenbetrag',Math.abs(s1+s2-nutzlast.total)<0.005,`${s1} + ${s2} = ${nutzlast.total}`);
 
   // --- 2. Echte Kassenseite, beide Kassen lesen DENSELBEN Code -------------------------
-  async function kasseLiest(registerId){
+  async function kasseLiest(registerId,importCode=code){
     const seite=await browser.newPage({viewport:{width:1280,height:900}});
     await seite.addInitScript(id=>{
       localStorage.setItem('kc_master_v040',JSON.stringify({registerId:id,pinLockEnabled:false}));
@@ -117,7 +117,7 @@ function pruefe(name,bedingung,zusatz=''){
       raus.bewegungen=JSON.parse(localStorage.getItem('kc_cash_movements')||'[]')
         .map(m=>({registerId:m.registerId,total:m.total,scope:m.scope,poolId:m.poolId}));
       return raus;
-    },code);
+    },importCode);
     await seite.close();
     return ergebnis;
   }
@@ -197,15 +197,34 @@ function pruefe(name,bedingung,zusatz=''){
   const einzelCode=await mb.inputValue('#payload');
   const einzel=JSON.parse(Buffer.from(einzelCode.slice(7),'base64').toString('utf8'));
   pruefe('Einzelübergabe hat KEIN split',einzel.scope===undefined&&einzel.registerId==='KASSE-02');
-  const einzelK2=await kasseLiest('KASSE-02');
+  const einzelK2=await kasseLiest('KASSE-02',einzelCode);
   pruefe('Einzelübergabe wird von Kasse 2 angenommen',einzelK2.ok===true,einzelK2.fehler||'');
 
-  // --- 4. Abendzählung sperrt das Kassetten-Ziel ---------------------------------------
+  // --- 4. Abendzählung: Kassetten-Ziel = beide Kassen gemeinsam ---------------------------
+  // Bis V0.27.0 war das Ziel hier gesperrt. KC-MB-KASSETTE-NACHZAEHLUNG (29.11.2026): jetzt waehlbar als
+  // gemeinsame Zaehlung beider Kassen (Geld kommt abends gemischt in die Kassette).
   await mb.click('.choice[data-type="count"]');
   await mb.waitForTimeout(150);
-  const gesperrt=await mb.evaluate(()=>document.querySelector('#register option[value="KASSETTE"]').disabled);
-  pruefe('Kassetten-Ziel ist bei der Abendzählung gesperrt',gesperrt);
+  const kassettenOption=await mb.evaluate(()=>{const o=document.querySelector('#register option[value="KASSETTE"]');return {aus:o.disabled,text:o.textContent}});
+  pruefe('Kassetten-Ziel ist bei der Abendzählung wählbar (beide Kassen gemeinsam)',!kassettenOption.aus&&kassettenOption.text==='Geldkassette – beide Kassen gemeinsam',kassettenOption.text);
+  pruefe('Einzelziel bleibt bei der Abendzählung gewählt',await mb.inputValue('#register')==='KASSE-02');
+  await mb.selectOption('#register','KASSETTE');
+  await mb.waitForTimeout(150);
+  pruefe('Bei gemeinsamer Zählung gibt es KEINE Aufteilung',await mb.locator('#kassetteSection').isHidden());
+  await mb.click('#generate');
+  await mb.waitForTimeout(250);
+  const gemeinsamCode=await mb.inputValue('#payload');
+  const gemeinsam=gemeinsamCode.startsWith('KCOUNT1:')?JSON.parse(Buffer.from(gemeinsamCode.slice(8),'base64').toString('utf8')):{};
+  pruefe('Gemeinsame Zählung: registerId KASSETTE, scope combined, beide Kassen',gemeinsam.registerId==='KASSETTE'&&gemeinsam.scope==='combined'&&JSON.stringify(gemeinsam.registers)==='["KASSE-01","KASSE-02"]',JSON.stringify({r:gemeinsam.registerId,s:gemeinsam.scope,k:gemeinsam.registers}));
+  pruefe('Gemeinsame Zählung: kein split, countKind/countedAt/countId vorhanden',gemeinsam.split===undefined&&gemeinsam.registerIds===undefined&&!!gemeinsam.countKind&&!!gemeinsam.countedAt&&!!gemeinsam.countId);
+  pruefe('Anzeige nennt Kassette gemeinsam',(await mb.textContent('#handoverRegister')).startsWith('Kassette gemeinsam'));
+  await mb.selectOption('#register','KASSE-02');
+  await mb.waitForTimeout(150);
 
+  await mb.evaluate(()=>document.querySelectorAll('[data-value],[data-roll-value]').forEach(e=>{e.value='0';e.dispatchEvent(new Event('input',{bubbles:true}))}));
+  await mb.click('#generate');
+  const zero=await mb.inputValue('#payload');
+  pruefe('Echte Money-Butler-Oberfläche erzeugt Nullzählung',zero.startsWith('KCOUNT1:')&&JSON.parse(Buffer.from(zero.slice(8),'base64').toString('utf8')).total===0);
   await mb.close();
   await browser.close();
   server.close();

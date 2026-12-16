@@ -43,6 +43,10 @@ let accounts=JSON.parse(localStorage.getItem("kcm_accounts")||"null")||DEFAULT_A
 {
   const st=DEFAULT_ACCOUNTS[0],i=accounts.findIndex(a=>a.id===st.id);
   if(i<0)accounts.push({...st}); else accounts[i]={...accounts[i],...st,name:"Stadtmarketing Werne"};
+  // 15.12.2026 KC-PCM-VERZEHRAUFSTELLUNG: Empfängeradresse am Kundenkonto (addressName/-Extra/-Street/-Zip/-City).
+  // Vorgabe nur, wo noch nichts steht - eine im PC-Manager geänderte oder geleerte Adresse bleibt erhalten.
+  const KONTO_ADRESSEN={"ACC-STADTMARKETING":{addressName:"Stadtmarketing Werne",addressStreet:"Konrad-Adenauer-Platz 1",addressZip:"59368",addressCity:"Werne"}};
+  accounts.forEach(a=>{const v=KONTO_ADRESSEN[a.id];if(v)Object.keys(v).forEach(k=>{if(a[k]===undefined)a[k]=v[k]})});
   localStorage.setItem("kcm_accounts",JSON.stringify(accounts));
 }
 // 07.10.2026 (Betreiber: "bau das so, dass wenn die Kasse was schickt, nicht automatisch der PC-Manager
@@ -117,11 +121,204 @@ const managerArtikelGespeichert=!!localStorage.getItem("kcm_articles"),managerGr
    i.allergens.eggs='contained';i.allergens.sulphites='contained';i.allergens.milk='contained';   // Sahnehaube (Betreiber 13.10.)
    if(!i.important)i.important='Alkoholhaltig.';
    if(!i.supplier)i.supplier='ALDI (Eierlikör „Advocaat“ 0,7 l, Wein „Rebenschoppen“)';
-   const REZ='Rezeptur je Ansatz (13.10.2026): 6 l Rebenschoppen halbtrocken + 3 × 0,7 l Advocaat + 3 EL Vanillezucker (≈ 8,1 l); serviert mit Sahnehaube und Backkakao. Zusatzstoffe und Nährwerte bitte von den Etiketten (Flasche/Karton) übernehmen.';
+   const REZ='Rezeptur je Ansatz (13.10.2026): 6 l Rebenschoppen halbtrocken + 3 × 0,7 l Advocaat + 150 g Vanillezucker (≈ 8,1 l); serviert mit Sahnehaube und Backkakao. Zusatzstoffe und Nährwerte bitte von den Etiketten (Flasche/Karton) übernehmen.';
    if(!String(i.notes||'').includes('Rezeptur je Ansatz'))i.notes=[i.notes,REZ].filter(Boolean).join(' ');
    if(!i.source)i.source='Rezeptur des Vereins; Allergene: Eierlikör (EU-VO 2019/787: Eigelb), Wein (Sulfite), Sahne (Milch)';
    localStorage.setItem('kcm_articles',JSON.stringify(articles));}
   localStorage.setItem(MERK,'1');}}
+// 18.11.2026 (Betreiber: Vanillezucker „150 Gramm“, nicht 3 EL): Notiz auf Geräten mit altem Stand einmalig berichtigen
+{const MERK='kcm_eierpunsch_vanille_v1';
+ if(!localStorage.getItem(MERK)){
+  const a=articles.find(x=>x.id==='eier');
+  if(a&&a.info&&/3 EL Vanillezucker/.test(a.info.notes||'')){a.info.notes=a.info.notes.replace('3 EL Vanillezucker','150 g Vanillezucker');localStorage.setItem('kcm_articles',JSON.stringify(articles));}
+  localStorage.setItem(MERK,'1');}}
+// 16.11.2026 (Betreiber: "trage auch alles in die Kasse ein und in PC Manager ... damit schon mal alles stimmt"):
+// Allergene/Zutaten Weihnachtsmarkt 2026 EINMALIG je Geraet nachtragen. Quellen: Etiketten Kaub (Roter Feger,
+// Weihnachtsapfel: keine Allergene, KEINE Sulfite), Luana/Weihnachtsmarkt-Gluehwein (Sulfite, Kaliumsorbat),
+// Betreiberangaben (Gruenkohl mit Haferflocken = Gluten, Heringsstip = Fisch/Ei/Milch/Senf, Mettendchen = Senf,
+// Sellerie moeglich). Nur die genannten Allergene werden gesetzt; alle anderen Angaben des Artikels bleiben.
+// Danach gilt wieder, was im PC-Manager gepflegt wird.
+{const MERK="kcm_artikelinfo_wm2026_v1";if(!localStorage.getItem(MERK)){const NACHTRAG={
+  roterfeger:{allergens:{gluten:"not-contained",crustaceans:"not-contained",eggs:"not-contained",fish:"not-contained",peanuts:"not-contained",soy:"not-contained",milk:"not-contained",nuts:"not-contained",celery:"not-contained",mustard:"not-contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Keine deklarationspflichtigen Allergene laut Etikett (Kaub „Roter Feger“).",additives:"Säuerungsmittel Citronensäure (laut Etikett)"},
+  apfel:{allergens:{gluten:"not-contained",crustaceans:"not-contained",eggs:"not-contained",fish:"not-contained",peanuts:"not-contained",soy:"not-contained",milk:"not-contained",nuts:"not-contained",celery:"not-contained",mustard:"not-contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Keine deklarationspflichtigen Allergene laut Etikett (Kaub’s Weihnachtsapfel).",additives:"Ohne Farb- und Konservierungsstoffe (laut Etikett)"},
+  grot:{allergens:{...{gluten:"not-contained",crustaceans:"not-contained",eggs:"not-contained",fish:"not-contained",peanuts:"not-contained",soy:"not-contained",milk:"not-contained",nuts:"not-contained",celery:"not-contained",mustard:"not-contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},sulphites:"contained"},legacyAllergens:"Enthält Sulfite.",additives:"Konservierungsstoff und Antioxidationsmittel: Sulfite; Konservierungsstoff: Kaliumsorbat (laut Etikett Luana Glühwein)"},
+  gweiss:{allergens:{...{gluten:"not-contained",crustaceans:"not-contained",eggs:"not-contained",fish:"not-contained",peanuts:"not-contained",soy:"not-contained",milk:"not-contained",nuts:"not-contained",celery:"not-contained",mustard:"not-contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},sulphites:"contained"},legacyAllergens:"Enthält Sulfite.",additives:"Konservierungsstoff und Antioxidationsmittel: Sulfite; Konservierungsstoff: Kaliumsorbat (laut Etikett Weihnachtsmarkt Glühwein Weiß)"},
+  eier:{allergens:{eggs:"contained",milk:"contained",sulphites:"contained"},legacyAllergens:"Enthält Ei, Milch und Sulfite."},
+  feuer:{allergens:{sulphites:"contained"},legacyAllergens:"Enthält Sulfite."},
+  gruenkohl:{allergens:{gluten:"contained",mustard:"traces",celery:"traces"},legacyAllergens:"Enthält Gluten (Haferflocken). Kann Senf und Sellerie enthalten.",ingredients:"Grünkohl, Kartoffeln, Zwiebeln, Haferflocken, Gewürze"},
+  gruenkohlmett:{allergens:{gluten:"contained",mustard:"contained",celery:"traces"},legacyAllergens:"Enthält Gluten (Haferflocken) und Senf (Mettendchen). Kann Sellerie enthalten.",ingredients:"Grünkohleintopf (Grünkohl, Kartoffeln, Zwiebeln, Haferflocken, Gewürze) mit geräuchertem Mettendchen",additives:"Konservierungsstoff (Natriumnitrit/Nitritpökelsalz), Antioxidationsmittel (Ascorbat) – übliche Angaben für geräucherte Mettenden, am Etikett prüfen"},
+  sauerkraut:{allergens:{mustard:"traces",celery:"traces"},legacyAllergens:"Kann Senf und Sellerie enthalten."},
+  sauerkrautmett:{allergens:{mustard:"contained",celery:"traces",gluten:"traces"},legacyAllergens:"Enthält Senf (Mettendchen). Kann Sellerie und Spuren von Gluten enthalten.",ingredients:"Sauerkrauteintopf (Sauerkraut, Kartoffeln, Speck, Gewürze) mit geräuchertem Mettendchen",additives:"Konservierungsstoff (Natriumnitrit/Nitritpökelsalz), Antioxidationsmittel (Ascorbat) – übliche Angaben für geräucherte Mettenden, am Etikett prüfen"},
+  knirpsecreme:{allergens:{milk:"traces"},legacyAllergens:"Creme kann Milch und Milchprodukte enthalten."},
+  hering:{allergens:{fish:"contained",eggs:"contained",milk:"contained",mustard:"contained"},legacyAllergens:"Enthält Fisch, Ei, Milch und Senf.",ingredients:"Kartoffeln, Heringsstip"},
+  mettwurst:{allergens:{mustard:"contained",celery:"traces"},legacyAllergens:"Enthält Senf. Kann Sellerie enthalten.",ingredients:"Geräucherte Mettendchen",additives:"Konservierungsstoff (Natriumnitrit/Nitritpökelsalz), Antioxidationsmittel (Ascorbat) – übliche Angaben für geräucherte Mettenden, am Etikett prüfen"}
+};let neu=false;
+ for(const a of articles){const n=NACHTRAG[a.id];if(!n)continue;const alt=(a.info&&typeof a.info==="object")?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  a.info={...alt,...n,allergens:{...al,...n.allergens},contents:n.additives||alt.contents||alt.additives||"",source:[alt.source,"Allergen-Nachtrag 16.11.2026 (Etiketten/Betreiber)"].filter(Boolean).join("; ")};neu=true}
+ if(neu)localStorage.setItem("kcm_articles",JSON.stringify(articles));localStorage.setItem(MERK,"1")}}
+// 18.11.2026 (Betreiber: „alles muss soweit auf den neuesten Stand, wie Daten bekannt sind“): Zweiter Nachtrag, EINMALIG je Geraet.
+// Quellen: Rezepte in Supabase (kc_manager_recipe_ingredients: Gruenkohl mit Senf, Kassler, Bauchspeck, Schmelzflocken, CHEF Gemuesefond;
+// Sauerkraut mit Kassler, Bauchspeck, CHEF Gemuesefond), Nestle Professional CHEF Gemuesefond (Aromen mit Weizen, Sellerie; kann Senf, Soja,
+// Milch, Eier enthalten), Betreiber: Senf im Gruenkohl sicher, Heringsstipp-Rezept. Zusatzstoffe aus Kassler/Speck sind uebliche Angaben.
+{const MERK="kcm_artikelinfo_wm2026_v2";if(!localStorage.getItem(MERK)){const NACHTRAG={
+  gruenkohl:{allergens:{gluten:"contained",crustaceans:"not-contained",eggs:"traces",fish:"not-contained",peanuts:"not-contained",soy:"traces",milk:"traces",nuts:"not-contained",celery:"contained",mustard:"contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Enthält Gluten (Hafer, Weizen), Senf, Sellerie. Kann Ei, Soja, Milch enthalten.",ingredients:"Grünkohl, Kartoffeln, Bauchspeck, Kassler, Zwiebeln, Schmelzflocken (Hafer), Senf, Zucker, Gemüsefond (CHEF: mit Weizen, Sellerie), Salz, Pfeffer, Wasser",additives:"Konservierungsstoff, Antioxidationsmittel (aus Kassler/Bauchspeck – übliche Angabe, am Etikett prüfen)"},
+  gruenkohlmett:{allergens:{gluten:"contained",crustaceans:"not-contained",eggs:"traces",fish:"not-contained",peanuts:"not-contained",soy:"traces",milk:"traces",nuts:"not-contained",celery:"contained",mustard:"contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Enthält Gluten (Hafer, Weizen), Senf, Sellerie. Kann Ei, Soja, Milch enthalten.",ingredients:"Grünkohleintopf (Grünkohl, Kartoffeln, Bauchspeck, Kassler, Zwiebeln, Schmelzflocken (Hafer), Senf, Zucker, Gemüsefond (CHEF: mit Weizen, Sellerie), Salz, Pfeffer, Wasser) mit geräuchertem Mettendchen",additives:"Konservierungsstoff, Antioxidationsmittel (Kassler/Bauchspeck/Mettendchen – übliche Angabe, am Etikett prüfen)"},
+  sauerkraut:{allergens:{gluten:"contained",crustaceans:"not-contained",eggs:"traces",fish:"not-contained",peanuts:"not-contained",soy:"traces",milk:"traces",nuts:"not-contained",celery:"contained",mustard:"traces",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Enthält Gluten (Weizen), Sellerie. Kann Ei, Soja, Milch, Senf enthalten.",ingredients:"Sauerkraut, Kartoffeln, Bauchspeck, Kassler, Zwiebeln, Gemüsefond (CHEF: mit Weizen, Sellerie), Zucker, Salz, Pfeffer, Lorbeer, Wacholder, Wasser",additives:"Konservierungsstoff, Antioxidationsmittel (aus Kassler/Bauchspeck – übliche Angabe, am Etikett prüfen)"},
+  sauerkrautmett:{allergens:{gluten:"contained",crustaceans:"not-contained",eggs:"traces",fish:"not-contained",peanuts:"not-contained",soy:"traces",milk:"traces",nuts:"not-contained",celery:"contained",mustard:"contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Enthält Gluten (Weizen), Sellerie, Senf. Kann Ei, Soja, Milch enthalten.",ingredients:"Sauerkrauteintopf (Sauerkraut, Kartoffeln, Bauchspeck, Kassler, Zwiebeln, Gemüsefond (CHEF: mit Weizen, Sellerie), Zucker, Salz, Pfeffer, Lorbeer, Wacholder, Wasser) mit geräuchertem Mettendchen",additives:"Konservierungsstoff, Antioxidationsmittel (Kassler/Bauchspeck/Mettendchen – übliche Angabe, am Etikett prüfen)"},
+  hering:{allergens:{gluten:"not-contained",crustaceans:"not-contained",eggs:"contained",fish:"contained",peanuts:"not-contained",soy:"not-contained",milk:"contained",nuts:"not-contained",celery:"not-contained",mustard:"contained",sesame:"not-contained",sulphites:"traces",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Enthält Fisch, Ei, Milch, Senf. Kann Sulfite enthalten.",ingredients:"Kartoffeln; Heringsstipp aus Heringsfilet, saurer Sahne, Mayonnaise, Zwiebeln, Gurken, Apfel, Salz, Pfeffer, Zitronensaft"}
+};let neu=false;
+ for(const a of articles){const n=NACHTRAG[a.id];if(!n)continue;const alt=(a.info&&typeof a.info==="object")?a.info:{};
+  a.info={...alt,...n,allergens:{...n.allergens},contents:n.additives||alt.contents||alt.additives||"",source:[alt.source,"Allergen-Nachtrag 18.11.2026 (Rezepte Supabase, CHEF Gemüsefond, Betreiber)"].filter(Boolean).join("; ")};neu=true}
+ if(neu)localStorage.setItem("kcm_articles",JSON.stringify(articles));localStorage.setItem(MERK,"1")}}
+// 18.11.2026 (Betreiber, Etikett „Kartoffelcreme frisch“ FEINKOST Popp, Art.-Nr. 392858): Kartoffel mit Kartoffelcreme
+// ENTHAELT Milch (Speisequark, Joghurterzeugnis), Ei (Eigelb), Senf (Senfsaaten) und Konservierungsstoffe – bisher nur „Spuren von Milch“.
+// Kartoffeln: Peka Original Garkartoffeln (Hersteller: Kartoffeln, Wasser, Salz, Festigungsmittel Calciumchlorid; ohne Allergene).
+{const MERK="kcm_artikelinfo_wm2026_v3";if(!localStorage.getItem(MERK)){const K={allergens:{gluten:"not-contained",crustaceans:"not-contained",eggs:"contained",fish:"not-contained",peanuts:"not-contained",soy:"not-contained",milk:"contained",nuts:"not-contained",celery:"not-contained",mustard:"contained",sesame:"not-contained",sulphites:"not-contained",lupin:"not-contained",molluscs:"not-contained"},legacyAllergens:"Enthält Milch, Ei, Senf (Kartoffelcreme).",ingredients:"Garkartoffeln (Kartoffeln, Wasser, Salz, Festigungsmittel: Calciumchlorid), Öl, Gewürze; Kartoffelcreme (Speisequark Magerstufe 30 %, Rapsöl, Wasser, Gurken 12 %, Joghurterzeugnis 12 %, Zucker, Maisstärke, Eigelb, Branntweinessig, Zwiebeln, Senfsaaten, Speisesalz, Kräuter, Gewürze, Dextrose, Säuerungsmittel: Citronensäure, Weinsäure L(+); Verdickungsmittel: Guarkernmehl; Konservierungsstoffe: Kaliumsorbat, Natriumbenzoat)",additives:"Mit Konservierungsstoff (Kaliumsorbat, Natriumbenzoat)",supplier:"Peka – Original Garkartoffeln 4 kg; FEINKOST Popp – Kartoffelcreme frisch, 3-kg-Eimer, Art.-Nr. 392858",notes:"Nährwerte Kartoffelcreme je 100 g (Etikett): 1022 kJ / 247 kcal, Fett 22,3 g, davon gesättigte Fettsäuren 1,9 g, Kohlenhydrate 6,8 g, davon Zucker 5 g, Eiweiß 4,4 g, Salz 0,9 g."};
+ for(const a of articles){if(a.id!=="knirpsecreme")continue;const alt=(a.info&&typeof a.info==="object")?a.info:{};
+  a.info={...alt,...K,allergens:{...K.allergens},contents:K.additives,notes:String(alt.notes||"").includes("Nährwerte Kartoffelcreme")?alt.notes:[alt.notes,K.notes].filter(Boolean).join(" "),source:[alt.source,"Etikett Kartoffelcreme FEINKOST Popp (18.11.2026)"].filter(Boolean).join("; ")};
+  localStorage.setItem("kcm_articles",JSON.stringify(articles))}
+ localStorage.setItem(MERK,"1")}}
+// 25.11.2026 (Betreiber: „Feuerzangenbowle besteht aus dem gleichen Glühwein“): Vierter Nachtrag, EINMALIG je Geraet.
+// Die Feuerzangenbowle wird aus dem Glühwein rot (Kaub „Luana Glühwein“) gemacht und traegt daher dieselben
+// Zusatzstoffe wie dieser: Konservierungsstoff und Antioxidationsmittel Sulfite, Konservierungsstoff Kaliumsorbat.
+{const MERK="kcm_artikelinfo_wm2026_v4";if(!localStorage.getItem(MERK)){const Z="Konservierungsstoff und Antioxidationsmittel: Sulfite; Konservierungsstoff: Kaliumsorbat (aus dem Glühwein rot, Etikett Luana Glühwein)";
+ for(const a of articles){if(a.id!=="feuer")continue;const alt=(a.info&&typeof a.info==="object")?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  a.info={...alt,allergens:{...al,sulphites:"contained"},additives:Z,contents:Z,source:[alt.source,"Allergen-Nachtrag 25.11.2026 (Betreiber: aus dem Glühwein rot)"].filter(Boolean).join("; ")};
+  localStorage.setItem("kcm_articles",JSON.stringify(articles))}
+ localStorage.setItem(MERK,"1")}}
+// 01.12.2026 (Betreiber: „was du hast, trage schon ein, sonst wird die Zeit zu knapp“, KC-ALLERGENE-KARTOFFEL-SULFIT): Fünfter Nachtrag,
+// EINMALIG je Gerät. Handelshof-Rechnung 27.11.2026, Herstellerangaben aus dem Netz (Etiketten folgen):
+//  - gekochte Kartoffeln 30–50 mm, 2 kg (sehr wahrscheinlich Grocholl/Elbtaler): Kartoffeln, Antioxidationsmittel Natriummetabisulfit
+//    -> SULFITE enthalten, geschwefelt - in beiden Kartoffelgerichten (vorher Peka ohne Sulfit angenommen)
+//  - Hellmann's Professional Salatmayo: Ei; Konservierungsstoff Kaliumsorbat, Antioxidationsmittel E385
+//  - Heringsfilets nach Matjes-Art: Fisch; übliche Gastro-Ware mit Konservierungsstoff (Etikett folgt)
+// Vorsichtig: nur Sulfite auf „enthalten“, Zusatzstoffe/Text neu; alle übrigen Allergen-Stufen bleiben, wie sie sind.
+{const MERK="kcm_artikelinfo_wm2026_v5";if(!localStorage.getItem(MERK)){const N={
+  hering:{additives:"Mit Konservierungsstoff, mit Antioxidationsmittel, geschwefelt (Mayonnaise: Kaliumsorbat, E385; Heringsfilets: Konservierungsstoff; Kartoffeln: Natriummetabisulfit)",
+   legacyAllergens:"Enthält Fisch, Ei, Milch, Senf, Sulfite (Kartoffeln).",
+   ingredients:"Kartoffeln (Kartoffeln, Antioxidationsmittel: Natriummetabisulfit); Heringsstipp aus Heringsfilet, Sahne, Mayonnaise, Zwiebeln, Gurken, Apfel, Salz, Pfeffer, Zucker"},
+  knirpsecreme:{additives:"Mit Konservierungsstoff (Kaliumsorbat, Natriumbenzoat), mit Antioxidationsmittel, geschwefelt (Kartoffeln: Natriummetabisulfit)",
+   legacyAllergens:"Enthält Milch, Ei, Senf (Kartoffelcreme), Sulfite (Kartoffeln)."}};
+ let neu=false;
+ for(const a of articles){const n=N[a.id];if(!n)continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  let zutaten=n.ingredients||String(alt.ingredients||"");if(a.id==="knirpsecreme")zutaten=zutaten.replace(/Garkartoffeln \(Kartoffeln, Wasser, Salz, Festigungsmittel: Calciumchlorid\)/,"Gekochte Kartoffeln (Kartoffeln, Antioxidationsmittel: Natriummetabisulfit)");
+  a.info={...alt,allergens:{...al,sulphites:"contained"},additives:n.additives,contents:n.additives,legacyAllergens:n.legacyAllergens,ingredients:zutaten,
+   source:[alt.source,"Allergen-Nachtrag 01.12.2026 (Handelshof-Rechnung 27.11.: Grocholl-Kartoffeln mit Natriummetabisulfit, Hellmann's Salatmayo; Herstellerangaben, Etiketten folgen)"].filter(Boolean).join("; ")};neu=true}
+ if(neu)localStorage.setItem("kcm_articles",JSON.stringify(articles));
+ localStorage.setItem(MERK,"1")}}
+// 01.12.2026 (Betreiber: „Bau jetzt die Endversion … sämtliche bekannten Allergene und Nährwerte“, KC-ENDVERSION-ALLERGENE-NAEHRWERTE):
+// Sechster Nachtrag, EINMALIG je Gerät. Nur Belegtes: Herstellerangaben (POTT Rum, Silverstone Rum 54 %, Kaub-Glühwein, ALDI Amaretto/Advocaat:
+// nur Energie angegeben) und daraus berechnete Werte (Feuerzangenbowle, Eierlikörpunsch). Ungeklärtes bleibt „nicht geprüft“.
+{const MERK="kcm_artikelinfo_wm2026_v6";if(!localStorage.getItem(MERK)){
+ const NEIN=k=>Object.fromEntries(["gluten","crustaceans","eggs","fish","peanuts","soy","milk","nuts","celery","mustard","sesame","sulphites","lupin","molluscs"].filter(x=>!k.includes(x)).map(x=>[x,"not-contained"]));
+ const N={
+  schussrum:{set:{status:"approved",shortDescription:"POTT Echter Übersee-Rum 40 % vol.; Ausschank über festen Spirituosen-Portionierer.",ingredients:"Rum",additives:"Keine deklarationspflichtigen Zusatzstoffe in den geprüften Primär-/Handelsdaten ausgewiesen.",contents:"Keine deklarationspflichtigen Zusatzstoffe in den geprüften Primär-/Handelsdaten ausgewiesen.",
+    important:"Alkoholhaltig (40 % vol).",legacyAllergens:"Keine deklarationspflichtigen Big-14-Allergene laut geprüfter Produktinformation.",manufacturer:"H.H. Pott Nfgr. Vertriebsgesellschaft mbH, 24944 Flensburg",
+    approvedAt:"2026-09-11",approvedBy:"Hans / Admin",nutritionBasis:"100ml"},al:NEIN([]),nutr:{energyKj:916,energyKcal:221,fat:0,saturates:0,carbohydrate:0,sugars:0,protein:0,salt:0},
+   quelle:"Supabase (geprüfte Artikelinformation) POTT_RUM_40: Nährwerte je 100 ml laut Hersteller (POTT, geprüft 11.09.2026)",ersetzeQuelle:true},
+  schussamaretto:{set:{status:"approved",shortDescription:"RAVINI Amaretto, Likör mit Mandelaroma, 21,5 % vol., 0,7-l-Flasche",ingredients:"Likör mit Mandelaroma (Zutatenliste auf dem Etikett nicht angegeben)",
+    additives:"Keine Zusatzstoffe auf dem Etikett ausgewiesen.",contents:"Keine Zusatzstoffe auf dem Etikett ausgewiesen.",important:"Alkoholhaltig (21,5 % vol).",
+    legacyAllergens:"Keine deklarationspflichtigen Big-14-Allergene laut Etikett (Likör mit Mandelaroma; keine Allergenkennzeichnung auf dem Etikett).",manufacturer:"Abgefüllt von Rola GmbH & Co. KG, 84056 Rottenburg/Laaber; Erzeugnis aus Italien",supplier:"ALDI",
+    approvedAt:"2026-11-27",approvedBy:"Hans / Admin (Etikettfoto)",nutritionBasis:"100g"},al:NEIN([]),nutr:{energyKj:752,energyKcal:180},
+   quelle:"Supabase (geprüfte Artikelinformation) RAVINI_AMARETTO_21_5: Etikettfoto 27.11.2026; Energie je 100 g laut ALDI SÜD, weitere Nährwerte vom Händler nicht angegeben",ersetzeQuelle:true},
+  feuer:{al:NEIN(["sulphites"]),nutr:{energyKj:505,energyKcal:121,fat:0,saturates:0,carbohydrate:12.7,sugars:12.7,protein:0.1,salt:0.01},set:{nutritionBasis:"100ml"},
+   quelle:"Nährwerte je 100 ml berechnet (Richtwert): 0,2 l Glühwein rot (Kaub, Lieferantenangabe) + 3 Würfelzucker (9 g) + 2 cl Rum 54 % (Silverstone, ALDI) ≈ 220 ml; beim Flambieren verbrennt etwas Alkohol"},
+  eier:{al:{crustaceans:"not-contained",fish:"not-contained",celery:"not-contained",mustard:"not-contained",lupin:"not-contained",molluscs:"not-contained"},nutr:{energyKj:546,energyKcal:131},set:{nutritionBasis:"100ml"},
+   quelle:"Energie je 100 ml berechnet (Richtwert, ohne Sahnehaube): 6 l Weißwein halbtrocken (typisch 68 kcal/100 ml) + 2,1 l Eierlikör Advocaat 14 % (ALDI: 290 kcal/100 ml) + 150 g Vanillezucker; Fett/Zucker vom Händler nicht angegeben. Gluten, Erdnüsse, Soja, Schalenfrüchte, Sesam: Spurenhinweis Backkakao prüfen"},
+  mettwurst:{nutr:{energyKj:1303,energyKcal:315,fat:27,saturates:10.1,carbohydrate:0.3,sugars:0.1,protein:16,salt:2},set:{nutritionBasis:"100g"},
+   quelle:"Nährwerte je 100 g: Richtwert Mettwurst gekocht/geräuchert (Bundeslebensmittelschlüssel W331000); Angaben des Metzgers folgen"},
+  grot:{nutr:{energyKj:355,energyKcal:85,fat:0,saturates:0,carbohydrate:9.5,sugars:9.5,protein:0.1,salt:0.01},set:{nutritionBasis:"100ml"},onlyIfEmpty:true,quelle:"Nährwerte je 100 ml laut Lieferant (Kaub)"},
+  gweiss:{nutr:{energyKj:350,energyKcal:84,fat:0,saturates:0,carbohydrate:9.2,sugars:9.2,protein:0.1,salt:0.01},set:{nutritionBasis:"100ml"},onlyIfEmpty:true,quelle:"Nährwerte je 100 ml laut Lieferant (Kaub)"}};
+ let neu=false;
+ for(const a of articles){const n=N[a.id];if(!n)continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  const altN=(alt.nutrition&&typeof alt.nutrition==="object")?alt.nutrition:{};const hatN=Object.values(altN).some(v=>v!==null&&v!==""&&v!==undefined&&Number.isFinite(Number(v)));
+  const nutrition=(n.onlyIfEmpty&&hatN)?altN:{...altN,...n.nutr};
+  // vorhandene „enthalten“/„Spuren“ bleiben immer; nur ungeklärte werden gesetzt
+  const al2={...al};for(const [k,v] of Object.entries(n.al||{}))if(al2[k]!=="contained"&&al2[k]!=="traces")al2[k]=v;
+  // Rum/Amaretto: Quelle wie das Supabase-Modul sie schreibt – Supabase bleibt die Quelle und darf später aktualisieren
+  a.info={...alt,...(n.set||{}),allergens:al2,nutrition,source:n.ersetzeQuelle?n.quelle:[alt.source,n.quelle].filter(Boolean).join("; ")};neu=true}
+ if(neu)localStorage.setItem("kcm_articles",JSON.stringify(articles));
+ localStorage.setItem(MERK,"1")}}
+// 01.12.2026 (Fund beim Druck der Kundenpreisliste: aus einem PC-Manager wurde „Kartoffel mit Kartoffelcreme“ mit nur „Milch (Spuren)“
+// veröffentlicht – Ei, Milch, Senf fehlten). Popp-Kartoffelcreme ENTHÄLT laut Etikett Milch (Speisequark, Joghurt), Ei (Eigelb), Senf (Senfsaaten).
+// Siebter Nachtrag, EINMALIG je Gerät: diese drei auf „enthalten“ (nur hochstufen, nie herab), Sulfite (Kartoffeln) bleiben.
+{const MERK="kcm_artikelinfo_wm2026_v7";if(!localStorage.getItem(MERK)){let neu=false;
+ for(const a of articles){if(a.id!=="knirpsecreme")continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  for(const k of ["eggs","milk","mustard"])if(al[k]!=="contained"){al[k]="contained";neu=true}
+  if(neu)a.info={...alt,allergens:al,legacyAllergens:"Enthält Milch, Ei, Senf (Kartoffelcreme), Sulfite (Kartoffeln).",source:[alt.source,"Allergen-Nachtrag 01.12.2026 (Popp-Etikett: Milch, Ei, Senf enthalten)"].filter(Boolean).join("; ")}}
+ if(neu)localStorage.setItem("kcm_articles",JSON.stringify(articles));
+ localStorage.setItem(MERK,"1")}}
+// 02.12.2026 (Betreiber schickt das Etikett vom Backkakao: Puda „Feines dunkelbraunes Kakaopulver zum Backen“, Penny – Kakaopulver,
+// Säureregulator Kaliumcarbonat/Kaliumhydroxid, „Kann Spuren von Soja enthalten“), KC-ALLERGENE-KAKAO: Achter Nachtrag, EINMALIG je Gerät.
+// Eierlikörpunsch (Sahnehaube mit Backkakao): Soja -> Spuren; Gluten, Erdnüsse, Schalenfrüchte, Sesam -> nicht enthalten (bisher „nicht geprüft“).
+// Vorhandenes „enthalten“/„Spuren“ bleibt immer; Ei, Milch, Sulfite unverändert.
+{const MERK="kcm_artikelinfo_wm2026_v8";if(!localStorage.getItem(MERK)){let neu=false;
+ for(const a of articles){if(a.id!=="eier")continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  const al=(alt.allergens&&typeof alt.allergens==="object"&&!Array.isArray(alt.allergens))?{...alt.allergens}:{};
+  const fest=(k,v)=>{if(al[k]!=="contained"&&al[k]!=="traces")al[k]=v};
+  fest("soy","traces");for(const k of ["gluten","peanuts","nuts","sesame"])fest(k,"not-contained");
+  let zut=String(alt.ingredients||"");if(zut&&!/Säureregulator/.test(zut))zut=zut.replace(/Backkakao/,"Backkakao (Kakaopulver, Säureregulator: Kaliumcarbonat, Kaliumhydroxid; kann Spuren von Soja enthalten)");
+  a.info={...alt,allergens:al,ingredients:zut||alt.ingredients,legacyAllergens:"Enthält Ei, Milch, Sulfite. Kann Spuren von Soja enthalten (Backkakao).",
+   source:[alt.source,"Allergen-Nachtrag 02.12.2026 (Etikett Backkakao Puda/Penny: kann Spuren von Soja enthalten)"].filter(Boolean).join("; ")};neu=true}
+ if(neu)localStorage.setItem("kcm_articles",JSON.stringify(articles));
+ localStorage.setItem(MERK,"1")}}
+// 03.12.2026 (Betreiber schickt die Zutatenliste des Metzgers: „Westfälische Mettwurst“ – Schweinefleisch, Rindfleisch, Nitritpökelsalz
+// (Konservierungsstoff Natriumnitrit E 250), SENFKÖRNER, Glucosesirup, Dextrose, Gewürze, Geschmacksverstärker Mononatriumglutamat (E 621),
+// Antioxidationsmittel Natriumascorbat (E 301), Ascorbinsäure (E 300), Säuerungsmittel Citronensäure, natürliches Aroma; „Allergene: SENF“;
+// mit Buchenholzspänen geräuchert), KC-ALLERGENE-METTWURST: Neunter Nachtrag, EINMALIG je Gerät.
+//  - Mettendchen: alle 14 Allergene laut Etikett – nur Senf enthalten (Sellerie-Spuren fallen weg, nicht auf dem Etikett); Zusatzstoffe neu
+//    mit Geschmacksverstärker (Kennzeichen 4).
+//  - Grünkohl/Sauerkraut mit Mettendchen: Zusatzstoffe um den Geschmacksverstärker ergänzt; ihre Allergene bleiben (Sellerie u. a. aus dem Eintopf).
+{const MERK="kcm_artikelinfo_wm2026_v9";if(!localStorage.getItem(MERK)){let neu=false;
+ const ZM="Konservierungsstoff (Natriumnitrit, Nitritpökelsalz), Geschmacksverstärker (Mononatriumglutamat), Antioxidationsmittel (Natriumascorbat, Ascorbinsäure); geräuchert (laut Zutatenliste des Metzgers)";
+ const ZE="Konservierungsstoff, Antioxidationsmittel, Geschmacksverstärker (Mettendchen laut Metzger: Natriumnitrit, Natriumascorbat, Mononatriumglutamat; Kassler/Bauchspeck: übliche Angabe)";
+ const ALLE=["gluten","crustaceans","eggs","fish","peanuts","soy","milk","nuts","celery","mustard","sesame","sulphites","lupin","molluscs"];
+ for(const a of articles){if(!["mettwurst","gruenkohlmett","sauerkrautmett"].includes(a.id))continue;const alt=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  if(a.id==="mettwurst"){const al=Object.fromEntries(ALLE.map(k=>[k,k==="mustard"?"contained":"not-contained"]));
+   a.info={...alt,allergens:al,additives:ZM,contents:ZM,legacyAllergens:"Enthält Senf (laut Metzger).",
+    ingredients:"Schweinefleisch, Rindfleisch, Nitritpökelsalz (Konservierungsstoff: Natriumnitrit), Senfkörner, Glucosesirup, Dextrose, Gewürze, Geschmacksverstärker: Mononatriumglutamat, Antioxidationsmittel: Natriumascorbat, Ascorbinsäure, Säuerungsmittel: Citronensäure, natürliches Aroma; mit Buchenholzspänen geräuchert",
+    source:[alt.source,"Zutatenliste Metzger 03.12.2026 (Westfälische Mettwurst)"].filter(Boolean).join("; ")}}
+  else a.info={...alt,additives:ZE,contents:ZE,source:[alt.source,"Zusatzstoffe Mettendchen laut Metzger 03.12.2026"].filter(Boolean).join("; ")};
+  neu=true}
+ if(neu)localStorage.setItem("kcm_articles",JSON.stringify(articles));
+ localStorage.setItem(MERK,"1")}}
+// 01.12.2026 (Betreiber: „wenn ich das Etikett für den Außer-Haus-Becher ausdrucke, ist der Becher nicht als Foto drauf“, KC-BECHER-FOTO):
+// der Artikel hatte kein Bild – das Etikett der Club-App zeigte „Foto fehlt“. Fehlt das Bild (oder ist es ein nicht druckbares eigenes Foto
+// ohne Datei), bekommt der Becher das Foto vom Betreiber (assets/becher_ausserhaus.jpg, liegt in Kasse und PC-Manager). Bei jedem Start geprüft.
+{let neu=false;for(const a of articles){if(a.id!=="becher"&&!/au(ß|ss)er-?\s*haus-?\s*becher/i.test(String(a.name||"")))continue;
+  if(!a.image||!String(a.image).trim()){a.image="assets/becher_ausserhaus.jpg";neu=true}}
+ if(neu)localStorage.setItem("kcm_articles",JSON.stringify(articles))}
+// 27.11.2026 (Betreiber: „bei Eierlikörpunsch enthält Alkohol eintragen“, KC-ARTIKELINFO-ALKOHOL): EINMALIG je Gerät.
+// Eierlikörpunsch (Wein + Eierlikör) und Feuerzangenbowle (Glühwein rot + Rum 54 %) sind alkoholhaltig. Bei der Feuerzangenbowle
+// fehlte der Hinweis ganz - Etiketten/Kundenliste der Club-App zeigten „kein Alkohol“ (alkohol = /alkohol(?!fre)/ in „Wichtiger Hinweis“).
+// Ergänzt wird nur, wenn der Hinweis fehlt; ein vorhandener Text bleibt erhalten und bekommt „Alkoholhaltig.“ vorangestellt.
+{const MERK="kcm_artikelinfo_alkohol_v1";if(!localStorage.getItem(MERK)){let geaendert=false;
+ for(const a of articles){if(a.id!=="eier"&&a.id!=="feuer")continue;const i=(a.info&&typeof a.info==="object"&&!Array.isArray(a.info))?a.info:{};
+  if(/alkohol(?!fre)/i.test(String(i.important||"")+" "+String(i.shortDescription||"")))continue;
+  a.info={...i,important:["Alkoholhaltig.",String(i.important||"").trim()].filter(Boolean).join(" ")};geaendert=true}
+ if(geaendert)localStorage.setItem("kcm_articles",JSON.stringify(articles));
+ localStorage.setItem(MERK,"1")}}
+// 26.11.2026 (Betreiber: „Großer Fehler. Auf den Kassen wird das Pfand nicht sofort draufgerechnet“, KC-KASSE-PFAND-GLAS):
+// Glühwein rot/weiß, Eierlikörpunsch, Apfelpunsch und Roter Feger hatten hier kein Pfand – „Stammdaten senden“ nahm den
+// Kassen damit das Glaspfand. Jedes Getränk im Glas bekommt das Glaspfand (2,00 €, wie die Feuerzangenbowle), solange der
+// Artikel gar kein Pfand hat (weder Pfandteile noch Pfandgruppen). Einmal je Gerät; danach gilt, was hier eingetragen wird.
+{const MERK="kcm_pfand_glas_v1";if(!localStorage.getItem(MERK)){const GLAS=["grot","gweiss","eier","apfel","roterfeger"];let neu=false;
+ for(const a of articles){if(!GLAS.includes(a.id))continue;if((a.depositComponents||[]).some(k=>Number(k?.price)>0)||(a.depositGroupIds||[]).length)continue;
+  a.depositComponents=[{id:"glass",name:"Glaspfand",price:2}];neu=true}
+ if(neu)localStorage.setItem("kcm_articles",JSON.stringify(articles));localStorage.setItem(MERK,"1")}}
+// Artikel so, wie die Kasse sie braucht: Die Kasse rechnet Pfand NUR aus depositComponents. Pfandgruppen (Häkchen „Glas“,
+// „Feuerzange“ …) kannte sie nicht – ein Artikel nur mit Pfandgruppe kam an der Kasse ohne Pfand an. Darum werden beim Senden
+// (und für die Preisetiketten der Club-App) die Pfandgruppen als Pfandteile mitgegeben, wenn der Artikel keine eigenen hat.
+function kassenArtikel(liste){return (liste||[]).map(a=>{const eigene=(a.depositComponents||[]).filter(k=>Number(k?.price)>0);if(eigene.length||!(a.depositGroupIds||[]).length)return a;
+  const aus=(a.depositGroupIds||[]).map(id=>depositGroups.find(g=>g.id===id)).filter(g=>g&&Number(g.amount)>0)
+    .map(g=>({id:g.id,name:/pfand$/i.test(g.name||"")?g.name:`${g.name||"Glas"}pfand`,price:Number(g.amount)}));
+  return aus.length?{...a,depositComponents:aus}:a})}
+window.KCKassenArtikel=()=>kassenArtikel(articles);
 // Artikelnummern aus derselben Tabelle wie die Kasse (shared/kc-artikelnummern-core.js).
 // Dadurch traegt ein Artikel im Manager, in der Kasse und auf dem gedruckten Etikett
 // dieselbe Nummer - sonst zeigt ein Etikett spaeter auf einen Artikel, den die Kasse
@@ -209,6 +406,17 @@ function managerDefaultCategoryOrder(){
 // damit sie beim naechsten "Stammdaten senden" an alle Kassen geht. Danach im Manager frei aenderbar.
 {const MERK='kcm_warengruppen_reihenfolge_v1';
  try{if(!localStorage.getItem(MERK)){settings.categoryOrder=managerDefaultCategoryOrder();localStorage.setItem('kcm_settings',JSON.stringify(settings));localStorage.setItem(MERK,'1')}}catch(e){}}
+// 18.11.2026 (Betreiber: Rohprogramm Weihnachtsmarkt 2026 – „Bühnenauftritte und Öffnungszeiten in DP2, Kasse, PC-Manager … eintragen“).
+// Quelle: shared/kc-wm2026-programm.js. Einmalig je Programmstand: Programmpunkte nach settings.eventProgram (Tagesprogramm, TV-Designer,
+// „Für DP2 freigeben“). Ältere aktive Punkte im Marktzeitraum werden NUR ausgeschaltet (nicht gelöscht, im Tagesprogramm wieder einschaltbar).
+{const P=window.KC_WM2026_PROGRAMM;try{if(P&&settings&&!localStorage.getItem('kcm_programm_wm2026_'+P.PROGRAMM_STAND)){
+  if(!Array.isArray(settings.eventProgram))settings.eventProgram=[];const ids=new Set(P.PROGRAMM.map(x=>x.id));
+  settings.eventProgram.forEach(x=>{if(x&&x.date>=P.ZEITRAUM.von&&x.date<=P.ZEITRAUM.bis&&!ids.has(x.id)&&x.active!==false){x.active=false;x.deactivatedBy='Rahmenprogramm '+P.PROGRAMM_STAND}});
+  P.PROGRAMM.forEach(p=>{const neu={id:p.id,date:p.datum,time:p.von,endTime:p.bis,title:p.titel,description:'',place:p.ort,active:true,source:P.quelle};
+    const alt=settings.eventProgram.find(x=>x&&x.id===p.id);if(alt)Object.assign(alt,neu);else settings.eventProgram.push(neu)});
+  settings.eventProgram.sort((a,b)=>String(a.date+a.time).localeCompare(String(b.date+b.time)));
+  settings.officialMarketHours={period:{...P.ZEITRAUM},hours:P.OEFFNUNG.map(o=>({...o})),source:P.quelle,hinweis:'Offizielle Marktzeiten (Prospekt) – Betriebszeiten des Clubstands siehe DP2 (Regelzeit)'};delete settings.marketOpeningHours;
+  localStorage.setItem('kcm_settings',JSON.stringify(settings));localStorage.setItem('kcm_programm_wm2026_'+P.PROGRAMM_STAND,'1')}}catch(e){console.warn('Rahmenprogramm 2026 konnte nicht übernommen werden',e)}}
 function managerCategoryOrder(){
   const available=managerDefaultCategoryOrder(),saved=Array.isArray(settings.categoryOrder)?settings.categoryOrder:[];
   return [...saved.filter(key=>available.includes(key)),...available.filter(key=>!saved.includes(key))];
@@ -903,11 +1111,34 @@ function filteredSales(){
     (!to||String(t.time).slice(0,10)<=to)&&
     (!operator||String(t.operator||"").toLowerCase().includes(operator))&&
     (!payment||String(t.method||t.payment||"").startsWith(payment))
-  ).forEach(t=>(t.items||[]).forEach(i=>{
-    const a=articles.find(a=>a.id===i.id||a.name===i.name);
-    if(!g||a?.category===g)rows.push({...i,bon:t.bon||t.bonNumber,date:String(t.time).slice(0,10),time:t.time,registerId:t.registerId,registerName:t.registerName,operator:t.operator||"",payment:t.method||t.payment||""})
+  ).forEach(t=>bonZeilenFuerAuswertung(t).forEach(i=>{
+    const a=i.virtuell?null:articles.find(a=>a.id===i.id||a.name===i.name);
+    if(!g||(i.virtuell?i.category:a?.category)===g)rows.push({...i,bon:t.bon||t.bonNumber,date:String(t.time).slice(0,10),time:t.time,registerId:t.registerId,registerName:t.registerName,operator:t.operator||"",payment:t.method||t.payment||"",mitKassenbetrag:!!t.betraege})
   }));
   return rows
+}
+/* 12.12.2026 KC-MANAGER-UMSATZ-WIE-KASSE: Umsatz je Zeile = Betrag laut Kasse (Sales-Import-Core 0.4.0, bonZeilen):
+   Pfand am Getraenk als eigene Zeile "Pfand ausgegeben", Zusatz (Schuss) beim Getraenk, Gutschein wie im Tagesabschluss.
+   Gemessen vorher: PC-Manager 16.263,35 EUR gegen "Umsatz laut Kasse" 22.891,35 EUR in der Club-App (Pfand fehlte,
+   Rueckgaben zogen ab). Ohne Core (sehr alter Stand) bleibt es bei Preis x Menge. */
+function bonZeilenFuerAuswertung(t){const core=window.KCSalesImportCore;return core?.bonZeilen?core.bonZeilen(t):(t.items||[]).map(i=>({...i,betrag:Number(i.price||0)*Number(i.qty||0)}))}
+function zeilenBetrag(r){return Number.isFinite(Number(r?.betrag))?Number(r.betrag):Number(r?.price||0)*Number(r?.qty||0)}
+function renderUmsatzZusammensetzung(rows){
+  const box=el("umsatzZusammensetzung");if(!box)return;
+  const core=window.KCSalesImportCore;if(!core?.zusammensetzung){box.hidden=true;return}
+  const z=core.zusammensetzung(rows),g=el("rGroup")?.value||"",alt=new Set(rows.filter(r=>!r.mitKassenbetrag).map(r=>`${r.registerId}-${r.bon}`)).size;
+  const zeile=(text,betrag,klein="",art="")=>`<tr class="${art}"><td>${text}${klein?`<small>${klein}</small>`:""}</td><td>${betrag<0?"− ":art==="summe"?"":"+ "}${money(Math.abs(betrag))}</td></tr>`;
+  const stk=n=>`${n.toLocaleString("de-DE")} Stück`;
+  box.hidden=false;
+  box.innerHTML=`<h3>So setzt sich der Gesamtumsatz zusammen</h3><table class="umsatz-zusammensetzung"><tbody>
+    ${zeile("Speisen und Getränke",z.ware,"verkaufte Ware ohne Pfand, mit Zusätzen wie Schuss")}
+    ${zeile("Pfand ausgegeben",z.pfandAus,`${stk(z.pfandAusStk)} Glas-/Feuerzangenpfand`)}
+    ${zeile("Pfand zurückgezahlt",z.pfandZurueck,`${stk(z.pfandZurueckStk)} Rückgaben`)}
+    ${z.rabatt?zeile("Rabatte",z.rabatt):""}
+    ${z.offen?zeile("Nicht aufgeschlüsselt",z.offen,"Bons ohne Einzelbeträge – Summe stimmt, Aufteilung unbekannt","offen"):""}
+    ${zeile("Gesamtumsatz",z.umsatz,"","summe")}
+    </tbody></table>
+    <p class="hint">${g?`Gefiltert nach Warengruppe „${cleanText(g,40)}“.`:`Wie „Umsatz laut Kasse“ in der Club-App und „Umsatz gesamt“ im Tagesabschluss: Summe aller Bons, ohne Personal und Helfer${z.gutschein?`, davon ${money(z.gutschein)} mit Gutschein bezahlt`:""}. Trinkgeld zählt nicht zum Umsatz.`}${alt?` <strong>${alt.toLocaleString("de-DE")} Bons sind noch im alten Speicherformat (ohne Pfand) – „Jetzt holen“ ergänzt sie.</strong>`:""}</p>`;
 }
 function renderReport(){
   // 23.09.2026: Uebersicht "Ohne Umsatz" (Helfer, Personal, Trinkgeld, Spenden ...) folgt denselben Filtern
@@ -926,7 +1157,7 @@ function renderReport(){
     return;
   }
   const rows=filteredSales();
-  el("reportBody").innerHTML=rows.map(r=>`<tr><td>${r.registerName||r.registerId}</td><td>${r.date}</td><td>${r.bon||""}</td><td>${r.name}</td><td>${r.qty}</td><td>${money(r.price*r.qty)}</td></tr>`).join("")
+  el("reportBody").innerHTML=rows.map(r=>`<tr><td>${r.registerName||r.registerId}</td><td>${r.date}</td><td>${r.bon||""}</td><td>${r.name}${r.zuArtikel?` <small>(zu ${cleanText(r.zuArtikel,60)})</small>`:""}</td><td>${r.qty}</td><td>${money(zeilenBetrag(r))}</td></tr>`).join("")
 }
 el("applyReport").onclick=renderReport;["rRegister","rGroup","rFrom","rTo","rPayment","rDataType"].forEach(id=>el(id).onchange=renderReport);el("rOperator").oninput=renderReport
 
@@ -950,7 +1181,7 @@ el("resetPractice").onclick=()=>{practiceState={};saveAll();renderPractice()};
 el("exportPracticeReport").onclick=()=>download("KC_Praxistest_Bericht.json",JSON.stringify({version:VERSION,time:new Date().toISOString(),steps:PRACTICE_STEPS.map(s=>({...s,passed:!!practiceState[s.id]}))},null,2));
 
 function renderDashboard(){
-  const rows=filteredSales(),revenue=rows.reduce((s,r)=>s+r.price*r.qty,0),bons=new Set(rows.map(r=>`${r.registerId}-${r.bon}`));
+  const rows=filteredSales(),revenue=rows.reduce((s,r)=>s+zeilenBetrag(r),0),bons=new Set(rows.map(r=>`${r.registerId}-${r.bon}`));
   el("kpiRevenue").textContent=money(revenue);
   el("kpiSales").textContent=bons.size;
   el("kpiAverage").textContent=money(bons.size?revenue/bons.size:0);
@@ -960,7 +1191,8 @@ function renderDashboard(){
      zurückgenommenen. Mit den vollständigen Vorführdaten wären das 6.708 gewesen, obwohl
      kein einziges Glas zurückgegeben wurde.
      Eine Rückgabe erkennt man am negativen Betrag - das Geld geht an den Kunden zurück. */
-  el("kpiDeposit").textContent=rows.filter(r=>Number(r.price)<0||/r[üu]ckgabe/i.test(r.name||"")).reduce((s,r)=>s+Math.abs(Number(r.qty)||0),0);
+  el("kpiDeposit").textContent=rows.filter(r=>!r.virtuell&&(Number(r.price)<0||/r[üu]ckgabe/i.test(r.name||""))).reduce((s,r)=>s+Math.abs(Number(r.qty)||0),0);
+  renderUmsatzZusammensetzung(rows);
   /* Halbe Portionen: die Bonzeile bringt portionFactor 0.5 mit. Gezaehlt wird die Menge,
      nicht der Umsatz - die Frage im Verein ist "wie oft wurde geteilt", nicht "wie viel Geld". */
   {const halfRows=rows.filter(r=>Number(r.portionFactor||1)===0.5),
@@ -973,11 +1205,11 @@ function renderDashboard(){
   el("kpiActiveRegisters").textContent=new Set(rows.map(r=>r.registerId)).size;
   el("kpiTraining").textContent=sales.filter(t=>t.training).length;el("kpiTips").textContent=money(managerTips.filter(t=>!t.training).reduce((s,t)=>s+Number(t.amount||0),0));
   drawBar(el("registerChart"),aggregate(rows,r=>r.registerName||r.registerId));
-  drawPie(el("groupChart"),aggregate(rows,r=>articles.find(a=>a.id===r.id||a.name===r.name)?.category||"Sonstiges"));
+  drawPie(el("groupChart"),aggregate(rows,r=>r.virtuell?r.category:articles.find(a=>a.id===r.id||a.name===r.name)?.category||"Sonstiges"));
   /* Pfand ist kein Verkauf. Ohne diese Trennung stand "Glaspfand" mit 19.996 EUR als
      Top-Artikel Nummer eins über allen Speisen und Getränken - richtig gerechnet, aber
      als Aussage falsch: verkauft wurde Glühwein, das Glas ist nur geliehen. */
-  drawBar(el("articleChart"),aggregate(rows.filter(r=>r.category!=="Pfand"&&!/pfand/i.test(r.name||"")),r=>r.name),true);
+  drawBar(el("articleChart"),aggregate(rows.filter(r=>r.category!=="Pfand"&&!r.virtuell&&!/pfand/i.test(r.name||"")),r=>r.name),true);
   drawBar(el("hourChart"),aggregate(rows,r=>String(new Date(r.time).getHours()).padStart(2,"0")+":00"));
   drawBar(el("operatorChart"),aggregate(rows,r=>r.operator||"Ohne Zuordnung"));
   const combos={};
@@ -985,7 +1217,7 @@ function renderDashboard(){
   localStorage.setItem("kcm_combinations",JSON.stringify(combos));
   el("gaugeContainer").innerHTML=registers.map(r=>`<div class="gauge" style="--value:${Math.min(100,rows.filter(x=>x.registerId===r.id).length*5)}"><span>${r.name}<br>${rows.filter(x=>x.registerId===r.id).length} Pos.</span></div>`).join("")
 }
-function aggregate(rows,key){const m={};rows.forEach(r=>m[key(r)]=(m[key(r)]||0)+r.price*r.qty);return m}
+function aggregate(rows,key){const m={};rows.forEach(r=>m[key(r)]=(m[key(r)]||0)+zeilenBetrag(r));return m}
 /* BEFUND 31.08.2026: der Betrag wurde starr hinter das Balkenende geschrieben (155+w). Beim
    längsten Balken - und der ist immer da, er bestimmt ja den Maßstab - stand die Zahl damit
    über dem rechten Rand hinaus und wurde angeschnitten ("65.746,!"). Ausgerechnet der
@@ -1013,7 +1245,7 @@ function drawBar(c,data,top=false){
   });
 }
 function drawPie(c,data){const ctx=c.getContext("2d"),entries=Object.entries(data),total=entries.reduce((s,x)=>s+x[1],0)||1,colors=["#175d9d","#efb13c","#15942a","#c82c25","#7b61a8"];ctx.clearRect(0,0,c.width,c.height);let a=-Math.PI/2;entries.forEach((e,i)=>{const color=colors[i%colors.length],n=e[1]/total*Math.PI*2;ctx.beginPath();ctx.moveTo(150,130);ctx.arc(150,130,95,a,a+n);ctx.closePath();ctx.fillStyle=color;ctx.fill();a+=n;ctx.fillStyle=color;ctx.fillRect(288,26+i*25,13,13);ctx.fillStyle="#172033";ctx.fillText(`${e[0]} ${Math.round(e[1]/total*100)}%`,308,37+i*25)})}
-function exportRows(){return filteredSales().map(r=>[r.registerName||r.registerId,r.date,r.bon||"",r.name,r.qty,(r.price*r.qty).toFixed(2)])}
+function exportRows(){return filteredSales().map(r=>[r.registerName||r.registerId,r.date,r.bon||"",r.zuArtikel?`${r.name} (zu ${r.zuArtikel})`:r.name,r.qty,zeilenBetrag(r).toFixed(2)])}
 el("reportCsv").onclick=()=>requireAuth(()=>download("Auswertung.csv",["Kasse;Datum;Bon;Artikel;Menge;Umsatz",...exportRows().map(r=>r.join(";"))].join("\n")));
 el("reportExcel").onclick=()=>requireAuth(()=>download("Auswertung.xls",`<table>${exportRows().map(r=>`<tr>${r.map(v=>`<td>${v}</td>`).join("")}</tr>`).join("")}</table>`));
 el("reportPrint").onclick=()=>requireAuth(()=>window.print());
@@ -1185,7 +1417,15 @@ function drawRealQR(canvas,text){
   return ergebnis;
 }
 const CHECKOUT_COMMAND="CMD-CHECKOUT";
-function renderCheckoutCommandQr(){drawRealQR(el("checkoutCommandQr"),CHECKOUT_COMMAND)}
+function renderCheckoutCommandQr(){drawRealQR(el("checkoutCommandQr"),CHECKOUT_COMMAND);if(el("kassenfunktionenCommandQr"))drawRealQR(el("kassenfunktionenCommandQr"),KASSENFUNKTIONEN_COMMAND);if(el("abschlussCommandQr"))drawRealQR(el("abschlussCommandQr"),ABSCHLUSS_COMMAND)}
+// KC-KASSE-KASSENFUNKTIONEN-QR: an der Kasse folgt IMMER die PIN-Abfrage (pos/app.js, Scanner).
+const KASSENFUNKTIONEN_COMMAND="CMD-KASSENFUNKTIONEN";
+if(el("printKassenfunktionenQr"))el("printKassenfunktionenQr").onclick=()=>{document.body.classList.add("print-kassenfunktionen-qr");window.print();setTimeout(()=>document.body.classList.remove("print-kassenfunktionen-qr"),500)};
+if(el("saveKassenfunktionenQr"))el("saveKassenfunktionenQr").onclick=()=>{const a=document.createElement("a");a.href=el("kassenfunktionenCommandQr").toDataURL("image/png");a.download="KC_Kassenfunktionen_QR.png";a.click()};
+// KC-KASSE-ABSCHLUSS-QR (29.11.2026): eine Abschluss-Karte fuer alle Kassen - oeffnet an der Kasse direkt den Tagesabschluss (pos/kc-abschluss-schnell.js).
+const ABSCHLUSS_COMMAND="CMD-TAGESABSCHLUSS";
+if(el("printAbschlussQr"))el("printAbschlussQr").onclick=()=>{document.body.classList.add("print-abschluss-qr");window.print();setTimeout(()=>document.body.classList.remove("print-abschluss-qr"),500)};
+if(el("saveAbschlussQr"))el("saveAbschlussQr").onclick=()=>{const a=document.createElement("a");a.href=el("abschlussCommandQr").toDataURL("image/png");a.download="KC_Abschluss_Karte_QR.png";a.click()};
 el("printCheckoutQr").onclick=()=>{document.body.classList.add("print-checkout-qr");window.print();setTimeout(()=>document.body.classList.remove("print-checkout-qr"),500)};
 el("saveCheckoutQr").onclick=()=>{const a=document.createElement("a");a.href=el("checkoutCommandQr").toDataURL("image/png");a.download="KC_Bezahlfunktion_QR.png";a.click()};
 window.addEventListener("afterprint",()=>document.body.classList.remove("print-checkout-qr"));
@@ -1314,7 +1554,7 @@ async function queueCashTransferPayload(payload){
       :"http://127.0.0.1:47392/api/v1/cash-transfer/queue";
     const antwort=await fetch(endpoint,{
       method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({transferId:ziel.queueId,registerLabel:ziel.kasse,payload})
+      body:JSON.stringify({transferId:ziel.queueId,registerLabel:ziel.kasse,payload}),signal:AbortSignal.timeout(6000)
     });
     if(!antwort.ok)throw new Error("Companion antwortete mit Fehler "+antwort.status);
   }
@@ -1654,6 +1894,7 @@ function ingestClosingPayload(payload,source="automatic"){
 function ingestCashCountPayload(payload,source="automatic"){
   const id=payload?.countId||payload?.transferId;
   if(!payload||!id||!payload.registerId||!Number.isFinite(Number(payload.total)))throw new Error("Ungültige Abendzählung.");
+  if(payload.scope==="combined"&&!istKassettenZaehlung(payload))throw new Error("Kassetten-Zählung ohne beteiligte Kassen.");
   const vorhanden=cashCounts.find(x=>(x.countId||x.transferId)===id);
   if(vorhanden)return vorhanden;
   const countRecord={...payload,source,importedAt:new Date().toISOString()};
@@ -1675,21 +1916,76 @@ function processClosingCode(text,source="manual"){
     throw new Error("Für den Kassenabschluss wird KCLOSE1 oder KCOUNT1 benötigt.");
   }
 }
+// KC-MB-KASSETTE-NACHZAEHLUNG (29.11.2026): Am Weihnachtsmarkt kommt das Geld beider Kassenladen abends gemischt in die
+// Geldkassette; der Kassenwart zaehlt sie zu Hause im Money Butler nach (scope:"combined", registerId:"KASSETTE",
+// registers:[...]). Eine solche Zaehlung gehoert zu den Abschluessen ALLER genannten Kassen desselben Geschaeftstags und
+// wird mit der SUMME der Soll-Betraege verglichen. Je Kasse entsteht KEINE Einzeldifferenz (Regel 11) - die Differenz steht
+// einmal fuer die Kassette in row.kassette. Fehlt ein Abschluss, ist er doppelt vorhanden oder wurde die Kassetten-Zaehlung
+// fuer eine Kasse durch eine neuere Einzelzaehlung ersetzt, gibt es KEINEN Vergleich (diff null, Grund sichtbar).
+// KC-KASSE-ABSCHLUSS-IRRTUM (12.12.2026): Vermerke zu Abschlüssen (vom Mini-PC über kc-abschluesse-manager.js). Die Abschlüsse
+// selbst bleiben unverändert; gerechnet wird mit dem wirksamen Soll (shared/kc-abschluss-vermerk.js): ein als Irrtum
+// gekennzeichneter Abschluss gibt sein Soll (ganz oder Teilbetrag) an den nächsten Abschluss derselben Kasse weiter.
+function closingVermerke(){try{const l=window.KCAbschlussVermerkeListe;return Array.isArray(l)?l:JSON.parse(localStorage.getItem("kcm_closing_vermerke_v1")||"[]")}catch(e){return []}}
 function closingRows(){
-  return closings.map(c=>{
+  const basis=globalThis.KCAbschlussVermerk?.mitWirksamemSoll?globalThis.KCAbschlussVermerk.mitWirksamemSoll(closings,closingVermerke()):closings;
+  const irrtumGanz=c=>c?.irrtum?.umfang==="ganz";
+  const imVergleich=basis.filter(c=>!irrtumGanz(c));
+  const neuesteZuerst=(a,b)=>String(b.time||b.importedAt||"").localeCompare(String(a.time||a.importedAt||""));
+  // Neueste Zaehlung je Kasse und Tag - Einzel- und Kassetten-Zaehlung konkurrieren gleichberechtigt, die neuere ersetzt die aeltere.
+  // Einzelzaehlungen bleiben strikt Kasse + Geschaeftstag zugeordnet (wie bisher).
+  const zaehlungFuer=(c,tag)=>cashCounts.filter(x=>istKassettenZaehlung(x)?(x.registers.includes(c.registerId)&&closingBusinessDate(x)===tag):(x.registerId===c.registerId&&closingBusinessDate(x)===tag)).sort(neuesteZuerst)[0]||null;
+  return basis.map(c=>{
     const tag=closingBusinessDate(c);
-    const candidates=cashCounts.filter(x=>x.registerId===c.registerId&&closingBusinessDate(x)===tag);
-    const count=candidates.sort((a,b)=>String(b.time||b.importedAt||"").localeCompare(String(a.time||a.importedAt||"")))[0]||null;
+    if(irrtumGanz(c))return {closing:c,count:null,actual:null,diff:null,businessDate:tag,nurScheine:false,irrtum:true};
+    const count=zaehlungFuer(c,tag);
+    if(istKassettenZaehlung(count)){
+      const abschluesse={},fehlt=[],mehrdeutig=[],ersetzt=[];
+      for(const kasse of count.registers){
+        const liste=imVergleich.filter(x=>x.registerId===kasse&&closingBusinessDate(x)===tag);
+        if(!liste.length)fehlt.push(kasse);else if(liste.length>1)mehrdeutig.push(kasse);else abschluesse[kasse]=liste[0];
+        if(liste.length&&zaehlungFuer({registerId:kasse},tag)!==count)ersetzt.push(kasse);
+      }
+      const nurScheine=!!count.coinsLater;
+      const vergleichbar=!fehlt.length&&!mehrdeutig.length&&!ersetzt.length;
+      const expected=vergleichbar?+count.registers.reduce((s,k)=>s+Number(abschluesse[k].expectedCash||0),0).toFixed(2):null;
+      const actual=Number(count.total||0);
+      const diff=vergleichbar&&!nurScheine?+(actual-expected).toFixed(2):null;
+      const gruppe=imVergleich.filter(x=>count.registers.includes(x.registerId)&&closingBusinessDate(x)===tag);
+      const erste=gruppe[0],letzte=gruppe[gruppe.length-1];
+      return {closing:c,count,actual:null,diff:null,businessDate:tag,nurScheine,
+        kassette:{count,registers:count.registers.slice(),closings:abschluesse,expected,actual,diff,fehlt,mehrdeutig,ersetzt,nurScheine,erste:erste===c,letzte:letzte===c}};
+    }
     const actual=count?Number(count.total||0):null;
-    const diff=actual===null?null:+(actual-Number(c.expectedCash||0)).toFixed(2);
-    return {closing:c,count,actual,diff,businessDate:tag};
+    // KC-KASSE-NUR-SCHEINE (20.11.2026): „Nur Scheine gezählt – Münzen und Rollen später“ → noch KEINE Differenz (sonst sähe es aus, als fehle das
+    // Münzgeld); die spätere vollständige Zählung (Money Butler, Nachzählung) ist neuer und ersetzt diese Zeile dann.
+    const nurScheine=!!(count&&count.coinsLater);
+    const diff=actual===null||nurScheine?null:+(actual-Number(c.expectedCash||0)).toFixed(2);
+    return {closing:c,count,actual,diff,businessDate:tag,nurScheine};
   });
 }
-window.KCClosingCore={ingestClosingPayload,ingestCashCountPayload,rows:closingRows,businessDate:closingBusinessDate};
+// Steht bewusst hier (nach closingRows, als Funktionsdeklaration gehoben), damit closingRows samt Hilfsfunktion ein Block bleibt.
+function istKassettenZaehlung(x){return !!(x&&x.scope==="combined"&&Array.isArray(x.registers)&&x.registers.length>1);}
+window.KCClosingCore={ingestClosingPayload,ingestCashCountPayload,rows:closingRows,businessDate:closingBusinessDate,istKassettenZaehlung,render:()=>{try{renderClosings()}catch(e){}}};
+// KC-MB-KASSETTE-NACHZAEHLUNG: Status einer gemeinsamen Kassetten-Zaehlung - nie "Stimmt", solange kein vollstaendiger Vergleich moeglich ist.
+function kassettenStatus(k){
+  const art=k.count.countKind==="late"?"Nachzählung":"Abendzählung";
+  if(k.fehlt.length)return `Kassette gemeinsam · ${art} · Abschluss fehlt: ${k.fehlt.join(", ")} – kein Vergleich`;
+  if(k.mehrdeutig.length)return `Kassette gemeinsam · ${art} · mehrere Abschlüsse: ${k.mehrdeutig.join(", ")} – kein Vergleich`;
+  if(k.ersetzt.length)return `Kassette gemeinsam · ${art} · durch neuere Einzelzählung ersetzt: ${k.ersetzt.join(", ")} – übrige Kasse einzeln nachzählen`;
+  if(k.nurScheine)return `Kassette gemeinsam · ${art} · Nur Scheine gezählt · Münzen/Rollen offen`;
+  return `Kassette gemeinsam · ${art} · ${k.diff===0?"Stimmt":"Differenz"}`;
+}
+function kassettenZeile(r){
+  const k=r.kassette;
+  return `<tr class="closing-kassette"><td>Kassette gemeinsam (${k.registers.join(" + ")})</td><td>${r.businessDate}</td><td>${k.expected===null?"—":money(k.expected)}</td><td>${(k.nurScheine?"Scheine ":"")+money(k.actual)}</td><td class="${k.diff===null?"":k.diff===0?"diff-ok":"diff-warn"}">${k.diff===null?"—":money(k.diff)}</td><td>—</td><td>${kassettenStatus(k)}</td></tr>`;
+}
+// KC-KASSE-ABSCHLUSS-IRRTUM: Soll-Spalte mit sichtbarem Übertrag bzw. Irrtum-Kennzeichnung
+function sollZelle(c){return `${money(c.expectedCash)}${c.uebertragRein?`<br><small class="closing-uebertrag">inkl. Übertrag +${money(c.uebertragRein)} aus Irrtum-Abschluss (Kasse: ${money(c.sollKasse)})</small>`:""}${c.irrtum&&c.irrtum.umfang==="teil"?`<br><small class="closing-irrtum">⚠ Irrtum (Teil): ${money(c.irrtum.betrag)} → nächster Abschluss</small>`:""}`}
 function renderClosings(){
   const rows=closingRows();
-  el("closingBody").innerHTML=rows.map(r=>{const methode=r.count?(r.count.inputMode==="weigh"?"Gewogen":"Gezählt"):"",countStatus=!r.count?"Zählung fehlt":`${r.count.countKind==="late"?"Nachzählung · ":""}${methode} · ${r.diff===0?"Stimmt":"Differenz"}`;return `<tr><td>${r.closing.registerName||r.closing.registerId}</td><td>${r.businessDate||String(r.closing.createdAt).slice(0,10)}</td><td>${money(r.closing.expectedCash)}</td><td>${r.actual===null?"—":money(r.actual)}</td><td class="${r.diff===0?"diff-ok":"diff-warn"}">${r.diff===null?"—":money(r.diff)}</td><td>${Number(r.closing.staffTotal||0)?`${money(r.closing.staffTotal)} (${r.closing.staffCount||0})`:"—"}</td><td>${countStatus}</td></tr>`}).join("");
-  el("closingPairs").innerHTML=rows.filter(r=>!r.count).map(r=>`<div class="closing-pair"><strong>${r.closing.registerName||r.closing.registerId}</strong><br>Soll ${money(r.closing.expectedCash)} · Zählcode fehlt</div>`).join("")||"<p>Keine offenen Abschlüsse.</p>";
+  const offen=globalThis.KCAbschlussVermerk?.berechne?globalThis.KCAbschlussVermerk.berechne(closings,closingVermerke()).offen:new Map();
+  el("closingBody").innerHTML=rows.map(r=>{if(r.irrtum)return `<tr class="closing-irrtum-zeile"><td>${r.closing.registerName||r.closing.registerId}</td><td>${r.businessDate||String(r.closing.createdAt).slice(0,10)}</td><td><s>${money(r.closing.sollKasse)}</s> → 0,00 €</td><td>—</td><td>—</td><td>—</td><td>⚠ Als Irrtum gekennzeichnet (${String(r.closing.irrtum.name||"").replace(/[<>&"]/g,"")}: ${String(r.closing.irrtum.grund||"").replace(/[<>&"]/g,"")}) – Soll geht in den nächsten Abschluss dieser Kasse</td></tr>`;if(r.kassette){const einzel=`<tr><td>${r.closing.registerName||r.closing.registerId}</td><td>${r.businessDate||String(r.closing.createdAt).slice(0,10)}</td><td>${sollZelle(r.closing)}</td><td>—</td><td>—</td><td>${Number(r.closing.staffTotal||0)?`${money(r.closing.staffTotal)} (${r.closing.staffCount||0})`:"—"}</td><td>In Kassette gemeinsam gezählt</td></tr>`;return einzel+(r.kassette.letzte?kassettenZeile(r):"")}const methode=r.count?(r.count.inputMode==="weigh"?"Gewogen":r.count.inputMode==="notes"?"Nur Scheine":"Gezählt"):"",countStatus=!r.count?"Zählung fehlt":r.nurScheine?"Nur Scheine gezählt · Münzen/Rollen offen":`${r.count.countKind==="late"?"Nachzählung · ":""}${methode} · ${r.diff===0?"Stimmt":"Differenz"}`;return `<tr><td>${r.closing.registerName||r.closing.registerId}</td><td>${r.businessDate||String(r.closing.createdAt).slice(0,10)}</td><td>${sollZelle(r.closing)}</td><td>${r.actual===null?"—":(r.nurScheine?"Scheine ":"")+money(r.actual)}</td><td class="${r.diff===0?"diff-ok":"diff-warn"}">${r.diff===null?"—":money(r.diff)}</td><td>${Number(r.closing.staffTotal||0)?`${money(r.closing.staffTotal)} (${r.closing.staffCount||0})`:"—"}</td><td>${countStatus}</td></tr>`}).join("");
+  el("closingPairs").innerHTML=[...offen.entries()].map(([kasse,o])=>`<div class="closing-pair closing-uebertrag-offen"><strong>${kasse.toUpperCase()}</strong><br>Offener Übertrag ${money(o.betrag)} aus Irrtum-Abschluss – wird beim nächsten Abschluss dieser Kasse zum Soll dazugerechnet.</div>`).concat(rows.filter(r=>!r.irrtum&&!r.kassette&&(!r.count||r.nurScheine)).map(r=>`<div class="closing-pair"><strong>${r.closing.registerName||r.closing.registerId}</strong><br>Soll ${money(r.closing.expectedCash)} · ${r.nurScheine?`Scheine ${money(r.actual)} gezählt – Münzen/Rollen noch zählen (Money Butler, Nachzählung)`:"Zählcode fehlt"}</div>`)).concat(rows.filter(r=>r.kassette&&r.kassette.erste&&r.kassette.diff===null).map(r=>`<div class="closing-pair"><strong>Kassette gemeinsam (${r.kassette.registers.join(" + ")}) · ${r.businessDate}</strong><br>${kassettenStatus(r.kassette)}</div>`)).join("")||"<p>Keine offenen Abschlüsse.</p>";
   renderCashMovementsOverview();
 }
 const CASH_REJECT_GRUND={
@@ -2140,7 +2436,7 @@ document.getElementById('masterDataPushBtn')?.addEventListener('click', () => re
       // Bedienerliste, Vereins- und Veranstaltungsname. Was am Gerät hängt oder während der
       // Schicht persönlich gewählt wird (Kassennummer, Ansicht), filtert der Manager-Dienst
       // ausdrücklich heraus - siehe VERBOTEN dort.
-      body: JSON.stringify({ groups, articles, packages: [], accounts, settings }),
+      body: JSON.stringify({ groups, articles: kassenArtikel(articles), packages: [], accounts, settings }), // KC-KASSE-PFAND-GLAS: Pfandgruppen als Pfandteile
     });
     if (!antwort.ok) throw new Error('Manager antwortete mit ' + antwort.status);
     const daten = await antwort.json();

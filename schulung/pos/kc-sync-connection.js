@@ -67,5 +67,15 @@
     return url.toString();
   }
 
-  global.KCSyncConnection = { config, buildUrl, deviceSessionId };
+  // KASSE-EINE-KENNUNG (04.12.2026): DIE Kennung dieser Kasse fuer alle Meldungen an den Mini-PC.
+  // Vorrang hat die Kennung aus dem Kopplungs-Zettel (kcRegisterId, z. B. "KASSE-02"), danach die
+  // gespeicherte Stammdaten-Kennung. NICHT der Name in der Kopfzeile: der steht ab Werk auf jedem
+  // Tablet auf "Kasse 1" (DEFAULTS.registerName) und machte aus jedem Kommen/Gehen ein eigenes
+  // Geraet "Kasse 1" mit Fehlalarm "Verbindung verloren" 30 s spaeter (Befund 04.12.: 19 von 23).
+  function kasseId() {
+    if (config.registerId) return config.registerId;
+    try { return JSON.parse(localStorage.getItem('kc_master_v040') || '{}').registerId || null; } catch (e) { return null; }
+  }
+
+  global.KCSyncConnection = { config, buildUrl, deviceSessionId, kasseId };
 })(window);

@@ -8,16 +8,17 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/kasse-schulung-192.png">
   <link rel="apple-touch-icon" href="icons/kasse-schulung-192.png">
-  <link rel="stylesheet" href="styles.css?build=training-ui6">
-  <link rel="stylesheet" href="../../shared/kc-closing-count-ui.css?build=1.0.0">
+  <link rel="stylesheet" href="styles.css?build=training-ui9-sonder">
+  <link rel="stylesheet" href="../../shared/kc-closing-count-ui.css?build=1.1.0">
   <link rel="stylesheet" href="pos-ui-profile-consumer.css">
-  <link rel="stylesheet" href="event-program-display.css">
-  <link rel="stylesheet" href="time-clock-pos.css">
+  <link rel="stylesheet" href="event-program-display.css?build=0.4.0">
+  <link rel="stylesheet" href="time-clock-pos.css?build=5">
   <link rel="stylesheet" href="kc-sync-status-leds.css">
   <link rel="stylesheet" href="kc-team-praesenz.css">
-  <link rel="stylesheet" href="kc-dienstplan-kasse.css?build=0.2.1">
-<link rel="stylesheet" href="kc-oberflaechen-anwenden.css?build=0.9.25">
-<link rel="stylesheet" href="kc-verkaufskurve.css?build=1.0.0">
+  <link rel="stylesheet" href="kc-dienstplan-kasse.css?build=0.3.0">
+  <link rel="stylesheet" href="kc-wer-ist-da.css?build=0.1.0">
+<link rel="stylesheet" href="kc-oberflaechen-anwenden.css?build=0.9.27">
+<link rel="stylesheet" href="kc-verkaufskurve.css?build=1.1.0">
 <link rel="stylesheet" href="kc-legacy-fallback.css?build=1.0.1">
   <!-- 30.09.2026: MUSS als erstes Skript laden - ergaenzt in alten Browsern (Samsung-Tablet) fehlende JS-Funktionen. -->
   <script src="kc-altbrowser.js?build=1.1.0"></script>
@@ -40,7 +41,9 @@
   </style>
 <link rel="stylesheet" href="images-v3.css?build=7">
 <link rel="stylesheet" href="kc-ameisenrahmen.css?build=1.1.1">
+<link rel="stylesheet" href="kc-abschluss-erinnerung.css?build=1.2.0">
 <style>#haendlerAusweisStatus{display:block;white-space:normal;color:#075f40;font-weight:700;font-size:13px;padding:3px 8px;text-align:right}#haendlerAusweisStatus[hidden]{display:none}body.haendler-rabatt-aktiv.kc-bon-leer .kc-bereich.bon .cart-discount-button{pointer-events:auto!important;background:#f4b634!important;color:#172338!important}</style>
+<style>body.sale-in-progress #app{pointer-events:none;cursor:progress}</style>
 </head>
 <body class="public-beta">
 <div class="kc-rotate-overlay" aria-hidden="true">
@@ -75,7 +78,7 @@
       <button class="menu-button" id="menuBtn">☰<small>MENÜ</small></button>
       <button id="mirrorLayoutBtn" class="header-tool-button mirror-layout-button" type="button" title="Verkaufsfläche spiegeln (für Linkshänder)" aria-label="Verkaufsfläche spiegeln" aria-pressed="false">⇄</button>
       <button id="dienstplanBtn" class="header-tool-button dienstplan-button" type="button" title="Dienstplan ansehen - wer kommt wann" aria-label="Dienstplan ansehen">📅</button>
-      <button id="headerExitBtn" class="header-tool-button header-exit-button" type="button" title="Programm verlassen" aria-label="Programm verlassen">🚪</button>
+      <button id="headerExitBtn" class="header-tool-button header-exit-button" type="button" title="Programm verlassen" aria-label="Programm verlassen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2.5h9.5v19H4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.6 3.2l6.6 1.6v17L4.6 21z" fill="currentColor"/><circle cx="9.4" cy="12.6" r="1" fill="#b91c1c"/><path d="M15.5 12h6m-2.6-3l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
   </header>
 
@@ -199,7 +202,7 @@
       <button id="payBtn" class="pay pay-direct" title="Ohne vorherige Geldeingabe wird passend direkt abgerechnet"><span class="pay-label"><b id="payModeTitle">BAR DIREKT</b><small id="payModeDetail">PASSEND ABRECHNEN</small></span><canvas id="checkoutQrMini" class="pay-qr-canvas" width="116" height="116" aria-label="Bezahl-QR CMD-CHECKOUT"></canvas></button>
       <button id="keepAsTipBtn" class="keep-as-tip" hidden>🎁 BEHALTEN <small>ALS TRINKGELD</small></button>
       <button id="accountChargeBtn" class="account-charge">📄 AUF KONTO</button>
-      <button id="staffBtn" class="staff">👥 PERSONAL</button>
+      <button id="staffBtn" class="staff" title="Sonderbuchung: Personal, Helfer oder Rabatt">⭐ SONDER</button>
       <button id="trainingModeBtn" class="training-action compatibility-mode-button" hidden>🎓 TESTMODUS</button>
       <button id="depositBtn" class="deposit">♻ PFANDRÜCKGABE</button>
       <button id="tipBtn" class="tip">💝 TRINKGELD</button>
@@ -262,12 +265,12 @@
       <button type="button" data-action="reklamation">↩ Reklamation</button>
       <button type="button" data-action="vorfuehrung">🎬 Vorführdaten</button>
       <button type="button" data-action="gutschein">🎁 Gutschein</button>
-      <button type="button" data-action="helfer" id="helferBtn">🤝 Helfer</button>
       <button type="button" id="tokenPayBtn" data-action="wertmarke">🪙 Wertmarke</button>
       <button type="button" data-action="opening">Eröffnung</button>
       <button type="button" data-action="closing">Tagesabschluss</button>
       <button type="button" data-action="cashdeposit">Bargeldübergabe</button>
       <button type="button" data-action="rush">Stoßbetrieb</button>
+      <button type="button" data-action="haken">✅ Grüner Haken</button>
       <button type="button" data-action="training">Training</button>
       <button type="button" id="accountBalanceOpen">📊 Kontostände</button>
       <button type="button" data-action="currency">💱 Währungsrechner</button>
@@ -280,16 +283,31 @@
 
 
 
-<!-- 23.09.2026 (Betreiber): Helfer (Bauhof, Feuerwehr, Wachpersonal ...) bekommen Essen und
-     Getraenke gratis. Eigene Buchung wie Personalverbrauch - kein Geld, kein Pfand (Glas ist nur
-     geliehen, kommt ohne Pfandrueckgabe zurueck), eigene Zeile im Abschluss je Gruppe. -->
-<dialog id="helferDialog">
-  <form method="dialog" class="dialog-card helfer-card">
-    <button type="button" id="helferDialogCloseX" class="dialog-close-x" aria-label="Helfer-Fenster schließen" title="Schließen">×</button>
-    <h2>🤝 Helfer-Verpflegung</h2>
-    <p class="helfer-betrag">Wert: <strong id="helferBetrag">0,00 €</strong> · kein Geld · kein Pfand</p>
-    <div id="helferGruppen" class="helfer-gruppen"></div>
-    <div class="dialog-actions"><button value="cancel">Abbrechen</button></div>
+<!-- KC-KASSE-SONDER (15.12.2026, Betreiber: "Button Personal ... umbenannt in Sonder. Bei Klick sollen
+     dann alle Sondersachen aufgelistet werden: Helfer, Personal und die Sachen, die unter Prozente
+     liegen ... bedienerfreundlich, logisch, einfach"): EIN Fenster fuer alle Sonderbuchungen.
+     Oben GRATIS (Personal + Helfergruppen: kein Geld, kein Pfand), unten RABATT (Empfaenger mit
+     festem Prozentsatz, ein Tipp setzt den Rabatt auf den ganzen Warenkorb). Gebucht wird genau wie
+     bisher (Personalverbrauch / Helfer je Gruppe / Rabatt) - Abschluss und X-Bericht unveraendert.
+     Die Rabatt-Tasten werden aus den Empfaengern des Rabattfensters (#discountReasonButtons) erzeugt,
+     damit es nur EINE Liste mit Prozentsaetzen gibt. -->
+<dialog id="sonderDialog">
+  <form method="dialog" class="dialog-card sonder-card">
+    <button type="button" id="sonderDialogCloseX" class="dialog-close-x" aria-label="Sonder-Fenster schließen" title="Schließen">×</button>
+    <h2>⭐ Sonderbuchung</h2>
+    <p class="helfer-betrag">Bon: <strong id="sonderBetrag">0,00 €</strong></p>
+    <fieldset class="sonder-block" id="sonderGratis">
+      <legend>GRATIS · kein Geld, kein Pfand</legend>
+      <p id="sonderGratisHinweis" class="sonder-hinweis" hidden></p>
+      <button type="button" id="sonderPersonalBtn" class="sonder-personal">👥 PERSONAL</button>
+      <div id="helferGruppen" class="helfer-gruppen"></div>
+    </fieldset>
+    <fieldset class="sonder-block" id="sonderRabatt">
+      <legend>RABATT · Kunde zahlt weniger</legend>
+      <p id="sonderRabattHinweis" class="sonder-hinweis" hidden></p>
+      <div id="sonderRabattKnoepfe" class="sonder-rabatt-grid"></div>
+    </fieldset>
+    <div class="dialog-actions"><button type="button" id="sonderRabattEntfernen" hidden>Rabatt entfernen</button><button value="cancel">Abbrechen</button></div>
   </form>
 </dialog>
 
@@ -362,7 +380,7 @@
     </div>
     <img id="productInfoImage" class="product-info-image" alt="">
     <div id="productInfoContent" class="product-info-content"></div>
-    <div class="dialog-actions product-info-actions"><button type="button" id="productInfoAusverkauftBtn" class="secondary-action">🚫 Als ausverkauft markieren</button><button type="button" id="productInfoSalesBtn" class="secondary-action" title="Verkaufszeiten heute - wie beim Favoriten-Stern">📊 Verkaufszeiten heute</button><button type="button" id="productInfoDetailsBtn" class="primary-action">Vollständige Produktinformationen</button><button value="close" class="dialog-close">Schließen</button></div>
+    <div class="dialog-actions product-info-actions"><button type="button" id="productInfoAusverkauftBtn" class="secondary-action">🚫 Als ausverkauft markieren</button><button type="button" id="productInfoSalesBtn" class="secondary-action" title="Verkaufszeiten heute - wie beim Favoriten-Stern">📊 Verkäufe &amp; Prognose</button><button type="button" id="productInfoDetailsBtn" class="primary-action">Vollständige Produktinformationen</button><button value="close" class="dialog-close">Schließen</button></div>
   </form>
 </dialog>
 
@@ -419,7 +437,7 @@
       </label>
       <h3>Bedienung und sichtbare Kassentasten</h3>
       <label class="toggle-setting"><span><strong>Bediener vor jedem Verkauf bestätigen</strong><small>Vor dem ersten Artikel Bediener per QR oder Bedienertaste wählen.</small></span><input id="requireOperatorToggle" type="checkbox"></label>
-      <label class="toggle-setting"><span><strong>Taste Personal anzeigen</strong></span><input id="showStaffToggle" type="checkbox"></label>
+      <label class="toggle-setting"><span><strong>Taste Sonder anzeigen</strong></span><input id="showStaffToggle" type="checkbox"></label>
       <label class="toggle-setting"><span><strong>Neues Kassenlayout</strong><small>Untere Leiste auf einer Höhe, ohne überlappende Knopfbeschriftungen. Ausschalten stellt die bisherige Ansicht unverändert wieder her.</small></span><input id="neuesLayoutToggle" type="checkbox"></label>
       <label class="toggle-setting"><span><strong>Taste Trinkgeld anzeigen</strong></span><input id="showTipToggle" type="checkbox"></label>
       <label class="toggle-setting"><span><strong>Taste Pfandrückgabe anzeigen</strong></span><input id="showDepositToggle" type="checkbox"></label>
@@ -451,6 +469,19 @@
           <option value="large">Groß – besonders leicht zu treffen</option>
         </select>
       </label>
+      <!-- KC-KASSE-ARTIKEL-SPALTEN (15.12.2026, Betreiber: "Buttons im Artikel-Bereich etwas kleiner, damit
+           mehr ins Sichtfeld kommen und das Scrollen weniger wird ... flexibel und voreinstellbar, ob 3 oder 4"):
+           gilt fuer die Artikelflaeche mit Scrollpfeil (Bilderkasse). Gespeichert je Geraet. -->
+      <label class="setting-line"><span>Artikel nebeneinander</span>
+        <select id="articleColumnsSelect">
+          <option value="3">3 – große Kacheln (wie bisher)</option>
+          <option value="4">4 – kleinere Kacheln, weniger Scrollen</option>
+          <option value="auto">Automatisch – 4, wenn der Bildschirm breit genug ist</option>
+        </select>
+      </label>
+      <!-- KC-KASSE-PLUS-ZEICHEN (16.12.2026, Betreiber: "in die verdeckten Einstellungen, dass das Pluszeichen von den
+           Artikel-Buttons ausgeblendet wird oder wieder an"). Voreinstellung: an (wie bisher). Gespeichert je Geraet. -->
+      <label class="toggle-setting"><span><strong>Pluszeichen auf den Artikeln anzeigen</strong><small>Das „+“ öffnet die Varianten (z. B. mit Schuss). Ausgeblendet bleiben die Varianten über das Mengenfenster erreichbar.</small></span><input id="showVariantPlusToggle" type="checkbox"></label>
       <label class="setting-line"><span>Darstellungsart</span>
         <select id="buttonModeSelect">
           <option value="image">Nur Bild mit Textüberlagerung</option>
@@ -979,6 +1010,9 @@
             <h4>Sicherungsdatei</h4>
             <p>Komplette Sicherung inklusive Stammdaten, Verkäufen und Einstellungen.</p>
             <button type="button" id="exportFullBackup">Vollständiges Backup (.kcbak)</button>
+            <button type="button" id="sendBackupToPc">📤 Sicherung an den Mini-PC senden</button>
+            <progress id="sendBackupToPcBalken" max="100" value="0" hidden aria-label="Fortschritt der Übertragung an den Mini-PC" style="width:100%;height:22px;margin-top:8px"></progress>
+            <p id="sendBackupToPcStatus" class="muted" aria-live="polite">Legt die Sicherung mit Kassen-ID und Kassenname auf dem Mini-PC ab.</p>
           </article>
         </div>
       </div>
@@ -1054,17 +1088,27 @@
 </dialog>
 <dialog id="dienstplanDialog">
   <form method="dialog" class="dialog-card dienstplan-card">
-    <header class="dienstplan-head">
-      <button type="button" id="dienstplanZurueckBtn" aria-label="Voriger Tag">‹</button>
-      <div class="dienstplan-datum">
+    <header class="dienstplan-head kc-tagnav">
+      <button type="button" id="dienstplanErsterBtn" aria-label="Erster Tag" title="Erster Tag">⏮</button>
+      <button type="button" id="dienstplanZurueckBtn" aria-label="Voriger Tag" title="Voriger Tag">‹</button>
+      <div class="dienstplan-datum kc-tagnav-mitte">
         <b id="dienstplanDatumText">Heute</b>
         <button type="button" id="dienstplanHeuteBtn">Heute</button>
       </div>
-      <button type="button" id="dienstplanVorBtn" aria-label="Nächster Tag">›</button>
+      <button type="button" id="dienstplanVorBtn" aria-label="Nächster Tag" title="Nächster Tag">›</button>
+      <button type="button" id="dienstplanLetzterBtn" aria-label="Letzter Tag" title="Letzter Tag">⏭</button>
     </header>
     <div id="dienstplanListe" class="dienstplan-liste"></div>
     <small id="dienstplanStand" class="dienstplan-stand"></small>
+    <button type="button" id="werIstDaBtn" class="wer-ist-da-knopf">🧑‍🍳 Wer ist da?</button>
     <button value="close">Schließen</button>
+  </form>
+</dialog>
+
+<dialog id="werIstDaDialog">
+  <form method="dialog" class="dialog-card wid-karte">
+    <header class="wid-kopf"><h2>🧑‍🍳 Wer ist da?</h2><span><button type="button" id="werIstDaGrossBtn">⛶ Groß</button><button value="close">Schließen</button></span></header>
+    <div id="werIstDaInhalt"></div>
   </form>
 </dialog>
 
@@ -1191,6 +1235,7 @@
       </div>
       <div class="closing-count-mode" role="group" aria-label="Ist-Bestand erfassen">
         <button type="button" class="active" data-closing-count-mode="defer">Später im Money Butler</button>
+        <button type="button" data-closing-count-mode="notes">💶 Nur Scheine zählen</button>
         <button type="button" data-closing-count-mode="count">🔢 Zählen</button>
         <button type="button" data-closing-count-mode="weigh">⚖ Wiegen</button>
       </div>
@@ -1232,7 +1277,7 @@
     <fieldset class="discount-reason-field discount-step" id="discountStepReason">
       <legend>1 · Für wen?</legend>
       <div id="discountReasonButtons" class="discount-reason-grid">
-        <button type="button" data-discount-reason="Bekannter" data-discount-preset="100">BEKANNTER</button>
+        <button type="button" data-discount-reason="Bekannte/Freunde" data-discount-preset="100">BEKANNTE/&shy;FREUNDE</button>
         <button type="button" data-discount-reason="Marktbeschicker" data-discount-preset="20">MARKT&shy;BESCHICKER</button>
         <button type="button" data-discount-reason="Stammgast" data-discount-preset="10">STAMMGAST</button>
         <button type="button" data-discount-reason="Reklamation" data-discount-preset="10">REKLA&shy;MATION</button>
@@ -1287,6 +1332,9 @@
         <button type="button" data-withdraw-reason="Getränke Personal">🥤 GETRÄNKE<br>PERSONAL</button>
         <button type="button" data-withdraw-reason="WC-Geld">🚻 WC-GELD</button>
         <button type="button" data-withdraw-reason="Sonstiges">⋯ SONSTIGES</button>
+        <!-- 09.12.2026 (Betreiber): Aushilfe direkt aus der Kasse bezahlen - nach dem Antippen
+             fragt das Fenster #aushilfeDialog, welche Aushilfe das Geld bekommt. -->
+        <button type="button" data-withdraw-reason="Direktbezahlung Aushilfe" class="kc-grund-aushilfe">👛 DIREKTBEZAHLUNG<br>AUSHILFE</button>
       </div>
     </fieldset>
     <fieldset class="withdraw-amount-field">
@@ -1343,6 +1391,15 @@
     </div>
     </div>
     <div class="dialog-actions"><button value="cancel">Abbrechen</button><button type="button" id="saveWithdrawal" class="primary-action">Entnahme speichern</button></div>
+  </form>
+</dialog>
+
+<dialog id="aushilfeDialog" aria-labelledby="aushilfeDialogTitel">
+  <form method="dialog" class="dialog-card kc-aushilfe-card">
+    <h2 id="aushilfeDialogTitel">Welche Aushilfe?</h2>
+    <p>Wer bekommt das Geld direkt aus der Kasse?</p>
+    <div id="aushilfeAuswahl" class="kc-aushilfe-grid"></div>
+    <div class="dialog-actions"><button value="cancel">Abbrechen</button></div>
   </form>
 </dialog>
 
@@ -1549,9 +1606,9 @@
 <script src="../shared/kc-cash-denoms.js?build=1.0.0"></script>
 <script src="../shared/kc-allergene.js?build=0.1.0"></script>
 <script src="../../shared/kc-cash-measure-settings.js?build=1.0.0"></script>
-<script src="../../shared/kc-closing-count-ui.js?build=1.0.0"></script>
+<script src="../../shared/kc-closing-count-ui.js?build=1.2.0"></script>
 <script src="../shared/runtime-flags.js"></script>
-<script src="../shared/event-program-exchange-core-v010.js"></script>
+<script src="../shared/event-program-exchange-core-v010.js"></script><script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script>
 <script src="../cores/security-core/security-core.js"></script>
 <script src="../cores/audit-core/audit-core.js"></script>
 <div id="coachOverlay" class="coach-overlay" hidden>
@@ -1560,23 +1617,27 @@
 <script src="../cores/sound-core/sound-core.js"></script>
 <script src="../cores/health-core/health-core.js"></script>
 <script src="../cores/message-core/message-core.js"></script>
-<script src="../cores/time-clock-core/time-clock-core.js"></script>
+<script src="../cores/time-clock-core/time-clock-core.js?build=0.2.0"></script>
 <script src="../shared/time-clock-duty-roster-adapter-v010.js"></script>
 <script src="../exchange-core-v31/exchange-filter.js"></script>
 <script src="cores/adaptive-layout-core/adaptive-layout-core.js"></script>
 <script src="../cores/pos-ui-profile-core/pos-ui-profile-core.js"></script>
 <script src="../shared/kc-krypto.js?build=1.0.0"></script>
 <script src="kc-hash-chain.js?build=0.1.0"></script>
-<script src="kc-sync-connection.js?build=0.2.0"></script>
+<script src="kc-sync-connection.js?build=0.3.0"></script>
 <script src="../shared/kc-haendlerausweis.js?build=1.0.0"></script>
-<script src="kc-sync-master-data.js?build=1.1.3"></script>
-<script src="kc-sync-remote-command.js?build=1.0.0"></script>
+<script src="kc-sync-master-data.js?build=1.2.0"></script>
+<script src="kc-sync-remote-command.js?build=1.6.0"></script>
 <script src="kc-spiegel-modus.js?build=1.0.0"></script>
-<script src="kc-ausverkauft.js?build=1.0.2"></script>
+<script src="kc-ausverkauft.js?build=1.0.3"></script>
 <script src="kc-ameisenrahmen.js?build=1.1.0"></script>
-<script src="kc-sync-cash-transfer.js?build=1.0.1"></script>
-<script src="kc-finance-transfer-kasse.js?build=1.0.1"></script>
-<script src="kc-transaction-store.js?build=0.2.0"></script>
+<script src="kc-sync-cash-transfer.js?build=1.1.0"></script>
+<script src="kc-finance-transfer-kasse.js?build=1.3.0"></script>
+<script src="kc-abschluss-pruefung.js?build=1.0.0"></script>
+<script src="kc-abschluss-fern.js?build=1.1.0"></script>
+<script src="kc-kassen-nachricht.js?build=1.1.0"></script>
+<script src="kc-kamera-scan.js?build=1.1.0"></script>
+<script src="kc-transaction-store.js?build=0.3.0"></script>
 <script src="../shared/kc-artikelnummern-core.js?build=1.0.2"></script>
 <script src="../shared/kc-tastaturlayout.js?build=1.0.0"></script>
 <script>
@@ -1593,18 +1654,20 @@
     document.body.appendChild(s);
   }
   window.KCMasterDataSync.bereit.finally(() => {
-    ladeNacheinander(['images-v3.js?build=5-schulung', 'app.js?build=0.31.3.6-r67-haendler', '../shared/kc-happyhour.js?build=0.1.0', 'kc-happyhour-pos.js?build=0.1.0', 'kc-meldeweg.js?build=0.1.0', '../shared/kc-security-card.js?build=0.1.0', 'kc-security-card-pos.js?build=0.1.1', 'kc-zahl-zoom.js?build=0.1.0', 'kc-ansicht-umschalter.js?build=0.1.0', 'kc-startup-check.js?build=0.1.0', 'kc-pin-lock.js?build=0.1.1', 'kc-layout-neu.js?build=0.1.1', 'kc-erfassung-getrennt.js?build=0.3.0', 'kc-gutschein.js?build=0.2.2', 'kc-bedienung-farbig.js?build=0.1.3', 'kc-vorfuehrdaten.js?build=0.1.1', '../shared/kc-oberflaechen-format.js?build=0.1.0', 'kc-oberflaechen-pos.js?build=0.1.0', 'kc-oberflaechen-anwenden.js?build=0.9.16', 'kc-kopfzeile.js?build=0.3.0', 'kc-schulung.js?build=0.1.0', 'kc-schulungsvideos.js?build=0.3.1', 'kc-schulungsvideos-inhalt.js?build=0.3.2', 'kc-reklamation.js?build=0.2.0', 'kc-tse-relay.js?build=0.1.0']);
+    ladeNacheinander(['images-v3.js?build=5-schulung', 'app.js?build=0.31.3.6-r107-plus-zeichen', 'kc-abschluss-schnell.js?build=1.0.1', 'kc-abschluss-markttag.js?build=1.0.0', '../shared/kc-happyhour.js?build=0.1.0', 'kc-happyhour-pos.js?build=0.1.0', 'kc-meldeweg.js?build=0.1.0', '../shared/kc-security-card.js?build=0.1.0', 'kc-security-card-pos.js?build=0.1.1', 'kc-zahl-zoom.js?build=0.2.0', 'kc-ansicht-umschalter.js?build=0.1.1', 'kc-startup-check.js?build=0.2.0', 'kc-pin-lock.js?build=0.2.0', 'kc-layout-neu.js?build=0.1.2', 'kc-erfassung-getrennt.js?build=0.5.0', 'kc-gutschein.js?build=0.2.3', 'kc-bedienung-farbig.js?build=0.1.6', 'kc-vorfuehrdaten.js?build=0.1.1', '../shared/kc-oberflaechen-format.js?build=0.1.0', 'kc-oberflaechen-pos.js?build=0.1.0', 'kc-oberflaechen-anwenden.js?build=0.9.22', 'kc-abschluss-erinnerung.js?build=1.3.0', 'kc-kopfzeile.js?build=0.3.0', 'kc-schulung.js?build=0.1.1', 'kc-schulungsvideos.js?build=0.3.1', 'kc-schulungsvideos-inhalt.js?build=0.3.3', 'kc-reklamation.js?build=0.3.1', 'kc-tse-relay.js?build=0.1.0', 'kc-fertigmachen.js?build=1.3.0']);
   });
 </script>
 <script src="pos-ui-profile-consumer.js?build=0.1.0"></script>
-<script src="event-program-display.js?build=0.2.0"></script>
-<script src="time-clock-pos.js?build=0.1.3"></script>
-<script src="kc-verkaufskurve.js?build=1.0.0"></script>
+<script src="event-program-display.js?build=0.4.0"></script>
+<script src="time-clock-pos.js?build=stempel-v9"></script>
+<script src="kc-verkaufskurve.js?build=1.1.0"></script>
 <script src="kc-sync-status-leds.js?build=0.2.0"></script>
-<script src="kc-sync-live-event.js?build=0.1.1"></script>
-<script src="kc-team-praesenz.js?build=0.1.1"></script>
-<script src="kc-dienstplan-kasse.js?build=0.2.0"></script>
-<script src="training-demo-bridge.js?build=0.30.0"></script>
+<script src="kc-haenger-messung.js?build=1.1.0"></script>
+<script src="kc-sync-live-event.js?build=0.8.0"></script>
+<script src="kc-team-praesenz.js?build=0.1.2"></script>
+<script src="kc-dienstplan-kasse.js?build=0.5.0"></script>
+<script src="kc-wer-ist-da.js?build=0.1.0"></script>
+<script src="training-demo-bridge.js?build=0.30.1"></script>
 
   <div id="screenSaver" class="screen-saver" hidden role="button" tabindex="0" aria-label="Bildschirm gesperrt. Zum Entsperren berühren.">
     <div class="screen-saver-content">
@@ -1663,5 +1726,9 @@
     <div class="dialog-actions"><button type="button" data-gs-schliessen>Schließen</button></div>
   </div>
 </dialog>
+<script src="kc-stand-meldungen.js?build=1.0.0" defer></script>
+<script src="kc-bildschirm-reinigen.js?build=1.1.0" defer></script>
+<script src="kc-mengenfenster.js?build=1.8.0" defer></script>
+<script src="kc-kopf-klein.js?build=1.0.0" defer></script>
 </body>
 </html>

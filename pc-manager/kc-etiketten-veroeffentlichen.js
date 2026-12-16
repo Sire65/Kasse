@@ -40,7 +40,7 @@
           zusatz: /^(keine angaben?|unbekannt|-)?$/i.test(zusatz) ? null : zusatz,
           alkohol: /alkohol(?!fre)/i.test(String(info.important || '') + ' ' + String(info.shortDescription || '')),
           // Fotos aus dem Kassenprogramm (assets/…) – ein selbst hochgeladenes Foto (data:) geht nicht mit (zu groß); die Club-App nimmt dann das Kassenbild
-          bild: bild && !bild.startsWith('data:') ? 'pos/' + bild.replace(/^\.?\//, '') : null,
+          bild: bild && !bild.startsWith('data:') ? 'pos/' + bild.replace(/^\.?\//, '') : (x.id === 'becher' ? 'pos/assets/becher_ausserhaus.jpg' : null), // 01.12.2026 KC-BECHER-FOTO: Becher nie ohne Foto
         };
       });
   }
@@ -48,7 +48,8 @@
   async function veroeffentlichen() {
     if (SCHULUNG) return {ok: false, grund: 'Schulung – es wird nichts veröffentlicht'};
     if (!global.KCSupabase?.istAngemeldet?.()) return {ok: false, grund: 'nicht bei Supabase angemeldet'};
-    const liste = artikelListe(global.articles || []);
+    // KC-KASSE-PFAND-GLAS (26.11.2026): dieselben Artikel wie an die Kassen (Pfandgruppen als Pfandteile)
+    const liste = artikelListe(global.KCKassenArtikel ? global.KCKassenArtikel() : (global.articles || []));
     if (!liste.length) return {ok: false, grund: 'keine verkaufbaren Artikel'};
     try {
       const r = await global.KCSupabase.rufeFunktionAuf(FUNKTION, {p_org_id: ORG_ID, p_artikel: liste});

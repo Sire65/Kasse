@@ -1,0 +1,40 @@
+/* „🧑‍🍳 Wer ist da?“ im Dienstplan-Fenster der Kasse (07.12.2026). Alte Tablets: kein flex-gap, kein inset (tests/altbrowser-regeln.test.cjs). */
+.wer-ist-da-knopf{display:block;width:100%;margin:8px 0 6px;font-weight:700}
+#werIstDaDialog{width:min(640px,96vw);max-width:96vw}
+#werIstDaDialog.wid-gross{width:100vw;max-width:100vw;height:100vh;max-height:100vh;margin:0;padding:0;border:0;border-radius:0}
+#werIstDaDialog.wid-gross .wid-karte{height:100%;max-height:100vh;box-sizing:border-box;font-size:1.35em;border-radius:0}
+.wid-karte{max-height:88vh;overflow-y:auto}
+.wid-kopf{display:flex;justify-content:space-between;align-items:center}
+.wid-kopf h2{margin:0;font-size:1.2em}
+.wid-kopf button{margin-left:6px}
+.wid-stand{font-size:.85em;opacity:.8;margin:4px 0 6px}
+.wid-warn{color:#b45309;font-weight:700;opacity:1}
+.wid-zahl{font-weight:700;margin:4px 0 6px}
+.wid-h{margin:12px 0 4px;font-size:1em}
+.wid-z{display:grid;grid-template-columns:auto 1fr auto;grid-column-gap:10px;align-items:center;padding:7px 9px;margin:5px 0;border-radius:10px;background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.25)}
+.wid-ueberzeit{border-color:#d32f2f;box-shadow:inset 4px 0 0 #d32f2f}
+.wid-nur_plan,.wid-gehen_fehlt{border-style:dashed}
+.wid-gegangen{opacity:.7}
+.wid-mitte{min-width:0}
+.wid-led{width:18px;height:18px;border-radius:50%;display:inline-block}
+.wid-led-gruen{background:#22a845;box-shadow:0 0 8px rgba(34,168,69,.7)}
+.wid-led-gelb{background:#f2c200;box-shadow:0 0 8px rgba(242,194,0,.7)}
+.wid-led-rot{background:#d32f2f;box-shadow:0 0 9px rgba(211,47,47,.8)}
+.wid-led-grau{background:#9e9e9e}
+.wid-hohl{background:transparent;border:3px solid #9e9e9e;box-shadow:none;width:12px;height:12px}
+.wid-blink{animation:widBlink 1.6s ease-in-out infinite}
+@keyframes widBlink{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.wid-blink{animation:none}}
+.wid-balken{height:9px;border-radius:5px;background:rgba(127,127,127,.25);overflow:hidden;margin-top:4px}
+.wid-balken i{display:block;height:100%;border-radius:5px}
+.wid-plan i{background:repeating-linear-gradient(90deg,#9e9e9e 0,#9e9e9e 8px,transparent 8px,transparent 13px)}
+.wid-ankunft i{background:#3b82c4}
+.wid-rest{text-align:right;font-size:.9em;white-space:nowrap}
+.wid-rot{color:#d32f2f}
+.wid-grau{opacity:.75}
+.wid-klein{font-size:.85em;margin-top:2px}
+.wid-hinweis{padding:6px 9px;margin:6px 0;border-radius:8px;background:#fff4cc;color:#3a2f00;font-weight:700}
+.wid-weg{margin-top:8px}
+.wid-gross .wid-led{width:26px;height:26px}
+.wid-gross .wid-hohl{width:20px;height:20px}
+.wid-gross .wid-balken{height:15px}

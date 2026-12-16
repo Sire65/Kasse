@@ -33,19 +33,132 @@
   //   gelbe LED (Aktivitaet) = flackert bei jedem echten Ereignis
   //   rot                    = Dienst antwortet nicht ODER diese Kasse ist nicht gekoppelt
   const KOPPLUNG_URL = `http://${WS_HOST}:${WS_PORT}/kassen-verbindungen`;
-  let kopplung = { dienstErreichbar: null, kassen: new Map(), abgefragtUm: 0 };
+  // lebenszeichen/fernmodus (KC-PCM-LIVE-LEDS, 06.12.2026): was der Dienst je Kasse zuletzt gehoert hat und - zu Hause - wie alt
+  // der Spiegel vom Stand ist. Die Geraete-Leiste (kc-geraete-leiste.js) liest das ueber KCLiveMonitor.zustand(), ohne eigene Abfrage.
+  let kopplung = { dienstErreichbar: null, kassen: new Map(), lebenszeichen: new Map(), fernmodus: null, abgefragtUm: 0 };
+  // KC-PCM-LIVE-LEDS Stufe 2: Geräte am Stand (Fernseher, gesperrte Kassen) - im selben Takt wie die Kopplung. Kennt der Mini-PC
+  // die Adresse noch nicht (alte Version) oder ist man zu Hause, bleibt es null = unbekannt (nie „in Ordnung“, Regel 11).
+  const GERAETE_URL = `http://${WS_HOST}:${WS_PORT}/stand-geraete`;
+  let standGeraete = null;
+  // KC-PCM-ABSCHLUSS-LIVE (07.12.2026, Wunsch Hansi „Tagesabschluss an Kasse 1 usw. durchgeführt – im Live-Monitor am Stand-PC und zu Hause“):
+  // fertige Tagesabschlüsse aus /abschluesse/liste – am Stand vom Manager-Dienst, zu Hause derselbe Pfad über den Fernmodus-Spiegel (kc-fernmodus.js).
+  // Nur lesen, keine zweite Abschlussliste. Zugeordnet nach dem Markttag des Abschlusses (businessDate); der Markttag läuft wie beim Feierabend
+  // von 06:00 bis 06:00 - ein Abschluss nach Mitternacht gehört zum Vortag. Liste nicht abrufbar → „unbekannt“, nie „nicht gemacht“ (Regel 11).
+  const ABSCHLUSS_URL = `http://${WS_HOST}:${WS_PORT}/abschluesse/liste`;
+  const ABSCHLUSS_TAKT_MS = 60000, MARKTTAG_WECHSEL_STUNDE = 6;
+  let abschluesse = { liste: null, geholtUm: 0 }; // liste null = unbekannt
+  const zweistellig = (n) => String(n).padStart(2, '0');
+  function markttagHeute(jetzt) {
+    const d = new Date((jetzt || new Date()).getTime() - MARKTTAG_WECHSEL_STUNDE * 3600000);
+    return `${d.getFullYear()}-${zweistellig(d.getMonth() + 1)}-${zweistellig(d.getDate())}`;
+  }
+  async function holeAbschluesse() {
+    try {
+      const a = await fetch(ABSCHLUSS_URL, { cache: 'no-store' });
+      if (!a.ok) throw new Error('HTTP ' + a.status);
+      const d = await a.json();
+      abschluesse = { liste: Array.isArray(d && d.abschluesse) ? d.abschluesse : null, vermerke: Array.isArray(d && d.vermerke) ? d.vermerke : [], geholtUm: Date.now() };
+    } catch (e) { abschluesse = { liste: null, geholtUm: Date.now() }; }
+    try { renderStatusList(); } catch (e) { /* Anzeige darf den Monitor nie stoeren */ }
+  }
+  function abschlussHeute(registerId, jetzt) {
+    if (!Array.isArray(abschluesse.liste)) return { stand: 'unbekannt', text: 'Tagesabschluss: unbekannt', farbe: '#5b6572' };
+    const tag = markttagHeute(jetzt), gesucht = String(registerId).toLowerCase();
+    const alle = abschluesse.liste.filter((a) => a && (!a.status || a.status === 'fertig') && String(a.registerId || '').toLowerCase() === gesucht
+      && a.businessDate === tag && !Number.isNaN(Date.parse(a.createdAt))).sort((x, y) => String(y.createdAt).localeCompare(String(x.createdAt)));
+    // KC-KASSE-ABSCHLUSS-IRRTUM (12.12.2026): als Irrtum gekennzeichnete Abschlüsse (ganz) zählen nicht als „gemacht“, sind aber sichtbar
+    const rk = global.KCAbschlussVermerk?.berechne?.(abschluesse.liste, abschluesse.vermerke || []);
+    const irrtum = (a) => rk?.proAbschluss?.get(a.closingId)?.irrtum || null;
+    const l = alle.filter((a) => irrtum(a)?.umfang !== 'ganz');
+    const zusatz = `${alle.some(irrtum) ? ` · ⚠ ${alle.filter(irrtum).length}× Irrtum` : ''}${rk?.offen?.get(gesucht) ? ` · Übertrag +${(Math.round(rk.offen.get(gesucht).betrag * 100) / 100).toFixed(2).replace('.', ',')} € offen` : ''}${l[0] && rk?.proAbschluss?.get(l[0].closingId)?.uebertragRein ? ' · Soll inkl. Übertrag' : ''}`;
+    if (!l.length) return { stand: 'offen', text: `Tagesabschluss noch nicht gemacht${zusatz}`, farbe: alle.length ? '#b42318' : '#5b6572' };
+    const uhr = new Date(l[0].createdAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    return { stand: 'fertig', text: `Tagesabschluss ✓ ${uhr}${l[0].operator ? ` (${l[0].operator})` : ''}${l[0].ausgeloest === 'fern' ? ' · von zu Hause' : ''}${l.length > 1 ? ` · ${l.length}×` : ''}${zusatz}`, farbe: '#166534' };
+  }
+  // KC-PCM-BARGELD-TAGESSTAND (07.12.2026, Wunsch Hansi „Entnahme, Trinkgeld etc. auch anzeigen, dann brauche ich nicht auf den Tagesabschluss
+  // warten“): Summen je Kasse und Markttag aus /bargeld/tagesstand (Manager-Dienst; zu Hause derselbe Pfad aus dem Spiegel). Nur lesen.
+  // Alter Mini-PC ohne diese Adresse oder nicht erreichbar → „unbekannt“, nie „keine“ (Regel 11).
+  const BARGELD_URL = `http://${WS_HOST}:${WS_PORT}/bargeld/tagesstand`;
+  let bargeld = { tage: null, geholtUm: 0 }; // tage null = unbekannt
+  const euro = (n) => Number(n || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+  async function holeBargeld() {
+    try {
+      const a = await fetch(BARGELD_URL, { cache: 'no-store' });
+      if (!a.ok) throw new Error('HTTP ' + a.status);
+      const d = await a.json();
+      bargeld = { tage: d && d.tage && typeof d.tage === 'object' ? d.tage : null, geholtUm: Date.now() };
+    } catch (e) { bargeld = { tage: null, geholtUm: Date.now() }; }
+    try { renderStatusList(); } catch (e) { /* Anzeige darf den Monitor nie stoeren */ }
+  }
+  function bargeldHeute(registerId, jetzt) {
+    if (!bargeld.tage) return { stand: 'unbekannt', entnahmen: null, trinkgeld: null, text: 'Entnahmen/Trinkgeld: unbekannt', farbe: '#5b6572' };
+    const tag = bargeld.tage[markttagHeute(jetzt)] || {};
+    const k = tag[String(registerId).toUpperCase()] || null;
+    const entnahmen = k ? Number(k.entnahmen) || 0 : 0, trinkgeld = k ? Number(k.trinkgeld) || 0 : 0;
+    const nE = k ? k.entnahmenAnzahl || 0 : 0;
+    const text = `Entnahmen ${nE ? `${euro(entnahmen)} (${nE}×)` : 'keine'} · Trinkgeld ${k && k.trinkgeldAnzahl ? euro(trinkgeld) : 'keins'}`;
+    return { stand: k ? 'da' : 'leer', entnahmen, trinkgeld, text, farbe: '#1e3a8a' };
+  }
+  // KC-PCM-WECHSELGELD-LIVE (08.12.2026, Wunsch Hansi „Bestätigung des Wechselgelds an der Kasse auch im Live-Monitor“):
+  // Bestätigte Übergaben aus /cash-transfer-confirmations (Manager-Dienst, bestehender Endpunkt; zu Hause derselbe Pfad aus dem Spiegel).
+  // Nur lesen. Zugeordnet nach dem Markttag der Übergabe (businessDate), sonst nach der Uhrzeit der Bestätigung (06:00–06:00).
+  // Nicht abrufbar → „unbekannt“, nie „nicht bestätigt“ (Regel 11). Gleiche Übergabe-ID zählt nur einmal.
+  const WECHSELGELD_URL = `http://${WS_HOST}:${WS_PORT}/cash-transfer-confirmations`;
+  const WECHSELGELD_FENSTER_MS = 3 * 86400000; // nur die letzten Tage abfragen – der Dienst liefert ohne „since“ nur die ältesten 200
+  let wechselgeld = { liste: null, geholtUm: 0 }; // liste null = unbekannt
+  async function holeWechselgeld() {
+    try {
+      const seit = new Date(Date.now() - WECHSELGELD_FENSTER_MS).toISOString();
+      const a = await fetch(`${WECHSELGELD_URL}?since=${encodeURIComponent(seit)}`, { cache: 'no-store' });
+      if (!a.ok) throw new Error('HTTP ' + a.status);
+      const d = await a.json();
+      wechselgeld = { liste: Array.isArray(d && d.bestaetigungen) ? d.bestaetigungen : null, geholtUm: Date.now() };
+    } catch (e) { wechselgeld = { liste: null, geholtUm: Date.now() }; }
+    try { renderStatusList(); } catch (e) { /* Anzeige darf den Monitor nie stoeren */ }
+  }
+  function wechselgeldHeute(registerId, jetzt) {
+    if (!Array.isArray(wechselgeld.liste)) return { stand: 'unbekannt', summe: null, anzahl: 0, text: 'Wechselgeld: unbekannt', farbe: '#5b6572' };
+    const tag = markttagHeute(jetzt), gesucht = String(registerId).toLowerCase(), gesehen = new Set();
+    const l = wechselgeld.liste.filter((b) => {
+      if (!b || String(b.registerId || '').toLowerCase() !== gesucht) return false;
+      const zeit = b.confirmedAt || b.receivedAt;
+      const bTag = /^\d{4}-\d{2}-\d{2}$/.test(String(b.businessDate || '')) ? b.businessDate : (Number.isNaN(Date.parse(zeit)) ? null : markttagHeute(new Date(zeit)));
+      if (bTag !== tag) return false;
+      const id = b.transferId || b.eventId;
+      if (id && gesehen.has(id)) return false;
+      if (id) gesehen.add(id);
+      return true;
+    }).sort((x, y) => String(y.confirmedAt || y.receivedAt).localeCompare(String(x.confirmedAt || x.receivedAt)));
+    if (!l.length) return { stand: 'offen', summe: 0, anzahl: 0, text: 'Wechselgeld noch nicht bestätigt', farbe: '#5b6572' };
+    const summe = Math.round(l.reduce((s, b) => s + (Number(b.amount) || 0), 0) * 100) / 100;
+    const z = Date.parse(l[0].confirmedAt || l[0].receivedAt);
+    const uhr = Number.isNaN(z) ? '' : new Date(z).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const zusatz = l.length > 1 ? ` (${l.length}×${uhr ? `, zuletzt ${uhr}` : ''})` : (uhr ? ` (${uhr})` : '');
+    return { stand: 'bestaetigt', summe, anzahl: l.length, text: `Wechselgeld ✓ ${euro(summe)}${zusatz}`, farbe: '#166534' };
+  }
+  async function holeStandGeraete() {
+    try {
+      const a = await fetch(GERAETE_URL, { cache: 'no-store' });
+      standGeraete = a.ok ? { ...(await a.json()), geholtUm: Date.now() } : null;
+    } catch (e) { standGeraete = null; }
+  }
   async function holeKopplung() {
+    const geraeteFertig = holeStandGeraete();
     try {
       const antwort = await fetch(KOPPLUNG_URL, { cache: 'no-store' });
       if (!antwort.ok) throw new Error('HTTP ' + antwort.status);
       const daten = await antwort.json();
       const karte = new Map();
       (daten.kassen || []).forEach((k) => karte.set(String(k.kasse), k));
-      kopplung = { dienstErreichbar: true, kassen: karte, abgefragtUm: Date.now() };
+      const lebenszeichen = new Map();
+      (Array.isArray(daten.lebenszeichen) ? daten.lebenszeichen : []).forEach((k) => { if (k && k.registerId) lebenszeichen.set(String(k.registerId), k); });
+      kopplung = { dienstErreichbar: true, kassen: karte, lebenszeichen, fernmodus: daten.fernmodus || null, abgefragtUm: Date.now() };
     } catch (e) {
-      kopplung = { dienstErreichbar: false, kassen: new Map(), abgefragtUm: Date.now() };
+      kopplung = { dienstErreichbar: false, kassen: new Map(), lebenszeichen: new Map(), fernmodus: null, abgefragtUm: Date.now() };
     }
+    await geraeteFertig;
     try { renderStatusList(); (global.registers || []).forEach((r) => updateStatusLed(r.id)); } catch (e) {}
+    try { global.KCGeraeteLeiste?.aktualisieren?.(); } catch (e) { /* Leiste darf den Monitor nie stoeren */ }
   }
   // Eine Kasse gilt als verbunden, wenn der Dienst laeuft und sie dort als gekoppelt steht.
   // Gross-/Kleinschreibung spielt keine Rolle: der Dienst fuehrt sie unter dem Etikett, die
@@ -62,6 +175,14 @@
 
   let ws = null, reconnectTimer = null;
   const perRegister = new Map(); // registerId -> {lastSeenAt, lastActivityAt}
+  // Bruecke Kasse -> KC System Check (kicc-program-heartbeat), siehe handleEvent.
+  const BRIDGE_MIN_INTERVAL_MS = 45000;
+  const bridgeLastSent = new Map(); // instanceId -> letzter Sendezeitpunkt
+  function kasseHeartbeatInstanceId(payload) {
+    const roh = String(payload?.instanceId || payload?.registerId || '').trim().toLowerCase();
+    const id = roh.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 80);
+    return id || null;
+  }
   const eventBuffer = [];
   let listView = null;
 
@@ -88,6 +209,10 @@
       ${zeile('Verbindung', entry ? (jetzt - entry.lastSeenAt < 30000 ? '<span style="color:#166534;">Angemeldet</span>' : '<span style="color:#b91c1c;">Keine Verbindung</span>') : '<span style="color:#b91c1c;">Noch nie verbunden</span>')}
       ${entry ? zeile('Zuletzt gesehen', new Date(entry.lastSeenAt).toLocaleTimeString('de-DE')) : ''}
       ${verbindung ? zeile('Netzwerk-Port', verbindung.port) : ''}
+      ${(() => { const bg = bargeldHeute(registerId); return bg.stand === 'unbekannt' ? zeile('Entnahmen / Trinkgeld', '<span style="color:#5b6572;">unbekannt</span>')
+        : zeile('Entnahmen (heute)', euro(bg.entnahmen)) + zeile('Trinkgeld (heute)', euro(bg.trinkgeld)); })()}
+      ${(() => { const wg = wechselgeldHeute(registerId); return zeile('Wechselgeld (heute)', `<span style="color:${wg.farbe};">🪙 ${escLabel(wg.text.replace(/^Wechselgeld:? ?/, '') || wg.text)}</span>`); })()}
+      ${(() => { const ab = abschlussHeute(registerId); return zeile('Tagesabschluss', `<span style="color:${ab.farbe};">📒 ${escLabel(ab.text.replace(/^Tagesabschluss:? ?/, '') || ab.text)}</span>`); })()}
       <button type="button" id="kcKasseninfoClose" style="margin-top:14px;width:100%;padding:10px;font-weight:900;border-radius:8px;border:none;background:#166534;color:#fff;">Schließen</button>
     `;
     overlay.appendChild(box);
@@ -116,22 +241,42 @@
       } else {
         // Verbunden bleibt verbunden. Dass gerade keine Kasse sendet, ist eine Angabe ueber den
         // VERKEHR, nicht ueber die Verbindung - am Tablet friert iOS die Seite im Hintergrund ein.
-        text = entry ? 'Verbunden · zurzeit keine Meldungen' : 'Verbunden · noch keine Meldung';
+        text = entry?.standbySeit ? `Verbunden · Bildschirm aus (Standby seit ${new Date(entry.standbySeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })})`
+          : entry ? 'Verbunden · zurzeit keine Meldungen' : 'Verbunden · noch keine Meldung';
         farbe = '#166534';
       }
-      return `<div style="padding:6px 10px;font-weight:700;">${escLabel(r.name || r.id)}: <span style="color:${farbe};">${text}</span></div>`;
+      const ab = abschlussHeute(r.id); // KC-PCM-ABSCHLUSS-LIVE
+      const bg = bargeldHeute(r.id); // KC-PCM-BARGELD-TAGESSTAND
+      const wg = wechselgeldHeute(r.id); // KC-PCM-WECHSELGELD-LIVE
+      return `<div style="padding:6px 10px;font-weight:700;">${escLabel(r.name || r.id)}: <span style="color:${farbe};">${text}</span> <span data-kc-abschluss="${ab.stand}" style="color:${ab.farbe};white-space:nowrap;">· 📒 ${escLabel(ab.text)}</span> <span data-kc-bargeld="${bg.stand}" style="color:${bg.farbe};white-space:nowrap;">· 💶 ${escLabel(bg.text)}</span> <span data-kc-wechselgeld="${wg.stand}" style="color:${wg.farbe};white-space:nowrap;">· 🪙 ${escLabel(wg.text)}</span></div>`;
     }).join('');
   }
 
+  // KC-PCM-LIVE-EINFACH (10.12.2026, Befund Hansi am Stand-PC: „jede Buchung 2 x im Live Monitor“): beim Wiederverbinden
+  // (z. B. Bildschirm wieder an) konnte die alte Verbindung noch im Schließen sein; ihr spätes onclose startete eine
+  // ZWEITE neue Verbindung, während die erste neue offen blieb - danach kam jedes Ereignis doppelt an. Jetzt gilt nur die
+  // jeweils neueste Verbindung: die alte wird abgehängt und geschlossen, Nachrichten und onclose alter Verbindungen
+  // zählen nicht mehr. Zusätzlich trägt die Liste kein Ereignis zweimal ein (siehe istSchonDa).
   function connect() {
+    let s;
     try {
-      ws = new WebSocket(`ws://${WS_HOST}:${WS_PORT}/live-monitor`);
+      s = new WebSocket(`ws://${WS_HOST}:${WS_PORT}/live-monitor`);
     } catch (e) { scheduleReconnect(); return; }
-    ws.onmessage = (msg) => {
-      try { handleEvent(JSON.parse(msg.data)); } catch (e) { /* fehlerhafte Nachricht ignorieren */ }
+    const alt = ws; ws = s;
+    if (alt && alt !== s) { try { alt.onmessage = null; alt.onclose = null; alt.onerror = null; alt.close(); } catch (e) { /* schon zu */ } }
+    s.onmessage = (msg) => {
+      if (s !== ws) return; // alte Verbindung: nichts mehr annehmen
+      let evt = null;
+      try { evt = JSON.parse(msg.data); } catch (e) { return; /* fehlerhafte Nachricht ignorieren */ }
+      // KC-PCM-LIVE-LEDS Stufe 3: Verkehrspaket des Mini-PCs (Gerät/Zeit/Größe) - nur für die Geräte-Leiste, kein Ereignis,
+      // nicht im Ereignisstrom, flackert selbst nicht.
+      if (evt && evt.type === 'verkehr') { try { global.KCGeraeteLeiste?.verkehrPaket?.(evt.payload); } catch (e) { /* */ } return; }
+      // KC-PCM-LIVE-LEDS: jede echte Meldung (auch Lebenszeichen) laesst die gelbe LED des Geraets einmal aufleuchten
+      try { global.KCGeraeteLeiste?.verkehr?.(evt, String(msg.data || '').length); } catch (e) { /* Leiste darf den Monitor nie stoeren */ }
+      try { handleEvent(evt); } catch (e) { /* fehlerhafte Nachricht ignorieren */ }
     };
-    ws.onclose = scheduleReconnect;
-    ws.onerror = () => { try { ws.close(); } catch (e) {} };
+    s.onclose = () => { if (s === ws) scheduleReconnect(); };
+    s.onerror = () => { try { s.close(); } catch (e) {} };
   }
   function scheduleReconnect() {
     if (reconnectTimer) return;
@@ -152,19 +297,31 @@
 
   function handleEvent(evt) {
     const registerId = evt.payload?.registerId;
-    if (registerId) {
+    // KC-WECHSELGELD-MELDUNGEN: "geschickt"/"bestaetigt" meldet der Mini-PC selbst (quelle mini-pc) -
+    // das ist kein Lebenszeichen der Kasse und darf ihre LED/Status nicht auffrischen.
+    if (registerId && evt.payload?.quelle !== 'mini-pc') {
       // Datenfluss-Melder (kc-datenfluss-melder.js): Kasse -> PC-Manager mitzählen, falls geladen
       try { global.KCDatenfluss?.kasse(registerId, evt); } catch (e) { /* Zählung darf den Monitor nie stören */ }
       const entry = perRegister.get(registerId) || {};
       entry.lastSeenAt = Date.now();
       if (evt.type !== 'heartbeat') entry.lastActivityAt = Date.now();
+      entry.standbySeit = evt.type === 'screen_off' ? Date.now() : null; // KASSE-STANDBY: jede andere Meldung heisst "wieder wach"
       if (evt.payload?.geraeteart) entry.geraeteart = evt.payload.geraeteart;
       if (evt.payload?.operator) entry.operator = evt.payload.operator;
+      if (evt.type === 'heartbeat') entry.training = !!evt.payload?.training; // KC-PCM-LIVE-LEDS: Wartung (Trainingsmodus) = blau
+      if (evt.type === 'heartbeat') entry.update = !!evt.payload?.update;     // KC-PCM-LIVE-LEDS Stufe 2: Update wartet auf Ruhepause = blau
+      // KC-PCM-LED-DETAILS (12.12.2026): Werte für das Infofenster der Geräte-Leiste – nur Technik (Akku, Antwortzeit, Version).
+      if (evt.type === 'heartbeat') {
+        if (evt.payload?.akku && typeof evt.payload.akku === 'object') entry.akku = { ...evt.payload.akku };
+        if (typeof evt.payload?.antwortMs === 'number' && Number.isFinite(evt.payload.antwortMs)) { entry.antwortMs = evt.payload.antwortMs; entry.antwortUm = Date.now(); }
+        if (evt.payload?.version) entry.version = String(evt.payload.version).slice(0, 40);
+        entry.lebenszeichenUm = Date.now();
+      }
       perRegister.set(registerId, entry);
       flashActivityLed(registerId);
       updateStatusLed(registerId);
     }
-    if (evt.type !== 'heartbeat') {
+    if (evt.type !== 'heartbeat' && !istSchonDa(evt)) {
       eventBuffer.unshift(evt);
       sortiereNeuesteZuerst();
       if (eventBuffer.length > MAX_BUFFER) eventBuffer.length = MAX_BUFFER;
@@ -185,18 +342,35 @@
     // Zeitstempel, einen ONLINE-Status und einen je Aufruf einmaligen Nonce (Zufallswert) -
     // ohne die drei liesse sich der Heartbeat zwar empfangen, aber nicht sicher als echte,
     // neue, dieser Kasse zuzuordnende Bewegung verbuchen.
-    if (evt.type === 'heartbeat' && evt.payload?.instanceId && global.KCSupabase?.istAngemeldet?.()) {
-      global.KCSupabase.rufeEdgeFunktionAuf('kicc-program-heartbeat', {
-        programId: 'kc-bilderkasse',
-        instanceId: evt.payload.instanceId,
-        registerId: evt.payload.registerId || null,
-        status: 'ONLINE',
-        timestamp: new Date().toISOString(),
-        nonce: (global.crypto || crypto).randomUUID(),
-        trafficTx: Number(evt.payload.trafficTx || 0),
-        queueDepth: evt.payload.queueDepth ?? null,
-        version: evt.payload.version || null,
-      }).catch(() => { /* bewusst ignoriert - reine Anzeige-Weiterleitung, siehe oben */ });
+    // 09.12.2026 (KC System Check zeigte trotz laufender Kassen "Kasse 1/2: Telemetrie
+    // vorbereitet"; in kicc_program_heartbeats stand nie ein kc-bilderkasse-Eintrag). Zwei
+    // Fehler in dieser Bruecke:
+    //  1. Das Lebenszeichen der Kasse (pos/kc-sync-live-event.js) enthaelt KEINE instanceId,
+    //     nur die registerId ("KASSE-01"). Die Bedingung "nur mit instanceId" liess deshalb nie
+    //     etwas durch. Jetzt: instanceId der Kasse, sonst die Kassen-Kennung (kasse-01).
+    //  2. Der Zeitstempel ging als "timestamp" raus; die Edge Function liest nur "sentAt"
+    //     bzw. "measuredAt" und antwortete mit 400 invalid_envelope.
+    // Zero-Cost: hoechstens ein Aufruf je Kasse alle 45 s (Kasse meldet alle 15-30 s; der
+    // System Check wertet bis 90 s als aktuell). Automatisierte Testlaeufe senden nichts.
+    const bridgeId = kasseHeartbeatInstanceId(evt.payload);
+    if (evt.type === 'heartbeat' && bridgeId && !global.navigator?.webdriver && global.KCSupabase?.istAngemeldet?.()) {
+      const jetzt = Date.now();
+      if (jetzt - (bridgeLastSent.get(bridgeId) || 0) >= BRIDGE_MIN_INTERVAL_MS) {
+        bridgeLastSent.set(bridgeId, jetzt);
+        const sentAt = new Date(jetzt).toISOString();
+        global.KCSupabase.rufeEdgeFunktionAuf('kicc-program-heartbeat', {
+          programId: 'kc-bilderkasse',
+          instanceId: bridgeId,
+          registerId: evt.payload.registerId || null,
+          status: 'ONLINE',
+          sentAt,
+          measuredAt: sentAt,
+          nonce: (global.crypto || crypto).randomUUID(),
+          trafficTx: Number(evt.payload.trafficTx || 0),
+          queueDepth: evt.payload.queueDepth ?? null,
+          version: evt.payload.version || null,
+        }).catch(() => { bridgeLastSent.delete(bridgeId); /* bewusst ignoriert - reine Anzeige-Weiterleitung, siehe oben */ });
+      }
     }
   }
 
@@ -289,6 +463,12 @@
   // bliebe eine tatsächlich getrennte Kasse fälschlich grün, bis zufällig wieder ein Ereignis kommt.
   holeKopplung();
   setInterval(holeKopplung, 5000);   // Verbindungsauskunft direkt beim Manager-Dienst
+  holeAbschluesse();
+  holeBargeld();
+  setInterval(holeBargeld, ABSCHLUSS_TAKT_MS); // KC-PCM-BARGELD-TAGESSTAND: Entnahmen + Trinkgeld je Kasse
+  setInterval(holeAbschluesse, ABSCHLUSS_TAKT_MS); // KC-PCM-ABSCHLUSS-LIVE: fertige Tagesabschlüsse (zu Hause aus dem Spiegel)
+  holeWechselgeld();
+  setInterval(holeWechselgeld, ABSCHLUSS_TAKT_MS); // KC-PCM-WECHSELGELD-LIVE: Wechselgeld-Bestätigungen der Kassen
   setInterval(() => { (global.registers || []).forEach((r) => updateStatusLed(r.id)); }, 5000);
   setInterval(renderLedGroups, 4000); // erkennt neu angelegte/gelöschte Kassen automatisch
 
@@ -310,7 +490,7 @@
       <div class="kc-live-status-list" id="kcLiveStatusList" style="margin-bottom:14px;"></div>
       <div class="kc-live-monitor-toolbar">
         <label>Kasse<select id="kcLiveFilterRegister"><option value="">Alle Kassen</option></select></label>
-        <label>Art<select id="kcLiveFilterType"><option value="">Alle</option><option value="sale">Verkauf</option><option value="staff">Kommen/Gehen</option><option value="connection_lost">Verbindung verloren</option><option value="connection_regained">Verbindung wiederhergestellt</option><option value="sold_out_changed">Ausverkauft-Änderung</option></select></label>
+        <label>Art<select id="kcLiveFilterType"><option value="">Alle</option><option value="sale">Verkauf</option><option value="staff">Kommen/Gehen</option><option value="connection_lost">Verbindung verloren</option><option value="connection_regained">Verbindung wiederhergestellt</option><option value="screen_off">Bildschirm aus (Standby)</option><option value="screen_on">Bildschirm wieder an</option><option value="sold_out_changed">Ausverkauft-Änderung</option><option value="wechselgeld_geschickt">Wechselgeld geschickt</option><option value="wechselgeld_angezeigt">Wechselgeld-Fenster erschienen</option><option value="wechselgeld_spaeter">Wechselgeld auf „Später“</option><option value="wechselgeld_bestaetigt">Wechselgeld bestätigt</option><option value="nachricht_gesendet">Nachricht gesendet</option><option value="nachricht_angezeigt">Nachricht angezeigt</option><option value="nachricht_bestaetigt">Nachricht gelesen</option></select></label>
         <label>Bediener/Person<input id="kcLiveFilterOperator" type="text" placeholder="Name"></label>
         <label>Betrag von<input id="kcLiveFilterAmountMin" type="number" step="0.01"></label>
         <label>Betrag bis<input id="kcLiveFilterAmountMax" type="number" step="0.01"></label>
@@ -349,6 +529,17 @@
     const t = roh ? new Date(roh).getTime() : NaN;
     return Number.isFinite(t) ? t : null;
   }
+  // KC-PCM-LIVE-EINFACH: dasselbe Ereignis (gleiche Art, gleicher Eingang beim Manager, gleicher Inhalt) nur einmal.
+  // Der Eingangszeitpunkt (receivedAt) kommt vom Manager-Dienst und ist live und im Verlauf derselbe.
+  function ereignisSchluessel(e) {
+    let inhalt = ''; try { inhalt = JSON.stringify(e.payload ?? null); } catch (x) { inhalt = ''; }
+    return `${e.type}|${e.receivedAt || ''}|${inhalt}`;
+  }
+  function istSchonDa(e) {
+    if (!e || !e.receivedAt) return false; // ohne Eingangszeit nicht sicher vergleichbar - lieber zeigen als verschlucken
+    const k = ereignisSchluessel(e);
+    return eventBuffer.some((x) => x && x.receivedAt === e.receivedAt && ereignisSchluessel(x) === k);
+  }
   function sortiereNeuesteZuerst() {
     eventBuffer.sort((a, b) => {
       const za = zeitpunktVon(a); const zb = zeitpunktVon(b);
@@ -373,7 +564,8 @@
       // NICHT mehr umdrehen: der Manager liefert bereits neueste zuerst. Einsortiert wird
       // ueber sortiereNeuesteZuerst() - dadurch landet die Vorgeschichte auch dann richtig,
       // wenn waehrend des Nachladens schon live etwas hereinkam.
-      eventBuffer.push(...(daten.events || []));
+      // KC-PCM-LIVE-EINFACH: was während des Nachladens schon live kam, nicht ein zweites Mal
+      eventBuffer.push(...(daten.events || []).filter((e) => e && !istSchonDa(e)));
       sortiereNeuesteZuerst();
       if (eventBuffer.length > MAX_BUFFER) eventBuffer.length = MAX_BUFFER;
       updateCounter();
@@ -384,7 +576,11 @@
 
   // --- Verkehrsanzeige (Zeigerinstrument): wie viele Ereignisse kamen in der letzten Minute an ---
   function gaugeContainer() {
-    let el = document.getElementById('kcLiveGaugeRow');
+    // KC-PCM-LIVE-LEDS: das Instrument bekommt ein eigenes Feld - die Reihe teilt es sich mit der Geraete-Leiste
+    const reihe = document.getElementById('kcLiveGaugeRow');
+    if (!reihe) return null;
+    let el = document.getElementById('kcLiveGaugeBox');
+    if (!el) { el = document.createElement('div'); el.id = 'kcLiveGaugeBox'; el.className = 'kc-live-gauge-box'; reihe.prepend(el); }
     return el;
   }
   function renderGauge() {
@@ -444,6 +640,34 @@
     if (!rows.length) { list.innerHTML = '<p class="kc-live-empty">Keine Ereignisse für diese Filter.</p>'; return; }
     list.innerHTML = rows.map(renderRow).join('');
   }
+  // KC-WECHSELGELD-MELDUNGEN: Weg des Wechselgelds in der Auflistung sichtbar machen
+  // (geschickt vom Mini-PC -> Fenster an der Kasse erschienen -> ggf. "Später" -> bestätigt).
+  const WECHSELGELD_TEXTE = {
+    wechselgeld_geschickt: ['📤', 'Wechselgeld an die Kasse geschickt', 'kc-live-row-staff'],
+    wechselgeld_angezeigt: ['📥', 'Wechselgeld-Fenster an der Kasse erschienen', 'kc-live-row-staff'],
+    wechselgeld_spaeter: ['⏸', 'Wechselgeld auf „Später“ gesetzt – noch nicht bestätigt', 'kc-live-row-storno'],
+    wechselgeld_bestaetigt: ['✅', 'Wechselgeld bestätigt', 'kc-live-row-staff']
+  };
+  // KC-KASSE-NACHRICHT: Nachricht vom Kassenwart an eine Kasse (gesendet → an der Kasse angezeigt → gelesen)
+  const NACHRICHT_TEXTE = {
+    nachricht_gesendet: ['💬', 'Nachricht gesendet', 'kc-live-row-staff'],
+    nachricht_angezeigt: ['👀', 'Nachricht an der Kasse angezeigt', 'kc-live-row-staff'],
+    nachricht_bestaetigt: ['✅', 'Nachricht gelesen', 'kc-live-row-staff'],
+    nachricht_status: ['⚠️', 'Nachricht konnte an der Kasse nicht angezeigt werden (Kasse-Update fehlt)', 'kc-live-row-storno']
+  };
+  // KC-KASSE-MITGLIEDER-NACHRICHT (11.12.2026): persönliche Nachricht – ohne Text, dafür an wen bzw. wer gelesen hat (Pseudonym)
+  function nachrichtPersoenlich(typ, p) {
+    if (!p || !p.persoenlich) return '';
+    if (typ === 'nachricht_gesendet') return escLabel(p.empfaenger === 'alle' ? ' · persönlich an alle, die sich anmelden' : ` · persönlich an ${p.empfaenger || '?'} Mitglied(er)`);
+    return p.fuer ? escLabel(' · für ' + String(p.fuer).slice(0, 60)) : '';
+  }
+  function wechselgeldZeile(evt, time, registerLabel) {
+    const p = evt.payload || {};
+    const [icon, text, klasse] = WECHSELGELD_TEXTE[evt.type];
+    const betrag = typeof p.betrag === 'number' && isFinite(p.betrag) ? ' ' + p.betrag.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' }) : '';
+    const art = p.art === 'topup' ? ' (Nachschub)' : '';
+    return `<div class="kc-live-row ${klasse}"><time>${time}</time><span>${escLabel(registerLabel)}</span><span></span><span>${icon} ${escLabel(text)}${escLabel(betrag)}${escLabel(art)}</span><span></span></div>`;
+  }
   function renderRow(evt) {
     const p = evt.payload || {};
     const time = new Date(evt.receivedAt || Date.now()).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -458,6 +682,14 @@
     if (evt.type === 'connection_lost' || evt.type === 'connection_regained') {
       const verloren = evt.type === 'connection_lost';
       return `<div class="kc-live-row ${verloren ? 'kc-live-row-storno' : 'kc-live-row-staff'}"><time>${time}</time><span>${escLabel(registerLabel)}</span><span></span><span>${verloren ? '🔴 Verbindung verloren' : '🟢 Verbindung wiederhergestellt'}</span><span></span></div>`;
+    }
+    if (evt.type === 'screen_off' || evt.type === 'screen_on') { // KASSE-STANDBY: Bildschirm des Tablets aus/an - kein Verbindungsabbruch
+      return `<div class="kc-live-row kc-live-row-staff"><time>${time}</time><span>${escLabel(registerLabel)}</span><span></span><span>${evt.type === 'screen_off' ? '🌙 Bildschirm aus (Standby)' : '☀️ Bildschirm wieder an'}</span><span></span></div>`;
+    }
+    if (WECHSELGELD_TEXTE[evt.type]) return wechselgeldZeile(evt, time, registerLabel);
+    if (NACHRICHT_TEXTE[evt.type]) { // KC-KASSE-NACHRICHT
+      const [icon, text, klasse] = NACHRICHT_TEXTE[evt.type];
+      return `<div class="kc-live-row ${klasse}"><time>${time}</time><span>${escLabel(registerLabel)}</span><span></span><span>${icon} ${escLabel(text)}${p.text ? `: „${escLabel(String(p.text).slice(0, 200))}“` : ''}${nachrichtPersoenlich(evt.type, p)}</span><span></span></div>`;
     }
     if (evt.type === 'sold_out_changed') {
       let artikelName = p.articleId;
@@ -490,7 +722,10 @@
       const register = (global.registers || [])[index];
       if (!register) return;
       const alt = card.querySelector('.kc-tablet-adresse');
-      const eintrag = kassenVerbindungen[register.id];
+      // Zwei Formate: neu (Kassen-Start KS-01) { kassen:[{id, qrAdresse, ...}] }, alt { "KASSE-01": {url} }.
+      const ausListe = Array.isArray(kassenVerbindungen.kassen)
+        ? kassenVerbindungen.kassen.find((k) => String(k.id) === String(register.id)) : null;
+      const eintrag = ausListe ? (ausListe.qrAdresse ? { url: ausListe.qrAdresse } : null) : kassenVerbindungen[register.id];
       if (alt && alt.dataset.fuerId === register.id) return; // schon korrekt angezeigt, nichts zu tun
       if (alt) alt.remove(); // Kassen-ID der Karte hat sich geändert (z.B. umbenannt) - neu aufbauen
 
@@ -500,7 +735,7 @@
       block.style.cssText = 'margin-top:8px;padding:8px;border-radius:6px;font-size:.82rem;';
       if (eintrag) {
         block.style.background = '#f0f7ff';
-        block.innerHTML = `<div style="font-weight:700;margin-bottom:4px;">Tablet-Adresse für ${escLabel(register.id)} (einmalig auf dem Tablet öffnen):</div><div style="word-break:break-all;font-family:monospace;">${eintrag.url}</div><button type="button" style="margin-top:6px;padding:4px 10px;">In Zwischenablage kopieren</button>`;
+        block.innerHTML = `<div style="font-weight:700;margin-bottom:4px;">Tablet-Adresse für ${escLabel(register.id)} (einmalig auf dem Tablet öffnen – bequemer: <a href="kassen-zettel.html" target="_blank">QR-Zettel drucken</a>):</div><div style="word-break:break-all;font-family:monospace;">${escLabel(eintrag.url)}</div><button type="button" style="margin-top:6px;padding:4px 10px;">In Zwischenablage kopieren</button>`;
         block.querySelector('button').onclick = (ev) => {
           ev.stopPropagation();
           navigator.clipboard?.writeText(eintrag.url).then(() => { block.querySelector('button').textContent = 'Kopiert!'; setTimeout(() => { const b = block.querySelector('button'); if (b) b.textContent = 'In Zwischenablage kopieren'; }, 2000); });
@@ -524,5 +759,26 @@
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
-  global.KCLiveMonitor = { version: '0.1.0' };
+  // KC-PCM-LED-DETAILS: Uhrzeit der letzten Buchung einer Kasse aus dem Ereignisstrom - nur der Zeitpunkt (ms), kein Betrag, kein Bon.
+  function letzteBuchung(registerId) {
+    const gesucht = String(registerId || '').toLowerCase();
+    let neueste = null;
+    for (const e of eventBuffer) {
+      if (!e || e.type !== 'sale' || String(e.payload?.registerId || '').toLowerCase() !== gesucht) continue;
+      const z = zeitpunktVon(e);
+      if (z !== null && (neueste === null || z > neueste)) neueste = z;
+    }
+    return neueste;
+  }
+  global.KCLiveMonitor = {
+    version: '0.9.0',
+    // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
+    zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
+      fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete, abschluesse, bargeld, wechselgeld }),
+    abschlussHeute, // KC-PCM-ABSCHLUSS-LIVE: nur lesen
+    bargeldHeute, // KC-PCM-BARGELD-TAGESSTAND: nur lesen
+    wechselgeldHeute, // KC-PCM-WECHSELGELD-LIVE: nur lesen
+    zeigeKasseninfo,
+    letzteBuchung, // KC-PCM-LED-DETAILS: nur die Uhrzeit
+  };
 })(window);

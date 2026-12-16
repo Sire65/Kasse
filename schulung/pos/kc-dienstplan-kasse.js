@@ -97,6 +97,7 @@
     if (!listeEl) return;
 
     if (datumEl) datumEl.textContent = formatiereDatum(gewaehltesDatum);
+    knoepfeSetzen();
 
     const zeilenHeute = schichten
       .filter((s) => s.date === gewaehltesDatum)
@@ -129,19 +130,46 @@
     }
   }
 
-  function oeffne() {
-    gewaehltesDatum = heuteIso();
+  // 21.11.2026 (Betreiber: "einheitlich und bedienerfreundlich", wie beim Programm): Blaettern ueber die
+  // Tage, an denen jemand eingeplant ist; dazu erster/letzter Tag. Ohne Plan wird kalendarisch geblaettert.
+  function eintragTage() { return [...new Set(schichten.map((s) => s.date).filter(Boolean))].sort(); }
+  function zielTag(art) {
+    const t = eintragTage(), g = gewaehltesDatum;
+    if (!t.length) return art === 'vor' ? verschiebeTag(g, -1) : art === 'nach' ? verschiebeTag(g, 1) : null;
+    if (art === 'erst') return t[0];
+    if (art === 'letzt') return t[t.length - 1];
+    if (art === 'vor') return [...t].reverse().find((d) => d < g) || null;
+    if (art === 'nach') return t.find((d) => d > g) || null;
+    return null;
+  }
+  function knoepfeSetzen() {
+    const setze = (id, art) => { const b = document.getElementById(id); if (!b) return; const z = zielTag(art); b.disabled = !z || z === gewaehltesDatum; };
+    setze('dienstplanErsterBtn', 'erst'); setze('dienstplanZurueckBtn', 'vor'); setze('dienstplanVorBtn', 'nach'); setze('dienstplanLetzterBtn', 'letzt');
+    const h = document.getElementById('dienstplanHeuteBtn'); if (h) h.disabled = gewaehltesDatum === heuteIso();
+  }
+  function springe(art) { const z = zielTag(art); if (z) { gewaehltesDatum = z; rendere(); } }
+
+  // 26.11.2026 (Betreiber: „bau das ein mit dem nächsten Tag“): Ist heute niemand eingeplant (z. B. vor dem Markt), öffnet das Fenster
+  // gleich beim nächsten Tag mit Dienstplan - wie die Programm-Anzeige. „Heute“ führt weiterhin zum heutigen Tag.
+  function naechsterDiensttag(ab = heuteIso()) {
+    const t = eintragTage();
+    if (!t.length || t.includes(ab)) return ab;
+    return t.find((d) => d > ab) || ab;
+  }
+  async function oeffne() {
+    gewaehltesDatum = naechsterDiensttag();
     document.getElementById('dienstplanDialog')?.showModal();
-    aktualisiere();
+    const vorher = gewaehltesDatum;
+    await aktualisiere();
+    // erst nach dem Abruf ist der Plan da (oder neu) - noch einmal springen, solange niemand selbst geblättert hat
+    if (gewaehltesDatum === vorher) { const z = naechsterDiensttag(); if (z !== gewaehltesDatum) { gewaehltesDatum = z; rendere(); } }
   }
 
   function verdrahte() {
     const btn = document.getElementById('dienstplanBtn');
     if (btn) btn.onclick = oeffne;
-    const zurueck = document.getElementById('dienstplanZurueckBtn');
-    if (zurueck) zurueck.onclick = () => { gewaehltesDatum = verschiebeTag(gewaehltesDatum, -1); rendere(); };
-    const vor = document.getElementById('dienstplanVorBtn');
-    if (vor) vor.onclick = () => { gewaehltesDatum = verschiebeTag(gewaehltesDatum, 1); rendere(); };
+    [['dienstplanErsterBtn', 'erst'], ['dienstplanZurueckBtn', 'vor'], ['dienstplanVorBtn', 'nach'], ['dienstplanLetzterBtn', 'letzt']]
+      .forEach(([id, art]) => { const b = document.getElementById(id); if (b) b.onclick = () => springe(art); });
     const heuteBtn = document.getElementById('dienstplanHeuteBtn');
     if (heuteBtn) heuteBtn.onclick = () => { gewaehltesDatum = heuteIso(); rendere(); };
   }
@@ -151,5 +179,11 @@
 
   setInterval(aktualisiere, POLL_MS);
 
-  global.KCDienstplanKasse = { oeffnen: oeffne, aktualisieren: aktualisiere };
+  // 07.12.2026 „Wer ist da?“ (kc-wer-ist-da.js) liest denselben Plan – kein zusaetzlicher Abruf
+  function standText() {
+    const q = quellStand ? new Date(quellStand) : null;
+    if (q && !Number.isNaN(q.getTime())) return `${q.toLocaleDateString('de-DE')} ${q.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`;
+    return letzterAbruf ? `abgerufen ${letzterAbruf.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr` : 'noch keine Verbindung';
+  }
+  global.KCDienstplanKasse = { oeffnen: oeffne, aktualisieren: aktualisiere, schichten: () => schichten.slice(), standText };
 })(window);

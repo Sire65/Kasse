@@ -20,7 +20,7 @@
     tipBtn: '\uD83D\uDC9D TRINKGELD',
     complaintBtn: '\u21A9 REKLAMATION',
     accountChargeBtn: '\uD83D\uDCC4 KONTO',
-    staffBtn: '\uD83D\uDC65 PERSONAL',
+    staffBtn: '\u2B50 SONDER',
     moreBtn: '\u2022\u2022\u2022 MEHR',
   };
   const original = {};

@@ -54,19 +54,21 @@ const ANSICHTEN = process.env.NUR ? [[1024, 768]] : [[1024, 768], [1024, 700], [
         await p.click('#payBtn', { force: true }); await p.waitForTimeout(1200); await zu();
         const nachBar = await knopf();
         await gluehwein(); await p.waitForTimeout(200);
+        // KC-KASSE-SONDER (15.12.2026): der Knopf heisst SONDER und oeffnet das Sonder-Fenster; Personal wird dort gewaehlt
         await p.click('#staffBtn', { force: true }); await p.waitForTimeout(200);
+        await p.click('#sonderPersonalBtn'); await p.waitForTimeout(300);
         const frage2 = await p.evaluate(() => document.getElementById('confirmTitle').textContent); await zu();
-        pr(`${seite}: Minus-Bon zeigt "ALS SPENDE" und fragt nach, nach BAR wieder PERSONAL (Personalverbrauch)`,
-          /ALS SPENDE/.test(waehrend) && /Spende/.test(frage) && /PERSONAL/.test(nachBar) && /Personalverbrauch/.test(frage2), `${waehrend} / ${frage} → ${nachBar} / ${frage2}`);
+        pr(`${seite}: Minus-Bon zeigt "ALS SPENDE" und fragt nach, nach BAR wieder SONDER (Personalverbrauch)`,
+          /ALS SPENDE/.test(waehrend) && /Spende/.test(frage) && /SONDER/.test(nachBar) && /Personalverbrauch/.test(frage2), `${waehrend} / ${frage} → ${nachBar} / ${frage2}`);
         // b) als Spende gebucht -> danach wieder PERSONAL
         await minusBon(); await p.waitForTimeout(200);
         await p.click('#staffBtn', { force: true }); await p.waitForTimeout(200); await p.click('#confirmAction'); await p.waitForTimeout(1200); await zu();
         const nachSpende = await knopf();
-        pr(`${seite}: nach Spende-Buchung wieder PERSONAL`, /PERSONAL/.test(nachSpende) && !/SPENDE/.test(nachSpende), nachSpende);
+        pr(`${seite}: nach Spende-Buchung wieder SONDER`, /SONDER/.test(nachSpende) && !/SPENDE/.test(nachSpende), nachSpende);
         // c) Bon durch weiteren Artikel wieder positiv -> sofort wieder PERSONAL
         await minusBon(); await gluehwein(); await p.waitForTimeout(200);
         const gemischt = await knopf();
-        pr(`${seite}: Bon wieder positiv -> PERSONAL`, /PERSONAL/.test(gemischt), gemischt);
+        pr(`${seite}: Bon wieder positiv -> SONDER`, /SONDER/.test(gemischt), gemischt);
         // d) eigene Beschriftung aus den Knopf-Einstellungen bleibt erhalten
         await p.evaluate(() => { state.master.workspaceButtons = { staffBtn: { label: 'TEAM-VERZEHR', symbol: '☕' } }; applyWorkspace(); state.cart = []; renderCart(); });
         await minusBon(); await p.waitForTimeout(200); const eigenWaehrend = await knopf();
