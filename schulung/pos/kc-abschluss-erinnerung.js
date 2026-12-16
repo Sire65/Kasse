@@ -155,6 +155,15 @@
     beschriften();
     return !!(a && b);
   }
+  // KC-KASSE-MEHR-EINSTELLUNGEN: Zeit direkt waehlen (Reiter "Einstellungen") - gleiche Wirkung wie der Zeit-Knopf.
+  function setzeSekunden(n) {
+    const v = Number(n);
+    if (!STUFEN.includes(v)) return false;
+    schreib(LAGER_SEK, v); schreib(LAGER_AN, '1');
+    letzterTipp = Date.now(); alarmAus();
+    hinweis('Erinnerung nach ' + v + ' Sekunden'); beschriften();
+    return true;
+  }
   function beschriften() {
     const an = istAn();
     const a = doc.getElementById('kcErinnerungSchalter');
@@ -270,6 +279,6 @@
     const more = doc.getElementById('moreDialog');
     if (more && global.MutationObserver) new MutationObserver(beschriften).observe(more, { attributes: true, attributeFilter: ['open'] });
   }
-  global.KCAbschlussErinnerung = { pruefen: takt, alarmAus, sekunden, istAn, vorwarnSek: VORWARN_SEK, version: '1.2.0' };
+  global.KCAbschlussErinnerung = { pruefen: takt, alarmAus, sekunden, istAn, zeit: zeitWert, stufen: STUFEN.slice(), setzeSekunden, vorwarnSek: VORWARN_SEK, version: '1.2.1' };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
 })(window);

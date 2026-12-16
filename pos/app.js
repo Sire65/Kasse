@@ -2210,6 +2210,12 @@ function kcHakenDialogZeichnen(){
   const stand=dialog.querySelector("#kcHakenTonStand");
   if(stand)stand.textContent=!e.an?"Der Haken ist ausgeschaltet.":kcKassentonIstAus()?"Kassenton ist gerade AUS → der Haken erscheint nach jedem Verkauf.":"Kassenton ist gerade AN → nach Verkäufen kein Haken (der Ton bestätigt), bei Trinkgeld, Entnahme und Reklamation schon.";
 }
+// KC-KASSE-MEHR-EINSTELLUNGEN: dieselbe Einstellung wie "Artikel nebeneinander" in den geschuetzten Einstellungen,
+// damit Mitglieder sie unter MEHR > Einstellungen selbst umstellen koennen. Wirkt sofort.
+window.KCArtikelSpalten=Object.freeze({
+  wert(){const w=String(state.master.articleColumns||"3");return ["3","4","auto"].includes(w)?w:"3"},
+  setze(w){w=String(w);if(!["3","4","auto"].includes(w))return false;state.master.articleColumns=w;saveMaster();renderProducts();return true}
+});
 window.KCGruenerHaken=Object.freeze({einstellungen:kcHakenEinstellungen,speichern:kcHakenSpeichern,zeigen:kcGruenerHakenZeigen,oeffnen:kcGruenerHakenEinstellungenOeffnen});
 async function completeSale(method,{type="sale",silent=false,changeTarget=null,directSettlement=false,payoutHandledWithoutCash=false,helperGroup=null}={}){
   if(state.saleInProgress)return false;
