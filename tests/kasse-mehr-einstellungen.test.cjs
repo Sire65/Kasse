@@ -63,7 +63,7 @@ const BILD = process.env.BILD || '';
           oberflaeche: !!document.querySelector('#kcMehrEinst [data-kc-zeile="oberflaeche"] #kcAufbauWahl'), hinweis: feld.querySelector('.kc-me-hinweis')?.textContent || '' }; });
       pr(`${n}: „Einstellungen“ zeigt nur Einstellungen, Schließen bleibt`, ei.feld && ei.funktionen === 0 && ei.zu && /nur für diese Kasse/.test(ei.hinweis), JSON.stringify({ f: ei.funktionen, zu: ei.zu }));
       pr(`${n}: vier Gruppen in fester Reihenfolge`, /Anzeige\|.*Beim Verkaufen\|.*Erinnerung.*\|.*Zum Fertigmachen/.test(ei.titel), ei.titel);
-      pr(`${n}: alle Zeilen vorhanden`, ei.zeilen === 'spalten,ansicht,kopf,oberflaeche,menge,haken,erinnerung,erinnerungZeit,fertig,fertigGross,fertigKlein', ei.zeilen);
+      pr(`${n}: alle Zeilen vorhanden`, ei.zeilen === 'spalten,ansicht,kopf,akku,oberflaeche,menge,haken,erinnerung,erinnerungZeit,fertig,fertigGross,fertigKlein', ei.zeilen);
       pr(`${n}: gleichmäßig – alle Zeilen gleich breit, mindestens 60 px hoch, Tasten mindestens 44 px`, ei.links === 1 && ei.rechts === 1 && ei.minHoehe >= 60 && ei.knopfHoehe >= 44, `${ei.links}/${ei.rechts}/${ei.minHoehe}/${ei.knopfHoehe}`);
       pr(`${n}: in jeder Zeile ist genau eine Wahl markiert`, ei.genauEiner);
       pr(`${n}: Auswahl „Oberfläche“ steht am Ende von „Anzeige“`, ei.oberflaeche);
@@ -137,7 +137,7 @@ const BILD = process.env.BILD || '';
       await c.close();
     }
     for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennungen in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => { const t = fs.readFileSync(path.join(W, d, x), 'utf8');
-      return ['app.js?build=0.31.3.6-r107-plus-zeichen', 'kc-bedienung-farbig.js?build=0.1.6', 'kc-abschluss-erinnerung.js?build=1.3.0', 'kc-ansicht-umschalter.js?build=0.1.1', 'kc-oberflaechen-anwenden.js?build=0.9.22'].every((k) => t.includes(k)); }));
+      return ['app.js?build=0.31.3.6-r108-scanner-lampe', 'kc-bedienung-farbig.js?build=0.1.7', 'kc-abschluss-erinnerung.js?build=1.3.0', 'kc-ansicht-umschalter.js?build=0.1.1', 'kc-oberflaechen-anwenden.js?build=0.9.22'].every((k) => t.includes(k)); }));
   } finally { await b.close(); s.close(); }
   console.log(f ? `FEHLER: ${f}` : 'PASS kasse-mehr-einstellungen'); process.exit(f ? 1 : 0);
 })();

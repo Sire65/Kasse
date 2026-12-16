@@ -225,9 +225,9 @@
 
 <dialog id="messageHistoryDialog" class="message-history-dialog">
   <form method="dialog" class="dialog-card message-history-card">
-    <div class="message-history-head"><h2>Letzte Meldungen</h2><button value="cancel" aria-label="Schließen">×</button></div>
+    <div class="message-history-head"><h2>Letzte Meldungen</h2><button value="cancel" aria-label="Schließen" formnovalidate>×</button></div>
     <ol id="messageHistoryList" class="message-history-list"></ol>
-    <div class="dialog-actions"><button value="cancel">Schließen</button></div>
+    <div class="dialog-actions"><button value="cancel" formnovalidate>Schließen</button></div>
   </form>
 </dialog>
 
@@ -236,7 +236,7 @@
     <h2 id="confirmTitle">Bestätigen</h2>
     <p id="confirmText"></p>
     <div class="dialog-actions">
-      <button value="cancel">Abbrechen</button>
+      <button value="cancel" formnovalidate>Abbrechen</button>
       <button id="confirmAction" value="confirm" class="danger-action">Bestätigen</button>
     </div>
   </form>
@@ -276,7 +276,7 @@
       <button type="button" data-action="currency">💱 Währungsrechner</button>
       <button type="button" data-action="central">Servicefreigabe</button>
       <button type="button" id="layoutQuickToggle" class="kc-ansicht-schalter" title="Zwischen bisheriger und neuer Kassenansicht umschalten"><span class="kc-ansicht-punkt" aria-hidden="true"></span><span class="kc-ansicht-text">Neue Ansicht</span></button>
-      <button value="close">Schließen</button>
+      <button value="close" formnovalidate>Schließen</button>
     </div>
   </form>
 </dialog>
@@ -307,7 +307,7 @@
       <p id="sonderRabattHinweis" class="sonder-hinweis" hidden></p>
       <div id="sonderRabattKnoepfe" class="sonder-rabatt-grid"></div>
     </fieldset>
-    <div class="dialog-actions"><button type="button" id="sonderRabattEntfernen" hidden>Rabatt entfernen</button><button value="cancel">Abbrechen</button></div>
+    <div class="dialog-actions"><button type="button" id="sonderRabattEntfernen" hidden>Rabatt entfernen</button><button value="cancel" formnovalidate>Abbrechen</button></div>
   </form>
 </dialog>
 
@@ -326,7 +326,7 @@
     <div class="currency-actions"><button type="button" id="currencyRefresh" class="primary-action">↻ Kurse mit Internet abgleichen</button><button type="button" id="currencyHistoryToggle">Historie anzeigen</button></div>
     <div id="currencyHistoryPanel" class="currency-history" hidden><h3>Wechselkurshistorie</h3><div class="currency-table-wrap"><table><thead><tr><th>Abruf</th><th>Kursstand</th><th>Quelle</th><th>Währungen</th><th>Status</th></tr></thead><tbody id="currencyHistoryBody"></tbody></table></div><button type="button" id="currencyHistoryClear" class="quiet-danger">Lokale Historie leeren</button></div>
     <aside class="currency-disclaimer"><b>Hinweis – keine Gewähr:</b> Die angezeigten Wechselkurse dienen ausschließlich der Orientierung. Trotz regelmäßiger Aktualisierung wird keine Gewähr für Richtigkeit, Vollständigkeit oder Aktualität übernommen. Maßgeblich sind die tatsächlich von Banken, Zahlungsdienstleistern oder Wechselstuben verwendeten Kurse. Die ECB veröffentlicht ihre Referenzkurse zu Informationszwecken und rät von ihrer Verwendung für Transaktionen ab.</aside>
-    <div class="dialog-actions"><a class="source-link" href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html" target="_blank" rel="noopener">Offizielle ECB-Quelle öffnen</a><button value="close">Schließen</button></div>
+    <div class="dialog-actions"><a class="source-link" href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html" target="_blank" rel="noopener">Offizielle ECB-Quelle öffnen</a><button value="close" formnovalidate>Schließen</button></div>
   </form>
 </dialog>
 
@@ -334,7 +334,7 @@
   <form method="dialog" class="dialog-card display-settings-card">
     <div class="display-settings-head">
       <div><span class="info-kicker">KASSENANSICHT</span><h2>Warengruppen und Artikel</h2></div>
-      <button value="cancel" class="icon-close" aria-label="Schließen">×</button>
+      <button value="cancel" class="icon-close" aria-label="Schließen" formnovalidate>×</button>
     </div>
     <p class="display-settings-note">Hier wird nur festgelegt, was auf dieser Kasse angezeigt wird. Preise und Stammdaten können hier nicht verändert werden.</p>
     <div class="display-settings-columns">
@@ -342,7 +342,7 @@
       <section><h3>Artikel</h3><div id="displayArticleList" class="display-check-list article-display-list"></div></section>
     </div>
     <div class="dialog-actions">
-      <button value="cancel">Abbrechen</button>
+      <button value="cancel" formnovalidate>Abbrechen</button>
       <button type="button" id="applyDisplaySettings" class="primary-action">Übernehmen</button>
     </div>
   </form>
@@ -353,7 +353,7 @@
     <h2 id="optionTitle">Zusatz wählen</h2>
     <p id="optionSubtitle" class="option-subtitle"></p>
     <div id="optionButtons" class="option-grid"></div>
-    <button value="cancel" class="dialog-close">Abbrechen</button>
+    <button value="cancel" class="dialog-close" formnovalidate>Abbrechen</button>
   </form>
 </dialog>
 
@@ -361,11 +361,11 @@
   <form method="dialog" class="dialog-card sales-time-card">
     <div class="admin-home-head">
       <div><span class="info-kicker">VERKAUFSZEITEN HEUTE</span><h2 id="salesTimeTitle">Artikel</h2></div>
-      <button value="close" class="icon-close" aria-label="Schließen">×</button>
+      <button value="close" class="icon-close" aria-label="Schließen" formnovalidate>×</button>
     </div>
     <p id="salesTimeSubtitle" class="sales-time-subtitle"></p>
     <div id="salesTimeList" class="sales-time-list"></div>
-    <div class="dialog-actions"><button value="close">Schließen</button></div>
+    <div class="dialog-actions"><button value="close" formnovalidate>Schließen</button></div>
   </form>
 </dialog>
 
@@ -376,20 +376,20 @@
         <span class="info-kicker">ARTIKELINFORMATION</span>
         <h2 id="productInfoTitle">Artikel</h2>
       </div>
-      <button value="close" class="icon-close" aria-label="Schließen">×</button>
+      <button value="close" class="icon-close" aria-label="Schließen" formnovalidate>×</button>
     </div>
     <img id="productInfoImage" class="product-info-image" alt="">
     <div id="productInfoContent" class="product-info-content"></div>
-    <div class="dialog-actions product-info-actions"><button type="button" id="productInfoAusverkauftBtn" class="secondary-action">🚫 Als ausverkauft markieren</button><button type="button" id="productInfoSalesBtn" class="secondary-action" title="Verkaufszeiten heute - wie beim Favoriten-Stern">📊 Verkäufe &amp; Prognose</button><button type="button" id="productInfoDetailsBtn" class="primary-action">Vollständige Produktinformationen</button><button value="close" class="dialog-close">Schließen</button></div>
+    <div class="dialog-actions product-info-actions"><button type="button" id="productInfoAusverkauftBtn" class="secondary-action">🚫 Als ausverkauft markieren</button><button type="button" id="productInfoSalesBtn" class="secondary-action" title="Verkaufszeiten heute - wie beim Favoriten-Stern">📊 Verkäufe &amp; Prognose</button><button type="button" id="productInfoDetailsBtn" class="primary-action">Vollständige Produktinformationen</button><button value="close" class="dialog-close" formnovalidate>Schließen</button></div>
   </form>
 </dialog>
 
 <dialog id="productDetailsDialog">
   <form method="dialog" class="dialog-card product-details-card">
-    <div class="info-dialog-head"><div><span class="info-kicker">PRODUKTDATENBLATT</span><h2 id="productDetailsTitle">Artikel</h2></div><button value="close" class="icon-close" aria-label="Schließen">×</button></div>
+    <div class="info-dialog-head"><div><span class="info-kicker">PRODUKTDATENBLATT</span><h2 id="productDetailsTitle">Artikel</h2></div><button value="close" class="icon-close" aria-label="Schließen" formnovalidate>×</button></div>
     <div id="productDetailsStatus" class="product-data-status"></div>
     <div id="productDetailsContent" class="product-details-content"></div>
-    <button value="close" class="dialog-close">Schließen</button>
+    <button value="close" class="dialog-close" formnovalidate>Schließen</button>
   </form>
 </dialog>
 
@@ -400,7 +400,7 @@
         <span class="info-kicker">GESCHÜTZTER SERVICE</span>
         <h2>Einstellungen</h2>
       </div>
-      <button value="cancel" class="icon-close" aria-label="Schließen">×</button>
+      <button value="cancel" class="icon-close" aria-label="Schließen" formnovalidate>×</button>
     </div>
 
     <div class="settings-tabs" role="tablist">
@@ -1042,7 +1042,7 @@
     </section>
 
     <div class="dialog-actions settings-actions">
-      <button value="cancel">Abbrechen</button>
+      <button value="cancel" formnovalidate>Abbrechen</button>
       <button id="saveTestSettings" value="save" class="primary-action">Einstellungen speichern</button>
     </div>
   </form>
@@ -1058,7 +1058,7 @@
     <h3>Letzte fünf Bons</h3>
     <div id="recentBons" class="recent-bons"></div>
     <div id="bonSearchResult"></div>
-    <button value="close" class="dialog-close">Schließen</button>
+    <button value="close" class="dialog-close" formnovalidate>Schließen</button>
   </form>
 </dialog>
 
@@ -1074,7 +1074,7 @@
     <div id="roundUpChoices" class="roundup-grid"></div>
     <label>Freier Zielbetrag<input id="roundUpCustom" type="number" min="0" step="0.01"></label>
     <div class="dialog-actions">
-      <button value="cancel">Abbrechen</button>
+      <button value="cancel" formnovalidate>Abbrechen</button>
       <button type="button" id="applyRoundUpCustom" class="primary-action">Übernehmen</button>
     </div>
   </form>
@@ -1084,7 +1084,7 @@
   <form method="dialog" class="dialog-card operator-card">
     <h2>Bediener auswählen</h2>
     <div id="operatorList" class="operator-grid"></div>
-    <button value="close">Schließen</button>
+    <button value="close" formnovalidate>Schließen</button>
   </form>
 </dialog>
 <dialog id="dienstplanDialog">
@@ -1102,13 +1102,13 @@
     <div id="dienstplanListe" class="dienstplan-liste"></div>
     <small id="dienstplanStand" class="dienstplan-stand"></small>
     <button type="button" id="werIstDaBtn" class="wer-ist-da-knopf">🧑‍🍳 Wer ist da?</button>
-    <button value="close">Schließen</button>
+    <button value="close" formnovalidate>Schließen</button>
   </form>
 </dialog>
 
 <dialog id="werIstDaDialog">
   <form method="dialog" class="dialog-card wid-karte">
-    <header class="wid-kopf"><h2>🧑‍🍳 Wer ist da?</h2><span><button type="button" id="werIstDaGrossBtn">⛶ Groß</button><button value="close">Schließen</button></span></header>
+    <header class="wid-kopf"><h2>🧑‍🍳 Wer ist da?</h2><span><button type="button" id="werIstDaGrossBtn">⛶ Groß</button><button value="close" formnovalidate>Schließen</button></span></header>
     <div id="werIstDaInhalt"></div>
   </form>
 </dialog>
@@ -1125,7 +1125,7 @@
   <form method="dialog" class="dialog-card tip-card">
     <div class="admin-home-head">
       <div><span class="info-kicker">TRINKGELD</span><h2>Trinkgeld erfassen</h2></div>
-      <button value="close" class="icon-close">×</button>
+      <button value="close" class="icon-close" formnovalidate>×</button>
     </div>
     <p>Ein unten zusammengestellter Geldbetrag wird automatisch als Trinkgeld übernommen.</p>
     <p id="tipStagedAmount" class="tip-staged-amount" hidden></p>
@@ -1141,7 +1141,7 @@
     <label>Bonnummer optional<input id="tipBonNumber" inputmode="numeric"></label>
     <label>Bemerkung optional<input id="tipNote"></label>
     <div class="dialog-actions">
-      <button value="cancel">Abbrechen</button>
+      <button value="cancel" formnovalidate>Abbrechen</button>
       <button type="button" id="saveCustomTip" class="primary-action">Trinkgeld speichern</button>
     </div>
   </form>
@@ -1159,7 +1159,7 @@
       <button type="button" data-zf="1">1</button><button type="button" data-zf="2">2</button><button type="button" data-zf="3">3</button>
       <button type="button" data-zf=",">,</button><button type="button" data-zf="0">0</button><button type="button" data-zf="back">⌫</button>
     </div>
-    <div class="dialog-actions"><button value="cancel">Abbrechen</button><button type="button" id="zahlenfeldOk" class="primary-action">OK</button></div>
+    <div class="dialog-actions"><button value="cancel" formnovalidate>Abbrechen</button><button type="button" id="zahlenfeldOk" class="primary-action">OK</button></div>
   </form>
 </dialog>
 
@@ -1172,7 +1172,7 @@
     </div>
     <label>Andere Menge<input id="customQuantity" type="number" min="1" max="99"></label>
     <button type="button" id="applyCustomQuantity" class="primary-action">Übernehmen</button>
-    <button value="close">Abbrechen</button>
+    <button value="close" formnovalidate>Abbrechen</button>
   </form>
 </dialog>
 
@@ -1180,7 +1180,7 @@
   <form method="dialog" class="dialog-card workflow-card">
     <div class="admin-home-head">
       <div><span class="info-kicker">TAGESABLAUF</span><h2 id="workflowTitle">Öffnungsassistent</h2></div>
-      <button value="close" class="icon-close">×</button>
+      <button value="close" class="icon-close" formnovalidate>×</button>
     </div>
     <div id="workflowSteps" class="workflow-steps"></div>
     <div class="workflow-footer">
@@ -1194,13 +1194,13 @@
   <form method="dialog" class="dialog-card closing-card">
     <div class="admin-home-head">
       <div><span class="info-kicker">ZWISCHENSTAND</span><h2>X-Bericht</h2></div>
-      <button value="close" class="icon-close">×</button>
+      <button value="close" class="icon-close" formnovalidate>×</button>
     </div>
     <p class="closing-hinweis closing-hinweis-info">Reiner Zwischenstand zur Kontrolle – schließt die Kasse NICHT ab und setzt nichts zurück. Kann beliebig oft aufgerufen werden.</p>
     <!-- 23.09.2026: Inhalt wird in Bloecken aus xBerichtAbschnitte() gebaut (Bargeld, ohne Bargeld, Trinkgeld, Pfand, Sonstiges) -->
     <div id="xBerichtInhalt" class="xbericht-abschnitte"></div>
     <div class="dialog-actions">
-      <button value="cancel">Schließen</button>
+      <button value="cancel" formnovalidate>Schließen</button>
       <button type="button" id="printXBericht" class="primary-action">🖨 Drucken</button>
     </div>
   </form>
@@ -1210,7 +1210,7 @@
   <form method="dialog" class="dialog-card closing-card">
     <div class="admin-home-head">
       <div><span class="info-kicker">CLOSINGCORE</span><h2>Tagesabschluss</h2></div>
-      <button value="close" class="icon-close">×</button>
+      <button value="close" class="icon-close" formnovalidate>×</button>
     </div>
     <!-- Erscheint NUR, wenn fuer heute kein Anfangsbestand gebucht ist. Bewusst hier im
          Abschluss und nicht auf der Verkaufsoberflaeche - die Standbesatzung soll waehrend
@@ -1244,7 +1244,7 @@
     </section>
     <label>Abschlussnotiz<textarea id="closingNote" rows="3" placeholder="z. B. Schichtende Weihnachtsmarkt"></textarea></label>
     <div class="dialog-actions">
-      <button value="cancel">Abbrechen</button>
+      <button value="cancel" formnovalidate>Abbrechen</button>
       <button type="button" id="createClosingCode" class="primary-action">Abschlusscode erzeugen</button>
     </div>
     <textarea id="closingPayload" rows="7" readonly placeholder="Der Abschlusscode erscheint hier."></textarea>
@@ -1268,7 +1268,7 @@
   <form method="dialog" class="dialog-card discount-card discount-card-v2">
     <div class="admin-home-head">
       <div><span id="discountDialogKicker" class="info-kicker">WARENKORB</span><h2 id="discountDialogTitle">Rabatt festlegen</h2></div>
-      <button value="close" class="icon-close" aria-label="Schließen">×</button>
+      <button value="close" class="icon-close" aria-label="Schließen" formnovalidate>×</button>
     </div>
     <div class="discount-summary" id="discountSummary">
       <div><span>Positionen im Warenkorb</span><strong id="discountSummaryCount">0</strong></div>
@@ -1311,7 +1311,7 @@
       <button type="button" id="discountMiniKeypadOk" class="primary-action discount-mini-keypad-ok">OK</button>
     </div>
     <label class="discount-note-label">Ergänzung zum Grund<input id="discountReasonNote" maxlength="160" placeholder="optional"></label>
-    <div class="dialog-actions"><button type="button" id="clearDiscountBtn">Rabatt entfernen</button><button value="cancel">Abbrechen</button><button type="button" id="applyDiscountBtn" class="primary-action" disabled>Rabatt übernehmen</button></div>
+    <div class="dialog-actions"><button type="button" id="clearDiscountBtn">Rabatt entfernen</button><button value="cancel" formnovalidate>Abbrechen</button><button type="button" id="applyDiscountBtn" class="primary-action" disabled>Rabatt übernehmen</button></div>
   </form>
 </dialog>
 
@@ -1378,7 +1378,7 @@
       <button type="button" id="scanWithdrawalReceipt">📷 BON / QUITTUNG EINSCANNEN</button>
       <span id="withdrawReceiptStatus">Noch kein Beleg erfasst.</span>
     </div>
-    <div class="dialog-actions"><button value="cancel">Abbrechen</button><button type="button" id="saveWithdrawal" class="primary-action">Entnahme speichern</button></div>
+    <div class="dialog-actions"><button value="cancel" formnovalidate>Abbrechen</button><button type="button" id="saveWithdrawal" class="primary-action">Entnahme speichern</button></div>
   </form>
 </dialog>
 
@@ -1387,14 +1387,14 @@
     <h2 id="aushilfeDialogTitel">Welche Aushilfe?</h2>
     <p>Wer bekommt das Geld direkt aus der Kasse?</p>
     <div id="aushilfeAuswahl" class="kc-aushilfe-grid"></div>
-    <div class="dialog-actions"><button value="cancel">Abbrechen</button></div>
+    <div class="dialog-actions"><button value="cancel" formnovalidate>Abbrechen</button></div>
   </form>
 </dialog>
 
 
 <dialog id="accountChargeDialog">
   <form method="dialog" class="dialog-card account-card">
-    <div class="admin-home-head"><div><span class="info-kicker">UNBARE ZAHLUNG</span><h2>Auf Konto buchen</h2></div><button value="close" class="icon-close">×</button></div>
+    <div class="admin-home-head"><div><span class="info-kicker">UNBARE ZAHLUNG</span><h2>Auf Konto buchen</h2></div><button value="close" class="icon-close" formnovalidate>×</button></div>
     <label>Konto suchen<input id="accountSearch" type="search" placeholder="z. B. Stadtmarketing"></label>
     <div id="accountList" class="account-list"></div>
     <section id="accountSelectedPanel" class="account-selected" hidden>
@@ -1410,15 +1410,15 @@
 
 <dialog id="accountBalanceDialog">
   <form method="dialog" class="dialog-card account-card">
-    <div class="admin-home-head"><div><span class="info-kicker">KONTOSTANDSABFRAGE</span><h2 id="balanceDialogTitle">Kontostand</h2></div><button value="close" class="icon-close">×</button></div>
+    <div class="admin-home-head"><div><span class="info-kicker">KONTOSTANDSABFRAGE</span><h2 id="balanceDialogTitle">Kontostand</h2></div><button value="close" class="icon-close" formnovalidate>×</button></div>
     <div id="balanceDialogBody"></div>
-    <button value="close">Schließen</button>
+    <button value="close" formnovalidate>Schließen</button>
   </form>
 </dialog>
 
 <dialog id="accountControlDialog">
   <form method="dialog" class="dialog-card account-control-card">
-    <div class="admin-home-head"><div><span class="info-kicker">GESCHÜTZTE KONFIGURATION</span><h2>Konten & Rechnungen</h2></div><button value="close" class="icon-close">×</button></div>
+    <div class="admin-home-head"><div><span class="info-kicker">GESCHÜTZTE KONFIGURATION</span><h2>Konten & Rechnungen</h2></div><button value="close" class="icon-close" formnovalidate>×</button></div>
     <div class="account-control-grid">
       <section>
         <h3>Konto anlegen / bearbeiten</h3>
@@ -1448,7 +1448,7 @@
 
 <dialog id="sharedCashControlDialog">
   <form method="dialog" class="dialog-card account-card">
-    <div class="admin-home-head"><div><span class="info-kicker">BARGELDÜBERGABE</span><h2>Gemeinsamer Wechselgeldbestand</h2></div><button value="close" class="icon-close">×</button></div>
+    <div class="admin-home-head"><div><span class="info-kicker">BARGELDÜBERGABE</span><h2>Gemeinsamer Wechselgeldbestand</h2></div><button value="close" class="icon-close" formnovalidate>×</button></div>
     <label><input id="sharedCashEnabled" type="checkbox"> Betrag gilt gemeinsam für mehrere Kassen</label>
     <label>Bezeichnung<input id="sharedCashName" value="Weihnachtsmarkt 2026"></label>
     <label>Gesamtbetrag €<input id="sharedCashAmount" type="number" min="0" step=".01" value="1200"></label>
@@ -1464,7 +1464,7 @@
   <form method="dialog" class="dialog-card tuv-card">
     <div class="admin-home-head">
       <div><span class="info-kicker">INTERNER SELBSTTEST</span><h2>Systemprüfung</h2></div>
-      <button value="close" class="icon-close" aria-label="Schließen">×</button>
+      <button value="close" class="icon-close" aria-label="Schließen" formnovalidate>×</button>
     </div>
     <p class="hint">Technischer KC-Selbsttest. Dies ist keine amtliche Zertifizierung oder Sachverständigenprüfung.</p>
     <div id="tuvSummary" class="tuv-summary">Test wird vorbereitet …</div>
@@ -1472,7 +1472,7 @@
     <div class="dialog-actions">
       <button type="button" id="runTuvAgain">Erneut prüfen</button>
       <button type="button" id="downloadTuvReport" class="primary-action superadmin-only">Verschlüsselte Prüfdatei speichern</button>
-      <button value="close">Schließen</button>
+      <button value="close" formnovalidate>Schließen</button>
     </div>
   </form>
 </dialog>
@@ -1490,7 +1490,7 @@
     <input type="text" id="cashShortCodeInput" placeholder="z. B. 2-1-060000-4" maxlength="12">
     <button type="button" id="applyCashShortCode">Kurzcode übernehmen</button>
     <div id="cashShortCodeResult"></div>
-    <button value="close">Schließen</button>
+    <button value="close" formnovalidate>Schließen</button>
   </form>
 </dialog>
 
@@ -1503,7 +1503,7 @@
         <span class="info-kicker">GESCHÜTZTER BEREICH</span>
         <h2>Verwaltung</h2>
       </div>
-      <button value="close" class="icon-close">×</button>
+      <button value="close" class="icon-close" formnovalidate>×</button>
     </div>
     <div class="admin-home-grid">
       <button type="button" data-admin-target="settings">Stammdaten & Einstellungen</button>
@@ -1539,7 +1539,7 @@
       <button type="button" id="developerAdminLogin" class="developer-access-button">Adminbereich jetzt öffnen</button>
     </div>
     <div class="dialog-actions">
-      <button value="cancel">Abbrechen</button>
+      <button value="cancel" formnovalidate>Abbrechen</button>
     </div>
   </form>
 </dialog>
@@ -1555,7 +1555,7 @@
       <button type="button" id="goStartBtn">⌂ Zur Startseite</button>
       <button type="button" id="finishAppBtn" class="danger-action">⏻ Kasse beenden</button>
     </div>
-    <button value="cancel" class="dialog-close">Abbrechen</button>
+    <button value="cancel" class="dialog-close" formnovalidate>Abbrechen</button>
   </form>
 </dialog>
 <div id="fullscreenGate" class="fullscreen-gate" hidden>
@@ -1620,7 +1620,7 @@
     document.body.appendChild(s);
   }
   window.KCMasterDataSync.bereit.finally(() => {
-    ladeNacheinander(['images-v3.js?build=4-alt', 'app.js?build=0.31.3.6-r107-plus-zeichen', 'kc-abschluss-schnell.js?build=1.0.1', 'kc-abschluss-markttag.js?build=1.0.0', '../shared/kc-happyhour.js?build=0.1.0', 'kc-happyhour-pos.js?build=0.1.0', 'kc-meldeweg.js?build=0.1.0', '../shared/kc-security-card.js?build=0.1.0', 'kc-security-card-pos.js?build=0.1.1', 'kc-zahl-zoom.js?build=0.2.0', 'kc-ansicht-umschalter.js?build=0.1.1', 'kc-startup-check.js?build=0.2.0', 'kc-pin-lock.js?build=0.2.0', 'kc-layout-neu.js?build=0.1.2', 'kc-bedienung-farbig.js?build=0.1.6', '../shared/kc-oberflaechen-format.js?build=0.1.0', 'kc-oberflaechen-pos.js?build=0.1.0', 'kc-oberflaechen-anwenden.js?build=0.9.22', 'kc-abschluss-erinnerung.js?build=1.3.0', 'kc-kopfzeile.js?build=0.3.0', 'kc-schulung.js?build=0.1.1', 'kc-schulungsvideos.js?build=0.3.1', 'kc-schulungsvideos-inhalt.js?build=0.4.0', 'kc-fertigmachen.js?build=1.3.0', '../rechner/rechner-modus.js?build=88f74e8bf5']);
+    ladeNacheinander(['images-v3.js?build=4-alt', 'app.js?build=0.31.3.6-r108-scanner-lampe', 'kc-abschluss-schnell.js?build=1.0.1', 'kc-abschluss-markttag.js?build=1.0.0', '../shared/kc-happyhour.js?build=0.1.0', 'kc-happyhour-pos.js?build=0.1.0', 'kc-meldeweg.js?build=0.1.0', '../shared/kc-security-card.js?build=0.1.0', 'kc-security-card-pos.js?build=0.1.1', 'kc-zahl-zoom.js?build=0.2.0', 'kc-ansicht-umschalter.js?build=0.1.1', 'kc-startup-check.js?build=0.2.0', 'kc-pin-lock.js?build=0.2.0', 'kc-layout-neu.js?build=0.1.2', 'kc-bedienung-farbig.js?build=0.1.7', '../shared/kc-oberflaechen-format.js?build=0.1.0', 'kc-oberflaechen-pos.js?build=0.1.0', 'kc-oberflaechen-anwenden.js?build=0.9.22', 'kc-abschluss-erinnerung.js?build=1.3.0', 'kc-kopfzeile.js?build=0.3.0', 'kc-schulung.js?build=0.1.1', 'kc-schulungsvideos.js?build=0.3.1', 'kc-schulungsvideos-inhalt.js?build=0.4.0', 'kc-fertigmachen.js?build=1.3.0', '../rechner/rechner-modus.js?build=88f74e8bf5']);
   });
 </script>
 <script src="pos-ui-profile-consumer.js?build=0.1.0"></script>
@@ -1628,7 +1628,7 @@
 <script src="time-clock-pos.js?build=stempel-v9"></script>
 <script src="kc-sync-status-leds.js?build=0.2.0"></script>
 <script src="kc-haenger-messung.js?build=1.1.0"></script>
-<script src="kc-sync-live-event.js?build=0.8.0"></script>
+<script src="kc-sync-live-event.js?build=0.8.1"></script>
 <script src="kc-team-praesenz.js?build=0.1.2"></script>
 <script src="kc-dienstplan-kasse.js?build=0.5.0"></script>
 <script src="kc-wer-ist-da.js?build=0.1.0"></script>
@@ -1694,9 +1694,11 @@
 <script src="kc-stand-meldungen.js?build=1.1.1" defer></script>
 <!-- KC-FEIERABEND: Knopf „Feierabend“ im MEHR-Menü – Kassen-PC vor dem Hauptschalter sauber herunterfahren -->
 <script src="kc-programm-version.js?build=1.1.0" defer></script>
-<script src="kc-scanner-status.js?build=1.2.1" defer></script>
+<script src="kc-scanner-status.js?build=1.3.0" defer></script>
 <script src="kc-bildschirm-reinigen.js?build=1.1.0" defer></script>
 <script src="kc-mengenfenster.js?build=1.8.0" defer></script>
-<script src="kc-kopf-klein.js?build=1.0.0" defer></script>
+<script src="kc-kopf-klein.js?build=1.0.1" defer></script>
+<script src="kc-akku-warnung.js?build=1.0.0" defer></script>
+<script src="kc-dialog-schliessen.js?build=1.0.0" defer></script>
 </body>
 </html>

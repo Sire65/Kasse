@@ -13,6 +13,7 @@
 //        Einstellungen als gleichmaessige Zeilen (Name links, Auswahl rechts); jede Zeile bedient die
 //        vorhandene Einstellung ueber deren Modul, die alten Schalter bleiben (ausgeblendet) an ihrem Platz.
 // 0.1.6: Zeile "Kopfzeile: Klein / Immer ganz" (KC-KASSE-KOPF-KLEIN) im Reiter Einstellungen.
+// 0.1.7: Zeile "Akku-Warnung ab" (KC-KASSE-AKKU-WARNUNG) im Reiter Einstellungen.
 // 0.1.2: Alle Muelleimer rot (Betreiber: "Mache alle Muelleimer im Programm rot, besonders im Warenkorb").
 //        Das Zeichen ist auf dem iPad ein graues Farb-Emoji, das CSS-Farbe ignoriert - deshalb eingefaerbt
 //        ueber color:transparent + text-shadow (wirkt auch in Safari). Auf dem roten BON-Knopf weiss.
@@ -179,6 +180,10 @@ const GRUPPEN = [
       {id: 'kopf', name: 'Kopfzeile', hilfe: 'Klein: nur Lämpchen, Leiste und Ausgang – Meldungen größer',
         da: () => !!global.KCKopfKlein, wahl: () => [['klein', 'Klein'], ['ganz', 'Immer ganz']],
         ist: () => (global.KCKopfKlein.an() ? 'klein' : 'ganz'), setze: w => global.KCKopfKlein.setze(w === 'klein')},
+      {id: 'akku', name: 'Akku-Warnung ab', get hilfe() { return global.KCAkkuWarnung ? global.KCAkkuWarnung.hilfe() : ''; },
+        da: () => !!global.KCAkkuWarnung, wahl: () => [['aus', 'Aus']].concat(global.KCAkkuWarnung.stufen.map(s => [String(s), s + ' %'])),
+        ist: () => (global.KCAkkuWarnung.grenze() === null ? 'aus' : String(global.KCAkkuWarnung.grenze())),
+        setze: w => global.KCAkkuWarnung.setze(w === 'aus' ? 'aus' : Number(w))},
       {id: 'oberflaeche', platz: '.kc-aufbau-wahl'}
     ]},
     {titel: '🛒 Beim Verkaufen', zeilen: [

@@ -53,7 +53,7 @@
         st: [
           {wer: 'laura', x: 'Hallo, ich bin Laura. Ich zeige dir die Kopfzeile der Kasse.', zeig: ['.app-header']},
           {wer: 'laura', x: 'Oben links wählst du die Warengruppen: Getränke, Speisen, Pfand und mehr.', zeig: ['#categories']},
-          {wer: 'marc', x: 'Die drei Lampen zeigen: Gerät, Sicherung und Online. Grün heißt: alles in Ordnung.', zeig: ['#kcLedBlock']},
+          {wer: 'marc', x: 'Die vier Lampen zeigen: Gerät, Sicherung, Online und Scanner. Grün heißt: alles in Ordnung.', zeig: ['#kcLedBlock']},
           {wer: 'marc', x: 'Ist eine Lampe nicht grün, kassierst du trotzdem weiter. Die Kasse speichert alles auf dem Gerät.', zeig: ['#kcLedBlock']},
           {wer: 'laura', x: 'Daneben: das Programm, das Schloss, der Kassenton, die Uhr zum Kommen und Gehen und der Dienstplan.', zeig: ['#kcProgramStatusBtn', '#screenLockBtn', '#cashSoundBtn', '#timeClockBtn', '#dienstplanBtn']},
           {wer: 'marc', x: 'Ganz rechts sind das Menü und der Ausgang.', zeig: ['#menuBtn', '#headerExitBtn']},
