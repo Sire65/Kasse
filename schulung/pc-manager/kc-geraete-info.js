@@ -16,7 +16,7 @@
 // (Regel 1).
 (function (global) {
   'use strict';
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   const NACHKONTROLLE_MS = 60000;
   // Zu Hause (Stufe 3) kommt der Zustand über den Spiegel der Stand-Brücke – bis zu einer Minute später. Daher dort 60 s + 60 s.
   const NACHKONTROLLE_FERN_MS = 120000;
@@ -194,11 +194,13 @@
       zeile('Heute Spitze', ms(spitze), { ton: stufe(spitze), alt: !!statistik?.alt }),
     ] });
     const a = e.akku || null;
+    // KC-KASSE-AKKU-WARNUNG: eine Regel für Leiste und Infofenster (Grenzwert der Kasse, sonst 30 %)
+    const akkuSt = typeof global.KCGeraeteLeiste?.akkuStufe === 'function' ? global.KCGeraeteLeiste.akkuStufe(a) : null;
     const akkuWert = !a ? null : a.unbekannt || zahl(a.stand) === null ? 'kann das Tablet nicht melden' : `${a.stand} %${a.laedt === true ? ' · lädt' : a.laedt === false ? ' · lädt nicht' : ''}`;
     const akkuZeit = zeit(a?.gemessenUm);
     gruppen.push({ titel: 'Tablet', zeilen: [
-      zeile('Akku', akkuWert, { ton: !a || zahl(a.stand) === null ? null : a.stand <= 15 && a.laedt !== true ? 'rot' : a.stand <= 30 && a.laedt !== true ? 'warn' : 'ok',
-        alt: akkuZeit !== null && (jetzt - akkuZeit) / 1000 > 15 * 60, zusatz: akkuZeit !== null ? `gemessen ${uhr(akkuZeit, jetzt)}` : '' }),
+      zeile('Akku', akkuWert, { ton: akkuSt ? akkuSt.ton : null,
+        alt: akkuZeit !== null && (jetzt - akkuZeit) / 1000 > 15 * 60, zusatz: [akkuZeit !== null ? `gemessen ${uhr(akkuZeit, jetzt)}` : '', akkuSt ? `Warnung ab ${akkuSt.ab} %` : ''].filter(Boolean).join(' · ') }),
       zeile('Version', e.version || null),
     ] });
     gruppen.push({ titel: 'Betrieb', zeilen: [

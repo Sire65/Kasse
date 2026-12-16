@@ -150,11 +150,11 @@ p('Fernseher zu Hause: Abruf bleibt aus → rot', fernseherZustand({ dienst: tru
 // ---------------------------------------------------------------- 2. statisch
 for (const d of ['pc-manager', 'schulung/pc-manager']) {
   const h = lies(d + '/index.html');
-  p(`${d}: Leiste geladen (Skript nach dem Live-Monitor, Stil dazu)`, h.indexOf('kc-geraete-leiste.js?build=1.3.0') > h.indexOf('kc-live-monitor.js?build=0.9.0') && h.includes('kc-geraete-leiste.css?build=1.3.0') && h.indexOf('kc-live-monitor.js?build=0.9.0') > 0);
+  p(`${d}: Leiste geladen (Skript nach dem Live-Monitor, Stil dazu)`, h.indexOf('kc-geraete-leiste.js?build=1.4.0') > h.indexOf('kc-live-monitor.js?build=0.9.0') && h.includes('kc-geraete-leiste.css?build=1.3.0') && h.indexOf('kc-live-monitor.js?build=0.9.0') > 0);
   p(`${d}: dieselben Dateien wie im PC-Manager`, ['kc-geraete-leiste.js', 'kc-geraete-leiste.css', 'kc-live-monitor.js'].every((f) => lies(d + '/' + f) === lies('pc-manager/' + f)));
 }
 for (const d of ['pos', 'schulung/pos']) {
-  p(`${d}: Lebenszeichen meldet Trainingsmodus und wartendes Update, Seite + Zwischenspeicher 0.8.0`, lies(d + '/kc-sync-live-event.js').includes('training: (typeof state') && lies(d + '/kc-sync-live-event.js').includes('update: updateWartet(), tempo: nimmTempo() })') && lies(d + '/index.html').includes('kc-sync-live-event.js?build=0.9.0') && lies(d + '/service-worker.js').includes('"./kc-sync-live-event.js?build=0.9.0"'));
+  p(`${d}: Lebenszeichen meldet Trainingsmodus und wartendes Update, Seite + Zwischenspeicher 0.9.0`, lies(d + '/kc-sync-live-event.js').includes('training: (typeof state') && lies(d + '/kc-sync-live-event.js').includes('update: updateWartet(), tempo: nimmTempo() })') && lies(d + '/index.html').includes('kc-sync-live-event.js?build=0.9.0') && lies(d + '/service-worker.js').includes('"./kc-sync-live-event.js?build=0.9.0"'));
 }
 p('kein Zufall im Flackern (Regel 5)', !/Math\.random/.test(lies('pc-manager/kc-geraete-leiste.js')));
 

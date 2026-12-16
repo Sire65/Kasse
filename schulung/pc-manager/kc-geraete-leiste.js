@@ -32,7 +32,7 @@
 // Regel 4: Die Kassen kommen aus der Kassenverwaltung (window.registers), keine fest eingebauten Geräte.
 (function (global) {
   'use strict';
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
   const FRISCH_SEK = 45;              // Lebenszeichen alle 15 s – wie „Verbindung prüfen“ (kc-verbindung-pruefen.js)
   const TV_FRISCH_SEK = 75;           // der Fernseher fragt alle 30 s nach – zweimal verpasst ist eine Störung
   const TV_FRISCH_FERN_SEK = 150;     // zu Hause kommt die Abfragezeit über den Spiegel (alle 30 s + Zwischenspeicher)
@@ -59,7 +59,16 @@
     return { farbe: 'gruen', wort: 'verbunden', hinweis: 'Manager-Dienst auf dem Mini-PC antwortet' };
   }
 
-  function kasseZustand({ dienst, fernmodus, gekoppelt, lebenszeichen, training, update, gesperrt }) {
+  // KC-KASSE-AKKU-WARNUNG (16.12.2026): Stufe des Akkus nach dem an der Kasse eingestellten Grenzwert (warnAb im
+  // Lebenszeichen). Ohne gemeldeten Grenzwert gilt wie bisher 30 %; „rot“ ab dem halben Grenzwert (30 → 15 wie bisher).
+  // Nur ein gemeldeter Stand wird bewertet – unbekannt bleibt unbekannt (null), ein ladendes Tablet ist in Ordnung.
+  function akkuStufe(a) {
+    if (!a || a.unbekannt || typeof a.stand !== 'number' || !Number.isFinite(a.stand)) return null;
+    const ab = typeof a.warnAb === 'number' && a.warnAb >= 5 && a.warnAb <= 90 ? a.warnAb : 30;
+    if (a.laedt === true || a.stand > ab) return { ton: 'ok', ab };
+    return { ton: a.stand <= Math.max(5, Math.floor(ab / 2)) ? 'rot' : 'warn', ab };
+  }
+  function kasseZustand({ dienst, fernmodus, gekoppelt, lebenszeichen, training, update, gesperrt, akku }) {
     if (dienst === null || dienst === undefined) return { farbe: 'pruefen', wort: 'prüft …', hinweis: 'Verbindung wird geprüft' };
     if (dienst === false) return { farbe: 'rot', wort: 'keine Verbindung', hinweis: 'Der Mini-PC antwortet nicht – der Zustand der Kasse ist darum unbekannt' };
     if (fernmodus && Number(fernmodus.sekundenAlt) > SPIEGEL_ZU_ALT_SEK) {
@@ -73,6 +82,10 @@
     if (sek <= FRISCH_SEK) {
       if (update) return { farbe: 'blau', wort: 'Update', hinweis: `Wartung: Die Kasse hat eine neue Programmversion erkannt und lädt in der nächsten Ruhepause neu – zuletzt gehört vor ${dauer(sek)}` };
       if (training) return { farbe: 'blau', wort: 'Training', hinweis: `Wartung: Die Kasse ist im Trainingsmodus – zuletzt gehört vor ${dauer(sek)}` };
+      // KC-KASSE-AKKU-WARNUNG: Die Verbindungs-LED bleibt grün (die Kasse IST verbunden) – das Wort darunter warnt.
+      const st = akkuStufe(akku);
+      if (st && st.ton !== 'ok') return { farbe: 'gruen', wort: `Akku ${akku.stand} %`, akkuWarnung: st.ton,
+        hinweis: `Verbunden – Akku ${akku.stand} %, das Tablet lädt nicht (Warnung ab ${st.ab} %). Bitte Ladegerät anschließen. Zuletzt gehört vor ${dauer(sek)}` };
       return { farbe: 'gruen', wort: 'verbunden', hinweis: `Verbunden – zuletzt gehört vor ${dauer(sek)}` };
     }
     return { farbe: 'rot', wort: 'keine Verbindung', hinweis: `Kein Lebenszeichen seit ${dauer(sek)} – ist die Kasse noch geöffnet?` };
@@ -126,7 +139,7 @@
     const eintrag = suche(z.perRegister, g.registerId);
     const gesperrt = (z.standGeraete?.kassenGesperrt || []).some((k) => klein(k) === klein(g.registerId));
     return kasseZustand({ dienst: z.dienstErreichbar, fernmodus: z.fernmodus, gekoppelt: !!kopplung?.gekoppelt, lebenszeichen: lz,
-      training: !!eintrag?.training, update: !!eintrag?.update, gesperrt });
+      training: !!eintrag?.training, update: !!eintrag?.update, gesperrt, akku: eintrag?.akku || null });
   }
 
   // ---------------------------------------------------------------- Datenverkehr: echte Impulse je Gerät
@@ -267,6 +280,9 @@
       if (led.className !== klasse) led.className = klasse;          // nur bei Änderung – sonst würde das Blinken neu starten
       const wort = knoten.querySelector('.kc-gl-wort');
       if (wort.textContent !== z.wort) wort.textContent = z.wort;
+      // KC-KASSE-AKKU-WARNUNG: Akku-Warnung im Wort hervorheben (gelb, beim halben Grenzwert rot)
+      wort.style.color = z.akkuWarnung === 'rot' ? '#f87171' : z.akkuWarnung ? '#fbbf24' : '';
+      wort.style.fontWeight = z.akkuWarnung ? '800' : '';
       knoten.dataset.farbe = z.farbe;
       knoten.title = `${g.name}: ${z.hinweis}`;
       knoten.setAttribute('aria-label', `${g.name}: ${FARBWORT[z.farbe] || z.wort}. ${z.hinweis}`);
@@ -330,6 +346,6 @@
     const los = () => { aktualisieren(); setInterval(aktualisieren, 2000); };
     if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', los); else los();
   }
-  global.KCGeraeteLeiste = { version: VERSION, aktualisieren, verkehr, verkehrPaket, kasseZustand, miniPcZustand, fernseherZustand,
+  global.KCGeraeteLeiste = { version: VERSION, aktualisieren, verkehr, verkehrPaket, kasseZustand, akkuStufe, miniPcZustand, fernseherZustand,
     geraete, zustandVon, seitWann, merkeSeit, dauer };
 })(typeof window !== 'undefined' ? window : globalThis);
