@@ -1,4 +1,4 @@
-// KC Schulungsvideos – INHALTE (Themen und kleine Videos)                     KC-KASSE-SCHULUNGSVIDEOS-INHALT 0.4.0 · 16.12.2026
+// KC Schulungsvideos – INHALTE (Themen und kleine Videos)                     KC-KASSE-SCHULUNGSVIDEOS-INHALT 0.4.1 · 16.12.2026
 //
 // Getrennt vom Abspieler (kc-schulungsvideos.js): hier stehen nur Texte und Fingerwege. Ein neues Video = ein neuer
 // Eintrag in VIDEOS; eine Ueberarbeitung zaehlt "stand" hoch (die Bewertung zaehlt dann neu).
@@ -15,6 +15,9 @@
 // 0.4.0 (16.12.2026, KC-SCHULUNG-STAND-1216): an die Kasse vom 16.12.2026 angepasst – Mengenfenster, MEHR mit zwei
 // Reitern, SONDER, Favoriten, Kopfzeile; neu: Einstellungen, SONDER (gratis und Rabatt), Erinnerung, gruener Haken,
 // Fertigmachen und das Thema "Rund um die Kasse" (Kommen und Gehen, Nachricht, Wechselgeld, Kamera).
+// 0.4.1 (16.12.2026, KC-SCHULUNG-STAND-1216B): Stand vom Abend des 16.12.2026 – Scanner-Lampe, Akku-Warnung, Meldung bei
+// Mengenaenderung, RABATT-Taste rot und pulsierend, Papierkorb im Fenster "Verkauf abschliessen", SONDER in Stosszeiten,
+// Kreuz und Abbrechen schliessen jedes Fenster.
 //
 // Station: { wer: 'laura'|'marc', x: Text, tipp?: Waehler | [Waehler…], zeig?: [Waehler…], tafel?: HTML,
 //            vor?: async () => vorbereiten (ohne Finger), tun?: async F => besondere Vorfuehrung }
@@ -49,11 +52,12 @@
           {wer:'marc',x:'Den Musterausweis Nummer 000 mit Prüfcode MSTR kannst du ausschließlich im Trainingsmodus ausprobieren. Fehlt die Ausweisliste, bitte die Stammdaten abgleichen.'}
         ]},
       // ===================================== 🖥️ OBERFLÄCHE =====================================
-      {id: 'o-kopfzeile', stand: '2', thema: 'oberflaeche', sym: '🔝', t: 'Kopfzeile und Lampen', u: 'Was oben steht und was die Lampen sagen (ca. 1 Min.)',
+      {id: 'o-kopfzeile', stand: '3', thema: 'oberflaeche', sym: '🔝', t: 'Kopfzeile und Lampen', u: 'Was oben steht und was die Lampen sagen (ca. 1 Min.)',
         st: [
           {wer: 'laura', x: 'Hallo, ich bin Laura. Ich zeige dir die Kopfzeile der Kasse.', zeig: ['.app-header']},
           {wer: 'laura', x: 'Oben links wählst du die Warengruppen: Getränke, Speisen, Pfand und mehr.', zeig: ['#categories']},
-          {wer: 'marc', x: 'Die vier Lampen zeigen: Gerät, Sicherung, Online und Scanner. Grün heißt: alles in Ordnung.', zeig: ['#kcLedBlock']},
+          {wer: 'marc', x: 'Die Lampen zeigen: Gerät, Sicherung und Online. An der echten Kasse ist die vierte Lampe der Scanner. Grün heißt: alles in Ordnung.', zeig: ['#kcLedBlock']},
+          {wer: 'laura', x: 'Die Scanner-Lampe ist grau, wenn eine halbe Stunde nichts gescannt wurde. Ein Tipp auf sie öffnet den Scanner-Test.', zeig: ['#kcLedBlock']},
           {wer: 'marc', x: 'Ist eine Lampe nicht grün, kassierst du trotzdem weiter. Die Kasse speichert alles auf dem Gerät.', zeig: ['#kcLedBlock']},
           {wer: 'laura', x: 'Daneben: das Programm, das Schloss, der Kassenton, die Uhr zum Kommen und Gehen und der Dienstplan.', zeig: ['#kcProgramStatusBtn', '#screenLockBtn', '#cashSoundBtn', '#timeClockBtn', '#dienstplanBtn']},
           {wer: 'marc', x: 'Ganz rechts sind das Menü und der Ausgang.', zeig: ['#menuBtn', '#headerExitBtn']},
@@ -95,7 +99,7 @@
           {wer: 'marc', x: 'Hier tippst du die Scheine und Münzen an. Die Kasse rechnet das Rückgeld aus.', zeig: ['#banknotes', '#coins']},
           {wer: 'laura', x: 'Mit dem Pfeil unten links geht es zurück zur Kasse.', tipp: '#kcZahlenZurueckTaste'}
         ]},
-      {id: 'o-mehr', stand: '2', thema: 'oberflaeche', sym: '•••', t: 'MEHR: weitere Funktionen', u: 'Wo die weiteren Funktionen sind (ca. 1 Min.)',
+      {id: 'o-mehr', stand: '3', thema: 'oberflaeche', sym: '•••', t: 'MEHR: weitere Funktionen', u: 'Wo die weiteren Funktionen sind (ca. 1 Min.)',
         st: [
           {wer: 'marc', x: 'Was nicht auf der Hauptseite ist, findest du unter Mehr.', tipp: '#moreBtn'},
           {wer: 'marc', x: 'Oben siehst du zwei Reiter: Funktionen und Einstellungen. Funktionen ist immer zuerst offen.', zeig: ['#moreDialog [data-kc-reiter]']},
@@ -106,9 +110,9 @@
           {wer: 'marc', x: 'Bon und Übersicht: letzter Bon, X-Bericht, Kontostände, Währungsrechner und Bediener wechseln.', vor: hin('#moreDialog [data-action="xbericht"]'),
             zeig: ['#moreDialog [data-action="lastbon"]', '#moreDialog [data-action="xbericht"]', '#accountBalanceOpen', '#moreDialog [data-action="currency"]', '#moreDialog [data-action="operator"]']},
           {wer: 'laura', x: 'Ganz unten liest die Kamera einen Code. Und hier sind auch diese Schulungsvideos.', vor: hin('#kcKameraBtn'), zeig: ['#kcKameraBtn', '#kcKameraGalerieBtn', '#kcSvMehrBtn']},
-          {wer: 'laura', x: 'Mit Schließen geht es zurück zur Kasse.', tipp: '#moreDialog button[value="close"]'}
+          {wer: 'laura', x: 'Mit Schließen geht es zurück zur Kasse. Das Kreuz und Abbrechen schließen jedes Fenster, ohne etwas zu speichern.', tipp: '#moreDialog button[value="close"]'}
         ]},
-      {id: 'o-einstellungen', stand: '1', thema: 'oberflaeche', sym: '⚙️', t: 'Einstellungen für deine Kasse', u: 'Was du unter MEHR selbst einstellen kannst (ca. 1½ Min.)', uebung: 'Aufgabe 75 und 81',
+      {id: 'o-einstellungen', stand: '2', thema: 'oberflaeche', sym: '⚙️', t: 'Einstellungen für deine Kasse', u: 'Was du unter MEHR selbst einstellen kannst (ca. 1½ Min.)', uebung: 'Aufgabe 75 und 81',
         st: [
           {wer: 'laura', x: 'Manches stellst du dir selbst ein. Tippe auf Mehr.', tipp: '#moreBtn'},
           {wer: 'laura', x: 'Dann oben auf Einstellungen.', tipp: '#moreDialog [data-kc-reiter="einstellungen"]'},
@@ -116,6 +120,7 @@
           {wer: 'marc', x: 'Artikel nebeneinander: drei, vier oder automatisch. Bei vier sind die Kacheln kleiner, und du blätterst weniger.', zeig: [zeile('spalten') + ' button']},
           {wer: 'laura', x: 'Ansicht: normal, schmal oder linkshändig.', zeig: [zeile('ansicht') + ' button']},
           {wer: 'laura', x: 'Kopfzeile klein: Dann bleiben oben nur die Lampen, die Taste Leiste und der Ausgang. Die Meldungen werden größer.', zeig: [zeile('kopf') + ' button']},
+          {wer: 'marc', x: 'Akku-Warnung: Fällt der Akku auf diesen Wert und das Tablet lädt nicht, zeigt die Kasse ein Fenster. Danach blinken ein roter Rahmen und ein Akku-Zeichen, bis das Ladegerät angeschlossen ist.', zeig: [zeile('akku') + ' button']},
           {wer: 'marc', x: 'Darunter: Mengenfenster und grüner Haken, jeweils an oder aus.', vor: hin(zeile('haken')), zeig: [zeile('menge') + ' button', zeile('haken') + ' button']},
           {wer: 'marc', x: 'Die Erinnerung Verkauf abschließen: an oder aus, und nach wie vielen Sekunden sie kommt.', vor: hin(zeile('erinnerungZeit')), zeig: [zeile('erinnerung') + ' button', zeile('erinnerungZeit') + ' button']},
           {wer: 'laura', x: 'Ganz unten: Zum Fertigmachen, mit großem und kleinem Fenster.', vor: hin(zeile('fertigKlein')), zeig: [zeile('fertig') + ' button', zeile('fertigGross') + ' button', zeile('fertigKlein') + ' button']},
@@ -140,13 +145,14 @@
           {wer: 'laura', x: 'Beide stehen untereinander im Warenkorb: elf Euro.', zeig: ['#cartList', '#grandTotal']},
           {wer: 'marc', x: 'Danach wie immer: BAR oder RÜCKGELD.', zeig: ['#payBtn', '#kcZahlenTaste'], tun: async () => H.gruppeWaehlen('Getränke')}
         ]},
-      {id: 'v-menge', stand: '2', thema: 'verkaufen', sym: '🔢', t: 'Menge ändern', u: 'Das Mengenfenster: Zahl antippen, Plus und Minus (ca. 1 Min.)', uebung: 'Aufgabe 3 und 17',
+      {id: 'v-menge', stand: '3', thema: 'verkaufen', sym: '🔢', t: 'Menge ändern', u: 'Das Mengenfenster: Zahl antippen, Plus und Minus (ca. 1 Min.)', uebung: 'Aufgabe 3 und 17',
         st: [
           {wer: 'marc', tafel: tafel('frage', '🗣️ Der Gast sagt', ['„Drei rote Glühwein, bitte.“']), x: 'Der Gast möchte drei rote Glühwein.'},
           {wer: 'marc', x: 'Erst den Artikel antippen.', tipp: artikel('Glühwein rot')},
           {wer: 'laura', x: 'Daneben öffnet sich das Mengenfenster. Tippe auf die Drei.', tipp: mengeZahl(3)},
           {wer: 'laura', x: 'Jetzt sind es drei Glühwein. Die gewählte Zahl ist grün.', zeig: ['#kcMenge .km-summe', mengeZahl(3)]},
-          {wer: 'marc', x: 'Einer mehr? Unten rechts auf Plus.', tipp: menge('plus')},
+          {wer: 'marc', x: 'Oben meldet die Kasse jede Änderung: Glühwein rot, Menge jetzt drei.', zeig: ['#systemHint']},
+          {wer: 'laura', x: 'Einer mehr? Unten rechts auf Plus.', tipp: menge('plus')},
           {wer: 'marc', x: 'Einer weniger? Unten links auf Minus.', tipp: menge('minus')},
           {wer: 'laura', x: 'Das Fenster schließt du mit der Tür. Beim nächsten Artikel wechselt es von selbst.', zeig: [menge('zu')]},
           {wer: 'laura', x: 'Für große Mengen gibt es oben die drei Punkte. Dort tippst du jede Zahl ein.', zeig: ['#moreQuantityBtn']}
@@ -186,11 +192,11 @@
           {wer: 'laura', x: 'Mit Bestätigen ist der Bon weg. Hier im Video tippe ich auf Abbrechen.', zeig: ['#confirmAction'],
             tun: async F => { await warte(1200); await F.click('#confirmDialog button[value="cancel"]', {after: 600}); }}
         ]},
-      {id: 'v-sonder-gratis', stand: '1', thema: 'verkaufen', sym: '⭐', t: 'SONDER: Personal und Helfer', u: 'Gratis buchen – kein Geld, kein Pfand (ca. 1 Min.)', uebung: 'Aufgabe 40, 41 und 45',
+      {id: 'v-sonder-gratis', stand: '2', thema: 'verkaufen', sym: '⭐', t: 'SONDER: Personal und Helfer', u: 'Gratis buchen – kein Geld, kein Pfand (ca. 1 Min.)', uebung: 'Aufgabe 40, 41 und 45',
         st: [
           {wer: 'laura', tafel: tafel('frage', '🍲 Die Lage', ['Du hast Feierabend und nimmst einen Grünkohl mit.']), x: 'Du hast Feierabend und nimmst einen Grünkohl mit.'},
           {wer: 'laura', x: 'Erst den Artikel: Speisen und Grünkohl.', tipp: [gruppe('Speisen'), artikel('Grünkohl')]},
-          {wer: 'marc', x: 'Dann unten auf SONDER.', tipp: '#staffBtn'},
+          {wer: 'marc', x: 'Dann unten auf SONDER. Die Taste bleibt auch in Stoßzeiten stehen.', tipp: '#staffBtn'},
           {wer: 'marc', x: 'Oben steht der Block GRATIS: kein Geld, kein Pfand. Dort sind PERSONAL und die Helfergruppen.', zeig: ['#sonderPersonalBtn', '#sonderDialog [data-helfer-gruppe]']},
           {wer: 'laura', x: 'Für dich selbst tippst du auf PERSONAL.', tipp: '#sonderPersonalBtn'},
           {wer: 'laura', x: 'Die Kasse fragt nach. Mit Bestätigen ist es gebucht. Hier im Video tippe ich auf Abbrechen.', zeig: ['#confirmAction'],
@@ -198,7 +204,7 @@
           {wer: 'marc', x: 'Für Gäste wie Bauhof oder Künstler: wieder SONDER.', tipp: '#staffBtn'},
           {wer: 'marc', x: 'Dann auf die Gruppe tippen. Auch hier fragt die Kasse nach.', zeig: ['#sonderDialog [data-helfer-gruppe]'], tun: async () => { await warte(2600); alleFensterZu(); H.gruppeWaehlen('Getränke'); }}
         ]},
-      {id: 'v-sonder-rabatt', stand: '1', thema: 'verkaufen', sym: '🏷️', t: 'SONDER: Rabatt geben', u: 'Der Kunde zahlt weniger (ca. 1 Min.)', uebung: 'Aufgabe 37 und 38',
+      {id: 'v-sonder-rabatt', stand: '2', thema: 'verkaufen', sym: '🏷️', t: 'SONDER: Rabatt geben', u: 'Der Kunde zahlt weniger (ca. 1 Min.)', uebung: 'Aufgabe 37 und 38',
         st: [
           {wer: 'marc', tafel: tafel('frage', '🗣️ Der Gast sagt', ['„Ich bin vom Stand nebenan.“']), x: 'Ein Marktbeschicker vom Stand nebenan bekommt Rabatt.'},
           {wer: 'marc', x: 'Erst den Artikel, dann SONDER.', tipp: [artikel('Glühwein rot'), '#staffBtn']},
@@ -206,7 +212,7 @@
           {wer: 'laura', x: 'Ein Tipp auf Marktbeschicker setzt zwanzig Prozent auf den ganzen Warenkorb. Hier im Video tippe ich nicht.', zeig: ['#sonderDialog [data-sonder-rabatt="Marktbeschicker"]']},
           {wer: 'marc', x: 'Für einen anderen Prozentsatz gibt es: Anderer Rabatt.', zeig: ['#sonderAndererRabatt']},
           {wer: 'marc', x: 'Danach kassierst du ganz normal mit BAR. Auf Pfand gibt es nie Rabatt.', vor: async () => alleFensterZu(), zeig: ['#payBtn']},
-          {wer: 'laura', x: 'RABATT am Warenkorb öffnet dasselbe Fenster. Ist ein Rabatt gesetzt, kannst du ihn dort wieder entfernen.', zeig: ['#discountBtn']}
+          {wer: 'laura', x: 'RABATT am Warenkorb öffnet dasselbe Fenster. Solange ein Rabatt im Bon steht, ist die Taste rot und pulsiert. Dort kannst du ihn auch wieder entfernen.', zeig: ['#discountBtn']}
         ]},
 
       // ===================================== 💶 RÜCKGELD & BEZAHLEN =====================================
@@ -253,7 +259,7 @@
           {wer: 'marc', x: 'Dann zweimal den Fünfziger.', tipp: ['#banknotes [data-value="50"]', '#banknotes [data-value="50"]']},
           {wer: 'laura', x: 'Alles falsch? Mit Löschen ist alles Gegebene weg, und du fängst neu an.', zeig: ['#kcGegebenLoeschen']}
         ]},
-      {id: 'r-erinnerung', stand: '1', thema: 'rueckgeld', sym: '⏰', t: 'Erinnerung: Verkauf abschließen', u: 'Das rote Fenster mit BAR und WEITER VERKAUFEN (ca. 1 Min.)', uebung: 'Aufgabe 77',
+      {id: 'r-erinnerung', stand: '2', thema: 'rueckgeld', sym: '⏰', t: 'Erinnerung: Verkauf abschließen', u: 'Das rote Fenster mit BAR, WEITER VERKAUFEN und dem Papierkorb (ca. 1 Min.)', uebung: 'Aufgabe 77',
         st: [
           {wer: 'laura', x: 'Ein Artikel liegt im Warenkorb, aber niemand kassiert.', tipp: artikel('Glühwein rot')},
           {wer: 'laura', x: 'Ich schließe das Mengenfenster. Unten im Warenkorb läuft ein Zeitbalken: Abschließen.', tipp: menge('zu'), zeig: ['#kcAbschlussUhr', '#cartList']},
@@ -262,6 +268,8 @@
             x: 'Dann erscheint über den Artikeln das rote Fenster: Verkauf abschließen. Es hat zwei Tasten.'},
           {wer: 'marc', tafel: tafel('falsch', '❗ Verkauf abschließen !!!', ['<b>BAR 5,50 €</b> – Verkauf sofort abschließen', '<b>WEITER VERKAUFEN</b> – Kunde möchte noch etwas']),
             x: 'BAR schließt den Verkauf mit einem Tipp ab. Weiter verkaufen lässt den Warenkorb, wie er ist. Die Zeit beginnt neu.'},
+          {wer: 'laura', tafel: tafel('falsch', '❗ Verkauf abschließen !!!', ['<b>BAR 5,50 €</b> – Verkauf sofort abschließen', '<b>WEITER VERKAUFEN</b> – Kunde möchte noch etwas', '<b>🗑️ oben rechts</b> – Kunde möchte nichts: Bon verwerfen']),
+            x: 'Oben rechts im Fenster ist der rote Papierkorb. Will der Gast gar nichts mehr, verwirfst du damit den Bon. Die Kasse fragt vorher nach.'},
           {wer: 'laura', tafel: tafel('merke', '💡 Merke', ['Ein Tipp auf die rote Fläche tut nichts.', 'Rückgeld, Konto und Gutschein: wie gewohnt rechts unten.']),
             x: 'Merke: Ein Tipp auf die rote Fläche tut nichts. Rückgeld, Konto und Gutschein erreichst du wie gewohnt rechts unten.'},
           {wer: 'marc', x: 'An oder aus und die Sekunden stellst du unter Mehr bei den Einstellungen ein.', zeig: ['#moreBtn']}

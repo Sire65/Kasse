@@ -39,7 +39,7 @@ Die Einrichtung macht man **einmal**. Danach heißt es jeden Tag nur noch: einsc
 | ☐ | Monitor und VGA-Kabel (optional) | empfohlen, dann sieht man Meldungen, ohne dass die Präsentation verschwindet |
 | ☐ | Steckdosenleiste | |
 | ☐ | Drucker oder USB-Stick | für die QR-Zettel; drucken geht auch zu Hause |
-| ☐ | Dein Supabase-Admin-Konto | E-Mail und Passwort, mit denen du dich im PC-Manager anmeldest |
+| ☐ | Dein Supabase-Konto | E-Mail und Passwort, mit denen du dich im PC-Manager anmeldest |
 
 ---
 
@@ -65,7 +65,7 @@ Nichts nötig: Mini-PC und PC zu Hause laden sich die kleine Installations-ZIP (
 
 ### C2. Router-Grundeinstellung
 1. Am Mini-PC den Browser öffnen und **http://192.168.1.1** eingeben (oder `tplinkmodem.net`).
-2. Ein Admin-Passwort festlegen und **aufschreiben** (in die Kassenkassette).
+2. Ein Router-Passwort festlegen und **aufschreiben** (in die Kassenkassette).
 3. Der Assistent fragt nach Mobilfunk. In der Regel erkennt er alles selbst, also einfach **Weiter**.
 4. **WLAN-Namen und WLAN-Passwort** notieren. Sie stehen auf dem Aufkleber unter dem Router
    oder lassen sich im Assistenten neu vergeben.
@@ -186,7 +186,7 @@ am besten zu Hause. Es gilt immer, was zuletzt „an alle Kassen gesendet“ wur
 ## G. Verbindung nach Hause (ca. 10 Minuten)
 
 ### G1. Mini-PC als Stand anmelden (einmalig, am Mini-PC)
-1. Im PC-Manager oben bei **Supabase** mit deinem **Admin-Konto** anmelden.
+1. Im PC-Manager oben bei **Supabase** mit deinem **Supabase-Konto** anmelden.
 2. **Verbindung prüfen** → Karte **„Verbindung nach Hause“** → **„🌐 Diesen PC als Stand anmelden“**.
 3. Einen Namen eingeben, z. B. „Weihnachtsmarkt 2026“, und bestätigen.
 4. Im schwarzen Fenster steht dann **„Verbindung nach Hause (Supabase): eingerichtet“**.
@@ -199,7 +199,7 @@ am besten zu Hause. Es gilt immer, was zuletzt „an alle Kassen gesendet“ wur
    Verknüpfung **„KC Manager zu Hause“** auf den Desktop. Ab dann nur noch diese benutzen – sie holt
    neue Versionen von selbst (zu Hause gilt keine Marktsperre).
    **Zu Hause nie „KC Kasse starten“ / `KC_Manager_Start.cmd` benutzen**, das würde zweite, leere Kassen starten.
-3. Im PC-Manager bei **Supabase** mit dem Admin-Konto anmelden.
+3. Im PC-Manager bei **Supabase** mit deinem Supabase-Konto anmelden.
 4. Unten rechts steht **„Fernmodus · Stand … · zuletzt gemeldet vor … s“**.
 
 Ab jetzt siehst du zu Hause:

@@ -1,7 +1,7 @@
 (()=>{
 'use strict';
 const FALLBACK_PRODUCT={schema:'KC_PRODUCT_VERSION_MANIFEST_V1',product:'KC Bilderrechner',version:'0.31.3.6.11',displayVersion:'V0.31.3.6 Repair 11',uiSchemaVersion:'0.31.3.6-r11-ui.1',trainingCompatibility:'0.27.x'};
-const FALLBACK_TRAINING={schema:'KC_TRAINING_VERSION_MANIFEST_V1',product:'KC Bilderrechner – Interaktive Schulung',trainingVersion:'0.29.5',basedOnProductVersion:'0.31.3.6.11',supportedUiSchema:'0.31.3.6-r11-ui.1',compatibleProductRange:'0.31.3.6 Repair 11',status:'Candidate'};
+const FALLBACK_TRAINING={schema:'KC_TRAINING_VERSION_MANIFEST_V1',product:'KC Bilderrechner – Interaktive Schulung',trainingVersion:'0.29.6',basedOnProductVersion:'0.31.3.6.11',supportedUiSchema:'0.31.3.6-r11-ui.1',compatibleProductRange:'0.31.3.6 Repair 11',status:'Candidate'};
 const safeJson=async(url,fallback)=>{try{const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw 0;return await r.json()}catch{return fallback}};
 const versionParts=v=>String(v||'0').split('.').map(x=>parseInt(x,10)||0);
 const cmp=(a,b)=>{const A=versionParts(a),B=versionParts(b);for(let i=0;i<Math.max(A.length,B.length);i++){if((A[i]||0)!==(B[i]||0))return (A[i]||0)>(B[i]||0)?1:-1}return 0};
