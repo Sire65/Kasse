@@ -18,7 +18,7 @@ for(const d of ['pos','schulung/pos']){
   const app=read(d+'/app.js');
   pruefe(d+': Haken erst nach dem Speichern, gleich nach dem Kassenton',/sicher\(\(\)=>playCompletedSaleSound\(\),"Ton"\);\n\s*sicher\(\(\)=>kcGruenerHakenZeigen\(\),"Grüner Haken"\);/.test(app));
   pruefe(d+': Knopf im Mehr-Fenster',read(d+'/index.html').includes('data-action="haken"')&&app.includes('if(action==="haken")return leaveMore(kcGruenerHakenEinstellungenOeffnen);'));
-  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r102-sicherung-zeitbalken')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r102-sicherung-zeitbalken'));
+  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r106-warnfenster-kopf')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r106-warnfenster-kopf'));
 }
 for(const d of ['pos','schulung/pos']){
   const app=read(d+'/app.js'),rek=read(d+'/kc-reklamation.js');
@@ -88,7 +88,7 @@ const ton=(pg,an)=>pg.evaluate(a=>window.KCSoundCore.setEnabled(a),an);
     // 4. Mehr -> Grüner Haken: Einstellungen per Auswahl
     await pg.evaluate(()=>document.getElementById('moreDialog').showModal());await pg.waitForTimeout(200);
     pruefe(seite+': Mehr-Knopf zeigt Zustand „an“',/Grüner Haken: an/.test(await pg.textContent('.more-grid button[data-action="haken"]')));
-    await pg.click('.more-grid button[data-action="haken"]');await pg.waitForTimeout(250);
+    await pg.click('#kcMehrReiter [data-kc-reiter="einstellungen"]');await pg.click('#kcMehrEinst [data-kc-zeile="haken"] [data-kc-mehr]');await pg.waitForTimeout(250);
     pruefe(seite+': Einstellungsfenster offen',await pg.evaluate(()=>document.getElementById('kcHakenDialog')?.open===true));
     pruefe(seite+': zeigt: Ton gerade aus -> Haken erscheint',/Kassenton ist gerade AUS/.test(await pg.textContent('#kcHakenTonStand')));
     await pg.click('#kcHakenDialog [data-sekunden="0.5"]');

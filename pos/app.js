@@ -52,7 +52,7 @@ const KC_BEDIENERSTAMM=[
 // Klarname - an der Kasse gibt es nur Pseudonyme). Ohne angemeldeten Bediener bleibt es "Team".
 function belegBediener(t){return String((t&&t.operator)||state.master.operatorName||"Team").trim()||"Team"}
 Object.defineProperty(window,"KCBelegBediener",{get:()=>belegBediener(null),configurable:true}); // fuer den Gutscheinbon
-const DEFAULTS = {workspaceButtons:null,clubName:"Köcheclub Werne",clubLogo:"",eventName:"Weihnachtsmarkt 2026",registerName:"Kasse 1",operatorName:"Team",operators:KC_BEDIENERSTAMM.map(p=>p.name),operatorProfiles:KC_BEDIENERSTAMM.map(p=>({...p})),requireOperatorConfirmation:false,pinLockEnabled:true,nextBon:123,depositRule:"automatic",showProductInfo:true,highlightAllergens:true,notificationProfile:"standard",buttonSize:"standard",buttonMode:"image",showPrice:true,registerId:"KASSE-01",showStaff:true,showTip:true,showDeposit:true,showPrint:true,showMore:true,digitalBonEnabled:false,showChange:true,showCard:true,showAccount:true,showDiscount:true,showHappyHour:true,showRushMode:true,allowTraining:true,requireChangeFlow:false,abschlussErinnerungSek:30,rushMode:false,trainingMode:false,autoFavorites:true,groupColorMode:true,fiscalMode:"off",tseProvider:"",tseSerial:"",tseEntwicklungAktiv:false,tseRelayAdresse:"",superAdminAccess:null,healthMonitor:{enabled:true,level:"normal",autoRushProtection:true},receipt:{header:true,head1:"Köcheclub Werne",head2:"Weihnachtsmarkt",vat:"summary",foot1:"Vielen Dank!",autoPrint:true}};
+const DEFAULTS = {workspaceButtons:null,clubName:"Köcheclub Werne",clubLogo:"",eventName:"Weihnachtsmarkt 2026",registerName:"Kasse 1",operatorName:"Team",operators:KC_BEDIENERSTAMM.map(p=>p.name),operatorProfiles:KC_BEDIENERSTAMM.map(p=>({...p})),requireOperatorConfirmation:false,pinLockEnabled:true,nextBon:123,depositRule:"automatic",showProductInfo:true,highlightAllergens:true,notificationProfile:"standard",buttonSize:"standard",articleColumns:"3",buttonMode:"image",showPrice:true,registerId:"KASSE-01",showStaff:true,showTip:true,showDeposit:true,showPrint:true,showMore:true,digitalBonEnabled:false,showChange:true,showCard:true,showAccount:true,showDiscount:true,showHappyHour:true,showRushMode:true,allowTraining:true,requireChangeFlow:false,abschlussErinnerungSek:30,rushMode:false,trainingMode:false,autoFavorites:true,groupColorMode:true,fiscalMode:"off",tseProvider:"",tseSerial:"",tseEntwicklungAktiv:false,tseRelayAdresse:"",superAdminAccess:null,healthMonitor:{enabled:true,level:"normal",autoRushProtection:true},receipt:{header:true,head1:"Köcheclub Werne",head2:"Weihnachtsmarkt",vat:"summary",foot1:"Vielen Dank!",autoPrint:true}};
 DEFAULTS.categoryOrder=null;
 const OPTIONS={
   shot:{title:"Schuss wählen",choices:[
@@ -859,7 +859,7 @@ function setSystemHint(text,type="ok"){
 const WORKSPACE_BUTTONS=[
   {id:"payBtn",label:"BEZAHLEN",symbol:"💳",locked:true,defaultOrder:10,defaultSize:"xl",defaultColor:"#167447"},
   {id:"discountBtn",label:"RABATT",symbol:"🏷",defaultOrder:15,defaultSize:"md",defaultColor:"#b66b00"},
-  {id:"staffBtn",label:"PERSONAL",symbol:"👥",defaultOrder:20,defaultSize:"md",defaultColor:"#315d8d"},
+  {id:"staffBtn",label:"SONDER",symbol:"⭐",defaultOrder:20,defaultSize:"md",defaultColor:"#315d8d"},
   {id:"trainingModeBtn",label:"TESTMODUS",symbol:"🎓",defaultOrder:25,defaultSize:"md",defaultColor:"#075fbd"},
   {id:"depositBtn",label:"PFANDRÜCKGABE",symbol:"♻",defaultOrder:30,defaultSize:"md",defaultColor:"#216b5a"},
   {id:"tipBtn",label:"TRINKGELD",symbol:"💝",defaultOrder:40,defaultSize:"md",defaultColor:"#7b4d8f"},
@@ -871,7 +871,12 @@ function defaultWorkspace(){return Object.fromEntries(WORKSPACE_BUTTONS.map(x=>[
 let workspaceDraft=null;
 function workspaceConfig(){
   const defaults=defaultWorkspace(),saved=state.master.workspaceButtons&&typeof state.master.workspaceButtons==="object"?state.master.workspaceButtons:{};
-  return Object.fromEntries(Object.keys(defaults).map(id=>[id,{...defaults[id],...(saved[id]||{})}]));
+  const cfg=Object.fromEntries(Object.keys(defaults).map(id=>[id,{...defaults[id],...(saved[id]||{})}]));
+  // KC-KASSE-SONDER (15.12.2026): der Knopf PERSONAL heisst jetzt SONDER. Beim Speichern der
+  // Einstellungen wurde die alte Standardbeschriftung mitgespeichert - die gilt weiter als
+  // "Standard" und wird umbenannt. Eine selbst gewaehlte Beschriftung bleibt unberuehrt.
+  if(cfg.staffBtn.label==="PERSONAL"&&(!cfg.staffBtn.symbol||cfg.staffBtn.symbol==="👥")){cfg.staffBtn.label=defaults.staffBtn.label;cfg.staffBtn.symbol=defaults.staffBtn.symbol}
+  return cfg;
 }
 function applyWorkspace(){
   const cfg=workspaceConfig();
@@ -1630,17 +1635,19 @@ function updateStaffButtonState(){
   // die vorherige Beschriftung darauf (auch eine eigene aus den Knopf-Einstellungen, mit Bild).
   const isPayout=state.cart.length>0&&toCents(total())<0;
   const blockiert=isPayout?[]:staffBlockedCartItems();
-  button.disabled=blockiert.length>0;
-  button.classList.toggle("staff-blocked",blockiert.length>0);
+  // KC-KASSE-SONDER (15.12.2026): der Knopf oeffnet jetzt das Sonder-Fenster; dort ist bei einer
+  // gesperrten Position nur der GRATIS-Block grau, Rabatt bleibt moeglich - der Knopf selbst bleibt an.
+  button.disabled=false;
+  button.classList.remove("staff-blocked");
   const SPENDE="\u2665 ALS SPENDE";
   if(isPayout){
     if(button.textContent!==SPENDE){button.dataset.kcPersonalText=button.innerHTML;button.textContent=SPENDE}
   }else if(button.classList.contains("staff-spende")||button.textContent===SPENDE){
     const vorher=button.dataset.kcPersonalText;delete button.dataset.kcPersonalText;
-    button.innerHTML=vorher&&vorher.indexOf("ALS SPENDE")<0?vorher:"\uD83D\uDC65 PERSONAL";
+    button.innerHTML=vorher&&vorher.indexOf("ALS SPENDE")<0?vorher:"\u2B50 SONDER";
   }
   button.classList.toggle("staff-spende",isPayout);
-  button.title=isPayout?"Pfandbetrag als Spende an den Köcheclub verbuchen (kein Geld auszahlen)":blockiert.length?`Nicht auf Personal buchbar: ${blockiert.join(", ")}`:"";
+  button.title=isPayout?"Pfandbetrag als Spende an den Köcheclub verbuchen (kein Geld auszahlen)":blockiert.length?`Sonderbuchung · nicht gratis buchbar: ${blockiert.join(", ")}`:"Sonderbuchung: Personal, Helfer oder Rabatt";
 }
 function cartAction(a,i){
   const item=state.cart[i];if(!item)return;
@@ -1871,11 +1878,13 @@ function openPositionDiscount(index){
 }
 function recordDiscountAudit(operation){const entry={haendlerausweis:haendlerBeleg(),discountId:crypto.randomUUID(),time:new Date().toISOString(),operation,registerId:state.master.registerId,operator:state.master.operatorName,percent:Number(state.discount.percent||0),amount:discountAmount(),reason:state.discount.reason||null,note:state.discount.note||null,keys:Array.isArray(state.discount.keys)?state.discount.keys:[],cartItems:state.cart.map(item=>({id:item.id,name:item.name,qty:item.qty}))};
   if(window.KCHashChain){const rows=safeArray("kc_discount_audit_v020");window.KCHashChain.appendChained(rows,entry).then(()=>localStorage.setItem("kc_discount_audit_v020",JSON.stringify(rows.slice(-2000))))}else{const rows=safeArray("kc_discount_audit_v020");rows.push(entry);localStorage.setItem("kc_discount_audit_v020",JSON.stringify(rows.slice(-2000)))}}
-el("discountBtn").onclick=()=>{positionDiscountTargetKey=null;openDiscountDialog()};
+// KC-KASSE-SONDER (15.12.2026): RABATT im Warenkorb oeffnet dasselbe Sonder-Fenster. Ausnahme:
+// mit gescanntem Haendler-Ausweis bleibt es beim Rabattfenster (Prozentsatz aendern/entfernen).
+el("discountBtn").onclick=()=>{positionDiscountTargetKey=null;if(state.discount.haendlerausweis||!state.cart.length)return openDiscountDialog();openSonder()};
 el("discountDialog").addEventListener("close",()=>{positionDiscountTargetKey=null;el("discountDialog").querySelector(".discount-card")?.classList.remove("position-discount-mode")});
 document.querySelectorAll("[data-discount-percent]").forEach(button=>button.onclick=()=>{discountDraftPercent=Number(button.dataset.discountPercent);el("discountCustomPercent").value=String(discountDraftPercent).replace(".",",");renderDiscountDraft()});
 // 26.09.2026 (Betreiber: "voreingestellte Werte, die aber geändert werden können"): Empfänger
-// waehlen setzt automatisch den vereinbarten Prozentsatz (BEKANNTER 100/MARKTBESCHICKER 20/
+// waehlen setzt automatisch den vereinbarten Prozentsatz (BEKANNTE/FREUNDE 100/MARKTBESCHICKER 20/
 // STAMMGAST 10/REKLAMATION 10/KULANZ 10, SONSTIGES ohne Vorgabe) - bleibt danach ganz normal
 // über die Prozent-Knöpfe oder das Ziffernfeld änderbar, wird dadurch nicht gesperrt.
 document.querySelectorAll("[data-discount-reason]").forEach(button=>button.onclick=()=>{
@@ -2201,6 +2210,12 @@ function kcHakenDialogZeichnen(){
   const stand=dialog.querySelector("#kcHakenTonStand");
   if(stand)stand.textContent=!e.an?"Der Haken ist ausgeschaltet.":kcKassentonIstAus()?"Kassenton ist gerade AUS → der Haken erscheint nach jedem Verkauf.":"Kassenton ist gerade AN → nach Verkäufen kein Haken (der Ton bestätigt), bei Trinkgeld, Entnahme und Reklamation schon.";
 }
+// KC-KASSE-MEHR-EINSTELLUNGEN: dieselbe Einstellung wie "Artikel nebeneinander" in den geschuetzten Einstellungen,
+// damit Mitglieder sie unter MEHR > Einstellungen selbst umstellen koennen. Wirkt sofort.
+window.KCArtikelSpalten=Object.freeze({
+  wert(){const w=String(state.master.articleColumns||"3");return ["3","4","auto"].includes(w)?w:"3"},
+  setze(w){w=String(w);if(!["3","4","auto"].includes(w))return false;state.master.articleColumns=w;saveMaster();renderProducts();return true}
+});
 window.KCGruenerHaken=Object.freeze({einstellungen:kcHakenEinstellungen,speichern:kcHakenSpeichern,zeigen:kcGruenerHakenZeigen,oeffnen:kcGruenerHakenEinstellungenOeffnen});
 async function completeSale(method,{type="sale",silent=false,changeTarget=null,directSettlement=false,payoutHandledWithoutCash=false,helperGroup=null}={}){
   if(state.saleInProgress)return false;
@@ -2456,6 +2471,7 @@ function openSettings(){
     el("showPrintToggle").checked=state.master.showPrint!==false;
   if(el("bonDruckModus"))el("bonDruckModus").value=kcBonDruckModus();
     el("buttonSizeSelect").value=state.master.buttonSize;
+    el("articleColumnsSelect").value=["3","4","auto"].includes(String(state.master.articleColumns))?String(state.master.articleColumns):"3";
     el("buttonModeSelect").value=state.master.buttonMode;
     el("showPriceSelect").value=state.master.showPrice?"yes":"no";
     el("fiscalModeSelect").value=state.master.fiscalMode||"off";
@@ -2766,6 +2782,7 @@ el("saveTestSettings").onclick=e=>{
     digitalBonEnabled:el("digitalBonToggle").checked,
     showPrint:el("showPrintToggle").checked,
     buttonSize:el("buttonSizeSelect").value,
+    articleColumns:el("articleColumnsSelect").value,
     buttonMode:el("buttonModeSelect").value,
     showPrice:el("showPriceSelect").value==="yes",
     fiscalMode:el("fiscalModeSelect").value,
@@ -5392,6 +5409,12 @@ el("staffBtn").onclick=()=>{
   // 08.10.2026 (Gesamtpruefung): Bei einem Minus-Bon (Pfandrueckgabe) bucht dieser Knopf eine SPENDE statt
   // auszuzahlen - ein Fehltipp kostete den Kunden sein Pfand. Jetzt erst nachfragen.
   if(toCents(total())<0)return askConfirm("Pfand als Spende buchen?",`${money(Math.abs(total()))} Pfand NICHT auszahlen, sondern als Spende für den Verein buchen? (Zum Auszahlen: Abbrechen und BAR antippen.)`,()=>pfandAlsSpendeVerbuchen());
+  // KC-KASSE-SONDER (15.12.2026): der Knopf heisst jetzt SONDER und oeffnet das Sonder-Fenster
+  // (Personal, Helfer, Rabatt) - gebucht wird erst dort.
+  openSonder();
+};
+function personalBuchen(){
+  if(!state.cart.length)return keinBonMeldung();
   const gesperrt=staffBlockedCartItems();if(gesperrt.length)return showMessage("Personalverbrauch nicht möglich",money(total()),`Nicht auf Personal buchbar: ${gesperrt.join(", ")}. Bitte diese Position${gesperrt.length>1?"en":""} entfernen oder normal abrechnen.`);const betragOhnePfand=internOhnePfand(()=>total());askConfirm("Personalverbrauch speichern",`${money(betragOhnePfand)} als Personalverbrauch protokollieren? (Pfand wird nicht berechnet - das Glas ist nur geliehen.)`,()=>{internPfandEntfernen();completeSale("internal-personal",{type:"personal"}).then(r=>{if(!r)internPfandZurueck()})})
 };
 // 23.09.2026 (Betreiber): "Personal bucht evtl. einen Gluehwein am Stand trinken, dann wird Pfand
@@ -5406,25 +5429,76 @@ function internOhnePfand(fn){const alt=state.cart.map(i=>i.deposits);state.cart.
 function internPfandZurueck(){state.cart.forEach(i=>{if(Array.isArray(i.leihPfand)&&i.leihPfand.length&&!(i.deposits||[]).length){i.deposits=i.leihPfand;delete i.leihPfand}});renderCart()}
 function internPfandEntfernen(){state.cart.forEach(i=>{if(!internPfandBleibt(i)&&Array.isArray(i.deposits)&&i.deposits.length){i.leihPfand=i.deposits;i.deposits=[]}})}
 // 23.09.2026 (Betreiber): Helfer bekommen Essen und Getraenke gratis. Erst den Warenkorb buchen,
-// dann MEHR -> HELFER -> Gruppe antippen. Eigene Buchungsart "helfer" (kein Geld in der Kasse,
+// dann SONDER -> Gruppe antippen (bis 15.12.2026: MEHR -> HELFER). Eigene Buchungsart "helfer" (kein Geld in der Kasse,
 // nicht im Umsatz), eigene Zeile im X-Bericht und im Tagesabschluss, je Gruppe aufgeteilt.
 const HELFER_GRUPPEN_STANDARD=["Bauhof","Stadtmarketing","Feuerwehr","Wachpersonal","Bühnenpersonal","Künstler","Artisten","Küche DO"];
 function helferGruppen(){const eigene=state.master.helperGroups;return Array.isArray(eigene)&&eigene.length?eigene:HELFER_GRUPPEN_STANDARD}
-function openHelfer(){
-  if(!state.cart.length)return keinBonMeldung();
-  if(toCents(total())<0)return showMessage("Helfer nicht möglich",money(total()),"Im Bon steht eine Auszahlung (z. B. Pfandrückgabe). Bitte zuerst normal abrechnen.");
-  const gesperrt=staffBlockedCartItems();if(gesperrt.length)return showMessage("Helfer-Buchung nicht möglich",money(total()),`Nicht gratis buchbar: ${gesperrt.join(", ")}. Bitte diese Position${gesperrt.length>1?"en":""} entfernen oder normal abrechnen.`);
-  el("helferBetrag").textContent=money(internOhnePfand(()=>total()));
-  el("helferGruppen").innerHTML=helferGruppen().map(g=>`<button type="button" data-helfer-gruppe="${String(g).replace(/"/g,"&quot;")}">${g}</button>`).join("");
-  el("helferDialog").showModal();
+// KC-KASSE-SONDER (15.12.2026, Betreiber: "Personal umbenennen in Sonder ... alle Sondersachen
+// auflisten: Helfer, Personal und die Sachen unter Prozente"): ein Fenster, zwei Bloecke.
+//   GRATIS  - Personal oder Helfergruppe antippen, kurze Rueckfrage, gebucht (wie bisher:
+//             "internal-personal" bzw. "internal-helfer" mit Gruppe; kein Geld, kein Pfand).
+//   RABATT  - Empfaenger mit festem Prozentsatz antippen: der Rabatt steht sofort auf dem ganzen
+//             Warenkorb, danach wird normal kassiert. "ANDERER RABATT" oeffnet das bisherige
+//             Rabattfenster (freier Prozentsatz, Sonstiges, Ergaenzung zum Grund).
+// Liegt eine fuer Personal gesperrte Position im Bon, ist nur der GRATIS-Block grau (mit Grund);
+// Rabatt bleibt moeglich. Der Weg MEHR -> Helfer entfaellt, es gibt nur noch diesen einen Weg.
+function sonderRabattTasten(){
+  prepareDiscountDialog();
+  const tasten=[...document.querySelectorAll("#discountReasonButtons [data-discount-reason][data-discount-preset]")].map(b=>{
+    const grund=b.dataset.discountReason,prozent=Number(b.dataset.discountPreset);
+    const aktiv=globalDiscountAmount()>0&&state.discount.reason===grund&&Number(state.discount.percent)===prozent;
+    return `<button type="button" class="${aktiv?"active":""}" data-sonder-rabatt="${escapeHtml(grund)}" data-sonder-prozent="${prozent}"><span>${escapeHtml(grund.toUpperCase())}</span><b>${prozent.toLocaleString("de-DE")} %</b></button>`;
+  });
+  tasten.push('<button type="button" id="sonderAndererRabatt" class="sonder-anderer"><span>ANDERER RABATT</span><b>…</b></button>');
+  return tasten.join("");
 }
+function openSonder(){
+  if(!state.cart.length)return keinBonMeldung();
+  if(toCents(total())<0)return showMessage("Sonderbuchung nicht möglich",money(total()),"Im Bon steht eine Auszahlung (z. B. Pfandrückgabe). Bitte zuerst normal abrechnen.");
+  positionDiscountTargetKey=null;
+  el("sonderBetrag").textContent=money(total());
+  const gesperrt=staffBlockedCartItems();
+  el("sonderGratis").disabled=gesperrt.length>0;
+  el("sonderGratisHinweis").hidden=!gesperrt.length;
+  el("sonderGratisHinweis").textContent=gesperrt.length?`Nicht gratis buchbar: ${gesperrt.join(", ")}. Bitte diese Position${gesperrt.length>1?"en":""} entfernen oder normal abrechnen.`:"";
+  el("helferGruppen").innerHTML=helferGruppen().map(g=>`<button type="button" data-helfer-gruppe="${String(g).replace(/"/g,"&quot;")}">${g}</button>`).join("");
+  const rabattMoeglich=eligibleDiscountItems().length>0,rabattAktiv=globalDiscountAmount()>0;
+  el("sonderRabatt").disabled=!rabattMoeglich;
+  el("sonderRabattHinweis").hidden=rabattMoeglich&&!rabattAktiv;
+  el("sonderRabattHinweis").textContent=!rabattMoeglich?"Für diesen Einkaufswagen ist kein Rabatt möglich.":rabattAktiv?`Aktuell: ${Number(state.discount.percent).toLocaleString("de-DE")} % Rabatt${state.discount.reason?` · ${state.discount.reason}`:""} · − ${money(globalDiscountAmount())}`:"";
+  el("sonderRabattKnoepfe").innerHTML=sonderRabattTasten();
+  el("sonderRabattEntfernen").hidden=!rabattAktiv;
+  el("sonderDialog").showModal();
+}
+// Alter Name bleibt als Einstieg erhalten (Schulung, Fernbedienung): fuehrt in dasselbe Fenster.
+function openHelfer(){return openSonder()}
+function leaveSonder(action){el("sonderDialog").close();setTimeout(action,20)}
+el("sonderPersonalBtn")?.addEventListener("click",()=>leaveSonder(personalBuchen));
 el("helferGruppen")?.addEventListener("click",ev=>{
   const b=ev.target.closest("button[data-helfer-gruppe]");if(!b)return;
-  el("helferDialog").close();
-  internPfandEntfernen();
-  completeSale("internal-helfer",{type:"helfer",helperGroup:b.dataset.helferGruppe}).then(r=>{if(!r)internPfandZurueck()});
+  const gruppe=b.dataset.helferGruppe;
+  leaveSonder(()=>{
+    if(!state.cart.length||staffBlockedCartItems().length)return;
+    askConfirm("Helfer-Verpflegung speichern",`${money(internOhnePfand(()=>total()))} für ${gruppe} als Helfer-Verpflegung protokollieren? (Kein Geld, kein Pfand - das Glas ist nur geliehen.)`,()=>{
+      internPfandEntfernen();
+      completeSale("internal-helfer",{type:"helfer",helperGroup:gruppe}).then(r=>{if(!r)internPfandZurueck()});
+    });
+  });
 });
-el("helferDialogCloseX")?.addEventListener("click",()=>el("helferDialog")?.close());
+el("sonderRabattKnoepfe")?.addEventListener("click",ev=>{
+  if(ev.target.closest("#sonderAndererRabatt"))return leaveSonder(openDiscountDialog);
+  const b=ev.target.closest("button[data-sonder-rabatt]");if(!b)return;
+  el("sonderDialog").close();
+  // Derselbe Weg wie "Rabatt übernehmen" im Rabattfenster - keine zweite Rabattlogik.
+  positionDiscountTargetKey=null;
+  discountDraftKeys=eligibleDiscountItems().map(item=>item.key);
+  discountDraftPercent=Number(b.dataset.sonderProzent);
+  discountDraftReason=b.dataset.sonderRabatt;
+  el("discountReasonNote").value="";
+  el("applyDiscountBtn").onclick();
+});
+el("sonderRabattEntfernen")?.addEventListener("click",()=>{el("sonderDialog").close();positionDiscountTargetKey=null;el("clearDiscountBtn").onclick()});
+el("sonderDialogCloseX")?.addEventListener("click",()=>el("sonderDialog")?.close());
 el("depositBtn").onclick=()=>{state.activeCategory="Pfand";renderCategories();renderProducts()};
 el("complaintBtn").onclick=()=>{window.KCReklamation?window.KCReklamation.oeffnen():openWithdrawal()};   /* schneller 3-Schritt-Reklamationsweg, Rückfall auf alten Dialog falls Modul fehlt */
 el("moreBtn").onclick=()=>el("moreDialog").showModal();el("menuBtn").onclick=()=>el("moreDialog").showModal();
@@ -5450,7 +5524,6 @@ document.querySelectorAll('.more-grid button[data-action]').forEach(button=>butt
   if(action==="staff")return leaveMore(()=>el("staffBtn").click());
   if(action==="tip")return leaveMore(()=>el("tipBtn").click());
   if(action==="deposit")return leaveMore(()=>el("depositBtn").click());
-  if(action==="helfer")return leaveMore(openHelfer);
   if(action==="lastbon")return leaveMore(()=>el("printBonBtn").click());
   if(action==="operator")return leaveMore(()=>el("operatorBtn").click());
   if(action==="rush")return leaveMore(()=>el("rushModeBtn").click());

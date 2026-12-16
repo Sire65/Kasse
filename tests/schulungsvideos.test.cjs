@@ -7,6 +7,7 @@
    - Video laeuft durch: Finger tippt bis Entnahme-Fenster mit 38,40 €, Grund und Bon – gespeichert wird NICHTS,
      am Ende alle Fenster zu, Warenkorb leer, "gesehen" gezaehlt, Bewertung wird in die Warteschlange gelegt
    - Trainingsmodus waehrend des Videos aus: Video stoppt sofort
+   0.3.3 (15.12.2026): mit dem Video „Händler-Ausweis und Gesamtrabatt“ sind es 23 Videos, Thema Verkaufen 8.
    0.3.0: alle 22 Videos streng (jeder Knopf vorhanden) in Kasse und Schulung, nichts gebucht;
    🔊 Stimmen je Geraet waehlen, Probe, Tempo, fehlende Stimme → automatisch, zuruecksetzen
    14.10.2026: Programmfehler werden mit Fundstelle (Datei:Zeile, drei Aufrufebenen) gemeldet - der Fehler
@@ -45,7 +46,7 @@ try{
    pruefe('Kasse mit Training: Knopf Schulungsvideos sichtbar',await sichtbar(p,'#kcSvMehrBtn'));
    await p.click('#kcSvMehrBtn');await p.waitForTimeout(700);
    const k=await p.evaluate(()=>[...document.querySelectorAll('[data-sv-thema]')].map(x=>x.dataset.svThema+':'+(x.disabled?'aus':'an')+':'+x.querySelector('small').textContent));
-   pruefe('Themen-Kacheln: Oberflaeche 6, Verkaufen 7, Rueckgeld & Bezahlen 5, Entnahmen 4 Videos',k.length===4&&/^oberflaeche:an:6 Videos/.test(k[0])&&/^verkaufen:an:7 Videos/.test(k[1])&&/^rueckgeld:an:5 Videos/.test(k[2])&&/^entnahmen:an:4 Videos/.test(k[3]),k.join(' | '));
+   pruefe('Themen-Kacheln: Oberflaeche 6, Verkaufen 8, Rueckgeld & Bezahlen 5, Entnahmen 4 Videos',k.length===4&&/^oberflaeche:an:6 Videos/.test(k[0])&&/^verkaufen:an:8 Videos/.test(k[1])&&/^rueckgeld:an:5 Videos/.test(k[2])&&/^entnahmen:an:4 Videos/.test(k[3]),k.join(' | '));
    await p.click('[data-sv-thema="entnahmen"]');await p.waitForTimeout(400);
    pruefe('Entnahmen: Video „Erst einkaufen, dann entnehmen“ mit ▶',await p.evaluate(()=>/Erst einkaufen, dann entnehmen/.test(document.getElementById('kcSvInhalt').textContent)&&!!document.querySelector('[data-sv-start="entnahme-zeitpunkt"]')));
    await p.evaluate(()=>document.getElementById('kcSvFenster').close());
@@ -105,7 +106,7 @@ try{
     },id);
     if(!r.gesehen||r.fe.length||r.offen.length||r.cart||r.lage)kaputt.push(`${id}: ${r.fe.join(' ')} ${r.offen.join(',')} ${r.cart?'Warenkorb '+r.cart:''}`);
    }
-   pruefe(`${name}: alle ${ids.length} Videos laufen streng durch, nichts bleibt offen`,ids.length===22&&!kaputt.length,kaputt.join(' | '));
+   pruefe(`${name}: alle ${ids.length} Videos laufen streng durch, nichts bleibt offen`,ids.length===23&&!kaputt.length,kaputt.join(' | '));
    pruefe(`${name}: nichts gebucht`,(await zst())===vor,vor+' → '+(await zst()));
    pruefe(`${name}: keine Programmfehler`,!js.length,js.join(' | '));await ctx.close();
   }

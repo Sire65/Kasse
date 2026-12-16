@@ -17,7 +17,7 @@ const ANSICHTEN = process.env.NUR ? [[1024, 768]] : [[1024, 768], [1024, 700], [
 for (const d of ['pos', 'schulung/pos']) {
   pr(`${d}: Erinnerung identisch mit der Kasse`, read(d + '/kc-abschluss-erinnerung.js') === read('pos/kc-abschluss-erinnerung.js') && read(d + '/kc-abschluss-erinnerung.css') === read('pos/kc-abschluss-erinnerung.css'));
   pr(`${d}: Oberflächen-Skript identisch mit der Kasse`, read(d + '/kc-oberflaechen-anwenden.js') === read('pos/kc-oberflaechen-anwenden.js'));
-  for (const k of ['kc-abschluss-erinnerung.js?build=1.2.0', 'kc-abschluss-erinnerung.css?build=1.1.1', 'kc-oberflaechen-anwenden.js?build=0.9.20', 'kc-oberflaechen-anwenden.css?build=0.9.27']) {
+  for (const k of ['kc-abschluss-erinnerung.js?build=1.3.0', 'kc-abschluss-erinnerung.css?build=1.2.0', 'kc-oberflaechen-anwenden.js?build=0.9.22', 'kc-oberflaechen-anwenden.css?build=0.9.27']) {
     pr(`${d}: ${k} in Seite und Zwischenspeicher`, read(d + '/index.html').includes(k) && read(d + '/service-worker.js').includes('"./' + k + '"'));
   }
 }
@@ -96,8 +96,13 @@ const PORT = Number(process.env.P || 8977);
       const unten = await p.evaluate(({ x, y }) => { const a = document.getElementById('kcAbschlussAlarm'); a.style.visibility = 'hidden'; const e = document.elementFromPoint(x, y); a.style.visibility = '';
         return !!(e && e.closest('.product-tile')); }, ziel);
       pr(`${seite} ${wie}: unter der Tippstelle liegt wirklich ein Artikel`, unten);
-      await tippen(); await p.waitForTimeout(1000);
-      pr(`${seite} ${wie}: Fenster weggetippt`, !(await p.evaluate(() => document.body.classList.contains('kc-abschluss-alarm'))));
+      // KC-KASSE-WARNFENSTER-BAR (16.12.2026): die rote Fläche schließt nicht mehr – dafür gibt es „Weiter verkaufen“.
+      await tippen(); await p.waitForTimeout(600);
+      pr(`${seite} ${wie}: Tipp auf die rote Fläche lässt das Fenster stehen und bucht nichts`, await p.evaluate(() => document.body.classList.contains('kc-abschluss-alarm')) && await bon() === vorher);
+      const weiter = await p.evaluate(() => { const r = document.querySelector('#kcAbschlussAlarm [data-kc-aa="weiter"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+      if (touch) await p.touchscreen.tap(weiter.x, weiter.y); else await p.mouse.click(weiter.x, weiter.y);
+      await p.waitForTimeout(1000);
+      pr(`${seite} ${wie}: Fenster mit „Weiter verkaufen“ geschlossen`, !(await p.evaluate(() => document.body.classList.contains('kc-abschluss-alarm'))));
       pr(`${seite} ${wie}: dabei landet NICHTS im Warenkorb`, await bon() === vorher, `${vorher} -> ${await bon()}`);
       await tippen(); await p.waitForTimeout(500);
       pr(`${seite} ${wie}: danach bucht ein Artikel-Tipp ganz normal`, await bon() === vorher + 1, `${vorher} -> ${await bon()}`);

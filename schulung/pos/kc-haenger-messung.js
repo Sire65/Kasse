@@ -1,4 +1,5 @@
-// KC-KASSE-HAENGER-MESSUNG (13.12.2026) · build 1.0.0
+// KC-KASSE-HAENGER-MESSUNG (13.12.2026) · build 1.1.0
+// 1.1.0 (15.12.2026, KC-KASSE-WECHSEL-MESSUNG): dazu g / gMax = Wechsel der Warengruppe (Anzahl, längster in ms).
 //
 // Wunsch Hansi: „Merkst du, ob die Kassen bei der Bearbeitung am Stand Hänger haben? – Messung einbauen, aber vorsichtig,
 // nix kaputtmachen.“ Bisher sah man zu Hause nur die Antwortzeit des Lebenszeichens (Netz), nicht, ob der Bildschirm der
@@ -11,6 +12,10 @@
 //   b / bMax  Bons: wie lange das Speichern eines Bons dauerte (vom Antippen „bezahlt“ bis fertig gespeichert). Erkannt an
 //             der vorhandenen Markierung „sale-in-progress“ am <body> (app.js setzt sie bei jedem Bon und nimmt sie im
 //             finally wieder weg) – app.js selbst wird NICHT verändert.
+//   g / gMax  Warengruppe gewechselt (KC-KASSE-WECHSEL-MESSUNG, Wunsch Hansi 15.12.2026: Mitglieder sagten, der Wechsel
+//             habe manchmal länger gedauert): vom Antippen eines Gruppenknopfs (#categories) bis die neue Artikelfläche
+//             gezeichnet ist. Nur zuhörend (Klick in der Einfangphase, nichts wird angehalten oder verändert); der Knopf
+//             der schon gewählten Gruppe zählt nicht. Welche Gruppe es war, wird NICHT festgehalten.
 // Weitergabe: kc-sync-live-event.js holt die Zahlen mit KCHaengerMessung.nimm() und hängt sie an das ohnehin laufende
 // Lebenszeichen (tempo). Der Mini-PC fasst sie je 5-Minuten-Fenster zusammen (kassen-statistik.js), die Stand-Brücke
 // bringt sie nach Hause. Kein eigener Netzverkehr, keine neue Ereignisart (taucht nirgends als Verkauf auf).
@@ -20,10 +25,10 @@
 (function (global) {
   'use strict';
   if (global.KCHaengerMessung) return;
-  var TAKT_MS = 250, HAENGER_AB_MS = 1000, PAUSE_AB_MS = 30000, BON_HOECHSTENS_MS = 120000;
+  var TAKT_MS = 250, HAENGER_AB_MS = 1000, PAUSE_AB_MS = 30000, BON_HOECHSTENS_MS = 120000, GRUPPE_HOECHSTENS_MS = 120000;
   var doc = global.document;
   var jetzt = function () { return (global.performance && typeof global.performance.now === 'function') ? global.performance.now() : Date.now(); };
-  var werte = { h: 0, hMax: 0, b: 0, bMax: 0 };
+  var werte = { h: 0, hMax: 0, b: 0, bMax: 0, g: 0, gMax: 0 };
   var aktiv = false, letzter = null, bonStart = null;
 
   function sichtbar() { try { return !(doc && doc.hidden); } catch (e) { return true; } }
@@ -61,6 +66,42 @@
     } catch (e) { /* nachrangig */ }
   }
 
+  // KC-KASSE-WECHSEL-MESSUNG: Knopf einer Warengruppe (direkt in #categories), auch wenn das Symbol darin getroffen wurde.
+  function gruppenKnopf(ziel) {
+    var n = ziel, i = 0;
+    while (n && i < 6) {
+      if (n.tagName === 'BUTTON' && n.parentNode && n.parentNode.id === 'categories') return n;
+      n = n.parentNode; i++;
+    }
+    return null;
+  }
+
+  function gruppeGetippt(e) {
+    try {
+      var knopf = gruppenKnopf(e && e.target);
+      if (!knopf || !sichtbar()) return;
+      if (knopf.classList && knopf.classList.contains('active')) return;
+      var t0 = jetzt();
+      // Zeitpunkt des Antippens, falls der Browser ihn auf derselben Uhr liefert (zählt die Wartezeit vor der Bearbeitung mit).
+      var ts = e.timeStamp;
+      if (typeof ts === 'number' && ts > 0 && ts <= t0 && t0 - ts < GRUPPE_HOECHSTENS_MS) t0 = ts;
+      var fertig = function () {
+        try {
+          if (!sichtbar()) return;
+          var d = jetzt() - t0;
+          if (d >= 0 && d <= GRUPPE_HOECHSTENS_MS) { werte.g++; if (d > werte.gMax) werte.gMax = Math.round(d); }
+        } catch (e2) { /* nachrangig */ }
+      };
+      // Erst nach dem Neuzeichnen messen: Bildaufbau abwarten, dann einen Schritt später (dann ist gezeichnet).
+      if (typeof global.requestAnimationFrame === 'function') global.requestAnimationFrame(function () { global.setTimeout(fertig, 0); });
+      else global.setTimeout(fertig, 0);
+    } catch (e1) { /* nachrangig */ }
+  }
+
+  function gruppeBeobachten() {
+    try { if (doc && doc.addEventListener) doc.addEventListener('click', gruppeGetippt, true); } catch (e) { /* nachrangig */ }
+  }
+
   function starten() {
     if (aktiv) return;
     aktiv = true;
@@ -71,17 +112,18 @@
       if (global.addEventListener) global.addEventListener('pageshow', function () { letzter = null; });
     } catch (e) { aktiv = false; }
     bonBeobachten();
+    gruppeBeobachten();
   }
 
   // Für das Lebenszeichen: Zahlen seit dem letzten Abholen, danach zurück auf null.
   function nimm() {
     if (!aktiv) return null;
-    var r = { h: werte.h, hMax: werte.h ? werte.hMax : null, b: werte.b, bMax: werte.b ? werte.bMax : null };
-    werte = { h: 0, hMax: 0, b: 0, bMax: 0 };
+    var r = { h: werte.h, hMax: werte.h ? werte.hMax : null, b: werte.b, bMax: werte.b ? werte.bMax : null, g: werte.g, gMax: werte.g ? werte.gMax : null };
+    werte = { h: 0, hMax: 0, b: 0, bMax: 0, g: 0, gMax: 0 };
     return r;
   }
 
-  global.KCHaengerMessung = { version: '1.0.0', nimm: nimm, _takt: takt, _werte: function () { return werte; } };
+  global.KCHaengerMessung = { version: '1.1.0', nimm: nimm, _takt: takt, _werte: function () { return werte; } };
   if (doc && doc.body) starten();
   else if (doc && doc.addEventListener) doc.addEventListener('DOMContentLoaded', starten);
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -34,6 +34,14 @@
 //       - Mindest-Anzeigezeit (MINDEST_MS): ein Tipp, der genau in dem Moment kommt, in dem das Fenster
 //         erscheint, war für einen Artikel gemeint – er wird verschluckt und schließt das Fenster NICHT
 //         unbemerkt.
+// 4) KC-KASSE-WARNFENSTER-BAR (16.12.2026, Wunsch Betreiber): „Baue im Warnfenster auch den Bar-Button inkl. Preis
+//    und Barcode ein. Wenn der geklickt wird, wird der Kauf direkt abgeschlossen und man muss nicht 2× klicken.
+//    Aber auch einen Button ‚Weiter verkaufen‘, wenn der Kunde noch etwas möchte.“
+//    - Im Fenster stehen zwei Tasten: BAR (Betrag + derselbe QR-Code wie auf der BAR-Taste) und WEITER VERKAUFEN.
+//    - BAR löst die ECHTE BAR-Taste aus (#payBtn.click()) – derselbe Abschluss, dieselben Prüfungen, kein zweiter Weg.
+//    - WEITER VERKAUFEN schließt das Fenster, der Warenkorb bleibt, die Zeit beginnt neu.
+//    - Ein Tipp auf die rote Fläche daneben tut nichts mehr (vorher schloss er das Fenster) – niemand tippt es aus
+//      Versehen weg. Mindest-Anzeigezeit und Nachlauf-Sperre aus 3b) gelten unverändert auch für die Tasten.
 // 2) „Ein Mitglied mit Sehproblemen hat heute echte Verkäufe auf Trainingsmodus gemacht.“
 //    Im Trainingsmodus pulsiert der ganze Einkaufswagen orange, groß „TRAINING“ quer darüber, oben ein dunkles Band
 //    „TRAINING – KEIN ECHTER VERKAUF“, die Zahlknöpfe bekommen einen gestrichelten Rahmen. Gilt auch bei leerem Bon.
@@ -55,6 +63,7 @@
   let alarmAn = false;
   let alarmSeit = 0;              // wann das Fenster erschienen ist
   let schliessenBeruehrung = false; // eine Berührung zum Schließen hat AUF dem Fenster begonnen
+  let tippZiel = '';              // auf welcher Taste des Fensters die Berührung begonnen hat ('bar' | 'weiter' | '')
   let rueckfall = null;
   let sperreBis = 0;              // bis dahin werden Tipps außerhalb verschluckt
   let alarm, uhr, trainingEbene;
@@ -107,8 +116,11 @@
     alarm.setAttribute('role', 'alert');
     alarm.innerHTML = '<div class="kc-aa-zeichen" aria-hidden="true">!</div>'
       + '<div class="kc-aa-titel">Verkauf abschließen !!!</div>'
-      + '<div class="kc-aa-text">Erst Bar, Rückgeld, Konto … tippen –<br>dann der nächste Kunde.</div>'
-      + '<div class="kc-aa-weiter">Kunde kauft noch etwas? Hier antippen.</div>';
+      + '<div class="kc-aa-tasten">'
+      + '<button type="button" class="kc-aa-bar" data-kc-aa="bar"><span class="kc-aa-bar-text"><b class="kc-aa-bar-titel">BAR</b><strong class="kc-aa-bar-betrag"></strong><small class="kc-aa-bar-klein">Verkauf sofort abschließen</small></span><canvas class="kc-aa-qr" width="116" height="116" aria-hidden="true"></canvas></button>'
+      + '<button type="button" class="kc-aa-mehr" data-kc-aa="weiter"><b>➕ WEITER VERKAUFEN</b><small>Kunde möchte noch etwas</small></button>'
+      + '</div>'
+      + '<div class="kc-aa-text">Rückgeld, Konto, Gutschein: wie gewohnt rechts unten.</div>';
     // Alle Tipp-Ereignisse auf dem Fenster bleiben beim Fenster (nichts reicht zur Kasse durch).
     TIPP_ARTEN.forEach((art) => alarm.addEventListener(art, alarmTipp, { capture: true, passive: false }));
     doc.body.appendChild(alarm);
@@ -155,6 +167,15 @@
     beschriften();
     return !!(a && b);
   }
+  // KC-KASSE-MEHR-EINSTELLUNGEN: Zeit direkt waehlen (Reiter "Einstellungen") - gleiche Wirkung wie der Zeit-Knopf.
+  function setzeSekunden(n) {
+    const v = Number(n);
+    if (!STUFEN.includes(v)) return false;
+    schreib(LAGER_SEK, v); schreib(LAGER_AN, '1');
+    letzterTipp = Date.now(); alarmAus();
+    hinweis('Erinnerung nach ' + v + ' Sekunden'); beschriften();
+    return true;
+  }
   function beschriften() {
     const an = istAn();
     const a = doc.getElementById('kcErinnerungSchalter');
@@ -182,8 +203,29 @@
     alarmAn = true; alarmSeit = Date.now(); schliessenBeruehrung = false;
     alarm.hidden = false; doc.body.classList.add('kc-abschluss-alarm'); vorwarnung(false); ton();
   }
+  // Die BAR-Taste im Fenster zeigt dasselbe wie die echte BAR-Taste: Art, Betrag und QR-Code.
+  function barSpiegeln() {
+    if (!alarm) return;
+    const text = (id) => { const e = doc.getElementById(id); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; };
+    const setze = (sel, t) => { const e = alarm.querySelector(sel); if (e && e.textContent !== t) e.textContent = t; };
+    setze('.kc-aa-bar-titel', text('payModeTitle') || 'BAR');
+    setze('.kc-aa-bar-betrag', text('grandTotal'));
+    const quelle = doc.getElementById('checkoutQrMini'), ziel = alarm.querySelector('.kc-aa-qr');
+    if (quelle && ziel && quelle.width && quelle.height) {
+      try { if (ziel.width !== quelle.width) ziel.width = quelle.width; if (ziel.height !== quelle.height) ziel.height = quelle.height;
+        const c = ziel.getContext('2d'); c.clearRect(0, 0, ziel.width, ziel.height); c.drawImage(quelle, 0, 0); ziel.hidden = false; } catch (e) { ziel.hidden = true; }
+    } else if (ziel) ziel.hidden = true;
+  }
+  // BAR im Fenster: Fenster zu, dann die ECHTE BAR-Taste auslösen (vor der Nachlauf-Sperre, sonst würde sie verschluckt).
+  function abschliessen() {
+    if (!alarmAn) return;
+    alarmAus(); letzterTipp = Date.now();
+    const bar = doc.getElementById('payBtn');
+    if (bar) bar.click();
+    sperreBis = Date.now() + NACHLAUF_MS;
+  }
   function alarmAus() {
-    alarmAn = false; schliessenBeruehrung = false; clearTimeout(rueckfall); rueckfall = null;
+    alarmAn = false; schliessenBeruehrung = false; tippZiel = ''; clearTimeout(rueckfall); rueckfall = null;
     alarm.hidden = true; doc.body.classList.remove('kc-abschluss-alarm');
   }
   // Wegtippen: erst schließen, wenn die Berührung auf dem Fenster zu Ende ist – dann Nachlauf-Sperre.
@@ -197,13 +239,17 @@
     if (t === 'pointerdown' || t === 'touchstart' || t === 'mousedown') {
       // In der Mindest-Anzeigezeit galt der Tipp einem Artikel: verschlucken, Fenster bleibt.
       if (Date.now() - alarmSeit < MINDEST_MS) { schliessenBeruehrung = false; return; }
-      schliessenBeruehrung = true; clearTimeout(rueckfall); rueckfall = null;
+      // Nur eine Berührung, die AUF einer der beiden Tasten beginnt, zählt – die rote Fläche daneben tut nichts.
+      const taste = ev.target && ev.target.closest ? ev.target.closest('[data-kc-aa]') : null;
+      tippZiel = taste ? taste.getAttribute('data-kc-aa') : '';
+      schliessenBeruehrung = !!tippZiel; clearTimeout(rueckfall); rueckfall = null;
       return;
     }
     if (!schliessenBeruehrung) return;
-    if (t === 'click') { wegtippen(); return; }
+    const ausfuehren = () => { const z = tippZiel; if (z === 'bar') abschliessen(); else if (z === 'weiter') wegtippen(); };
+    if (t === 'click') { ausfuehren(); return; }
     if ((t === 'pointerup' || t === 'touchend' || t === 'mouseup') && !rueckfall) {
-      rueckfall = setTimeout(() => { rueckfall = null; if (schliessenBeruehrung) wegtippen(); }, RUECKFALL_MS);
+      rueckfall = setTimeout(() => { rueckfall = null; if (schliessenBeruehrung) ausfuehren(); }, RUECKFALL_MS);
     }
   }
   // Nachlauf-Sperre: läuft VOR allen Kassen-Handlern (window, capture) und verschluckt den Rest der Berührung.
@@ -252,6 +298,7 @@
     vorwarnung(!alarmAn && rest > 0 && rest <= VORWARN_SEK);
     if (rest <= 0 && !pause()) alarmAn_();
     if (alarmAn) {
+      barSpiegeln();
       const art = ersteSichtbare(['.kc-bereich.artikel', '#productGrid', '.sales-area']);
       if (art) legeAuf(alarm, art.r);
       else legeAuf(alarm, { left: global.innerWidth * 0.1, top: global.innerHeight * 0.15, width: global.innerWidth * 0.5, height: global.innerHeight * 0.5 });
@@ -270,6 +317,6 @@
     const more = doc.getElementById('moreDialog');
     if (more && global.MutationObserver) new MutationObserver(beschriften).observe(more, { attributes: true, attributeFilter: ['open'] });
   }
-  global.KCAbschlussErinnerung = { pruefen: takt, alarmAus, sekunden, istAn, vorwarnSek: VORWARN_SEK, version: '1.2.0' };
+  global.KCAbschlussErinnerung = { pruefen: takt, alarmAus, sekunden, istAn, zeit: zeitWert, stufen: STUFEN.slice(), setzeSekunden, vorwarnSek: VORWARN_SEK, version: '1.3.0' };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
 })(window);

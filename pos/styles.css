@@ -3851,3 +3851,19 @@ html body #withdrawDialog.kc-modus-entnahme #withdrawReasonButtons>button{height
 #aushilfeDialog .kc-aushilfe-grid button{min-height:84px;border:0;border-radius:12px;background:#ad1457;color:#fff;font-size:1.5rem;font-weight:900;cursor:pointer}
 #aushilfeDialog .kc-aushilfe-grid button.active{outline:4px solid #111827;outline-offset:2px}
 #aushilfeDialog .dialog-actions{justify-content:center}
+
+/* KC-KASSE-SONDER (15.12.2026): ein Fenster fuer Personal, Helfer und Rabatt */
+#sonderDialog{width:min(860px,96vw)!important;max-width:96vw!important}
+#sonderDialog .sonder-card{max-width:none}
+.sonder-block{margin:0 0 12px;border:1px solid #d2d8df;border-radius:10px;padding:10px 12px 12px;min-width:0}
+.sonder-block legend{font-weight:900;padding:0 6px;font-size:.9rem;color:#173765;letter-spacing:.02em}
+.sonder-block:disabled .helfer-gruppen,.sonder-block:disabled .sonder-personal,.sonder-block:disabled .sonder-rabatt-grid{opacity:.35;pointer-events:none;filter:grayscale(60%)}
+.sonder-hinweis{margin:0 0 9px;padding:7px 10px;border-radius:8px;background:#fff4d6;color:#6b4300;font-weight:800;font-size:14px}
+.sonder-personal{display:block;width:100%;min-height:60px;margin:0 0 10px;border:0;border-radius:10px;background:#315d8d;color:#fff;font-size:19px;font-weight:900;cursor:pointer}
+.sonder-rabatt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.sonder-rabatt-grid button{min-height:64px;border:0;border-radius:10px;background:#b66b00;color:#fff;font-weight:900;cursor:pointer;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.1}
+.sonder-rabatt-grid button span{font-size:14px;overflow-wrap:anywhere}
+.sonder-rabatt-grid button b{font-size:21px}
+.sonder-rabatt-grid button.active{outline:4px solid #0f172a;outline-offset:-4px}
+.sonder-rabatt-grid button.sonder-anderer{background:#4c5b6b}
+.sonder-personal:active,.sonder-rabatt-grid button:active{transform:scale(.97)}

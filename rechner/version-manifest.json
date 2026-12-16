@@ -9,8 +9,8 @@
     "betriebsBuild": "0.31.3.6-r68-allergene-marktbetrieb"
   },
   "quellen": {
-    "pos/index.html": "0f2dc3cc1ccf49b2",
-    "pos/service-worker.js": "ed7209f59843419a",
+    "pos/index.html": "6b84674b0ab354d0",
+    "pos/service-worker.js": "5ef79b286dc586c4",
     "pos/manifest.webmanifest": "767a46d347920e45",
     "pos/version-manifest.json": "0d0820efe0492125"
   }

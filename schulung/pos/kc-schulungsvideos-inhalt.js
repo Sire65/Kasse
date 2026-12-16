@@ -79,7 +79,7 @@
       {id: 'o-mehr', stand: '1', thema: 'oberflaeche', sym: '•••', t: 'MEHR und Menü', u: 'Wo die weiteren Funktionen sind (ca. 1 Min.)',
         st: [
           {wer: 'marc', x: 'Was nicht auf der Hauptseite ist, findest du unter Mehr.', tipp: '#moreBtn'},
-          {wer: 'marc', x: 'Oben die Geld-Sachen: Entnahme, Trinkgeld, Pfand, Gutschein und Helfer.', zeig: ['#moreDialog [data-action="withdraw"]', '#moreDialog [data-action="tip"]', '#moreDialog [data-action="gutschein"]', '#moreDialog [data-action="helfer"]']},
+          {wer: 'marc', x: 'Oben die Geld-Sachen: Entnahme, Trinkgeld, Pfand, und Gutschein. Helfer und Personal findest du jetzt auf der Kasse unter SONDER.', zeig: ['#moreDialog [data-action="withdraw"]', '#moreDialog [data-action="tip"]', '#moreDialog [data-action="gutschein"]']},
           {wer: 'laura', x: 'Darunter die Kasse: Eröffnung, Tagesabschluss und Bargeldübergabe.', zeig: ['#moreDialog [data-action="opening"]', '#moreDialog [data-action="closing"]', '#moreDialog [data-action="cashdeposit"]']},
           {wer: 'laura', x: 'Und ganz unten diese Schulungsvideos.', zeig: ['#kcSvMehrBtn']},
           {wer: 'marc', x: 'Mit Schließen geht es zurück zur Kasse.', tipp: '#moreDialog button[value="close"]'}
