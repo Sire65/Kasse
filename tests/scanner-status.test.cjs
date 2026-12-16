@@ -1,5 +1,5 @@
 'use strict';
-// Scanner-Anzeige oben links neben der Kochmütze (23.11.2026): erkennt Scans an der Geschwindigkeit, Test-Scan kommt
+// Scanner-Anzeige (23.11.2026; seit 16.12.2026 als vierte Lampe, KC-KASSE-SCANNER-LAMPE): erkennt Scans an der Geschwindigkeit, Test-Scan kommt
 // nicht in den Bon, normaler Scan schon, langsames Tippen zählt nicht als Scan, Platz links neben der Kochmütze.
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -15,9 +15,13 @@ const srv = http.createServer((q, r) => { const f = path.join(W, decodeURICompon
   await s.route('**/*', (r) => (r.request().url().startsWith(basis) ? r.continue() : r.abort()));
   await s.goto(`${basis}/pos/index.html`); await s.waitForTimeout(2500);
   await s.evaluate(() => { ['fullscreenGate', 'kcStartupSummary', 'kcPinLockOverlay'].forEach((id) => { const e = document.getElementById(id); if (e) e.style.display = 'none'; }); document.querySelectorAll('[data-kc-sperrend]').forEach((e) => { e.style.display = 'none'; }); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); });
-  const lage = await s.evaluate(() => { const a = document.getElementById('kcScanner').getBoundingClientRect(), m = document.getElementById('clubLogo').getBoundingClientRect(); return { scan: a.right, logo: m.left, hoehe: a.height, zustand: KCScannerStatus.zustand(), deckkraft: getComputedStyle(document.getElementById('kcScanner')).opacity }; });
-  p('Knopf steht links neben der Kochmütze', lage.scan <= lage.logo + 1 && lage.hoehe >= 36, JSON.stringify(lage));
-  p('ohne Scan: blass (Scanner aus)', lage.zustand === 'unbekannt' && Number(lage.deckkraft) < 0.5, lage.deckkraft);
+  // Seit 16.12.2026 (KC-KASSE-SCANNER-LAMPE): vierte Lampe „Scanner“ in der Lämpchen-Reihe statt des blassen Kamera-Knopfs.
+  const L = '#kcLedBlock [data-led="scanner"]';
+  const lage = await s.evaluate((L) => { const g = document.querySelector(L), k = document.getElementById('kcScanner'), alle = [...document.querySelectorAll('#kcLedBlock .kc-led-gruppe')]; if (!g) return { fehlt: true };
+    const r = g.getBoundingClientRect(), o = g.querySelector('.kc-led-zustand'); return { gruppen: alle.map((x) => x.dataset.led).join(','), breite: r.width, hoehe: r.height, knopf: getComputedStyle(k).display, zustand: KCScannerStatus.zustand(), oben: o.className, name: g.querySelector('.kc-led-name').textContent, titel: g.title }; }, L);
+  p('vierte Lampe „Scanner“ steht hinter Gerät, Sicherung, Online', lage.gruppen === 'kasse,manager,cloud,scanner' && lage.name === 'Scanner' && lage.breite > 10 && lage.hoehe > 10, JSON.stringify(lage));
+  p('der blasse Kamera-Knopf ist dort weg', lage.knopf === 'none', lage.knopf);
+  p('ohne Scan: grau = unbekannt (nicht grün, nicht rot)', lage.zustand === 'unbekannt' && !/\b(gut|warn|aus)\b/.test(lage.oben) && /noch kein Scan/.test(lage.titel), lage.oben);
   const bon = () => s.evaluate(() => state.cart.reduce((a, x) => a + (Number(x.qty) || 0), 0));
   const tippen = async (text, pause) => { for (const c of text) { await s.keyboard.press(c); if (pause) await s.waitForTimeout(pause); } await s.keyboard.press('Enter'); await s.waitForTimeout(300); };
   await tippen('01001', 160);
@@ -27,20 +31,36 @@ const srv = http.createServer((q, r) => { const f = path.join(W, decodeURICompon
   await tippen('01001', 60);
   p('langsamerer Bluetooth-Scanner (60 ms je Zeichen) wird als Scanner erkannt', await s.evaluate(() => KCScannerStatus.zustand()) === 'bereit');
   const vor = await bon();
-  await s.click('#kcScanner');
+  await s.click(L);
   p('Antippen öffnet den Test, Kochmütze (Service) nicht ausgelöst', await s.evaluate(() => !!document.getElementById('kcScannerTest') && !document.getElementById('secretTrigger').classList.contains('admin-hold-active')));
   await tippen('01001', 0);
   p('Test-Scan wird erkannt', /Scanner funktioniert/.test(await s.evaluate(() => document.getElementById('kstStatus').textContent)));
   p('Test-Scan kommt nicht in den Bon', await bon() === vor);
-  p('danach: Scanner bereit (grün, hell)', await s.evaluate(() => { const k = document.getElementById('kcScanner'); return k.dataset.zustand === 'bereit' && getComputedStyle(k).opacity === '1'; }));
+  p('danach: Scanner bereit (grün, hell)', await s.evaluate((L) => { const g = document.querySelector(L); return g.dataset.zustand === 'bereit' && /\bgut\b/.test(g.querySelector('.kc-led-zustand').className) && /Scanner bereit/.test(g.title); }, L));
   await s.waitForTimeout(2700);
   p('Test schließt von selbst', await s.evaluate(() => !document.getElementById('kcScannerTest')));
   await tippen('01001', 0);
   p('normaler Scan landet im Bon', await bon() === vor + 1);
   await s.evaluate(() => { const i = document.createElement('input'); i.id = 'tf'; document.body.appendChild(i); i.focus(); });
   await s.waitForTimeout(100);
-  p('offenes Eingabefeld: gelb „Feld aktiv“', await s.evaluate(() => document.getElementById('kcScanner').dataset.zustand) === 'feld');
+  p('offenes Eingabefeld: gelb „Feld aktiv“', await s.evaluate((L) => { const g = document.querySelector(L); return g.dataset.zustand === 'feld' && /\bwarn\b/.test(g.querySelector('.kc-led-zustand').className); }, L));
   await s.evaluate(() => document.getElementById('tf').blur());
+  // Die Lampe bleibt, wenn die Lämpchen-Reihe neu aufgebaut wird; ohne Reihe (altes Layout) kommt der Kamera-Knopf zurück.
+  await s.evaluate(() => { document.getElementById('kcLedBlock').remove(); document.body.classList.add('kc-pruef-x'); });
+  await s.waitForTimeout(400);
+  p('Reihe neu aufgebaut: Scanner-Lampe ist wieder da', await s.evaluate((L) => !!document.querySelector(L) && document.querySelectorAll(L).length === 1, L));
+  p('Lampe nimmt keinen Tastatur-Fokus an (sonst würde ein Scan den Test öffnen)', await s.evaluate((L) => { const g = document.querySelector(L); g.focus(); return document.activeElement !== g && !g.hasAttribute('tabindex') && g.getAttribute('role') === 'button'; }, L));
+  // Kleine Kopfzeile: alle vier Lampen vollständig sichtbar (nichts abgeschnitten), Lampe antippbar.
+  await s.evaluate(() => { const i = document.getElementById('tf'); if (i) i.remove(); KCKopfKlein.setze(true); window.scrollTo(0, 0); document.scrollingElement.scrollTop = 0; }); await s.waitForTimeout(500);
+  const kl = await s.evaluate((L) => { const k = document.querySelector('.kc-bereich.kopf').getBoundingClientRect(); return [...document.querySelectorAll('#kcLedBlock .kc-led-gruppe .kc-led-punkt')].map((e) => { const r = e.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.width > 0 && r.top >= k.top && r.bottom <= k.bottom && r.left >= k.left && r.right <= k.right && !!t && !!t.closest('#kcLedBlock'); }); }, L);
+  p('kleine Kopfzeile: alle 8 Lämpchen (4 Lampen) ganz im Kopf sichtbar', kl.length === 8 && kl.every(Boolean), JSON.stringify(kl));
+  await s.click(L);
+  p('kleine Kopfzeile: Antippen der Lampe öffnet den Test', await s.evaluate(() => { const da = !!document.getElementById('kcScannerTest'); KCScannerStatus.testSchliessen(); return da; }));
+  await s.evaluate(() => KCKopfKlein.setze(false)); await s.waitForTimeout(300);
+  await s.evaluate(() => { document.body.classList.remove('kc-layout-neu'); }); await s.waitForTimeout(400);
+  p('altes Layout ohne Lämpchen-Reihe: Kamera-Knopf ist wieder sichtbar', await s.evaluate(() => !document.getElementById('kcLedBlock') && getComputedStyle(document.getElementById('kcScanner')).display !== 'none'));
+  await s.evaluate(() => { document.body.classList.add('kc-layout-neu'); }); await s.waitForTimeout(400);
+  p('zurück im neuen Layout: Lampe da, Kamera-Knopf wieder weg', await s.evaluate((L) => !!document.querySelector(L) && getComputedStyle(document.getElementById('kcScanner')).display === 'none', L));
   for (const v of ['CMD-CHECKOUT', 'CMDCHECKOUT', 'cmd_checkout']) {
     await tippen('01001', 0);
     const vorher = await bon();

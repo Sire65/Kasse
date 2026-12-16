@@ -1,6 +1,6 @@
 # Kasse 16.12.2026 – Mengen-Meldung, SONDER in Stoßzeiten, RABATT pulsiert, Mülleimer im Warnfenster
 
-**Stand:** 16.12.2026 · app.js `0.31.3.6-r108-menge-meldung` · styles.css `0.31.3.6-r108-rabatt-puls`
+**Stand:** 16.12.2026 · app.js `0.31.3.6-r109-menge-meldung` · styles.css `0.31.3.6-r109-rabatt-puls`
 (Schulung `training-ui10-rabatt-puls`) · kc-oberflaechen-anwenden.css `0.9.28` · kc-abschluss-erinnerung.js `1.4.0` / .css `1.3.0`
 
 ## KC-KASSE-MENGE-MELDUNG
