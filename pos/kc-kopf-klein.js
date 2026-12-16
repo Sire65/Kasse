@@ -19,7 +19,7 @@
   'use strict';
   if (global.KCKopfKlein) return;
   const doc = global.document;
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   const LAGER = 'kc-kopf-klein';
   const AUTO_ZU_MS = 10000;
   // Knöpfe, die im kleinen Zustand ausgeblendet sind – mit der Beschriftung für die große Leiste.
@@ -51,14 +51,14 @@ ${BEIDE} > .kc-kopf-zeile2 > .mode-message-center > button { align-self: center;
 ${KL} > header.app-header { order: 2; flex: 0 0 auto !important; width: auto !important; min-height: 0 !important; height: auto !important; position: static !important; padding: 3px 6px !important;
   display: flex !important; flex-direction: row !important; align-items: center !important; gap: 4px !important; border-radius: 10px; }
 ${KL} > header.app-header > #kcScanner { width: 38px !important; height: 38px !important; margin: 0 !important; flex: 0 0 38px; }
-${KL} .header-status { display: flex !important; flex-direction: row !important; flex-wrap: wrap !important; flex: 0 0 196px !important; width: 196px !important; gap: 3px 4px !important; justify-content: center !important; align-content: center; align-items: center;
+${KL} .header-status { display: flex !important; flex-direction: row !important; flex-wrap: wrap !important; flex: 0 0 236px !important; width: 236px !important; gap: 3px 4px !important; justify-content: center !important; align-content: center; align-items: center;
   min-height: 0 !important; height: auto !important; max-height: none !important; overflow: visible !important; padding: 0 !important; }
 ${KL} .header-status::after { content: ''; order: 50; flex: 0 0 100%; height: 0; }
 ${KL} .header-status > *, ${KL} .header-status > #kcLedBlock, ${KL} .header-status > .supabase-led-group, ${KL} .header-status > button#kcHerz { order: 10 !important; }
 ${KL} .header-status > #kcLedBlock, ${KL} .header-status > .supabase-led-group, ${KL} .header-status > button#kcHerz { height: 30px !important; min-height: 30px !important; }
 ${KL} .header-status > button#kcKopfAuf { order: 60 !important; }
 ${KL} .header-status > button#headerExitBtn { order: 61 !important; }
-${KL} .header-status > button#kcKopfAuf, ${KL} .header-status > button#headerExitBtn { width: 96px !important; min-width: 96px !important; max-width: 96px !important; flex: 0 0 96px !important; height: 46px !important; min-height: 46px !important; border-radius: 10px !important; }
+${KL} .header-status > button#kcKopfAuf, ${KL} .header-status > button#headerExitBtn { width: 116px !important; min-width: 116px !important; max-width: 116px !important; flex: 0 0 116px !important; height: 46px !important; min-height: 46px !important; border-radius: 10px !important; }
 ${jeKnopf(KL, IDS.filter((id) => id !== 'headerExitBtn'))} { display: none !important; }
 #kcKopfAuf { display: none; align-items: center; justify-content: center; gap: 6px; padding: 0; border: 2px solid #94a3b8; background: #1e293b; color: #fff; font: 900 22px/1 Arial, sans-serif; cursor: pointer; touch-action: manipulation; }
 #kcKopfAuf small { font: 800 13px/1 Arial, sans-serif; letter-spacing: .03em; }

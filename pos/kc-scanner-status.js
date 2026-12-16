@@ -1,4 +1,4 @@
-/* KC Kasse – Scanner-Anzeige oben links neben der Kochmütze (Wunsch Betreiber 23.11.2026).       Build 1.2.0
+/* KC Kasse – Scanner-Anzeige oben links neben der Kochmütze (Wunsch Betreiber 23.11.2026).       Build 1.3.0
  *
  * Eine Webseite darf unter Android nicht abfragen, ob ein Bluetooth-Scanner gekoppelt ist. Darum erkennt die
  * Anzeige echte Scans an der Geschwindigkeit: ein Scanner „tippt“ den ganzen Code in wenigen Millisekunden und
@@ -9,6 +9,10 @@
  *   🟡 Kasse antippen        die Seite hat gerade keinen Fokus (z. B. anderes Fenster) – Scans kommen nicht an
  *   ⚪ blass                 seit 30 Min. kein Scan – Scanner aus oder eingeschlafen (Wunsch Betreiber: „blass, wenn aus;
  *                           grün und hell leuchtend, wenn bereit“)
+ * Seit 1.3.0 (KC-KASSE-SCANNER-LAMPE, Wunsch Betreiber 16.12.2026): Gibt es die Lämpchen-Reihe (Gerät · Sicherung ·
+ *   Online), zeigt eine VIERTE Lampe „Scanner“ den Zustand – grün bereit, gelb Scan käme nicht im Bon an, grau
+ *   unbekannt (kein Scan seit 30 Min.; grau heißt NICHT „in Ordnung“). Der blasse Kamera-Knopf entfällt dort, weil er
+ *   auf dem dunklen Kopf kaum zu sehen war. Ohne Lämpchen-Reihe (altes Layout) bleibt der Knopf wie bisher.
  * Antippen öffnet den Test: „Jetzt einen beliebigen Code scannen“. Der Test-Scan wird abgefangen – es landet
  * kein Artikel im Bon. Kassieren wird nie blockiert.
  */
@@ -39,6 +43,8 @@
 @keyframes kcScanBlitz{0%{box-shadow:0 0 0 0 rgba(47,191,113,.9)}100%{box-shadow:0 0 0 14px rgba(47,191,113,0)}}
 #kcScanner.kc-scanner-feld{width:40px;height:40px;margin:0 6px 0 4px;font-size:20px;align-self:center}
 @media (prefers-reduced-motion: reduce){#kcScanner.kc-scan-blitz{animation:none}}
+#kcScanner.kc-scanner-als-lampe{display:none!important}
+.kc-led-gruppe[data-led="scanner"]{cursor:pointer;touch-action:manipulation}
 #kcScannerTest{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:99990;background:rgba(7,17,31,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 #kcScannerTest .kst-karte{background:#fff;color:#172338;border-radius:16px;max-width:460px;width:100%;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.35);font:16px/1.45 system-ui,Segoe UI,Arial,sans-serif}
 #kcScannerTest h3{margin:0 0 10px;font-size:1.25rem}
@@ -69,10 +75,38 @@
     platzieren();
     const z = zustand();
     if (k.dataset.zustand !== z) { k.dataset.zustand = z; k.title = TEXT[z]; k.setAttribute('aria-label', TEXT[z]); }
+    lampeZeichnen(z);
+  }
+  // Vierte Lampe in der Lämpchen-Reihe. Die Reihe (#kcLedBlock) baut kc-layout-neu.js; hier kommt nur die
+  // Scanner-Gruppe dazu – mit denselben Klassen, damit sie genauso aussieht wie Gerät/Sicherung/Online.
+  // Oben: Zustand (grün/gelb/grau). Unten: blitzt kurz grün bei jedem erkannten Scan, sonst neutral.
+  const LAMPE = { bereit: 'gut', feld: 'warn', fokus: 'warn', unbekannt: '' };
+  let lampeBlitzBis = 0;
+  function lampeZeichnen(z) {
+    const k = document.getElementById('kcScanner'), block = document.getElementById('kcLedBlock');
+    let g = block ? block.querySelector('[data-led="scanner"]') : null;
+    if (k) k.classList.toggle('kc-scanner-als-lampe', !!block);
+    if (!block) return;
+    if (!g) {
+      g = document.createElement('div');
+      g.className = 'kc-led-gruppe'; g.dataset.led = 'scanner';
+      // Bewusst OHNE Tastatur-Fokus (kein tabindex, kein Enter): ein Scanner „tippt“ und schickt Enter an das, was
+      // gerade den Fokus hat. Läge der Fokus auf der Lampe, würde jeder Scan den Test öffnen und der Scan ginge verloren.
+      g.setAttribute('role', 'button');
+      g.innerHTML = '<span class="kc-led-punkt kc-led-zustand"></span><span class="kc-led-punkt kc-led-aktivitaet"></span><span class="kc-led-name">Scanner</span>';
+      g.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); testOeffnen(); });
+      block.appendChild(g);
+    }
+    const oben = 'kc-led-punkt kc-led-zustand ' + (LAMPE[z] || ''), unten = 'kc-led-punkt kc-led-aktivitaet ' + (Date.now() < lampeBlitzBis ? 'gut' : '');
+    const a = g.querySelector('.kc-led-zustand'), b = g.querySelector('.kc-led-aktivitaet');
+    if (a.className !== oben) a.className = oben;
+    if (b.className !== unten) b.className = unten;
+    if (g.dataset.zustand !== z) { g.dataset.zustand = z; g.title = TEXT[z]; g.setAttribute('aria-label', TEXT[z]); }
   }
   function blitz() {
     const k = document.getElementById('kcScanner'); if (!k) return;
     k.classList.remove('kc-scan-blitz'); void k.offsetWidth; k.classList.add('kc-scan-blitz');
+    lampeBlitzBis = Date.now() + 900; setTimeout(zeichnen, 950);
   }
 
   // Scans erkennen (nur beobachten - der normale Ablauf der Kasse bleibt unberührt, außer im Test)
@@ -159,5 +193,5 @@
   global.addEventListener('focus', zeichnen); global.addEventListener('blur', zeichnen);
   document.addEventListener('focusin', zeichnen); document.addEventListener('focusout', () => setTimeout(zeichnen, 0));
   setInterval(zeichnen, 5000);
-  global.KCScannerStatus = { zustand, testOeffnen, testSchliessen, version: '1.2.0' };
+  global.KCScannerStatus = { zustand, testOeffnen, testSchliessen, version: '1.3.0' };
 })(window);
