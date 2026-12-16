@@ -1222,7 +1222,7 @@ function renderProducts(){
         <span class="product-price-tag ${p.isOffer?"offer-price-line":""}">${p.isOffer?`<small class="offer-old-price">${money(state.master.depositRule==="manual"?p.originalPrice:+(Number(p.originalPrice||0)+pfandSumme(p)).toFixed(2))}</small>`:""}${p.isFreieZahlung?"frei":money(displayPrice(p)).replace(/\s?€/,"")}</span>
         <span class="product-label"><strong>${p.name}</strong>${p.isOffer?`<small class="offer-badge" title="${escapeHtml(p.offerName)}">${p.isHappyHour?"HH":"ANGEBOT"}</small>`:""}${p.isPackage?'<small class="package-tag">beides zusammen</small>':""}${p.optionGroup?'<small class="option-tag" title="Auf den Artikel tippen verkauft die Standardausführung. Das + daneben öffnet die Varianten.">+ = Varianten</small>':""}${pfandSumme(p)>0?`<small class="deposit-tag" title="${depositHint(p)}">${depositKurz(p)}</small>`:""}</span>
       </button>
-      ${p.optionGroup?`<button class="product-variant-button" data-variant-id="${p.id}" title="Varianten zu ${p.name}" aria-label="Varianten zu ${p.name} öffnen">+</button>`:""}
+      ${p.optionGroup&&state.master.showVariantPlus!==false?`<button class="product-variant-button" data-variant-id="${p.id}" title="Varianten zu ${p.name}" aria-label="Varianten zu ${p.name} öffnen">+</button>`:""}
       ${infoVisible?`<button class="product-info-button" data-info-id="${p.id}" title="Artikelinformationen" aria-label="Informationen zu ${p.name}">i</button>`:""}
       ${autoFav?`<span class="auto-favorite-star" data-star-product-id="${p.id}" title="Automatischer Favorit - antippen für Verkaufszeiten" role="button" tabindex="0">★</span>`:""}
     </div>`;
@@ -2472,6 +2472,7 @@ function openSettings(){
   if(el("bonDruckModus"))el("bonDruckModus").value=kcBonDruckModus();
     el("buttonSizeSelect").value=state.master.buttonSize;
     el("articleColumnsSelect").value=["3","4","auto"].includes(String(state.master.articleColumns))?String(state.master.articleColumns):"3";
+    if(el("showVariantPlusToggle"))el("showVariantPlusToggle").checked=state.master.showVariantPlus!==false;
     el("buttonModeSelect").value=state.master.buttonMode;
     el("showPriceSelect").value=state.master.showPrice?"yes":"no";
     el("fiscalModeSelect").value=state.master.fiscalMode||"off";
@@ -2783,6 +2784,7 @@ el("saveTestSettings").onclick=e=>{
     showPrint:el("showPrintToggle").checked,
     buttonSize:el("buttonSizeSelect").value,
     articleColumns:el("articleColumnsSelect").value,
+    showVariantPlus:el("showVariantPlusToggle")?el("showVariantPlusToggle").checked:state.master.showVariantPlus!==false,
     buttonMode:el("buttonModeSelect").value,
     showPrice:el("showPriceSelect").value==="yes",
     fiscalMode:el("fiscalModeSelect").value,
