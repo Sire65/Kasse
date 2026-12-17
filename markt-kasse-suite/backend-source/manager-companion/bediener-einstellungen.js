@@ -46,7 +46,7 @@ function saubereEinstellungen(roh) {
 
 // Ereignis der Kasse uebernehmen. Rueckgabe true, wenn sich der gemerkte Stand geaendert hat.
 // payload: {operatorId, prefs:{...}|null, updatedAt, registerId}. prefs null = zurueck auf den Standard der Kasse.
-function uebernehmen(db, payload, jetzt = new Date().toISOString()) {
+function uebernehmen(db, payload, jetzt = new Date().toISOString(), wahl = {}) {
   const p = payload || {};
   const id = String(p.operatorId || '').trim();
   if (!BEDIENER.test(id)) return false;
@@ -58,6 +58,9 @@ function uebernehmen(db, payload, jetzt = new Date().toISOString()) {
   if (!Number.isNaN(jetztMs) && Date.parse(zeit) > jetztMs + 5 * 60 * 1000) zeit = new Date(jetztMs).toISOString();
   tabelle(db);
   const alt = db.prepare('SELECT updated_at FROM operator_prefs WHERE operator_id = ?').get(id);
+  // vomManager: Eingabe am PC-Manager (Stand-PC selbst). Sie ist immer die neueste Aenderung - auch wenn die
+  // Uhr einer Kasse ein paar Minuten vorgeht und deren Stand deshalb eine spaetere Zeit traegt.
+  if (wahl.vomManager && alt && alt.updated_at >= zeit) zeit = new Date(Date.parse(alt.updated_at) + 1).toISOString();
   if (alt && alt.updated_at >= zeit) return false; // aelter oder gleich: der gemerkte Stand bleibt
   const sauber = p.prefs === null ? null : saubereEinstellungen(p.prefs);
   if (p.prefs !== null && !sauber) return false;   // nichts Brauchbares geschickt: nichts aendern
@@ -80,4 +83,26 @@ function alle(db) {
   return aus;
 }
 
-module.exports = { tabelle, uebernehmen, alle, saubereEinstellungen };
+// Fuer den PC-Manager: wie alle(), dazu die Kasse (oder "PC-MANAGER"), von der der Stand stammt.
+function uebersicht(db) {
+  tabelle(db);
+  const aus = {};
+  for (const z of db.prepare('SELECT operator_id, prefs_json, updated_at, register_id FROM operator_prefs').all()) {
+    try { aus[z.operator_id] = { prefs: JSON.parse(z.prefs_json), updatedAt: z.updated_at, registerId: z.register_id || null }; } catch (e) { /* kaputter Eintrag: auslassen */ }
+  }
+  return aus;
+}
+
+// Eingabe aus dem PC-Manager: {eintraege:[{operatorId, prefs:{...}|null}]} (hoechstens 200). Rueckgabe {geaendert, abgelehnt}.
+function vomManagerSetzen(db, daten, jetzt = new Date().toISOString()) {
+  const liste = daten && Array.isArray(daten.eintraege) ? daten.eintraege.slice(0, 200) : null;
+  if (!liste || !liste.length) return null;
+  let geaendert = 0; const abgelehnt = [];
+  for (const e of liste) {
+    const ok = e && typeof e === 'object' && uebernehmen(db, { operatorId: e.operatorId, prefs: e.prefs === null ? null : e.prefs, updatedAt: jetzt, registerId: 'PC-MANAGER' }, jetzt, { vomManager: true });
+    if (ok) geaendert++; else abgelehnt.push(String((e && e.operatorId) || '').slice(0, 80));
+  }
+  return { geaendert, abgelehnt };
+}
+
+module.exports = { uebersicht, vomManagerSetzen, tabelle, uebernehmen, alle, saubereEinstellungen };

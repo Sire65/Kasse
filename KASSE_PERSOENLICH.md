@@ -51,6 +51,28 @@ Pluszeichen, Preise, Artikel, alle verdeckten Einstellungen.
   keine Namen von Mitgliedern, keine Verkaufsdaten.
 - Build `0.31.3.6-r113-persoenlich`.
 
+## Im PC-Manager (KC-KASSE-PERSOENLICH-MANAGER, 17.12.2026)
+
+**Einstellungen → „👤 Persönliche Einstellungen der Bediener“** (direkt unter den Bediener-QR-Codes).
+
+- Tabelle je Bediener: was gemerkt ist, wann geändert, von welcher Kasse (oder „PC-Manager“).
+- **Anlegen / Ändern**: dieselben Schalter wie an der Kasse zum Anklicken, dann „Speichern und an die Kassen senden“.
+- **Für alle übernehmen**: kopiert den Stand eines Bedieners auf alle anderen – mit Rückfrage, die sagt, wie viele
+  eigene Einstellungen dabei überschrieben werden.
+- **Löschen** (mit Rückfrage): an den Kassen gilt für diesen Bediener wieder der Stand der jeweiligen Kasse.
+- Die neueste Änderung gilt. Eine Eingabe am PC-Manager gilt auch dann, wenn die Uhr einer Kasse ein paar Minuten vorgeht.
+- An der Kasse greift eine Änderung beim nächsten Anwählen oder Einchecken, nicht mitten im Verkauf.
+- Antwortet der Dienst nicht (oder ist er älter), steht „Stand unbekannt“ – es werden keine alten Werte gezeigt.
+- Nur am Stand-PC. Im Fernmodus zu Hause wird nichts geladen und nichts gesendet.
+
+Technik: `pc-manager/kc-persoenlich-manager.js` 1.0.0 (gleich in `schulung/pc-manager/`). Manager-Dienst, Kanal 47392:
+`GET /bediener-einstellungen/liste`, `POST /bediener-einstellungen/setzen` – nur vom Stand-PC selbst und nur aus
+einer lokal geladenen Seite (fremde Herkunft: 403). Die Schalterliste im PC-Manager wird im Test mit der echten Kasse
+verglichen (`tests/persoenlich-manager.test.cjs`, 42 Prüfungen) – weicht sie ab, schlägt der Test fehl.
+
+Definition of Done (PC-Manager): [x] Anzeige · [x] Anlegen/Ändern/Löschen · [x] Für alle mit Rückfrage ·
+[x] Stand unbekannt statt alter Werte · [x] fremde Herkunft abgewiesen · [x] Abgleich mit der Kasse · [x] Schulungs-PC-Manager gleich
+
 ## Voraussetzung am Stand
 
 Der Dienst am Stand-PC (Mini-PC) muss diese Version haben, und der PC-Manager muss mindestens einmal

@@ -1411,6 +1411,39 @@ class ManagerCompanion {
         }) }));
         return;
       }
+      // KC-KASSE-PERSOENLICH-MANAGER: persoenliche Einstellungen der Bediener im PC-Manager ansehen und setzen.
+      // Nur vom Stand-PC selbst und nur aus einer lokal geladenen Seite (wie /zeiterfassung/cloud-senden).
+      if (url.pathname === '/bediener-einstellungen/liste' || url.pathname === '/bediener-einstellungen/setzen') {
+        const lokal = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '');
+        const origin = req.headers.origin;
+        let herkunftOk = !origin || origin === 'null';
+        try { const o = new URL(origin); herkunftOk = ['http:', 'https:'].includes(o.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(o.hostname); } catch (_) { /* kein Origin */ }
+        if (!lokal || !herkunftOk) { res.writeHead(403, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'loopback_only' })); return; }
+        if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
+        const be = require('./bediener-einstellungen');
+        if (req.method === 'OPTIONS') { res.setHeader('Access-Control-Allow-Methods', 'GET, POST'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type'); res.writeHead(204); res.end(); return; }
+        if (req.method === 'GET' && url.pathname === '/bediener-einstellungen/liste') {
+          try { return this._json(res, 200, { ok: true, bediener: be.uebersicht(this.db), stand: new Date().toISOString() }); }
+          catch (e) { return this._json(res, 500, { error: 'lesen_fehlgeschlagen' }); }
+        }
+        if (req.method === 'POST' && url.pathname === '/bediener-einstellungen/setzen') {
+          let koerper = '';
+          req.on('data', (c) => { koerper += c; if (koerper.length > 262144) req.destroy(); });
+          req.on('end', () => {
+            let daten;
+            try { daten = JSON.parse(koerper || '{}'); } catch (e) { return this._json(res, 400, { error: 'payload_invalid' }); }
+            try {
+              const erg = be.vomManagerSetzen(this.db, daten);
+              if (!erg) return this._json(res, 400, { error: 'payload_invalid' });
+              // Nur zaehlen, nie eine Stammdaten-Zeile anlegen (sonst bekaemen die Kassen leere Artikel).
+              if (erg.geaendert) this.db.prepare('UPDATE master_data SET revision = revision + 1 WHERE id = 1').run();
+              return this._json(res, 200, { ok: true, ...erg, bediener: be.uebersicht(this.db) });
+            } catch (e) { return this._json(res, 500, { error: 'speichern_fehlgeschlagen' }); }
+          });
+          return;
+        }
+        res.writeHead(405); res.end(); return;
+      }
       // Gemeldete Tagesabschlüsse lesen (Anzeige im PC-Manager).
       if (req.method === 'GET' && url.pathname === '/abschluesse/liste') {
         if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
