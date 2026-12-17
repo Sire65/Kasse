@@ -30,7 +30,8 @@
   const STAND_KEY = 'kc_fernmodus_stand_v1';
   const SPIEGEL = ['/kassen-verbindungen', '/sold-out-status-alle', '/abschluesse/liste', '/gutscheine/liste', '/zeiterfassung/liste',
     '/cash-transfer-confirmations', '/gelduebergaben-bestaetigungen-abholen', '/bargeld/uebergaben', '/bargeld/protokolle', '/bargeld/tagesstand',
-    '/verbindungsqualitaet', '/kassen/startprotokoll', '/live-event-log', '/stand-geraete'];
+    '/verbindungsqualitaet', '/kassen/startprotokoll', '/live-event-log', '/stand-geraete',
+    '/kassenprotokoll/liste'];   // KC-KASSENPROTOKOLL: Kopie der letzten 7 Tage, gefiltert wird im PC-Manager
   const AUFTRAG = ['/master-data/push', '/dienstplan/push', '/sold-out-status/setzen', '/remote-command/queue', '/kassen/kopplung-widerrufen',
     '/api/v1/cash-transfer/queue', '/api/v1/finance-transfer/queue', '/bargeld/uebergabe', '/bargeld/protokoll', '/update/freigeben'];
   const STATISTIK = '/kassen-statistik';
@@ -168,6 +169,8 @@
       const liste = inhalt.bestaetigungen.filter((e) => !seit || e.receivedAt > seit);
       inhalt = { ...inhalt, bestaetigungen: liste, anzahl: liste.length };
     }
+    // KC-KASSENPROTOKOLL: Alter der Kopie mitgeben - der PC-Manager zeigt, wie alt der Stand ist (nie alt als aktuell).
+    if (pfad === '/kassenprotokoll/liste' && inhalt && typeof inhalt === 'object') inhalt = { ...inhalt, fernmodus: { sekundenAlt: alter, sekundenSeitMeldung: seitMeldung } };
     const limit = parseInt(q.get('limit'), 10);
     if (limit > 0 && inhalt && Array.isArray(inhalt.events)) inhalt = { ...inhalt, events: inhalt.events.slice(0, limit) };
     if (limit > 0 && inhalt && Array.isArray(inhalt.eintraege) && pfad === '/verbindungsqualitaet') inhalt = { ...inhalt, eintraege: inhalt.eintraege.slice(0, limit) };
