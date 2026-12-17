@@ -250,7 +250,7 @@ function fertig() { console.log(`\nNeustart-Knöpfe Geräte-LEDs (KC-PCM-LED-DET
     const quelle = lies('pc-manager/kc-geraete-info.js');
     p('Kein Neustart des ganzen schwarzen Fensters, kein Update-Freigeben', !/update\/freigeben|neustart-alles|process\.exit/.test(quelle));
     p('pc-manager und schulung/pc-manager gleich (js + css)', quelle === lies('schulung/pc-manager/kc-geraete-info.js') && lies('pc-manager/kc-geraete-info.css') === lies('schulung/pc-manager/kc-geraete-info.css'));
-    p('Build kc-geraete-info 1.3.0 in beiden PC-Managern', ['pc-manager/index.html', 'schulung/pc-manager/index.html'].every((d) => lies(d).includes('kc-geraete-info.js?build=1.3.0') && lies(d).includes('kc-geraete-info.css?build=1.2.0')) && GI.version === '1.3.0');
+    p('Build kc-geraete-info 1.3.0 in beiden PC-Managern', ['pc-manager/index.html', 'schulung/pc-manager/index.html'].every((d) => lies(d).includes('kc-geraete-info.js?build=1.3.1') && lies(d).includes('kc-geraete-info.css?build=1.2.0')) && GI.version === '1.3.1');
   }
 
   // ---------------------------------------------------------------- 7. im Browser: Rückfrage, Ausführen, Nachkontrolle, Protokoll

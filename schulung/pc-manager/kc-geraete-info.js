@@ -16,7 +16,7 @@
 // (Regel 1).
 (function (global) {
   'use strict';
-  const VERSION = '1.3.0';
+  const VERSION = '1.3.1';
   const NACHKONTROLLE_MS = 60000;
   // Zu Hause (Stufe 3) kommt der Zustand über den Spiegel der Stand-Brücke – bis zu einer Minute später. Daher dort 60 s + 60 s.
   const NACHKONTROLLE_FERN_MS = 120000;
@@ -173,6 +173,16 @@
   }
 
   // ---------------------------------------------------------------- Kasse
+  // KC-VERSIONSSTAND: Stand der Kasse neben dem Stand des PC-Managers. Meldet die Kasse nichts -> unbekannt (nie „gleich“).
+  function versionZeile(e) {
+    const gate = global.KCManagerReleaseGate, pcm = typeof gate?.stand === 'function' ? gate.stand() : null;
+    const n = typeof gate?.standNummer === 'function' ? gate.standNummer(e.version) : null;
+    if (!e.version) return zeile('Version', null, { zusatz: 'Die Kasse meldet ihren Stand erst ab Stand r115.' });
+    if (n === null || !pcm) return zeile('Version', String(e.version));
+    if (e.training) return zeile('Version', `Stand r${n}`, { zusatz: 'Trainingsmodus' });
+    return n === pcm.nummer ? zeile('Version', `Stand r${n}`, { ton: 'ok', zusatz: 'wie der PC-Manager' })
+      : zeile('Version', `Stand r${n}`, { ton: 'warn', zusatz: `PC-Manager hat Stand r${pcm.nummer} – ${n < pcm.nummer ? 'Kasse neu laden' : 'PC-Manager aktualisieren'}` });
+  }
   function kasseInfo({ z, zustand, seit, registerId, name, statistik, letzteBuchungMs, jetzt = Date.now() }) {
     const finde = (karte) => { if (!karte) return null; const s = String(registerId).toLowerCase(); for (const [k, v] of karte) if (String(k).toLowerCase() === s) return v; return null; };
     const e = finde(z.perRegister) || {}, lz = finde(z.lebenszeichen);
@@ -201,7 +211,7 @@
     gruppen.push({ titel: 'Tablet', zeilen: [
       zeile('Akku', akkuWert, { ton: akkuSt ? akkuSt.ton : null,
         alt: akkuZeit !== null && (jetzt - akkuZeit) / 1000 > 15 * 60, zusatz: [akkuZeit !== null ? `gemessen ${uhr(akkuZeit, jetzt)}` : '', akkuSt ? `Warnung ab ${akkuSt.ab} %` : ''].filter(Boolean).join(' · ') }),
-      zeile('Version', e.version || null),
+      versionZeile(e),
     ] });
     gruppen.push({ titel: 'Betrieb', zeilen: [
       zeile('Letzte Buchung', letzteBuchungMs !== null && letzteBuchungMs !== undefined ? uhr(letzteBuchungMs, jetzt) : 'heute noch keine gesehen'),

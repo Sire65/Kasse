@@ -19,8 +19,8 @@ const TOL = 2;
 
 // --- statisch: Build-Kennung atomar in Seite und Zwischenspeicher, Korrektur in beiden Kassen
 for (const d of ['pos', 'schulung/pos']) {
-  pr(`${d}: app.js?build=0.31.3.6-r114-kassenprotokoll in Seite und Zwischenspeicher`,
-    read(d + '/index.html').includes("'app.js?build=0.31.3.6-r114-kassenprotokoll'") && read(d + '/service-worker.js').includes('"./app.js?build=0.31.3.6-r114-kassenprotokoll"'));
+  pr(`${d}: app.js?build=0.31.3.6-r115-versionsstand in Seite und Zwischenspeicher`,
+    read(d + '/index.html').includes("'app.js?build=0.31.3.6-r115-versionsstand'") && read(d + '/service-worker.js').includes('"./app.js?build=0.31.3.6-r115-versionsstand"'));
   pr(`${d}: Scroll-Korrektur in renderProducts`, /function artikelSichtSchluessel\(\)/.test(read(d + '/app.js')) && read(d + '/app.js').includes('grid.scrollTop=sichtJetzt===sichtVorher?scrollVorher:0;'));
 }
 
