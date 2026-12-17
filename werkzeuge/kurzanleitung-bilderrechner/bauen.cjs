@@ -110,9 +110,11 @@ ${TEILE.map((t) => `<section class="${t.weiter ? 'teil-weiter' : 'teil'}" id="${
 async function pdf(seite) {
   fs.writeFileSync(HTML, html());
   await seite.goto('file://' + HTML); await seite.waitForTimeout(800);
+  try {
   await seite.pdf({ path: ZIEL, format: 'A4', printBackground: true, displayHeaderFooter: true, preferCSSPageSize: true,
     headerTemplate: `<div style="width:100%;margin:0 15mm;font-family:'Liberation Sans',Arial,sans-serif;font-size:9px;display:flex;align-items:flex-end;justify-content:space-between;border-bottom:1.6px solid #1f3a5f;padding-bottom:4px"><span style="display:flex;align-items:center;gap:7px;color:#1f3a5f;font-weight:700;font-size:11px"><img src="data:image/webp;base64,${MUETZE}" style="height:17px">Köcheclub Werne</span><span style="color:#555">Bilderrechner · Kurzanleitung · Version ${VERSION.anleitung}</span></div>`,
     footerTemplate: `<div style="width:100%;text-align:center;font-family:'Liberation Sans',Arial,sans-serif;font-size:9px;color:#666">Seite <span class="pageNumber"></span> von <span class="totalPages"></span></div>` });
+  } finally { fs.rmSync(HTML, { force: true }); } // Zwischendatei weg: Verweis-Tests (konsolidierung, tv-designer) prüfen jede .html im Ordner
 }
 
 function seitenErmitteln() {
