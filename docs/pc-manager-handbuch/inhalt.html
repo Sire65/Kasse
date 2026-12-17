@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>PC-Manager – Handbuch</title>
+<!-- KC-PCM-HANDBUCH (17.12.2026): Handbuch für Standleitung und Vertretung. Quelle für das PDF.
+     Bauen: node docs/pc-manager-handbuch/bauen.cjs   ·   Fotos: node docs/pc-manager-handbuch/fotos.cjs
+     Platzhalter {{…}} setzt bauen.cjs ein (Namen der Programm-Bereiche, Versionsanzeige).
+     <b class="ui">…</b> = wörtliche Beschriftung aus dem Programm; bauen.cjs prüft jede gegen den Code. -->
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+
+<!-- ===================== Titelseite ===================== -->
+<section class="titel">
+  <div class="titelband">
+    <img src="../../pc-manager/assets/kochmuetze.png" alt="">
+    <div>
+      <p class="verein">Köcheclub Werne · KC MarktKasse</p>
+      <h1>PC-Manager – Handbuch</h1>
+      <p class="unter">Version 1 · {{VERSION}} · Stand {{STAND}}</p>
+    </div>
+  </div>
+  <div class="titeltext">
+    <p class="gross">Für die Standleitung und ihre Vertretung: So fährst du einen Markttag mit dem PC-Manager allein –
+      vom Einschalten bis zum Feierabend.</p>
+    <div class="dreier">
+      <div><strong>Vor dem Markt</strong><span>Verbindung prüfen, Tablets, Artikel, Fernseher</span></div>
+      <div><strong>Während des Markts</strong><span>Live-Monitor, Ausverkauft, Happy Hour, Gutscheine</span></div>
+      <div><strong>Nach dem Markt</strong><span>Tagesabschluss, Kassenprotokoll, Feierabend</span></div>
+    </div>
+    <div class="kasten achtung">
+      <strong>Drei Regeln, die immer gelten</strong>
+      <ol>
+        <li><b>Kassiert wird immer.</b> Die Tablets kassieren auch, wenn der PC-Manager, das Internet oder der Mini-PC
+          gerade nicht erreichbar sind. Nichts geht verloren, die Buchungen werden nachgereicht.</li>
+        <li><b>Grau oder „unbekannt“ heißt nicht „in Ordnung“.</b> Es heißt: Der PC-Manager weiß es gerade nicht.
+          Nur <span class="farbe gruen">grün</span> ist gut.</li>
+        <li><b>Das schwarze Fenster am Mini-PC bleibt offen.</b> Es ist das Kassenprogramm.</li>
+      </ol>
+    </div>
+    <p class="klein">Die Bildschirmfotos zeigen den PC-Manager im Stand {{VERSION}}. Sie sind an einem Übungsrechner
+      ohne Mini-PC und ohne Internet entstanden: Darum sind viele Lampen rot und vieles steht auf „unbekannt“ –
+      genau so sieht es aus, wenn am Stand etwas nicht verbunden ist. Zahlen stammen aus den Demodaten des Programms.
+      Die roten Kreise mit Nummern gehören nicht zum Programm, sie verweisen auf den Text.</p>
+  </div>
+</section>
+
+<!-- ===================== Inhaltsverzeichnis (füllt bauen.cjs) ===================== -->
+<section class="verzeichnis">
+  <h2 class="ohne-nr">Inhalt</h2>
+  <nav id="inhaltsverzeichnis"></nav>
+</section>
+
+<!-- ===================== 1 Wozu ===================== -->
+<section class="kapitel" id="k1">
+<h2>1 Wozu der PC-Manager da ist</h2>
+<p>Der PC-Manager ist die <b>Leitstelle der Marktkasse</b>. Er läuft im Browser auf dem Mini-PC am Stand – und,
+  wenn du möchtest, zu Hause auf deinem eigenen PC. Mit ihm</p>
+<ul>
+  <li>siehst du, ob alle Kassen verbunden sind und was gerade verkauft wird,</li>
+  <li>schickst du Artikel, Preise und die Happy Hour an alle Kassen,</li>
+  <li>setzt du Artikel auf „ausverkauft“ und schickst Nachrichten an die Kassen,</li>
+  <li>holst du nach dem Markt die Tagesabschlüsse und siehst, was an den Kassen gemeldet wurde.</li>
+</ul>
+<h3 id="k1-1">1.1 So hängt alles zusammen</h3>
+<pre class="bild">  Tablet KASSE-01 ─┐
+                   ├─ WLAN ─► Router ─ LAN-Kabel ─► Mini-PC ─ HDMI ─► Fernseher (Präsentation)
+  Tablet KASSE-02 ─┘  (SIM-Karte)                    │  schwarzes Fenster = Kassenprogramm
+                          │                          │  PC-Manager im Browser
+                          └─── Internet (Mobilfunk) ─┴──► Supabase ◄── PC-Manager zu Hause</pre>
+<ul>
+  <li><b>Die Tablets kassieren.</b> Sie sprechen nur mit dem Mini-PC und brauchen dafür kein Internet.</li>
+  <li><b>Der Mini-PC ist die Zentrale.</b> Im schwarzen Fenster läuft der <em>Manager-Dienst</em>. Er sammelt alle Buchungen,
+    zeigt die Präsentation auf dem Fernseher und meldet alles über die SIM-Karte nach Supabase.</li>
+  <li><b>Zu Hause</b> liest der PC-Manager den Stand über Supabase („Fernmodus“). Dein PC zu Hause muss nicht dauernd laufen.</li>
+</ul>
+<h3 id="k1-2">1.2 Am Stand oder zu Hause – was geht wo?</h3>
+<table class="hilfe">
+  <thead><tr><th>Aufgabe</th><th>Am Stand (Mini-PC)</th><th>Zu Hause (Fernmodus)</th></tr></thead>
+  <tbody>
+    <tr><td>Live-Monitor, Lampen der Kassen</td><td>ja, sofort</td><td>ja, mit einigen Sekunden Verzögerung</td></tr>
+    <tr><td>Artikel senden, Ausverkauft setzen, Nachricht an die Kassen</td><td>ja</td><td>ja – als Auftrag, der Stand holt ihn ab</td></tr>
+    <tr><td>Tagesabschluss anfordern oder auslösen</td><td>ja</td><td>ja</td></tr>
+    <tr><td>„An den Fernseher senden“</td><td>ja</td><td>ja</td></tr>
+    <tr><td>Verkaufstafel, Statistik</td><td>ja</td><td>nein – nur direkt am Stand-PC</td></tr>
+    <tr><td>Feierabend (PC herunterfahren)</td><td>ja</td><td>nein – der Knopf erscheint zu Hause nicht</td></tr>
+    <tr><td>Kassenprotokoll</td><td>ja, vollständig</td><td>Kopie der letzten 7 Tage; Löschen nur am Stand</td></tr>
+  </tbody>
+</table>
+<div class="kasten tipp"><strong>Artikel nur an einer Stelle pflegen.</strong> Am besten zu Hause. Es gilt immer, was zuletzt
+  „an alle Kassen gesendet“ wurde – wer am Stand-PC zusätzlich etwas ändert, erzeugt zwei Stände.</div>
+</section>
+
+<!-- ===================== 2 Starten und Anmelden ===================== -->
+<section class="kapitel" id="k2">
+<h2>2 Starten und Anmelden</h2>
+<h3 id="k2-1">2.1 Am Stand: Mini-PC einschalten</h3>
+<ol class="schritte">
+  <li>Zuerst den <b>Router</b> einschalten, dann den <b>Mini-PC</b>.</li>
+  <li>Das schwarze Fenster startet von selbst (Verknüpfung <b class="ui">KC Kasse starten</b> im Autostart).
+    Warte, bis dort <b class="ui">ALLES BEREIT</b> steht. Steht dort <b class="ui">BEREIT MIT WARNUNGEN</b>, lies die Warnung
+    darüber – sie sagt genau, was los ist und was zu tun ist.</li>
+  <li>Der PC-Manager öffnet sich danach von selbst im Browser. <b>Das schwarze Fenster offen lassen.</b></li>
+</ol>
+<div class="kasten achtung"><strong>Nicht</strong> die Datei <code>pc-manager\index.html</code> per Doppelklick öffnen und
+  <strong>nicht</strong> das schwarze Fenster schließen, solange kassiert wird. Ohne das Fenster hat der PC-Manager keine Daten.</div>
+
+<h3 id="k2-2">2.2 Zu Hause: Fernmodus</h3>
+<ol class="schritte">
+  <li>Auf deinem PC zu Hause die Verknüpfung <b class="ui">KC Manager zu Hause</b> doppelklicken.
+    <strong>Zu Hause nie „KC Kasse starten“ benutzen</strong> – das würde zweite, leere Kassen starten.</li>
+  <li>Im PC-Manager bei Supabase anmelden (Abschnitt 2.4).</li>
+  <li>Unten rechts erscheint eine Leiste <b class="ui">🌐 Fernmodus · Stand</b> „…“ mit <b class="ui">zuletzt gemeldet vor</b> … Sekunden.</li>
+</ol>
+<table class="hilfe">
+  <thead><tr><th>Leiste unten rechts</th><th>Bedeutung</th></tr></thead>
+  <tbody>
+    <tr><td>„zuletzt gemeldet vor 12 s“ (weiß)</td><td>Alles aktuell.</td></tr>
+    <tr><td>ab 90 Sekunden <span class="farbe orange">orange</span></td><td>Der Stand meldet sich gerade langsam.</td></tr>
+    <tr><td><span class="farbe rot">rot</span> <b class="ui">VERALTET</b>: zuletzt gemeldet vor …</td><td>Seit mindestens 2 Minuten nichts vom Stand.
+      Meist fehlt am Stand das Internet (SIM-Guthaben? Router an?). <strong>Die Kassen laufen trotzdem.</strong>
+      Alle Zahlen, die du jetzt siehst, sind alt.</td></tr>
+    <tr><td>rot: Stand „…“ hat sich noch NIE gemeldet</td><td>Der Mini-PC ist noch nicht als Stand angemeldet (Abschnitt 4.1) oder war noch nie online.</td></tr>
+  </tbody>
+</table>
+<p>Was du zu Hause „an die Kassen“ schickst, wird ein Auftrag in Supabase. Der Mini-PC holt ihn alle paar Sekunden ab.
+  Ist der Stand offline, steht dort „unterwegs“ – nicht „erledigt“.</p>
+
+<h3 id="k2-3">2.3 Master-PIN: einrichten und entsperren</h3>
+<p>Der PC-Manager ist mit einer sechsstelligen <b>Master-PIN</b> geschützt. Es gibt keinen Standardcode.</p>
+<div class="zwei">
+  <figure><img src="bilder/01-anmelden.jpg" alt=""><figcaption>Erster Start: <b class="ui">Manager erstmals absichern</b></figcaption></figure>
+  <figure><img src="bilder/01b-entsperren.jpg" alt=""><figcaption>Jeder weitere Start: <b class="ui">Manager entsperren</b></figcaption></figure>
+</div>
+<p><strong>Beim ersten Start</strong> (linkes Bild):</p>
+<ol class="marken">
+  <li><b class="ui">Name des Verantwortlichen</b> eintragen.</li>
+  <li><b class="ui">Sechsstellige Master-PIN</b> ausdenken und eintippen.</li>
+  <li>Bei <b class="ui">Master-PIN wiederholen</b> dieselbe PIN noch einmal.</li>
+  <li><b class="ui">Auf diesem PC angemeldet bleiben</b>: Am Mini-PC ankreuzen, dann öffnet der Manager nach dem Einschalten ohne PIN.</li>
+  <li><b class="ui">Master-PIN festlegen</b> drücken. Schreib die PIN auf und leg sie in die Kassenkassette.</li>
+</ol>
+<p><strong>Danach</strong> (rechtes Bild): Die PIN in das Feld <b class="ui">Sechsstellige Master-PIN</b> (1) eintippen, bei Bedarf
+  (2) ankreuzen und <b class="ui">Entsperren</b> (3) drücken. Die Felder „Name des Verantwortlichen“ und „Master-PIN wiederholen“
+  brauchst du beim Entsperren nicht – lass sie leer.</p>
+<p><strong>Wieder sperren:</strong> der Schloss-Knopf <b class="ui">🔒</b> oben rechts. Er hebt auch „angemeldet bleiben“ auf.</p>
+
+<h3 id="k2-4">2.4 Bei Supabase anmelden</h3>
+<figure><img src="bilder/15-supabase.jpg" alt=""><figcaption>Klick auf die Lampe <b class="ui">Supabase</b> öffnet die <b class="ui">Supabase-Anbindung</b></figcaption></figure>
+<ol class="marken">
+  <li>Die Lampe <b class="ui">Supabase</b> oben rechts anklicken.</li>
+  <li><b class="ui">E-Mail</b> und <b class="ui">Passwort</b> deines Supabase-Kontos eintragen (die Zugangsdaten bekommst du vom Betreiber).</li>
+  <li><b class="ui">Anmelden</b> drücken. Die Lampe wird <span class="farbe gruen">grün</span>.</li>
+</ol>
+<ul>
+  <li><b>Zu Hause</b> brauchst du die Anmeldung immer – ohne sie gibt es keinen Fernmodus.</li>
+  <li><b>Am Mini-PC</b> brauchst du sie nur einmal für die Verbindung nach Hause (Abschnitt 4.1). Danach kannst du dich dort
+    wieder abmelden – die Verbindung nach Hause läuft mit einem eigenen Schlüssel weiter.</li>
+</ul>
+</section>
+
+<!-- ===================== 3 Bildschirm im Überblick ===================== -->
+<section class="kapitel" id="k3">
+<h2>3 Der Bildschirm im Überblick</h2>
+<h3 id="k3-1">3.1 Kopfzeile und Startseite</h3>
+<figure><img src="bilder/02-ueberblick.jpg" alt=""><figcaption>Startseite <b class="ui">Dashboard</b> – hier ohne Mini-PC: alles rot oder „keine Verbindung“</figcaption></figure>
+<ol class="marken">
+  <li><b>Versionsanzeige</b> unter dem Vereinsnamen, z. B. <code>{{VERSIONSZEILE}}</code>. Dieselbe Stand-Nummer steht an jeder Kasse
+    unter „Version“ (Abschnitt 3.4).</li>
+  <li><b>Lampen der Kassen</b> – je Kasse zwei Lampen: oben die Verbindung, unten der Datenverkehr (Abschnitt 3.2).
+    Klick darauf öffnet das Prüffenster.</li>
+  <li><b>Lampe <b class="ui">Supabase</b></b> – die Verbindung ins Internet. Klick: Anmelden (Abschnitt 2.4).</li>
+  <li><b class="ui">▦ Dashboard</b> – zurück zur Startseite.</li>
+  <li>Die <b>Bereiche</b> der Seitenleiste klappen per Klick auf (Abschnitt 3.3).</li>
+  <li><b>Verkäufe von den Kassen</b>: Hier steht, ob der PC-Manager die Verkäufe vom Mini-PC holen kann. Rot heißt: im Moment nicht.
+    Daneben <b class="ui">Verkäufe zählen ab</b> (ab welchem Tag gezählt wird) und <b class="ui">⟳ Jetzt holen</b>.</li>
+  <li><b class="ui">Geräte am Stand</b> – Mini-PC, Kassen und Fernseher in einer Zeile. Ein Klick auf <b class="ui">Live-Monitor ›</b> öffnet die große Ansicht.</li>
+  <li>Reiter des Dashboards: <b class="ui">Übersicht</b>, <b class="ui">Umsatz- und Kundenanalyse</b>, <b class="ui">Mengen und Bestand</b>, <b class="ui">📋 Verkaufstafel</b>.</li>
+  <li><b class="ui">Verbindungen prüfen</b> – öffnet das Prüffenster mit Messungen (Abschnitt 4.2).</li>
+</ol>
+<p>Nur am Mini-PC erscheint oben rechts zusätzlich der Mond <b class="ui">🌙</b> für den Feierabend (Abschnitt 6.5).
+  Neben der Versionsanzeige kann <b class="ui">Prüfhinweise</b> stehen: Das ist ein Hinweis für den Betreuer, kein Fehler am Markttag.</p>
+
+<h3 id="k3-2">3.2 Die Lampen und ihre Farben</h3>
+<p>Die Geräte-Lampen (Kopfzeile, <b class="ui">Geräte am Stand</b>, Live-Monitor) haben immer dieselben Farben.
+  Fahr mit der Maus über eine Lampe: Dann steht im Klartext, was los ist.</p>
+<table class="hilfe farben">
+  <thead><tr><th>Lampe</th><th>Wort im Programm</th><th>Bedeutung · Was tun?</th></tr></thead>
+  <tbody>
+    <tr><td><i class="led gruen"></i> grün</td><td><b class="ui">verbunden</b></td><td>Gerät gekoppelt und meldet sich. In Ordnung.</td></tr>
+    <tr><td><i class="led gruen blink"></i> grün blinkend</td><td><b class="ui">blinkt: Bildschirm aus</b></td><td>Verbunden, der Tablet-Bildschirm ist aus (Standby). In Ordnung – sobald jemand das Tablet anfasst, meldet es sich.</td></tr>
+    <tr><td><i class="led blau"></i> blau</td><td><b class="ui">Wartung</b></td><td>z. B. <b class="ui">Update</b> (Kasse lädt in der nächsten Ruhepause neu), <b class="ui">gesperrt</b> (als verloren gemeldet) oder Fernseher bewusst <b class="ui">geschlossen</b>. Hinweis an der Lampe lesen.</td></tr>
+    <tr><td><i class="led grau"></i> grau</td><td><b class="ui">nicht verbunden</b></td><td>Diese Kasse hat sich seit dem Start des Mini-PCs noch nicht gemeldet. <strong>Nicht in Ordnung</strong> – ist das Tablet an und die Kasse geöffnet?</td></tr>
+    <tr><td><i class="led rot"></i> rot</td><td><b class="ui">keine Verbindung</b></td><td>Kein Lebenszeichen oder der Mini-PC antwortet nicht. Siehe Kapitel 7.</td></tr>
+    <tr><td><i class="led pruefen"></i> gestrichelt</td><td><b class="ui">unbekannt</b></td><td>Der PC-Manager weiß es nicht (z. B. zu Hause mit altem Stand). <strong>Nie als „in Ordnung“ lesen.</strong></td></tr>
+    <tr><td><i class="led gelb"></i> gelb flackernd</td><td><b class="ui">flackert: echter Datenverkehr</b></td><td>Untere Lampe: Es fließen gerade echte Daten. Ruhig = gerade kein Verkehr.</td></tr>
+  </tbody>
+</table>
+<p><b>Supabase-Lampe:</b> <span class="farbe gruen">grün</span> = <b class="ui">Verbunden und angemeldet</b>;
+  <span class="farbe gelb">gelb</span> = Hinweis <b class="ui">Erreichbar, aber nicht angemeldet</b> – du bist nicht angemeldet
+  (ob Supabase wirklich erreichbar ist, zeigt Gelb nicht zuverlässig: im Foto ist das Internet abgeschaltet und die Lampe trotzdem gelb);
+  <span class="farbe rot">rot</span> = <b class="ui">Nicht erreichbar</b>; ohne Farbe = <b class="ui">Verbindung noch nicht geprüft</b>.</p>
+
+<h3 id="k3-3">3.3 Seitenleiste und Bereiche</h3>
+<div class="bild-links">
+  <figure class="schmal"><img src="bilder/03-seitenleiste.jpg" alt=""><figcaption>Bereich <b class="ui">▥ Kassenbetrieb</b> aufgeklappt</figcaption></figure>
+  <div>
+    <ol class="marken">
+      <li>Bereich aufklappen: z. B. <b class="ui">▥ Kassenbetrieb</b>.</li>
+      <li><b class="ui">Verbindung prüfen</b> – dein Startpunkt jeden Morgen.</li>
+      <li><b class="ui">Live-Monitor</b> – was an den Kassen passiert.</li>
+      <li><b class="ui">{{NAME_VERWALTUNG}}</b> – Ausverkauft, Nachrichten, Fernbefehle, Notfall.</li>
+    </ol>
+    <p>Was du am Markttag brauchst, liegt fast alles unter <b class="ui">▥ Kassenbetrieb</b>:</p>
+    <table class="hilfe eng">
+      <thead><tr><th>Bereich</th><th>Für den Markttag wichtig</th></tr></thead>
+      <tbody>
+        <tr><td><b class="ui">▣ Stammdaten</b></td><td><b class="ui">Artikel</b>, <b class="ui">Happy Hour</b></td></tr>
+        <tr><td><b class="ui">▥ Kassenbetrieb</b></td><td><b class="ui">Kassen</b>, <b class="ui">Money Butler</b>, <b class="ui">Kassenabschluss</b>,
+          <b class="ui">TV-Bildschirm</b>, <b class="ui">Verbindung prüfen</b>, <b class="ui">Gutscheine</b>, <b class="ui">Vorführdaten</b>,
+          <b class="ui">Live-Monitor</b>, <b class="ui">{{NAME_VERWALTUNG}}</b></td></tr>
+        <tr><td><b class="ui">📅 Programm</b></td><td><b class="ui">Tagesprogramm</b>, <b class="ui">Prospektimport</b> (Bühnenprogramm)</td></tr>
+        <tr><td><b class="ui">▧ Auswertung &amp; Daten</b></td><td><b class="ui">Auswertungen</b>, <b class="ui">Kassenprotokoll</b></td></tr>
+        <tr><td><b class="ui">⚙ System &amp; Sicherheit</b></td><td>am Markttag nicht nötig. Hier liegen Einstellungen, Sicherung und
+          <b class="ui">Notfallzugang</b> (Seite <b class="ui">{{NAME_HAUPTROLLE}}-Zugang</b>, persönliche QR-Karte – nur für den Betreiber).</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+<p>Die übrigen Punkte (Warengruppen, Bonlayout, Geschäftsjahr, Datenaustausch …) richtet der Betreiber ein. Am Markttag lässt du sie in Ruhe.</p>
+
+<h3 id="k3-4">3.4 Versionsanzeige: Kassen und PC-Manager auf demselben Stand</h3>
+<p>Oben links steht zum Beispiel <code>{{VERSIONSZEILE}}</code>. Wichtig ist die <b>Stand-Nummer</b> (hier „{{STANDNUMMER}}“).
+  Dieselbe Nummer steht an jeder Kasse unter „Version“.</p>
+<ul>
+  <li>Läuft eine Kasse mit einem anderen Stand, steht im Kopf ein Hinweis wie „⚠ Kasse 2: <b class="ui">anderer Stand</b>“.
+    Klick auf die Kasse in <b class="ui">Geräte am Stand</b>: Die Zeile „Version“ sagt, was zu tun ist (<b class="ui">Kasse neu laden</b>
+    oder PC-Manager aktualisieren). Gleicher Stand: grün <b class="ui">wie der PC-Manager</b>.</li>
+  <li>Meldet eine Kasse keinen Stand, bleibt er <b>unbekannt</b> – nicht „gleich“. Zu Hause ist der Stand der Kassen immer unbekannt.</li>
+  <li><b class="ui">Update verfügbar</b> erscheint, wenn im Internet ein neuerer Stand liegt. Am Stand installiert der Mini-PC Updates
+    beim nächsten Start selbst (Ausnahme Marktsperre, Abschnitt 7.3).</li>
+</ul>
+</section>
+
+<!-- ===================== 4 Vor dem Markt ===================== -->
+<section class="kapitel" id="k4">
+<h2>4 Vor dem Markt</h2>
+<div class="kasten tipp"><strong>Jeden Morgen in 3 Minuten:</strong> Router und Mini-PC an → <b class="ui">ALLES BEREIT</b> abwarten →
+  Tablets: Kassen-Symbol antippen (kein Scannen) → im PC-Manager <b class="ui">Verbindung prüfen</b> → <b class="ui">Jetzt prüfen</b>:
+  alles grün? → Fernseher zeigt die Präsentation?</div>
+
+<h3 id="k4-1">4.1 Verbindung prüfen</h3>
+<p><b>Wo:</b> <b class="ui">▥ Kassenbetrieb</b> → <b class="ui">Verbindung prüfen</b>. Die Seite sagt im Klartext, was verbunden ist –
+  du musst nicht aus Farben raten.</p>
+<figure><img src="bilder/04-verbindung.jpg" alt=""><figcaption>So sieht es aus, wenn das schwarze Fenster nicht läuft</figcaption></figure>
+<ol class="marken">
+  <li><b class="ui">Jetzt prüfen</b>. Mit <b class="ui">Alle 10 Sekunden wiederholen</b> prüft die Seite selbst weiter.</li>
+  <li>Das Ergebnis. Grüner Haken = in Ordnung. Rotes Kreuz = Problem, darunter steht <b>Zu tun</b>.
+    Im Bild: <b class="ui">Manager-Dienst nicht erreichbar</b> – das schwarze Fenster läuft nicht.</li>
+  <li><b class="ui">🖨 QR-Zettel drucken / prüfen</b> – die Zettel zum Koppeln der Tablets (Abschnitt 4.3).</li>
+  <li>Karte <b class="ui">Verbindung nach Hause (Supabase)</b>: Hier meldest du den Mini-PC einmal als Stand an, siehst den
+    <b class="ui">📶 4G-Verbrauch</b> der SIM-Karte und gibst in der Marktsperre ein Update frei (Abschnitt 7.3).</li>
+</ol>
+<p>Weiter unten auf derselben Seite (nur am Mini-PC sichtbar): die Karte <b class="ui">🌙 Feierabend – PC sauber herunterfahren</b>
+  (Abschnitt 6.5) und <b class="ui">Adressen zum Öffnen der Kassen</b>.</p>
+<p><b>Mini-PC einmalig als Stand anmelden</b> (nur einmal, am Mini-PC): Bei Supabase anmelden (2.4) → in der Karte
+  <b class="ui">Verbindung nach Hause (Supabase)</b> auf <b class="ui">🌐 Diesen PC als Stand anmelden</b> → Namen eingeben,
+  z. B. „Weihnachtsmarkt 2026“. Im schwarzen Fenster steht danach „Verbindung nach Hause (Supabase): eingerichtet“.
+  <b class="ui">Stand abmelden</b> beendet die Verbindung nach Hause sofort; am Stand wird normal weiter kassiert.</p>
+
+<h3 id="k4-1b">4.2 Das Prüffenster „Verbindungen prüfen“</h3>
+<p>Der Knopf <b class="ui">Verbindungen prüfen</b> in der Kopfzeile (oder ein Klick auf eine Kassen-Lampe) öffnet ein Fenster, das
+  jede Strecke einzeln misst: Manager-Dienst, Webserver, jede Kasse, Supabase.</p>
+<figure><img src="bilder/21-diagnose.jpg" alt=""><figcaption>Prüffenster – rot: <b class="ui">gestört</b>, grün: <b class="ui">in Ordnung</b>, grau: unbekannt</figcaption></figure>
+<ol class="marken">
+  <li><b class="ui">Alles neu messen</b>.</li>
+  <li><b class="ui">Bericht kopieren</b> – den Text kannst du per Nachricht an den Betreuer schicken.</li>
+  <li>Je Strecke eine Zeile: was gemessen wurde, wie schnell, und bei Störung ein Satz, was zu tun ist.
+    Was nicht gemessen werden kann, steht als „nicht messbar“ oder „unbekannt“ da – das ist kein Grün.</li>
+  <li><b class="ui">Schließen</b>.</li>
+</ol>
+
+<h3 id="k4-2">4.3 Tablets koppeln (einmal, dann nie wieder)</h3>
+<p>Jedes Tablet wird <b>ein einziges Mal</b> mit einem gedruckten QR-Zettel gekoppelt. Danach wird morgens nichts gescannt –
+  auch nicht nach einer Nacht ohne Strom oder nach einem Update.</p>
+<figure><img src="bilder/05-kassen.jpg" alt=""><figcaption><b class="ui">Kassenverwaltung</b> unter <b class="ui">▥ Kassenbetrieb</b> → <b class="ui">Kassen</b></figcaption></figure>
+<ol class="marken">
+  <li><b class="ui">＋ Neue Kasse</b> – legt die nächste Kasse an (z. B. KASSE-03 als Ersatz, damit sie mit Lampe erscheint).</li>
+  <li><b class="ui">💾 Speichern</b> nicht vergessen.</li>
+  <li><b class="ui">🖨 Tablet-QR-Zettel</b> – öffnet die Zettel-Seite (geht auch über <b class="ui">Verbindung prüfen</b>).</li>
+  <li>Je Kasse eine Karte mit Kassen-ID und Name.</li>
+</ol>
+<p><b>Zettel drucken:</b> Auf der Zettel-Seite <b class="ui">Alle Zettel drucken</b> (eine Seite je Kasse, KASSE-03 als Ersatz).
+  Ohne Drucker im Druckfenster „Als PDF speichern“ wählen. Danach fragt die Seite, ob die Zettel gut lesbar sind – mit OK bestätigen.
+  Die Zettel-Seite funktioniert nur am Mini-PC selbst, wenn das schwarze Fenster läuft (deshalb hier kein Foto).</p>
+<p><b>Tablet koppeln:</b> Tablet ins Router-WLAN → Kamera öffnen → Zettel der Kasse scannen → Link antippen → im Browser
+  ⋮ → „Zum Startbildschirm hinzufügen“ → Tablet außen beschriften.</p>
+<div class="kasten achtung"><strong>Die Zettel sind die Schlüssel zu den Kassen.</strong> In die Kassenkassette, nicht an die Wand.
+  Zettel verloren oder fotografiert: auf der Zettel-Seite bei der Kasse <b class="ui">Schlüssel erneuern…</b> – der alte Zettel ist sofort ungültig,
+  nur dieses eine Tablet neu scannen.</div>
+
+<h3 id="k4-3">4.4 Artikel und Preise an die Kassen senden</h3>
+<figure><img src="bilder/20-artikel.jpg" alt=""><figcaption><b class="ui">▣ Stammdaten</b> → <b class="ui">Artikel</b>, Reiter <b class="ui">Verkauf</b></figcaption></figure>
+<ol class="marken">
+  <li><b class="ui">📤 Artikel, Warengruppen und Darstellung an alle Kassen senden</b> – schickt alles (auch die Happy Hour) an alle Kassen.
+    Auf den Tablets ist es nach wenigen Sekunden da.</li>
+  <li>Reiter <b class="ui">Verkauf</b>: Preis, halbe Portion, Happy Hour.</li>
+  <li><b class="ui">Happy Hour</b> – Häkchen bei <b class="ui">nimmt teil</b>, wenn der Artikel mitmacht.</li>
+  <li><b class="ui">Happy-Hour-Preis</b> – ein fester Preis (Abschnitt 5.3).</li>
+</ol>
+<p><b>Typischer Fehler:</b> Preis geändert, aber nicht gesendet. Die Kassen verkaufen dann weiter zum alten Preis.
+  „Verbunden“ heißt noch nicht „abgeglichen“ – erst Senden bringt die Änderung an die Kassen.</p>
+
+<h3 id="k4-4">4.5 Fernseher und Bühnenprogramm</h3>
+<figure><img src="bilder/13-fernseher.jpg" alt=""><figcaption><b class="ui">▥ Kassenbetrieb</b> → <b class="ui">TV-Bildschirm</b></figcaption></figure>
+<ol class="marken">
+  <li><b class="ui">🖥️ Präsentation bearbeiten</b> – öffnet den TV-Designer.</li>
+  <li><b class="ui">▶ Präsentation testen</b> – zeigt sie hier am Bildschirm.</li>
+  <li><b class="ui">📺 An den Fernseher senden</b> – am Stand direkt, zu Hause über Supabase. Der Fernseher übernimmt sie spätestens nach 30 Sekunden.</li>
+</ol>
+<ul>
+  <li>Jeden Tag ist sonst nichts zu tun: Beim Start öffnet sich die Präsentation von selbst im Vollbild – aber nur, wenn der Fernseher als
+    Bildschirm da ist. Fernseher aus → Präsentation wartet; Fernseher an → sie startet dort von selbst.</li>
+  <li><b>Bühnenprogramm:</b> <b class="ui">📅 Programm</b> → <b class="ui">Prospektimport</b> → PDF der Stadt hineinziehen → prüfen →
+    <b class="ui">✔ Ausgewählte übernehmen</b>. Einzelne Termine von Hand unter <b class="ui">Tagesprogramm</b>. Danach wieder „An den Fernseher senden“.</li>
+  <li>Die Lampe <b>Fernseher</b> in <b class="ui">Geräte am Stand</b> zeigt, ob das Fernsehbild läuft. Blau <b class="ui">geschlossen</b>: Das Bild
+    wurde bewusst geschlossen – „📺 An den Fernseher senden“ öffnet es wieder.</li>
+</ul>
+
+<h3 id="k4-5">4.6 Vorführdaten weg, bevor es losgeht</h3>
+<figure class="mittel"><img src="bilder/14-vorfuehrdaten.jpg" alt=""><figcaption><b class="ui">▥ Kassenbetrieb</b> → <b class="ui">Vorführdaten</b></figcaption></figure>
+<p>Vorführdaten sind Beispielbuchungen für Präsentationen. <b class="ui">Vorführdaten laden</b> (1) legt den echten Bestand beiseite,
+  <b class="ui">Vorführdaten entfernen</b> (2) holt ihn zurück. <strong>Vor dem echten Markttag müssen sie entfernt sein</strong> – sonst
+  mischen sie sich in die Auswertungen. Dasselbe gilt für <b class="ui">Demodaten entfernen</b> auf dem Dashboard: Solange Demodaten da sind,
+  steht dort ein gelber Balken <b class="ui">Achtung: Demodaten aktiv.</b> (Bild in Abschnitt 5.2).</p>
+<p>Das Leeren aller Testdaten vor dem ersten Markttag („Marktstart“) macht der Betreiber am Vorabend mit eigenem Werkzeug –
+  das ist nicht Teil des Markttags.</p>
+</section>
+
+<!-- ===================== 5 Während des Markts ===================== -->
+<section class="kapitel" id="k5">
+<h2>5 Während des Markts</h2>
+<h3 id="k5-1">5.1 Live-Monitor</h3>
+<p><b>Wo:</b> <b class="ui">▥ Kassenbetrieb</b> → <b class="ui">Live-Monitor</b>, oder auf dem Dashboard <b class="ui">Live-Monitor ›</b>.
+  <b>Wozu:</b> Du siehst, ob alle Geräte da sind und was gerade an den Kassen passiert.</p>
+<figure><img src="bilder/06-live-monitor.jpg" alt=""><figcaption>Live-Monitor ohne Mini-PC: Geräte rot, Tagesabschluss <b class="ui">unbekannt</b></figcaption></figure>
+<ol class="marken">
+  <li>Reiter <b class="ui">🧾 Live</b> (Ereignisse) und <b class="ui">📈 Statistik</b> (Abschnitt 5.2).</li>
+  <li><b>Mini-PC</b>: Antwortet der Manager-Dienst? Wenn hier rot steht, sind auch alle anderen Lampen rot – die Ursache ist dann der Mini-PC.</li>
+  <li>Je <b>Kasse</b> eine Lampe. Ein Klick öffnet die Geräte-Info (Lebenszeichen, Version, Akku …).</li>
+  <li>Die Legende der Farben (Abschnitt 3.2).</li>
+  <li>Je Kasse eine Zeile: 📒 <b class="ui">Tagesabschluss</b>, 💶 <b class="ui">Entnahmen/Trinkgeld</b>, 🪙 <b class="ui">Wechselgeld</b> – mit
+    Haken, Uhrzeit oder <b class="ui">unbekannt</b>. „unbekannt“ heißt nie „nicht gemacht“, sondern: Die Liste konnte nicht gelesen werden.</li>
+</ol>
+<p>Darunter läuft der <b>Ereignisstrom</b>: Verkäufe, Kommen/Gehen, Verbindung verloren/wiederhergestellt, Ausverkauft-Änderungen,
+  Wechselgeld, Nachrichten (gesendet, angezeigt, gelesen). Mit den Filtern <b class="ui">Kasse</b>, <b class="ui">Art</b>,
+  <b class="ui">Bediener/Person</b> und Betrag findest du einzelne Buchungen.</p>
+
+<h3 id="k5-2">5.2 Statistik und Dashboard</h3>
+<div class="zwei">
+  <figure><img src="bilder/18-statistik.jpg" alt=""><figcaption>Live-Monitor → <b class="ui">📈 Statistik</b> ohne Mini-PC</figcaption></figure>
+  <figure><img src="bilder/17-dashboard.jpg" alt=""><figcaption>Dashboard mit Demodaten</figcaption></figure>
+</div>
+<ul>
+  <li><b class="ui">📈 Statistik</b> zeigt den Markttag (Umsatz, Bons, Stunden) wie in der Club-App. Ohne Mini-PC steht dort
+    <b class="ui">Mini-PC-Dienst nicht erreichbar</b> – das heißt ausdrücklich <em>nicht</em>, dass die Kassen in Ordnung sind.
+    Die Statistik gibt es nur am Stand-PC.</li>
+  <li>Das <b class="ui">Dashboard</b> (rechtes Bild) zeigt Kennzahlen wie <b class="ui">Gesamtumsatz</b>, <b class="ui">Verkäufe</b>,
+    <b class="ui">Ø Bon</b>, <b class="ui">Trinkgeld gesamt</b> (2) und darunter <b class="ui">So setzt sich der Gesamtumsatz zusammen</b>.
+    Der gelbe Balken (1) <b class="ui">Achtung: Demodaten aktiv.</b> erscheint nur mit Demodaten – am Markttag darf er nicht da sein.</li>
+</ul>
+
+<h3 id="k5-3">5.3 Happy Hour</h3>
+<p><b>Wo:</b> <b class="ui">▣ Stammdaten</b> → <b class="ui">Happy Hour</b> (Zeiten) und bei jedem Artikel der Reiter <b class="ui">Verkauf</b> (Preis).</p>
+<figure><img src="bilder/07-happy-hour.jpg" alt=""><figcaption>Seite <b class="ui">Happy Hour</b></figcaption></figure>
+<ol class="marken">
+  <li>Ganz oben steht immer, was gerade gilt, z. B. <b class="ui">Die Happy Hour ist ausgeschaltet.</b></li>
+  <li><b class="ui">Happy Hour einschalten</b> – solange aus, verkauft jede Kasse zum normalen Preis.</li>
+  <li><b class="ui">Standardzeiten</b>: bis zu drei Zeitbereiche, die an jedem Markttag gelten.</li>
+  <li><b class="ui">Einzelne Tage abweichend</b>: für einen Tag keine Happy Hour oder eigene Uhrzeiten.</li>
+</ol>
+<p><b>Schritte:</b> 1. Bei jedem teilnehmenden Artikel <b class="ui">nimmt teil</b> ankreuzen und den <b class="ui">Happy-Hour-Preis</b> eintragen
+  (fester Preis, z. B. 5,00 € statt 5,50 €). 2. Zeiten festlegen. 3. <b>An alle Kassen senden</b> (Abschnitt 4.4) – erst dann gilt es.</p>
+<p><b>Gut zu wissen:</b> Ein Artikel, der schon im Bon liegt, behält seinen Happy-Hour-Preis, auch wenn die Happy Hour eine Sekunde später endet.
+  <b>Typische Fehler:</b> Häkchen ohne Preis, Happy-Hour-Preis nicht kleiner als der Normalpreis oder sich überschneidende Zeiten – das
+  Programm speichert dann nicht und sagt warum.</p>
+
+<h3 id="k5-4">5.4 {{NAME_VERWALTUNG}}: Ausverkauft, Nachrichten, Fernbefehle</h3>
+<p><b>Wo:</b> <b class="ui">▥ Kassenbetrieb</b> → <b class="ui">{{NAME_VERWALTUNG}}</b>. Alles hier wirkt am Stand und auch von zu Hause.</p>
+<figure><img src="bilder/08-verwaltung-oben.jpg" alt=""><figcaption>Seite <b class="ui">{{NAME_VERWALTUNG}}</b>, oberer Teil</figcaption></figure>
+<ol class="marken">
+  <li><b class="ui">💬 Nachricht an die Kassen und an Mitglieder</b>: Vorlage antippen oder eigenen Text (höchstens 200 Zeichen),
+    <b class="ui">🖥️ An die Kasse – sofort</b> oder <b class="ui">👤 An Mitglieder – wenn sie sich an der Kasse anmelden</b> wählen, dann
+    <b class="ui">💬 Senden</b>. Wer gelesen hat, steht im Live-Monitor.</li>
+  <li><b class="ui">🚫 Ausverkauft</b> für viele auf einmal: Suchwort eingeben (z. B. „Mettwurst“), dann <b class="ui">Alle sperren</b> oder
+    <b class="ui">Alle freigeben</b>.</li>
+  <li>Einzelne Artikel: Häkchen setzen = ausverkauft, Häkchen weg = wieder da. Es kommt eine Rückfrage.
+    Wirkt auf allen Kassen innerhalb von etwa 15 Sekunden.</li>
+</ol>
+<figure><img src="bilder/09-verwaltung-unten.jpg" alt=""><figcaption>Seite <b class="ui">{{NAME_VERWALTUNG}}</b>, unterer Teil</figcaption></figure>
+<ol class="marken">
+  <li><b class="ui">Fernbefehle</b>: <b class="ui">🔄 Stammdaten neu laden</b> – die Kasse holt Artikel und Preise beim nächsten Kontakt neu (bis zu 15 s).</li>
+  <li><b class="ui">⚠️ Notfall (z.B. bei Diebstahl)</b>: <b class="ui">🔒 Sperren</b> / <b class="ui">🔓 Entsperren</b> einer Kasse.
+    <b class="ui">🗑 Datenbank leeren …</b> löscht alle Verkaufsdaten auf dem Tablet – nur nach Rücksprache mit dem Betreiber.</li>
+  <li><b class="ui">📵 Gerät verloren melden …</b> – bei Verlust oder Diebstahl (Abschnitt 7.2).</li>
+  <li><b class="ui">Weitere Ansichten</b>: <b class="ui">📡 Live-Monitor öffnen</b> und weitere Übersichten.</li>
+</ol>
+<p><b>Ausverkauft geht auch direkt am Tablet</b>; beide Wege wirken gleich. Sperren und Löschen wirken nur, wenn die Kasse sich noch meldet –
+  bei einem gestohlenen Tablet hilft nur „Gerät verloren melden“.</p>
+
+<h3 id="k5-5">5.5 Gutscheine</h3>
+<figure><img src="bilder/10-gutscheine.jpg" alt=""><figcaption><b class="ui">▥ Kassenbetrieb</b> → <b class="ui">Gutscheine</b> – ohne Mini-PC kann die Liste nicht geladen werden</figcaption></figure>
+<ol class="marken">
+  <li><b class="ui">Nummer suchen</b>: Gutscheinnummer eintippen.</li>
+  <li>Filter: <b class="ui">Nur offene</b>, <b class="ui">Teilweise eingelöst</b>, <b class="ui">Vollständig eingelöst</b>, <b class="ui">Abgelaufen</b>.</li>
+  <li>Die Liste mit Restwert. Darüber die Summen, z. B. <b class="ui">Offenes Guthaben</b>.</li>
+</ol>
+<p>Das offene Guthaben ist eine Verpflichtung des Vereins – Ware, die noch geschuldet wird, kein Gewinn.
+  Steht hier <b class="ui">Die Gutscheine konnten nicht geladen werden.</b>, läuft das schwarze Fenster nicht oder du bist nicht am Mini-PC.
+  Das heißt nicht, dass es keine Gutscheine gibt.</p>
+
+<h3 id="k5-6">5.6 Sonderbuchungen und Auswertungen</h3>
+<figure><img src="bilder/19-auswertungen.jpg" alt=""><figcaption><b class="ui">▧ Auswertung &amp; Daten</b> → <b class="ui">Auswertungen</b> (mit Demodaten)</figcaption></figure>
+<ol class="marken">
+  <li>Filter: <b class="ui">Kasse</b>, <b class="ui">Warengruppe</b>, <b class="ui">Datum von</b>/<b class="ui">Datum bis</b>, <b class="ui">Bediener</b>,
+    <b class="ui">Zahlungsart</b>, <b class="ui">Datentyp</b>.</li>
+  <li><b class="ui">Auswertung aktualisieren</b>.</li>
+  <li><b class="ui">Ohne Umsatz gebucht</b>: Helfer-Verpflegung, Personalverbrauch, Trinkgeld, Spenden, auf Konto, Leihgläser –
+    darunter <b class="ui">Helfer je Gruppe</b>, <b class="ui">Personal je Bediener</b>, <b class="ui">Trinkgeld nach Herkunft</b>.</li>
+  <li><b class="ui">Verzehraufstellung</b> für ein Kundenkonto (Abschnitt 6.4).</li>
+</ol>
+<p>Die Tabelle darunter lässt sich als <b class="ui">CSV</b>, <b class="ui">Excel</b> oder <b class="ui">PDF / Drucken</b> ausgeben.</p>
+
+<h3 id="k5-7">5.7 Verkaufstafel</h3>
+<figure><img src="bilder/16-verkaufstafel.jpg" alt=""><figcaption>Dashboard-Reiter <b class="ui">📋 Verkaufstafel</b> ohne Mini-PC</figcaption></figure>
+<p><b>Wo:</b> <b class="ui">Dashboard</b> → Reiter <b class="ui">📋 Verkaufstafel</b> (1). <b>Wozu:</b> Stück je Artikel nach Markttagen und gesamt,
+  Speisen und Getränke getrennt, dazu Pfand: ausgegeben, zurück und noch draußen – Glas und Feuerzange getrennt.
+  Halbe Portionen zählen 0,5. <b class="ui">⛶ Vollbild</b> macht die Tafel bildschirmfüllend.</p>
+<ul>
+  <li>Die Tafel gibt es <b>nur am Stand-PC</b>. Zu Hause steht dort „Diese Funktion gibt es nur direkt am Stand-PC.“</li>
+  <li>Ohne Mini-PC (Bild, 2) steht nur der Grund, z. B. <b class="ui">Mini-PC-Dienst nicht erreichbar</b>, und <b>keine</b> Tabelle mit Nullen.</li>
+  <li>Klappt ein späterer Abruf nicht, bleiben die Zahlen stehen und oben steht <b class="ui">VERALTET</b>.</li>
+</ul>
+
+<h3 id="k5-8">5.8 Was von selbst läuft</h3>
+<ul>
+  <li><b>Händlerausweise:</b> Der PC-Manager holt die Liste der gültigen Ausweise nach der Supabase-Anmeldung, alle fünf Minuten
+    und vor dem Senden der Stammdaten, und schickt sie an die Kassen. Klappt das nicht, bleibt der letzte Stand erhalten; es erscheint
+    eine Meldung wie <b class="ui">Händlerausweisliste nicht aktualisiert – bisheriger Stand bleibt erhalten</b>.</li>
+  <li><b>Dienstplan:</b> Der veröffentlichte Dienstplan geht über die Supabase-Anmeldung des PC-Managers an die Kassen – nur bei Änderungen.</li>
+  <li><b>Verkäufe holen:</b> Der PC-Manager holt die Verkäufe jede Minute vom Mini-PC für Dashboard und Auswertungen
+    (<b class="ui">⟳ Jetzt holen</b> holt sofort).</li>
+</ul>
+</section>
+
+<!-- ===================== 6 Nach dem Markt ===================== -->
+<section class="kapitel" id="k6">
+<h2>6 Nach dem Markt</h2>
+<div class="kasten tipp"><strong>Abends in dieser Reihenfolge:</strong> Tagesabschluss an jeder Kasse → im PC-Manager prüfen, ob alle
+  Abschlüsse da sind → Geld in die Kassette → Feierabend → erst wenn der Monitor schwarz ist: Hauptschalter aus.</div>
+
+<h3 id="k6-1">6.1 Tagesabschluss</h3>
+<p>Der Tagesabschluss wird <b>an der Kasse</b> gemacht (Abschluss-Karte scannen oder Kassenfunktionen → Tagesabschluss). Jede Kasse meldet
+  ihren fertigen Abschluss selbst an den PC-Manager. Im PC-Manager siehst du ihn hier:</p>
+<figure><img src="bilder/11-kassenabschluss.jpg" alt=""><figcaption><b class="ui">▥ Kassenbetrieb</b> → <b class="ui">Kassenabschluss</b>, Karte <b class="ui">Von den Kassen gemeldet</b></figcaption></figure>
+<ol class="marken">
+  <li><b class="ui">Kasse anfordern</b>: die Kasse auswählen.</li>
+  <li><b class="ui">Abschluss anfordern</b> – holt einen <b>schon fertigen</b> Abschluss. Gibt es noch keinen, kommt eine Rückmeldung statt halber Zahlen.</li>
+  <li><b class="ui">🏠 Tagesabschluss von hier auslösen</b> – macht den Abschluss an der gewählten Kasse, auch von zu Hause (siehe unten).</li>
+  <li>Die Statuszeile. Im Bild: Der Manager-Dienst ist nicht erreichbar – die Kassen behalten ihre Abschlüsse, bis er wieder läuft.</li>
+</ol>
+<p><b>Von zu Hause auslösen:</b> Nach der Rückfrage geht der Auftrag raus; in der Statuszeile steht zuerst „unterwegs“, dann die Antwort der Kasse.
+  Am Tablet erscheint ein Fenster mit „✅ Jetzt abschließen“ und „Später“. Reagiert niemand, schließt die Kasse nach 3 Minuten selbst ab
+  (gezählt wird später beim Kassenwart). Die Tablets müssen dafür an und im WLAN vom Stand sein.</p>
+<table class="hilfe">
+  <thead><tr><th>Rückmeldung</th><th>Bedeutung</th></tr></thead>
+  <tbody>
+    <tr><td>✅ Tagesabschluss gemacht</td><td>Fertig. Er steht in der Liste und im Live-Monitor („· von zu Hause“).</td></tr>
+    <tr><td>„Später“ gewählt</td><td>Am Stand abgelehnt – kein Abschluss.</td></tr>
+    <tr><td>Nichts offen</td><td>Seit dem letzten Abschluss weder Bons noch Wechselgeld – es wird kein leerer Abschluss gemacht.</td></tr>
+    <tr><td>Nicht möglich</td><td>Ein Bon ist offen, die Kasse hat das Update noch nicht oder der Abschluss ging schief.</td></tr>
+    <tr><td>keine Rückmeldung nach 10 Minuten</td><td><strong>Unbekannt – nicht erledigt.</strong> Ist das Tablet an und im WLAN?</td></tr>
+  </tbody>
+</table>
+<p><b>Auffälligkeiten:</b> Vor jedem Abschluss prüft die Kasse, ob etwas merkwürdig ist (kein Verkauf, leerer Abschluss, kurz nach dem letzten
+  Abschluss, Wechselgeld vom neuen Markttag, mehrere Markttage). Dann zeigt der PC-Manager die Hinweise und die Knöpfe
+  <b class="ui">Trotzdem abschließen</b> oder – nur bei Wechselgeld vom neuen Markttag – <b class="ui">Nur bis zum Markttagwechsel abschließen</b>.
+  Im Zweifel: abbrechen und den Kassenwart fragen.</p>
+<p><b>Versehentlicher Abschluss:</b> In der Liste hat jede Zeile <b class="ui">Als Irrtum kennzeichnen</b>. Der Abschluss selbst bleibt unverändert
+  (er ist der Kassenbeleg); der Betrag wird beim nächsten Abschluss dieser Kasse zum Soll gerechnet. Grund und Name sind Pflicht.
+  Erst wenn der Mini-PC den Vermerk bestätigt, ist er gültig.</p>
+
+<h3 id="k6-2">6.2 Kassenprotokoll</h3>
+<figure><img src="bilder/12-kassenprotokoll.jpg" alt=""><figcaption><b class="ui">▧ Auswertung &amp; Daten</b> → <b class="ui">Kassenprotokoll</b></figcaption></figure>
+<p>Hier steht, was an den Kassen oben in der Info-Zeile gemeldet wurde – Warnungen und Fehler immer, reine Bedien-Routine nicht.</p>
+<ol class="marken">
+  <li>Filter: <b class="ui">Kasse</b>, <b class="ui">Tag von</b>/<b class="ui">Tag bis</b>, <b class="ui">Bediener</b>, <b class="ui">Art</b>,
+    <b class="ui">Ereignis</b>, <b class="ui">Suche im Text</b> (z. B. „Bon gelöscht“).</li>
+  <li><b class="ui">Heute</b> – nur der heutige Tag.</li>
+  <li><b class="ui">Als Tabelle speichern</b> – legt die gezeigten Einträge als Datei ab.</li>
+  <li>Die Statuszeile. Im Bild: <b class="ui">Stand unbekannt</b>, weil der Dienst auf dem Stand-PC nicht antwortet – dann werden bewusst keine alten Einträge gezeigt.</li>
+</ol>
+<p>Zu Hause siehst du eine Kopie der letzten 7 Tage mit ihrem Alter. Nach 90 Tagen bietet das Programm das Löschen an – nur am Stand-PC und nur nach
+  der Rückfrage <b class="ui">Wirklich löschen??</b>. Vorher mit „Als Tabelle speichern“ sichern.</p>
+
+<h3 id="k6-3">6.3 Übergabe an den Kassenwart</h3>
+<ul>
+  <li><b>Abschlüsse:</b> Vollständige Abschlüsse gehen automatisch zentral an die Verwaltung des Vereins. Auf der Seite
+    <b class="ui">Kassenabschluss</b> prüft <b class="ui">Zentrale Übergabe prüfen</b> das; <b class="ui">✉ An Kassenwart senden (neue Abschlüsse)</b>
+    schickt neue Abschlüsse an den Kassenwart.</li>
+  <li><b>Geld für die Kassen</b> (Anfangsbestand, Nachfüllung) bereitet der Kassenwart im <b class="ui">Money Butler</b> vor. Im PC-Manager ist der
+    Money Butler unter <b class="ui">▥ Kassenbetrieb</b> → <b class="ui">Money Butler</b> eingebettet. Übergaben kommen über den geöffneten PC-Manager
+    (am Stand oder zu Hause) an die Kassen; ist keiner offen, warten sie in Supabase.</li>
+  <li><b>Übergabeprotokolle der Geldkassette</b> stehen auf derselben Seite weiter unten; ein Beleg vom Papier lässt sich dort nachtragen.</li>
+</ul>
+<p class="klein">Diese Seiten brauchen Mini-PC bzw. Anmeldung und sind darum hier nicht fotografiert; Beschreibung nach dem Programm.</p>
+
+<h3 id="k6-4">6.4 Verzehraufstellung für ein Kundenkonto</h3>
+<p><b>Wo:</b> <b class="ui">Auswertungen</b> → Knopf <b class="ui">Verzehraufstellung</b> (Bild in 5.6, Marke 4). <b>Wozu:</b> eine A4-Seite, was über ein
+  Kundenkonto (z. B. einen Partner der Stadt) ausgegeben wurde.</p>
+<ol class="schritte">
+  <li>Konto, Zeitraum (Vorgabe: der Veranstaltungszeitraum) und Aussehen wählen (Kopfbogen Köcheclub oder neutral).</li>
+  <li>Empfängeradresse prüfen; sie lässt sich am Konto speichern.</li>
+  <li>Rechts erscheint die Vorschau. <b>Als PDF speichern</b> öffnet das Druckfenster – dort „Als PDF speichern“ wählen.</li>
+</ol>
+<p>Kann eine Buchung keinem Konto eindeutig zugeordnet werden, rät das Programm nicht: Sie fehlt in der Aufstellung, und rot steht da, wie viele
+  Buchungen über welchen Betrag fehlen. Dann den Betreiber fragen.</p>
+
+<h3 id="k6-5">6.5 Feierabend: Mini-PC sauber herunterfahren</h3>
+<p>Abends wird der Hauptschalter im Stromkasten ausgeschaltet. Vorher muss der Mini-PC sauber herunterfahren, damit keine Daten kaputtgehen.</p>
+<ol class="schritte">
+  <li>Den Mond <b class="ui">🌙</b> oben rechts drücken – oder die Karte <b class="ui">🌙 Feierabend – PC sauber herunterfahren</b> unter
+    <b class="ui">Verbindung prüfen</b> → <b class="ui">🌙 Feierabend: PC jetzt herunterfahren</b>. (Geht auch am Tablet unter MEHR → „🌙 Feierabend“
+    oder mit der Desktop-Verknüpfung <b class="ui">KC Feierabend</b>.)</li>
+  <li>Der PC prüft, ob alle Buchungen übertragen sind, und wartet dafür höchstens 2 Minuten (<b class="ui">⏳ Letzte Buchungen werden übertragen …</b>).</li>
+  <li>Dann steht da: <b class="ui">✓ PC fährt um</b> … Uhr herunter. Ab jetzt bleibt 1 Minute zum Abbrechen
+    (<b class="ui">Abbrechen – doch weiterarbeiten</b>).</li>
+  <li><b>Erst wenn der Monitor am PC schwarz ist: Hauptschalter aus.</b></li>
+</ol>
+<p><b>Sicherheitsnetz:</b> Drückt niemand, fährt der PC zur eingestellten Uhrzeit selbst herunter (Vorgabe 23:30 Uhr), 10 Minuten vorher kommt eine
+  Warnung. Mit <b class="ui">⏰ Sicherheitsnetz 1 Stunde später</b> verschiebst du es. Die Uhrzeit stellst du in derselben Karte ein; sie muss nach
+  Marktende und vor dem Hauptschalter liegen.</p>
+<p class="klein">Feierabend gibt es nur am Mini-PC. Ohne laufendes schwarzes Fenster und zu Hause werden Knopf und Karte nicht angezeigt –
+  darum hier kein Foto. Wenn noch nicht alles übertragen ist, geht nichts verloren: Es wird beim nächsten Start nachgereicht.</p>
+</section>
+
+<!-- ===================== 7 Wenn etwas nicht geht ===================== -->
+<section class="kapitel" id="k7">
+<h2>7 Wenn etwas nicht geht</h2>
+<p><b>Immer zuerst:</b> <b class="ui">Verbindung prüfen</b> → <b class="ui">Jetzt prüfen</b>, und am Mini-PC ins schwarze Fenster schauen.
+  Jede Störung steht dort in einem Kasten mit <code>!! PROBLEM</code>, mit Ursache und Lösung – Schritt für Schritt abarbeiten.
+  <b>Kassieren geht in fast allen Fällen weiter.</b></p>
+<table class="hilfe stoerung">
+  <thead><tr><th>Was du siehst</th><th>Was los ist</th><th>Was du tust</th></tr></thead>
+  <tbody>
+    <tr><td>Alle Lampen rot, <b class="ui">Manager-Dienst nicht erreichbar</b></td><td>Das schwarze Fenster läuft nicht.</td>
+      <td>Mini-PC prüfen. Schwarzes Fenster mit „KC Kasse starten“ neu starten, auf <b class="ui">ALLES BEREIT</b> warten.</td></tr>
+    <tr><td>Eine Kasse <span class="farbe rot">rot</span> oder <span class="farbe grau">grau</span></td><td>Tablet aus, Kasse nicht geöffnet oder nicht im Router-WLAN.</td>
+      <td>Tablet einschalten, Kassen-Symbol antippen. Die Lampe am Tablet oben rechts muss grün werden.</td></tr>
+    <tr><td>Tablet: „PC nicht erreichbar“</td><td>Mini-PC aus, Fenster zu oder Tablet nicht im Stand-WLAN.</td>
+      <td>Kassieren geht trotzdem, Bons werden nachgereicht. Mini-PC und WLAN prüfen.</td></tr>
+    <tr><td>Tablet: „Zugang ungültig – QR-Zettel dieser Kasse neu scannen“</td><td>Der Schlüssel dieser Kasse wurde erneuert.</td>
+      <td>Den Zettel dieser Kasse neu scannen.</td></tr>
+    <tr><td>Warnung <b class="ui">PC-ADRESSE HAT SICH GEÄNDERT</b></td><td>Der Router hat dem Mini-PC eine andere Adresse gegeben.</td>
+      <td>Betreiber anrufen: Adressreservierung im Router. Die Zettel passen sonst nicht.</td></tr>
+    <tr><td>Zwei Tablets zeigen dieselbe Kassennummer</td><td>Beide haben denselben Zettel gescannt.</td><td>Eins mit dem richtigen Zettel neu scannen.</td></tr>
+    <tr><td>Fernseher zeigt nichts</td><td>Bild geschlossen oder Fernseher war aus.</td>
+      <td><b class="ui">📺 An den Fernseher senden</b> oder Mini-PC neu starten.</td></tr>
+  </tbody>
+</table>
+
+<h3 id="k7-1">7.1 Router gestört</h3>
+<p>In der Karte <b class="ui">Verbindung nach Hause (Supabase)</b> steht der 4G-Verbrauch. Antwortet der Router zeitweise nicht, steht dort
+  <span class="farbe orange">orange</span> <b class="ui">⚠ Router gerade gestört</b> (seit … Uhr) – der Wert darüber ist dann der letzte erfolgreich gelesene.
+  Das liegt am Router, nicht am Passwort. Hilft es nicht von selbst: Router-Seite im Browser abmelden oder Router neu starten.
+  <span class="farbe rot">Rot</span> (z. B. Passwort falsch) bleibt eine dauerhafte Störung – Betreiber anrufen. Der Mini-PC liest den Router nur einmal pro Stunde.</p>
+
+<h3 id="k7-2">7.2 Tablet kaputt, verloren oder gestohlen</h3>
+<ul>
+  <li><b>Kaputt:</b> Anderes Tablet nehmen, Zettel <b>KASSE-03</b> scannen, weiter kassieren.</li>
+  <li><b>Verloren oder gestohlen:</b> <b class="ui">{{NAME_VERWALTUNG}}</b> → bei der Kasse <b class="ui">📵 Gerät verloren melden …</b> →
+    zur Bestätigung genau <code>VERLOREN KASSE-01</code> (mit der richtigen Kassennummer) eingeben. Das Programm widerruft die Kopplung,
+    erstellt eine neue Startkarte und schickt einen Löschbefehl. Danach die neue Karte bzw. einen neuen Zettel drucken und das Ersatz-Tablet koppeln.
+    In <b class="ui">Geräte am Stand</b> steht die Kasse dann blau <b class="ui">gesperrt</b>.</li>
+  <li><b>Zettel verloren:</b> Zettel-Seite → <b class="ui">Schlüssel erneuern…</b> (Abschnitt 4.3).</li>
+</ul>
+
+<h3 id="k7-3">7.3 Anderer Stand, Update, Marktsperre</h3>
+<ul>
+  <li>Der Mini-PC holt bei jedem Start neue Versionen selbst. Startet eine neue Version nicht, läuft automatisch die vorige – nichts tun, Foto an den Betreuer.</li>
+  <li><b>Marktsperre (04.–14.12.):</b> In dieser Zeit holt der Mini-PC keine Updates von selbst. Muss doch eine Korrektur drauf:
+    <b class="ui">Verbindung prüfen</b> → Karte <b class="ui">Verbindung nach Hause (Supabase)</b> → <b class="ui">⬆️ Update für heute freigeben</b>
+    (geht auch von zu Hause). Installiert wird beim nächsten Start: schwarzes Fenster schließen, „KC Kasse starten“ doppelklicken.
+    Am besten nach Feierabend.</li>
+  <li>Eine Kasse mit <b class="ui">anderer Stand</b>: Die Tablets übernehmen neue Versionen von selbst in einer Ruhepause (leerer Bon, 2 Minuten niemand dran).
+    Lampe blau <b class="ui">Update</b> heißt: Das passiert gleich. Sonst an der Kasse neu laden.</li>
+</ul>
+
+<h3 id="k7-4">7.4 Ohne Internet</h3>
+<ul>
+  <li><b>Am Stand:</b> Kassieren, Ausverkauft zwischen den Kassen, Live-Monitor und Tagesabschluss laufen weiter. Nur die Meldung nach Hause wartet;
+    der Mini-PC lädt alles nach, sobald das Internet zurück ist. Die Supabase-Lampe ist dann nicht grün.</li>
+  <li><b>Zu Hause:</b> Die Fernmodus-Leiste wird rot <b class="ui">VERALTET</b>. Alles, was du siehst, ist alt. Aufträge (Ausverkauft, Senden)
+    stehen auf „unterwegs“ und kommen an, sobald der Stand wieder online ist.</li>
+</ul>
+
+<h3 id="k7-5">7.5 Wen rufe ich an?</h3>
+<p>Bei allem, was in diesem Handbuch nicht steht oder rot bleibt: den Betreiber anrufen. Hilfreich ist ein Foto vom schwarzen Fenster
+  und der Text von <b class="ui">Bericht kopieren</b> aus dem Prüffenster (Abschnitt 4.2).</p>
+</section>
+
+<!-- ===================== Stichwortverzeichnis (füllt bauen.cjs) ===================== -->
+<section class="kapitel register" id="k8">
+<h2>8 Stichwortverzeichnis</h2>
+<div id="stichwortverzeichnis"></div>
+<script type="application/json" id="stichworte">
+{
+  "4G-Verbrauch": ["k7-1", "k4-1"],
+  "Abschluss anfordern": ["k6-1"],
+  "Abschluss als Irrtum": ["k6-1"],
+  "Anmelden (Master-PIN)": ["k2-3"],
+  "Anmelden (Supabase)": ["k2-4"],
+  "Artikel senden": ["k4-3"],
+  "Auswertungen": ["k5-6"],
+  "Ausverkauft": ["k5-4"],
+  "Bericht kopieren": ["k4-1b", "k7-5"],
+  "Bühnenprogramm": ["k4-4"],
+  "Dashboard": ["k3-1", "k5-2"],
+  "Demodaten": ["k4-5", "k5-2"],
+  "Dienstplan": ["k5-8"],
+  "Fernbefehle": ["k5-4"],
+  "Fernmodus (zu Hause)": ["k2-2", "k7-4"],
+  "Fernseher": ["k4-4"],
+  "Farben der Lampen": ["k3-2"],
+  "Feierabend": ["k6-5"],
+  "Gerät verloren": ["k7-2", "k5-4"],
+  "Gutscheine": ["k5-5"],
+  "Händlerausweise": ["k5-8"],
+  "Happy Hour": ["k5-3", "k4-3"],
+  "{{NAME_HAUPTROLLE}}-Zugang": ["k3-3"],
+  "Kassen anlegen": ["k4-2"],
+  "Kassenprotokoll": ["k6-2"],
+  "Kassenwart": ["k6-3"],
+  "Lampen": ["k3-2"],
+  "Live-Monitor": ["k5-1"],
+  "Marktsperre": ["k7-3"],
+  "Master-PIN": ["k2-3"],
+  "Money Butler": ["k6-3"],
+  "Nachricht an die Kassen": ["k5-4"],
+  "Ohne Internet": ["k7-4"],
+  "Prüffenster": ["k4-1b"],
+  "QR-Zettel": ["k4-2", "k7-2"],
+  "Router gestört": ["k7-1"],
+  "Seitenleiste": ["k3-3"],
+  "Sonderbuchungen": ["k5-6"],
+  "Stand anmelden": ["k4-1"],
+  "Statistik": ["k5-2"],
+  "Störungen": ["k7"],
+  "Tablet koppeln": ["k4-2"],
+  "Tagesabschluss": ["k6-1"],
+  "Tagesabschluss von zu Hause": ["k6-1"],
+  "Unbekannt (grau)": ["k3-2", "k5-1"],
+  "Update": ["k7-3", "k3-4"],
+  "VERALTET": ["k2-2", "k7-4", "k5-7"],
+  "Verbindung prüfen": ["k4-1"],
+  "Verkaufstafel": ["k5-7"],
+  "Versionsanzeige": ["k3-4"],
+  "{{NAME_VERWALTUNG}}": ["k5-4"],
+  "Verzehraufstellung": ["k6-4"],
+  "Vorführdaten": ["k4-5"]
+}
+</script>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,103 @@
+{
+  "versionszeile": "KC MarktKasse · V0.31.3.6 · Stand r116 · 17.12.2026 · Prüfhinweise",
+  "versionsHinweis": "Programmstand r116 vom 17.12.2026 (0.31.3.6-r116-verwaltung) – dieselbe Nummer steht an jeder Kasse unter „Version“.\n\nV0.31.3.6 Repair 63 · Symbol- und Aktivierungscode-Parität Candidate · TV-Präsentation im Manager · CONDITIONAL\n\nREL-006: Der TV-Präsentationsbereich benötigt vor der Freigabe einen Browser- und Bildschirm-Rundlauf.",
+  "menue": [
+    {
+      "gruppe": "▣ Stammdaten",
+      "punkte": [
+        "Warengruppen",
+        "Artikel",
+        "Happy Hour",
+        "Artikel-Etiketten",
+        "Supabase-Überwachung"
+      ]
+    },
+    {
+      "gruppe": "▥ Kassenbetrieb",
+      "punkte": [
+        "Kassen",
+        "Money Butler",
+        "Kassenabschluss",
+        "Geschäftsjahr",
+        "Schulung",
+        "TV-Bildschirm",
+        "Bonlayout",
+        "Preisliste drucken",
+        "Verbindung prüfen",
+        "Gutscheine",
+        "Vorführdaten",
+        "Datenbank",
+        "Zentrale Daten",
+        "Zeiterfassung",
+        "Live-Monitor",
+        "Fernverkehr-Dashboard",
+        "Verwaltung"
+      ]
+    },
+    {
+      "gruppe": "📅 Programm",
+      "punkte": [
+        "Tagesprogramm",
+        "Programmarchiv 2025",
+        "Prospektimport",
+        "QR-Programmfolie"
+      ]
+    },
+    {
+      "gruppe": "▧ Auswertung & Daten",
+      "punkte": [
+        "Auswertungen",
+        "Kassenprotokoll",
+        "Umsatzdaten importieren",
+        "Datei entschlüsseln",
+        "Datenaustausch",
+        "Konfiguration exportieren",
+        "Teammodus"
+      ]
+    },
+    {
+      "gruppe": "⚙ System & Sicherheit",
+      "punkte": [
+        "Einstellungen",
+        "Funktionskonfiguration",
+        "Kassenoberfläche",
+        "Core-Katalog & Zuordnung",
+        "Geräte & QR-Codes",
+        "Sicherung",
+        "Praxistest",
+        "Marktstart 2026",
+        "Notfallzugang"
+      ]
+    }
+  ],
+  "fotos": [
+    "01-anmelden",
+    "02-ueberblick",
+    "03-seitenleiste",
+    "04-verbindung",
+    "05-kassen",
+    "06-live-monitor",
+    "07-happy-hour",
+    "08-verwaltung-oben",
+    "09-verwaltung-unten",
+    "10-gutscheine",
+    "11-kassenabschluss",
+    "12-kassenprotokoll",
+    "13-fernseher",
+    "14-vorfuehrdaten",
+    "15-supabase",
+    "01b-entsperren",
+    "21-diagnose",
+    "16-verkaufstafel",
+    "17-dashboard",
+    "18-statistik",
+    "19-auswertungen",
+    "20-artikel"
+  ],
+  "abgewiesen": [
+    "https://ptblnpiroqftcvlsrhac.supabase.co/rest/v1/",
+    "https://raw.githubusercontent.com/Sire65/Kasse/main/latest-release-manifest.json"
+  ],
+  "seitenfehler": [],
+  "aufgenommen": "2026-12-17T18:36:35.934Z"
+}
