@@ -248,7 +248,7 @@ Das kommt am Stand nach wenigen Sekunden an.
 | Tablet: „Zugang ungültig – QR-Zettel neu scannen“ | Den Zettel dieser Kasse neu scannen. |
 | Warnung „PC-ADRESSE HAT SICH GEÄNDERT“ | Schritt **C3** fehlt oder ist falsch. Feste Adresse einstellen, Mini-PC neu starten. |
 | Tablet kaputt | Anderes Tablet nehmen, Zettel **KASSE-03** scannen, weiter kassieren. |
-| Tablet verloren | PC-Manager → Admin-Center → **„Gerät verloren“**. Neuen Zettel drucken. |
+| Tablet verloren | PC-Manager → Verwaltung → **„📵 Gerät verloren melden …“**. Neuen Zettel drucken. |
 | Zu Hause: „Stand zuletzt gemeldet vor … Minuten“ | Am Stand fehlt das Internet (SIM-Guthaben? Router an?). Die Kassen laufen trotzdem. |
 | Fernseher zeigt nichts | Mini-PC neu starten oder im PC-Manager „📺 An den Fernseher senden“. |
 | Schwarzes Fenster: „BITTE ZUERST ENTPACKEN“ | Es wurde direkt in der ZIP-Datei doppelgeklickt. Rechtsklick auf die ZIP → „Alle extrahieren…“, dann im entpackten Ordner starten. |

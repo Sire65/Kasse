@@ -11,7 +11,7 @@
     uiSchemaVersion: '0.31.3.6-r18-ui.1',
     releaseDate: '2026-07-24',
     status: 'Candidate',
-    stand: Object.freeze({ nummer: 115, kasseBuild: '0.31.3.6-r115-versionsstand', datum: '2026-12-17' }),
+    stand: Object.freeze({ nummer: 116, kasseBuild: '0.31.3.6-r116-verwaltung', datum: '2026-12-17' }),
     releaseName: 'Frei positionierte Symbole auf Bau- und TV-Bildschirm sowie eindeutige Auftragscodes',
     priority: Object.freeze({ component: 'tv-presentation-manager', label: 'TV-Präsentation im Manager', freezeOtherFeatures: true }),
     components: Object.freeze({

@@ -2668,11 +2668,11 @@ async function serviceLogin(e){
   }
   const access=state.master.superAdminAccess;
   if(!access?.active||(!access.pinKdf?.hash&&!access.pinHash)){
-    registerAdminFailure("pin","Keine aktive Superadmin-PIN eingerichtet. Bitte das aktuelle Freigabepaket importieren.");
+    registerAdminFailure("pin","Keine aktive Hauptverwalter-PIN eingerichtet. Bitte das aktuelle Freigabepaket importieren.");
     return;
   }
   if(access.expiresAt&&Date.now()>new Date(access.expiresAt).getTime()){
-    registerAdminFailure("pin","Der Superadmin-Zugang ist abgelaufen.",access.credentialId);
+    registerAdminFailure("pin","Der Hauptverwalter-Zugang ist abgelaufen.",access.credentialId);
     return;
   }
   let valid=false;
@@ -3456,7 +3456,7 @@ document.querySelectorAll("[data-export]").forEach(btn=>btn.onclick=()=>{
 el("previewSalesReport").onclick=renderReportPreview;
 ["salesDateMode","salesDateSingle","salesDateFrom","salesDateTo","salesGroupFilter","salesReportType"].forEach(id=>el(id).addEventListener("change",renderReportPreview));
 el("exportConfigPackage").onclick=async()=>{
-  if(!secureAuthOk())return showMessage("Nicht erlaubt","!","Bitte zuerst als Superadmin anmelden.");
+  if(!secureAuthOk())return showMessage("Nicht erlaubt","!","Bitte zuerst als Hauptverwalter anmelden.");
   if(!verschluesselungVerfuegbar())return meldeKeineVerschluesselung();
   const password=prompt("Passwort für verschlüsselte Konfigurationsdatei:");
   if(!password)return;
@@ -3466,7 +3466,7 @@ el("exportConfigPackage").onclick=async()=>{
 };
 
 el("exportEncryptedSales").onclick=async()=>{
-  if(!secureAuthOk())return showMessage("Nicht erlaubt","!","Bitte zuerst als Superadmin anmelden.");
+  if(!secureAuthOk())return showMessage("Nicht erlaubt","!","Bitte zuerst als Hauptverwalter anmelden.");
   if(!verschluesselungVerfuegbar())return meldeKeineVerschluesselung();
   const password=el("salesExportPassword").value;if(!password)return showMessage("Passwort fehlt","!","Bitte Dateipasswort eingeben.");
   const payload={format:"KC_SALES_EXPORT",version:5,createdAt:new Date().toISOString(),registerId:state.master.registerId||"KASSE-01",registerName:state.master.registerName||"Kasse 1",transactions:readTransactions(),tips:tipRecords(),donations:donationRecords(),withdrawals:safeArray(WITHDRAWAL_KEY),discountAudit:safeArray("kc_discount_audit_v020"),cashMovements:safeArray("kc_cash_movements"),cashImportAudit:safeArray("kc_cash_import_audit")};
@@ -3660,7 +3660,7 @@ el("backupImportFile").addEventListener("change",e=>{
   };r.readAsText(f);
 });
 el("applyBackupImport").onclick=()=>{
-  if(!pendingBackupImport||state.role!=="superadmin")return showMessage("Nicht erlaubt","!","Backup-Wiederherstellung benötigt Superadminrechte.");
+  if(!pendingBackupImport||state.role!=="superadmin")return showMessage("Nicht erlaubt","!","Backup-Wiederherstellung benötigt Hauptverwalter-Rechte.");
   askConfirm("Backup wiederherstellen","Alle aktuellen lokalen Daten werden ersetzt.",()=>{
     applyConfig(pendingBackupImport.config);
     saveTransactions(pendingBackupImport.transactions||[],false,{loeschen:true});
@@ -3904,7 +3904,7 @@ async function reverseCompletedTransaction(original,reason){
   state.master.nextBon++;saveMaster();recordAdminChange("transaction","reversal",rec.transactionId,original,rec);renderHeader();if(!original.training)kcSicherMelden(rec);return rec;
 }
 function requestCompletedReversal(no){
-  if(state.role!=="superadmin"||!adminSession)return showMessage("Nicht erlaubt","!","Gebuchte Bons dürfen nur im Superadmin-Bereich storniert werden.");
+  if(state.role!=="superadmin"||!adminSession)return showMessage("Nicht erlaubt","!","Gebuchte Bons dürfen nur im Hauptverwalter-Bereich storniert werden.");
   const original=allTransactions().find(row=>String(row.bon||row.bonNumber)===String(no));if(!original)return showMessage("Bon nicht gefunden","!",String(no));
   if(original.type==="reversal")return showMessage("Storno nicht möglich","!","Ein Gegenbon kann nicht nochmals vollständig storniert werden.");
   const reason=prompt("Grund für die vollständige Stornierung:","Fehlbuchung");if(!reason)return;
@@ -4844,7 +4844,7 @@ async function runTuvSelfTest({show=false}={}){
   add("crypto","Kryptografie",crypto?.subtle&&typeof crypto.randomUUID==="function"?"pass":"fail",crypto?.subtle?"Web-Crypto verfügbar.":"Web-Crypto nicht verfügbar.");
   add("qr","QR-Erzeugung",typeof qrcode==="function"?"pass":"fail",typeof qrcode==="function"?"Echtes QR-Modul geladen.":"QR-Modul fehlt.");
   const access=state.master.superAdminAccess,accessStatus=!access?.active?"warn":access.expiresAt&&Date.now()>new Date(access.expiresAt).getTime()?"fail":"pass";
-  add("admin","Superadmin-Zugang",accessStatus,!access?.active?"Kein Superadmin-QR konfiguriert.":accessStatus==="fail"?"Superadmin-QR ist abgelaufen.":"Aktive Superadmin-Freigabe vorhanden.");
+  add("admin","Hauptverwalter-Zugang",accessStatus,!access?.active?"Kein Hauptverwalter-QR konfiguriert.":accessStatus==="fail"?"Hauptverwalter-QR ist abgelaufen.":"Aktive Hauptverwalter-Freigabe vorhanden.");
   const fiscal=state.master.fiscalMode||"off",tseComplete=fiscal==="tse"&&state.master.tseProvider&&state.master.tseSerial;
   add("fiscal","Interner Fiskalmodus",fiscal==="off"?"warn":tseComplete?"pass":"fail",fiscal==="off"?"Lokaler Modus ohne Fiskaladapter ist eingestellt.":tseComplete?"Adapterdaten sind hinterlegt; Verbindung ist im Echtbetrieb zusätzlich zu prüfen.":"Fiskaladapter ist aktiviert, aber nicht vollständig konfiguriert.");
   const counts={pass:tests.filter(x=>x.status==="pass").length,warn:tests.filter(x=>x.status==="warn").length,fail:tests.filter(x=>x.status==="fail").length};
@@ -4901,16 +4901,16 @@ async function trySuperAdminQr(code){
     registerAdminFailure("qr","QR-Code hat ein ungültiges Format.",credentialId);return true;
   }
   if(!access?.active||!access.hash){
-    registerAdminFailure("qr","Kein aktiver Superadmin-QR eingerichtet. Bitte das aktuelle Freigabepaket importieren.",credentialId);return true;
+    registerAdminFailure("qr","Kein aktiver Hauptverwalter-QR eingerichtet. Bitte das aktuelle Freigabepaket importieren.",credentialId);return true;
   }
   if(access.credentialId!==credentialId){
     registerAdminFailure("qr","Dieser QR-Code gehört nicht zur aktuellen Freigabe.",credentialId);return true;
   }
   if(Date.now()>expiresUnix*1000||(access.expiresAt&&Date.now()>new Date(access.expiresAt).getTime())){
-    registerAdminFailure("qr","Der Superadmin-QR ist abgelaufen.",credentialId);return true;
+    registerAdminFailure("qr","Der Hauptverwalter-QR ist abgelaufen.",credentialId);return true;
   }
   if(await sha256Hex(raw)!==access.hash){
-    registerAdminFailure("qr","Superadmin-QR ist ungültig.",credentialId);return true;
+    registerAdminFailure("qr","Hauptverwalter-QR ist ungültig.",credentialId);return true;
   }
   adminFailedAttempts=0;
   beginAdminSession("qr",access.owner||"Superadmin",credentialId);
@@ -5026,8 +5026,8 @@ el("servicePin").addEventListener("keydown",e=>{
 async function serviceQrLogin(e){
   e?.preventDefault();
   const code=el("serviceQrCode").value.trim();
-  if(!code)return registerAdminFailure("qr","Bitte den Superadmin-QR scannen oder einfügen.");
-  if(!await trySuperAdminQr(code))registerAdminFailure("qr","Kein gültiger Superadmin-QR-Code.");
+  if(!code)return registerAdminFailure("qr","Bitte den Hauptverwalter-QR scannen oder einfügen.");
+  if(!await trySuperAdminQr(code))registerAdminFailure("qr","Kein gültiger Hauptverwalter-QR-Code.");
 }
 el("serviceQrLogin").onclick=serviceQrLogin;
 el("developerAdminLogin")?.addEventListener("click",developerAdminLogin);

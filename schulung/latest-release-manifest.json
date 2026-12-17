@@ -9,8 +9,8 @@
   "releaseDate": "2026-07-24",
   "status": "Candidate",
   "stand": {
-    "nummer": 115,
-    "kasseBuild": "0.31.3.6-r115-versionsstand",
+    "nummer": 116,
+    "kasseBuild": "0.31.3.6-r116-verwaltung",
     "datum": "2026-12-17"
   },
   "releaseName": "Frei positionierte Symbole auf Bau- und TV-Bildschirm sowie eindeutige Auftragscodes",
