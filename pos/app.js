@@ -1019,8 +1019,15 @@ function aktualisiereOperatorBtnLed(){
   led.className=`operator-led operator-led-${window.KCTeamPraesenz?window.KCTeamPraesenz.farbe(profil.id):"rot"}`;
 }
 function tick(){const d=new Date();el("dateText").textContent=d.toLocaleDateString("de-DE");el("timeText").textContent=d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}
+// KC-KASSE-HH-REITER (17.12.2026, Wunsch Betreiber): "Wenn kein Happy Hour eingeschaltet, dann oben keine Warengruppe
+// Happy Hour anzeigen, dafuer die anderen breiter." Der Reiter aus dem Zeitplan erscheint ohnehin nur, solange die
+// Happy Hour laeuft. Eine im PC-Manager angelegte WARENGRUPPE mit diesem Namen stand dagegen dauernd da - sie wird
+// jetzt ebenfalls nur gezeigt, solange die Happy Hour laeuft. Die uebrigen Reiter teilen sich die Breite.
+function istHappyHourName(name){return /^happy[\s-]?hour$/i.test(String(name||"").trim())}
+function happyHourLaeuft(now=new Date()){return dynamicOfferProducts("happyhour",now).length>0}
 function categories(){
-  const groups=visibleGroups(),names=groups.map(g=>g.name),base=[...offerCategoryNames(),...names,...(names.length?["Favoriten"]:[])];
+  const hhAn=happyHourLaeuft();
+  const groups=visibleGroups().filter(g=>hhAn||!istHappyHourName(g.name)),names=groups.map(g=>g.name),base=[...new Set([...offerCategoryNames(),...names,...(names.length?["Favoriten"]:[])])]; // Set: Zeitplan-Reiter und gleichnamige Warengruppe nicht doppelt
   const configured=Array.isArray(state.master.categoryOrder)?state.master.categoryOrder:[];
   // 07.10.2026 (Betreiber): "die Reihenfolge der Warengruppen muss sein: Getraenke, Essen, Pfand, Favoriten,
   // Kombinationen, Sonstiges". Gilt, solange im PC-Manager keine eigene Reihenfolge gesendet wurde.
@@ -1659,8 +1666,8 @@ function cartAction(a,i){
   if(a==="delete"&&istHalbeZeile(item)){askConfirm("½ Portion auflösen",`½ ${item.name} wieder zu einer ganzen Portion machen? (Soll er ganz weg: danach bei der ganzen Zeile − antippen.)`,()=>halbeAufloesen(state.cart.indexOf(item)));return}
   if(a==="plus"){rememberQuantityChange(item);item.qty++;notify("info",`${item.name} – Menge auf ${item.qty} erhöht`,`qty:${item.key}`)}
   if(a==="minus"){rememberQuantityChange(item);item.qty=Math.max(0,item.qty-1);notify("info",`${item.name} – Menge auf ${item.qty} geändert`,`qty:${item.key}`)}
-  if(a==="delete"){askConfirm("Artikel stornieren",`${item.name} aus dem Bon entfernen?`,()=>{const removedKey=item.key;state.cart.splice(i,1);if(Array.isArray(state.discount?.keys)&&state.discount.keys.includes(removedKey)){state.discount.keys=state.discount.keys.filter(key=>key!==removedKey);if(!state.discount.keys.length)resetDiscount()}notify("warning",`${item.name} wurde aus dem Einkaufswagen entfernt`,`remove:${removedKey}`);if(state.selectedCartKey===removedKey)state.selectedCartKey=state.cart[Math.min(i,state.cart.length-1)]?.key||null;renderCart()});return}
-  if(state.cart[i]&&state.cart[i].qty===0){const removed=state.cart.splice(i,1)[0];if(Array.isArray(state.discount?.keys)&&state.discount.keys.includes(removed.key)){state.discount.keys=state.discount.keys.filter(key=>key!==removed.key);if(!state.discount.keys.length)resetDiscount()}if(state.selectedCartKey===removed.key)state.selectedCartKey=state.cart[Math.min(i,state.cart.length-1)]?.key||null}
+  if(a==="delete"){askConfirm("Artikel stornieren",`${item.name} aus dem Bon entfernen?`,()=>{const removedKey=item.key;state.cart.splice(i,1);if(Array.isArray(state.discount?.keys)&&state.discount.keys.includes(removedKey)){state.discount.keys=state.discount.keys.filter(key=>key!==removedKey);if(!state.discount.keys.length)resetDiscount()}if(state.cart.length)notify("warning",`${item.name} wurde aus dem Einkaufswagen entfernt`,`remove:${removedKey}`);else bonGeloeschtMelden();if(state.selectedCartKey===removedKey)state.selectedCartKey=state.cart[Math.min(i,state.cart.length-1)]?.key||null;renderCart()});return}
+  if(state.cart[i]&&state.cart[i].qty===0){const removed=state.cart.splice(i,1)[0];if(Array.isArray(state.discount?.keys)&&state.discount.keys.includes(removed.key)){state.discount.keys=state.discount.keys.filter(key=>key!==removed.key);if(!state.discount.keys.length)resetDiscount()}if(state.selectedCartKey===removed.key)state.selectedCartKey=state.cart[Math.min(i,state.cart.length-1)]?.key||null;if(!state.cart.length)bonGeloeschtMelden()}
   renderCart()
 }
 function askConfirm(t,txt,act){el("confirmTitle").textContent=t;el("confirmText").textContent=txt;el("confirmAction").onclick=e=>{e.preventDefault();el("confirmDialog").close();act()};el("confirmDialog").showModal()}
@@ -2388,7 +2395,10 @@ function voidBon(){if(!state.cart.length){resetDiscount();renderCart();return;}a
   // Sicherheitsebene 4: hash-verkettetes Protokoll, falls verfügbar - läuft im Hintergrund,
   // blockiert die eigentliche (sofortige) Bon-Löschung für den Bediener nicht.
   if(window.KCHashChain){const log=safeArray("kc_voids_v040");window.KCHashChain.appendChained(log,entry).then(()=>localStorage.setItem("kc_voids_v040",JSON.stringify(log)))}else{const log=safeArray("kc_voids_v040");log.push(entry);localStorage.setItem("kc_voids_v040",JSON.stringify(log))}
-  resetDiscount();state.cart=[];state.cartStartedAt=null;state.lastAdded=null;state.selectedCartKey=null;state.given=0;state.cashSelections=[];state.keypadBuffer="";quantityUndoStack.length=0;updateQuantityUndoButton();renderCart()})}
+  resetDiscount();state.cart=[];state.cartStartedAt=null;state.lastAdded=null;state.selectedCartKey=null;state.given=0;state.cashSelections=[];state.keypadBuffer="";quantityUndoStack.length=0;updateQuantityUndoButton();renderCart();
+  // KC-KASSE-BON-GELOESCHT (17.12.2026, Wunsch Betreiber): oben in der Meldungszeile steht, dass der Bon geloescht wurde.
+  bonGeloeschtMelden()})}
+function bonGeloeschtMelden(){setSystemHint("Bon wurde gelöscht","warn")}
 function openDisplaySettings(){
   normalizeDisplayProfile();
   const groupList=el("displayGroupList");
@@ -5087,7 +5097,10 @@ function confirmOperator(profile,source="button"){
   const liste=document.getElementById("operatorDialog");
   if(liste?.open){try{liste.close()}catch{}}
   document.getElementById("operatorBtn")?.classList.remove("needs-confirmation");
-  setSystemHint(`Bediener ${profile.name} per ${source==="qr"?"QR":"Taste"} bestätigt`);return true;
+  setSystemHint(`Bediener ${profile.name} per ${source==="qr"?"QR":"Taste"} bestätigt`);
+  // KC-KASSE-PERSOENLICH: persoenliche Einstellungen der Bedienung anbieten (Taste) bzw. laden (Ausweis/Stechuhr).
+  try{window.KCPersoenlich?.bedienerGewechselt(profile,source)}catch(e){console.warn("Persönliche Einstellungen übersprungen",e)}
+  return true;
 }
 // BEFUND: der Bediener wurde mit saveMaster dauerhaft gespeichert. Nach einem Neustart der
 // Kasse - auch nach einem versehentlichen Neuladen oder am naechsten Markttag - stand oben

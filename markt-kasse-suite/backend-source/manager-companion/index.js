@@ -590,7 +590,8 @@ class ManagerCompanion {
     // Kasse"): neuer Typ fuer die zuverlaessige Rueckbestaetigung der Kasse, wenn sie eine vom
     // Manager freigegebene Geldfuellung erfolgreich lokal gebucht hat. Derselbe bewaehrte
     // Meldeweg wie Verkauf/Abschluss/Zeiterfassung/Gutschein - keine neue Datenlogik.
-    const ALLOWED_TYPES = new Set(['sale', 'void', 'closing', 'time_clock', 'voucher', 'cash_transfer_confirmed']);
+    // 17.12.2026 (KC-KASSE-PERSOENLICH): 'operator_prefs' = persoenliche Kassen-Einstellungen eines Bedieners.
+    const ALLOWED_TYPES = new Set(['sale', 'void', 'closing', 'time_clock', 'voucher', 'cash_transfer_confirmed', 'operator_prefs']);
 
     const acknowledged = [], duplicates = [], rejected = [], neueWechselgeldBestaetigungen = [], neueBons = [];
     const insertEvent = this.db.prepare(
@@ -1613,6 +1614,17 @@ class ManagerCompanion {
     const jetzt = new Date().toISOString();
     const p = ev.payload || {};
 
+    // KC-KASSE-PERSOENLICH: merken und - nur bei echter Aenderung - die Stammdaten-Revision erhoehen, damit alle
+    // Kassen den neuen Stand beim naechsten Abgleich holen (dasselbe Muster wie beim Stempel-Stand).
+    if (ev.type === 'operator_prefs') {
+      if (require('./bediener-einstellungen').uebernehmen(this.db, p, jetzt)) {
+        // Nur ERHOEHEN, nie anlegen: ohne Stammdatensatz bekaeme eine Kasse sonst leere Artikel als "Stammdaten".
+        // Hat der PC-Manager noch nie Stammdaten gesendet, werden die Einstellungen ab dem ersten Senden verteilt.
+        this.db.prepare('UPDATE master_data SET revision = revision + 1 WHERE id = 1').run();
+      }
+      return;
+    }
+
     if (ev.type === 'time_clock') {
       const einfuegen = this.db.prepare(`
         INSERT INTO time_clock_events
@@ -2080,6 +2092,9 @@ class ManagerCompanion {
       settings: (() => { try { const settings=JSON.parse(zeile.settings_json || '{}');
         const shared=this.db.prepare('SELECT payload FROM time_clock_shared_state WHERE id=1').get();
         if(settings.zeiterfassung&&shared)settings.zeiterfassung.sharedState=JSON.parse(shared.payload);
+        // KC-KASSE-PERSOENLICH: persoenliche Einstellungen der Bediener mitgeben (eigene Tabelle, s. bediener-einstellungen.js).
+        // Immer mitgeben, auch leer: daran erkennt die Kasse, dass dieser Dienst die Meldung "operator_prefs" annimmt.
+        try { settings.operatorPrefs=require('./bediener-einstellungen').alle(this.db); } catch (e) { delete settings.operatorPrefs; }
         return settings; } catch (e) { return {}; } })(),
       revision: zeile.revision,
       updatedAt: zeile.updated_at,

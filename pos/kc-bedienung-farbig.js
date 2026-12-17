@@ -187,6 +187,10 @@ const GRUPPEN = [
       {id: 'oberflaeche', platz: '.kc-aufbau-wahl'}
     ]},
     {titel: '🛒 Beim Verkaufen', zeilen: [
+      {id: 'ton', name: 'Kassenton', hilfe: 'Ton nach jedem Verkauf',
+        da: () => !!global.KCSoundCore && typeof global.KCSoundCore.isEnabled === 'function', wahl: () => AN_AUS,
+        ist: () => (global.KCSoundCore.isEnabled() ? 'an' : 'aus'),
+        setze: w => { if ((w === 'an') !== global.KCSoundCore.isEnabled()) { global.KCSoundCore.toggle(); if (typeof global.renderCashSoundButton === 'function') global.renderCashSoundButton(); } }},
       Object.assign({id: 'menge', name: 'Mengenfenster', hilfe: 'Fenster für die Stückzahl neben den Kacheln'},
         knopfSchalter('kcMengeSchalter', () => el('kcMengeSchalter')?.getAttribute('aria-pressed') === 'true')),
       {id: 'haken', name: 'Grüner Haken nach dem Verkauf', hilfe: 'Zeigt kurz, dass der Verkauf fertig ist',
@@ -291,6 +295,8 @@ const GRUPPEN = [
     feld.querySelectorAll('.kc-me-titel').forEach(t => {
       t.hidden = ![...feld.querySelectorAll(`.kc-me-zeile[data-kc-me-gruppe="${t.dataset.kcMeGruppe}"]`)].some(z => !z.hidden);
     });
+    // KC-KASSE-PERSOENLICH: Kasten "Persoenliche Einstellungen" oben im Reiter auffrischen.
+    sicher(() => global.KCPersoenlich && global.KCPersoenlich.zeichnen());
   }
 
   function mehrOrdnen() {
@@ -519,5 +525,5 @@ const GRUPPEN = [
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', verdrahten);
   else verdrahten();
-  global.KCBedienungFarbig = {mehrOrdnen, mehrReiter, rabattPruefen, gutscheinPruefen, bargeldVorschau, kurzcodePruefen};
+  global.KCBedienungFarbig = {mehrOrdnen, mehrReiter, einstellZeilen: () => ALLE_ZEILEN, einstellungenNeu: einstellungenZeichnen, rabattPruefen, gutscheinPruefen, bargeldVorschau, kurzcodePruefen};
 })(window);
