@@ -2,6 +2,7 @@
 // Serviert den API-Vertrag über echtes TLS, mit persistenter SQLite-Ablage (A-06) und echter
 // mDNS/DNS-SD-Ankündigung (A-01) statt Browser-Netzwerkscan.
 'use strict';
+const KassenHerkunft = require('./herkunft.js');
 const https = require('https');
 const { WebSocketServer } = require('ws');
 const crypto = require('crypto');
@@ -1059,7 +1060,16 @@ class ManagerCompanion {
       // Der Manager stößt an, der Companion führt aus. Der Dienstschlüssel bleibt auf diesem
       // Rechner und geht nie in den Browser.
       if (url.pathname.startsWith('/zentral/')) {
-        if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+        // KC-SEC-ZENTRAL-HERKUNFT (17.12.2026): bisher bekam JEDE im Browser dieses PCs offene Webseite die Antworten
+        // (Herkunft wurde ungeprueft zurueckgespiegelt) - darunter die Personenliste. Jetzt nur noch der PC-Manager
+        // selbst: Seite von diesem PC (127.0.0.1/localhost, beliebiger Port), per Doppelklick geoeffnet ("null") oder
+        // ein Aufruf ohne Browser-Herkunft. Fremde Herkunft: 403, ohne CORS-Freigabe und ohne die Cloud zu fragen.
+        const zHerkunft = req.headers.origin;
+        if (!KassenHerkunft.lokal(zHerkunft)) {
+          res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' });
+          res.end(JSON.stringify({ fehler: 'nur_am_pc_selbst' })); return;
+        }
+        if (zHerkunft) { res.setHeader('Access-Control-Allow-Origin', zHerkunft); res.setHeader('Vary', 'Origin'); }
         if (req.method === 'OPTIONS') {
           res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
           res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
