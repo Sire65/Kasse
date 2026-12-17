@@ -22,6 +22,8 @@ window.__kcVersion=VERSION;
 // eigenen <script>-Tag aus, damit hier nie eine von Hand gepflegte, ggf. veraltete Zahl steht.
 const BUILD=(document.querySelector('script[src*="app.js?build="]')?.src.match(/build=([^&"']+)/)||[])[1]||"?";
 window.__kcBuild=BUILD;
+// KC-VERSIONSSTAND: dieselbe Kurzangabe wie im PC-Manager-Kopf ("Stand r115"); die volle Kennung steht im Hinweistext.
+function kcStandText(){const m=String(BUILD).match(/^(\d[\d.]*)-r(\d+)-/);return m?`V${m[1]} · Stand r${m[2]}`:`${VERSION} · Build ${BUILD}`}
 const DEV_ADMIN_ACCESS=window.KC_RUNTIME_FLAGS?.candidateTestAccess===true;
 // Bedienerstamm der Kasse: NUR Pseudonyme, niemals Klarnamen. Die Zuordnung
 // Klarname <-> Pseudonym liegt ausschliesslich im PC-Manager bzw. im Verwaltungsprogramm.
@@ -1082,7 +1084,7 @@ function applyVisibility(){applyModes();
   const optionalVisible=[state.master.showStaff,state.master.showTip,state.master.showDeposit,state.master.showPrint,state.master.showMore].filter(value=>value!==false).length,actions=el("payBtn")?.closest(".main-actions");
   actions?.classList.toggle("pay-priority",optionalVisible<=3);actions?.classList.toggle("pay-minimal",optionalVisible===1);actions?.classList.toggle("pay-only",optionalVisible===0);
 }
-function renderHeader(){applyVisibility();normalizeOperatorProfiles();el("clubName").textContent=state.master.clubName;el("clubLogo").src=safeImage(state.master.clubLogo||"assets/kochmuetze-weiss.png");el("eventName").textContent=state.master.eventName;el("registerName").textContent=state.master.registerName;el("operatorName").textContent=`Bediener: ${state.master.operatorName}`;el("version").textContent=`${VERSION} · Build ${BUILD}`;el("operatorBtnName").textContent=state.master.operatorName;const needs=state.master.requireOperatorConfirmation===true&&!state.operatorConfirmedForSale;el("operatorConfirmState").textContent=needs?"vor Artikel bestätigen":"aktiv";el("operatorBtn").classList.toggle("needs-confirmation",needs);aktualisiereOperatorBtnLed()}
+function renderHeader(){applyVisibility();normalizeOperatorProfiles();el("clubName").textContent=state.master.clubName;el("clubLogo").src=safeImage(state.master.clubLogo||"assets/kochmuetze-weiss.png");el("eventName").textContent=state.master.eventName;el("registerName").textContent=state.master.registerName;el("operatorName").textContent=`Bediener: ${state.master.operatorName}`;el("version").textContent=kcStandText();el("version").title=`${VERSION} · Build ${BUILD}`;el("operatorBtnName").textContent=state.master.operatorName;const needs=state.master.requireOperatorConfirmation===true&&!state.operatorConfirmedForSale;el("operatorConfirmState").textContent=needs?"vor Artikel bestätigen":"aktiv";el("operatorBtn").classList.toggle("needs-confirmation",needs);aktualisiereOperatorBtnLed()}
 // Anwesenheits-LED direkt am Bediener-Knopf im Kopf (nicht nur in der aufgeklappten Liste) -
 // zeigt ohne zusaetzlichen Klick, ob der GERADE gebuchte Bediener anwesend ist. Bei "Team"
 // (kein echter Mensch) bleibt die LED ausgeblendet, genau wie in der Liste selbst.

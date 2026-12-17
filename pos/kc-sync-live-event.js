@@ -308,10 +308,12 @@
   // KC-KASSE-HAENGER-MESSUNG: Zahlen der Hänger-Messung abholen; fehlt sie oder klemmt sie -> undefined (= unbekannt).
   function nimmTempo() { try { return global.KCHaengerMessung?.nimm?.() || undefined; } catch (e) { return undefined; } }
   function updateWartet() { try { return !!global.KCProgrammVersion?.status?.().neu; } catch (e) { return false; } }
+  function programmStand() { const b = global.__kcBuild; return typeof b === 'string' && b && b !== '?' ? b.slice(0, 40) : undefined; }
   function heartbeat() {
     if (document.hidden) return; // KASSE-STANDBY: siehe bildschirmGeaendert()
     const registerId = registerIdFromHeader();
-    if (registerId) sendLiveEvent('heartbeat', { registerId, geraeteart: erkenneGeraeteart(), operator: (typeof state !== 'undefined' ? state?.master?.operatorName : null) || null, akku: akkuMeldung(), antwortMs: nimmAntwortMs(), training: (typeof state !== 'undefined' ? !!state?.master?.trainingMode : false), update: updateWartet(), tempo: nimmTempo() });
+    if (registerId) sendLiveEvent('heartbeat', { registerId, geraeteart: erkenneGeraeteart(), operator: (typeof state !== 'undefined' ? state?.master?.operatorName : null) || null, akku: akkuMeldung(), antwortMs: nimmAntwortMs(), training: (typeof state !== 'undefined' ? !!state?.master?.trainingMode : false), update: updateWartet(), tempo: nimmTempo(), version: programmStand() });
+    // KC-VERSIONSSTAND (17.12.2026): version = Build-Kennung der Kasse -> PC-Manager zeigt und vergleicht den Stand
     // KC-KASSE-HAENGER-MESSUNG (13.12.2026): tempo = Hänger/Bon-Dauer seit dem letzten Lebenszeichen (kc-haenger-messung.js)
     // KC-PCM-LIVE-LEDS (06.12.2026): training = Wartung -> im PC-Manager blaue LED fuer diese Kasse
     // KC-PCM-LIVE-LEDS Stufe 2: update = neue Programmversion erkannt, laedt in der naechsten Ruhepause neu (kc-programm-version.js) -> blau

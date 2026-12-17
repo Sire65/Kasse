@@ -57,7 +57,7 @@ const BILD = process.env.BILD || '';
   const info = lies('pc-manager/kc-geraete-info.js');
   pr('Infofenster: nimmt dieselbe Regel und zeigt „Warnung ab … %“', /KCGeraeteLeiste\.akkuStufe\(a\)/.test(info) && /Warnung ab \$\{akkuSt\.ab\} %/.test(info) && !/a\.stand <= 15 &&/.test(info));
   for (const d of ['kc-geraete-leiste.js', 'kc-geraete-info.js']) pr(`PC-Manager und Schulungs-Manager: ${d} gleich`, lies('pc-manager/' + d) === lies('schulung/pc-manager/' + d));
-  for (const d of ['pc-manager', 'schulung/pc-manager']) pr(`${d}: Seite lädt Leiste 1.4.0 und Infofenster 1.3.0`, lies(d + '/index.html').includes('kc-geraete-leiste.js?build=1.4.0') && lies(d + '/index.html').includes('kc-geraete-info.js?build=1.3.0'));
+  for (const d of ['pc-manager', 'schulung/pc-manager']) pr(`${d}: Seite lädt Leiste 1.4.0 und Infofenster 1.3.0`, lies(d + '/index.html').includes('kc-geraete-leiste.js?build=1.4.0') && lies(d + '/index.html').includes('kc-geraete-info.js?build=1.3.1'));
 }
 
 // ---------------------------------------------------------------- 4. atomar (vor dem Browser, braucht ihn nicht)
@@ -65,7 +65,7 @@ pr('Schulungskasse hat denselben Baustein, Sender und dieselbe Einstellungszeile
 for (const d of ['pos', 'schulung/pos']) {
   const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
   pr(`${d}: Seite und Zwischenspeicher laden kc-akku-warnung.js 1.0.0, Sender 0.8.1, Einstellungen 0.1.7`,
-    ['kc-akku-warnung.js?build=1.0.0', 'kc-sync-live-event.js?build=0.9.0', 'kc-bedienung-farbig.js?build=0.1.8'].every((x) => h.includes(x) && sw.includes(`"./${x}"`)));
+    ['kc-akku-warnung.js?build=1.0.0', 'kc-sync-live-event.js?build=0.9.1', 'kc-bedienung-farbig.js?build=0.1.8'].every((x) => h.includes(x) && sw.includes(`"./${x}"`)));
 }
 pr('Alte Browser: Baustein ohne „inset“', !/inset\s*:/.test(lies('pos/kc-akku-warnung.js')));
 
