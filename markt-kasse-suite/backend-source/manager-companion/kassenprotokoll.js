@@ -12,9 +12,9 @@ const ARTEN = new Set(['E', 'I', 'W', 'F']);
 
 // Ereignis aus dem Text erkennen (Reihenfolge = Vorrang). Der Rest ist "sonst" und über die Textsuche zu finden.
 const EREIGNISSE = [
-  ['bon', /Bon wurde gelöscht|Geparkter Bon|geparkt|storniert|aus dem Einkaufswagen entfernt|Reklamation/i],
+  ['bon', /Bon wurde gelöscht|Geparkter Bon|geparkt|storn|aus dem Einkaufswagen entfernt|Reklamation/i],
   ['abschluss', /Tagesabschluss|Abschluss|Kassensturz|Kasse geöffnet|Kassenöffnung/i],
-  ['bediener', /^Bediener |Persönliche Einstellungen|Einstellungen (für|der Kasse)|Ausweis nicht bekannt|eingestempelt|ausgestempelt/i],
+  ['bediener', /^Bedien(er|ung) |Persönliche Einstellungen|Einstellungen (für|der Kasse)|Ausweis nicht bekannt|eingestempelt|ausgestempelt/i],
   ['rabatt', /Rabatt|Preisänderung|Preisaktion| Preis auf |Normalpreise|Händler-Ausweis/i],
   ['geld', /Trinkgeld|Spende|AUSZAHLEN|Entnahme|Einlage|Wechselgeld|Gutschein|Wertmarke|Zahlbetrag|fehlen noch|Betrag/i],
   ['verbindung', /Sicherung|Verbindung|offline|online|Synchron|übertragen|Stammdaten|Darstellung aktualisiert|nicht aufbewahrt/i],
