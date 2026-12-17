@@ -2093,7 +2093,8 @@ class ManagerCompanion {
         const shared=this.db.prepare('SELECT payload FROM time_clock_shared_state WHERE id=1').get();
         if(settings.zeiterfassung&&shared)settings.zeiterfassung.sharedState=JSON.parse(shared.payload);
         // KC-KASSE-PERSOENLICH: persoenliche Einstellungen der Bediener mitgeben (eigene Tabelle, s. bediener-einstellungen.js).
-        try { const op=require('./bediener-einstellungen').alle(this.db); if(Object.keys(op).length)settings.operatorPrefs=op; else delete settings.operatorPrefs; } catch (e) { /* ohne geht es wie bisher */ }
+        // Immer mitgeben, auch leer: daran erkennt die Kasse, dass dieser Dienst die Meldung "operator_prefs" annimmt.
+        try { settings.operatorPrefs=require('./bediener-einstellungen').alle(this.db); } catch (e) { delete settings.operatorPrefs; }
         return settings; } catch (e) { return {}; } })(),
       revision: zeile.revision,
       updatedAt: zeile.updated_at,

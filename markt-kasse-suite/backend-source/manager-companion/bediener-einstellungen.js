@@ -50,7 +50,12 @@ function uebernehmen(db, payload, jetzt = new Date().toISOString()) {
   const p = payload || {};
   const id = String(p.operatorId || '').trim();
   if (!BEDIENER.test(id)) return false;
-  const zeit = typeof p.updatedAt === 'string' && !Number.isNaN(Date.parse(p.updatedAt)) ? new Date(p.updatedAt).toISOString() : jetzt;
+  // Ohne gueltige Zeit laesst sich nicht entscheiden, welcher Stand der neuere ist: nicht uebernehmen.
+  if (typeof p.updatedAt !== 'string' || Number.isNaN(Date.parse(p.updatedAt))) return false;
+  let zeit = new Date(p.updatedAt).toISOString();
+  // Geht die Uhr einer Kasse vor, darf ihr Stand spaetere Aenderungen nicht auf Dauer aussperren.
+  const jetztMs = Date.parse(jetzt);
+  if (!Number.isNaN(jetztMs) && Date.parse(zeit) > jetztMs + 5 * 60 * 1000) zeit = new Date(jetztMs).toISOString();
   tabelle(db);
   const alt = db.prepare('SELECT updated_at FROM operator_prefs WHERE operator_id = ?').get(id);
   if (alt && alt.updated_at >= zeit) return false; // aelter oder gleich: der gemerkte Stand bleibt

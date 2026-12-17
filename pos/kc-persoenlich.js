@@ -92,6 +92,11 @@
     if (sendetGerade) return;
     const melden = global.KCMeldeweg && global.KCMeldeweg.ueberCompanion;
     if (typeof melden !== 'function') return;
+    // Erst senden, wenn der Dienst am Stand-PC die Meldung kennt - er zeigt das, indem er die Liste
+    // (auch leer) mit den Stammdaten schickt. Ein aelterer Dienst wuerde die Meldung endgueltig
+    // abweisen; so bleibt sie hier liegen, bis er aktualisiert ist.
+    const kennt = sicher(() => state.master.operatorPrefs, null);
+    if (!kennt || typeof kennt !== 'object') return;
     sendetGerade = true;
     try {
       for (const [opId, paket] of Object.entries(lade().offen)) {
