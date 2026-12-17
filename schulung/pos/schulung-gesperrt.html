@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07111f">
+<title>KC Schulung · beendet</title>
+<link rel="icon" type="image/png" sizes="192x192" href="icons/kasse-schulung-192.png">
+<style>
+  html,body{height:100%;margin:0}
+  body{background:#07111f;color:#fff;font:18px/1.5 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center}
+  main{max-width:34em;padding:24px}
+  h1{font-size:1.7em;margin:0 0 .6em;color:#fbbf24}
+  p{margin:.5em 0}
+  .klein{font-size:.8em;color:#9ca3af;margin-top:2.2em}
+  button,input{font:inherit;border-radius:10px;border:0;padding:10px 16px}
+  #pinOeffnen{background:transparent;color:#9ca3af;text-decoration:underline;padding:6px}
+  #pinFeld{width:9em;text-align:center;letter-spacing:.3em}
+  #pinOk{background:#fbbf24;color:#07111f;font-weight:700;margin-left:8px}
+  #pinMeldung{color:#fca5a5;min-height:1.5em}
+  [hidden]{display:none}
+</style>
+<script src="../shared/kc-krypto.js?build=1.0.0"></script>
+<script src="kc-schulung-sperre-config.js?build=1.0.0"></script>
+<script src="kc-schulung-sperre.js?build=1.0.0"></script>
+</head>
+<body>
+<main>
+  <h1 id="titel">Die Schulung ist beendet</h1>
+  <div id="text"></div>
+  <p class="klein">Du kannst diese App jetzt von deinem Tablet entfernen.</p>
+  <p><button type="button" id="pinOeffnen">Freischalten mit PIN</button></p>
+  <form id="pinForm" hidden autocomplete="off">
+    <input id="pinFeld" type="password" inputmode="numeric" maxlength="12" aria-label="PIN">
+    <button type="submit" id="pinOk">Öffnen</button>
+    <p id="pinMeldung" role="alert"></p>
+  </form>
+</main>
+<script>
+(function () {
+  var c = window.KC_SCHULUNG_SPERRE_CONFIG || {};
+  if (c.titel) document.getElementById('titel').textContent = c.titel;
+  var text = document.getElementById('text');
+  (c.absaetze || []).forEach(function (a) { var p = document.createElement('p'); p.textContent = a; text.appendChild(p); });
+  var form = document.getElementById('pinForm'), feld = document.getElementById('pinFeld'), meldung = document.getElementById('pinMeldung');
+  var fehlversuche = 0, pauseBis = 0;
+  document.getElementById('pinOeffnen').addEventListener('click', function () { form.hidden = false; feld.focus(); });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (Date.now() < pauseBis) { meldung.textContent = 'Bitte kurz warten.'; return; }
+    window.KCSchulungSperre.pinPruefen(feld.value, function (ok) {
+      if (ok) { location.replace('index.html?schulung=1'); return; }
+      fehlversuche++; feld.value = '';
+      if (fehlversuche % 5 === 0) { pauseBis = Date.now() + 30000; meldung.textContent = 'PIN falsch. Bitte 30 Sekunden warten.'; }
+      else meldung.textContent = 'PIN falsch.';
+    });
+  });
+})();
+</script>
+</body>
+</html>
