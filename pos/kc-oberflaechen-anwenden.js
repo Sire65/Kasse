@@ -526,6 +526,8 @@
       } catch (x) { /* Protokoll darf das Verwerfen nie blockieren */ }
     }
     geparkteSchreiben(gruppenBereinigen(geparkte().filter((x) => x.id !== id))); parkSeiteZeichnen();
+    // KC-KASSE-BON-GELOESCHT (17.12.2026): auch ein verworfener geparkter Bon wird oben gemeldet.
+    if (e) { try { notify && notify('warn', 'Geparkter Bon wurde gelöscht'); } catch (x) { /* egal */ } }
   }
 
   /* ------------------------------------------- Geparkte Bons verbinden / lösen   07.10.2026
