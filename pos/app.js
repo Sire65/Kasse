@@ -5087,7 +5087,10 @@ function confirmOperator(profile,source="button"){
   const liste=document.getElementById("operatorDialog");
   if(liste?.open){try{liste.close()}catch{}}
   document.getElementById("operatorBtn")?.classList.remove("needs-confirmation");
-  setSystemHint(`Bediener ${profile.name} per ${source==="qr"?"QR":"Taste"} bestätigt`);return true;
+  setSystemHint(`Bediener ${profile.name} per ${source==="qr"?"QR":"Taste"} bestätigt`);
+  // KC-KASSE-PERSOENLICH: persoenliche Einstellungen der Bedienung anbieten (Taste) bzw. laden (Ausweis/Stechuhr).
+  try{window.KCPersoenlich?.bedienerGewechselt(profile,source)}catch(e){console.warn("Persönliche Einstellungen übersprungen",e)}
+  return true;
 }
 // BEFUND: der Bediener wurde mit saveMaster dauerhaft gespeichert. Nach einem Neustart der
 // Kasse - auch nach einem versehentlichen Neuladen oder am naechsten Markttag - stand oben
