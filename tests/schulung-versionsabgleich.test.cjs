@@ -127,13 +127,13 @@ const p = (n, b, z = '') => { b ? ok++ : rot++; console.log(`${b ? '  OK  ' : 'F
     schulung: (document.querySelector('[data-training-version]') || {}).textContent || '',
     produkt: (document.querySelector('[data-product-version]') || {}).textContent || '',
   }));
-  // 16.12.2026 (KC-SCHULUNG-STAND-1216): Stand 0.29.5 - in app.js, index.html, version-sync-core.js und im Manifest derselbe.
-  p('die Kopfzeile nennt den Schulungsstand', /0\.29\.5/.test(kopf.schulung), kopf.schulung);
+  // 16.12.2026 (KC-SCHULUNG-STAND-1216): Stand 0.29.6 (seit KC-SCHULUNG-STAND-1216B) - in app.js, index.html, version-sync-core.js und im Manifest derselbe.
+  p('die Kopfzeile nennt den Schulungsstand', /0\.29\.6/.test(kopf.schulung), kopf.schulung);
   const manifestStand = JSON.parse(fs.readFileSync(path.join(WURZEL, 'training-video', 'training-version-manifest.json'), 'utf-8')).trainingVersion;
   const kern = fs.readFileSync(path.join(WURZEL, 'training-video', 'version-sync-core.js'), 'utf-8');
   const startseite = fs.readFileSync(path.join(WURZEL, 'training-video', 'index.html'), 'utf-8');
   p('Schulungsstand an allen vier Stellen gleich (Manifest, app.js, index.html, version-sync-core.js)',
-    manifestStand === '0.29.5' && app.includes(`const TRAINING_VERSION='${manifestStand}'`) && kern.includes(`trainingVersion:'${manifestStand}'`)
+    manifestStand === '0.29.6' && app.includes(`const TRAINING_VERSION='${manifestStand}'`) && kern.includes(`trainingVersion:'${manifestStand}'`)
     && startseite.includes(`Interaktive Schulung V${manifestStand}</title>`) && startseite.includes(`data-training-version>V${manifestStand} `), manifestStand);
   // HINWEIS zur Zahl daneben: die Kasse fuehrt einen EIGENEN Zaehler (Repair 12 in
   // pos/version-manifest.json, so steht es auch in ihrer eigenen Kopfzeile), die Suite einen

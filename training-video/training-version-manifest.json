@@ -1,10 +1,10 @@
 {
   "schema": "KC_TRAINING_VERSION_MANIFEST_V1",
   "product": "KC Bilderrechner – Interaktive Schulung",
-  "trainingVersion": "0.29.5",
+  "trainingVersion": "0.29.6",
   "basedOnProductVersion": "0.31.3.6.63",
   "supportedUiSchema": "0.31.3.6-r18-ui.1",
   "compatibleProductRange": "0.31.3.6 Repair 63",
   "status": "Candidate",
-  "change": "Gegen die Kasse vom 16.12.2026 durchgesehen (KC-SCHULUNG-STAND-1216). Kapitel 1, 2, 4, 5 und 6: Mengenfenster, Zahlen-Seite hinter RÜCKGELD, Tasten unten. Kapitel 9: SONDER mit GRATIS und RABATT statt Taste PERSONAL. Kapitel 11 und 13: Infotaste, Stern links unter dem i, automatische Favoriten je Tablet, Ausverkauftes nicht in den Favoriten. Kapitel 14: Kombi kostet die Summe der Einzelpreise. Kapitel 15: Happy Hour ist in Betrieb. Kapitel 16: Reklamation mit AUSZAHLUNG, ERSATZ, NICHTS. Kapitel 19: Kamera als Ersatz für den Handscanner. Praxisaufgaben an SONDER und Mengenfenster angepasst."
+  "change": "Stand vom Abend des 16.12.2026 (KC-SCHULUNG-STAND-1216B). Kapitel 18: In Stoßzeiten bleiben SONDER, PFAND, TRINKGELD und REKLAMATION stehen (2 x 2, gleich groß). Davor (0.29.5): Gegen die Kasse vom 16.12.2026 durchgesehen (KC-SCHULUNG-STAND-1216). Kapitel 1, 2, 4, 5 und 6: Mengenfenster, Zahlen-Seite hinter RÜCKGELD, Tasten unten. Kapitel 9: SONDER mit GRATIS und RABATT statt Taste PERSONAL. Kapitel 11 und 13: Infotaste, Stern links unter dem i, automatische Favoriten je Tablet, Ausverkauftes nicht in den Favoriten. Kapitel 14: Kombi kostet die Summe der Einzelpreise. Kapitel 15: Happy Hour ist in Betrieb. Kapitel 16: Reklamation mit AUSZAHLUNG, ERSATZ, NICHTS. Kapitel 19: Kamera als Ersatz für den Handscanner. Praxisaufgaben an SONDER und Mengenfenster angepasst."
 }
