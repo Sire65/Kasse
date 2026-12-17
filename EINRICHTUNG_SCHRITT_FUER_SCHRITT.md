@@ -1,8 +1,8 @@
 # KC MarktKasse: Einrichtung Schritt für Schritt
 
-**Stand: 16.11.2026.** Diese Anleitung führt vom ausgepackten Gerät bis zur ersten Buchung, die zu Hause ankommt.
+**Stand: 17.12.2026.** Diese Anleitung führt vom ausgepackten Gerät bis zur ersten Buchung, die zu Hause ankommt.
 Arbeite die Schritte **der Reihe nach** ab und hake jeden ab.
-Die Einrichtung macht man **einmal**. Danach heißt es jeden Tag nur noch: einschalten (Teil H).
+Die Einrichtung macht man **einmal**. Danach heißt es jeden Tag nur noch: einschalten (Teil I).
 
 ---
 
@@ -52,7 +52,7 @@ Die Einrichtung macht man **einmal**. Danach heißt es jeden Tag nur noch: einsc
 3. Die Karte wieder herausnehmen und als **Nano-SIM** herausbrechen.
 
 ### B2. Programm herunterladen
-Nichts nötig: Mini-PC und PC zu Hause laden sich die kleine Installations-ZIP (20 KB) selbst, siehe **D3**.
+Nichts nötig: Mini-PC und PC zu Hause laden sich die kleine Installations-ZIP (rund 25 KB) selbst, siehe **D3**.
 
 ---
 
@@ -97,7 +97,7 @@ Die QR-Zettel enthalten die Adresse des Mini-PCs.
    Dann startet Windows am Markttag nicht von selbst neu.
 
 ### D3. Programm aufspielen (installiert sich selbst nach `C:\KC-Kasse`)
-1. Am Mini-PC im Browser die **kleine Installations-ZIP** laden (nur 20 KB):
+1. Am Mini-PC im Browser die **kleine Installations-ZIP** laden (nur rund 25 KB):
    **https://sire65.github.io/Kasse/installation/KC-Kasse-Installation.zip**
    (Nicht mehr die große GitHub-ZIP mit über 200 MB – die braucht unnötig Platz.)
 2. Rechtsklick auf die ZIP-Datei → **„Alle extrahieren…“** → **Extrahieren**.
