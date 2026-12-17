@@ -44,6 +44,9 @@ const SPIEGEL = [
   // Verlauf: der PC-Manager zu Hause liest ihn seit 18.11.2026 aus den Ereignissen (kc_stand_ereignisse).
   // Nur noch alle 5 Minuten als Rückfall für ältere PC-Manager-Stände.
   ['/live-event-log', '/live-event-log?limit=200', FUENF_MINUTEN],
+  // KC-KASSENPROTOKOLL: kleine Kopie für zu Hause (letzte 7 Tage, höchstens 1500 Einträge), höchstens alle 15 Minuten und
+  // nur, wenn sich etwas geändert hat. In der Cloud liegt immer nur diese eine Kopie - sie wächst nicht an.
+  ['/kassenprotokoll/liste', '/kassenprotokoll/spiegel', 3 * FUENF_MINUTEN],
 ];
 const AUFTRAG_PFADE = new Set(['/master-data/push', '/dienstplan/push', '/sold-out-status/setzen', '/remote-command/queue',
   '/kassen/kopplung-widerrufen', '/api/v1/cash-transfer/queue', '/api/v1/finance-transfer/queue', '/bargeld/uebergabe', '/bargeld/protokoll',

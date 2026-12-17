@@ -139,7 +139,7 @@ const tvAbrufPruefung = (async () => {
     global.fetch = echtFetch;
     p('Stand-Brücke: Upload nach Hause lässt den Mini-PC flackern (nur Größe), Antwort unverändert', gemeldet === '{"a":1}'.length + '{"ok":true}'.length && d && d.ok === true, String(gemeldet));
   }).catch((e) => { global.fetch = echtFetch; p('Stand-Brücke: _rpc', false, e.message); });
-  p('Stand-Brücke spiegelt /stand-geraete (Stufe 4), PC-Manager zu Hause liest es', lies('markt-kasse-suite/backend-source/stand-bruecke.js').includes("['/stand-geraete', '/stand-geraete']") && lies('pc-manager/kc-fernmodus.js').includes("'/live-event-log', '/stand-geraete']") && lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.6'));
+  p('Stand-Brücke spiegelt /stand-geraete (Stufe 4), PC-Manager zu Hause liest es', lies('markt-kasse-suite/backend-source/stand-bruecke.js').includes("['/stand-geraete', '/stand-geraete']") && lies('pc-manager/kc-fernmodus.js').includes("'/live-event-log', '/stand-geraete'") && lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.7'));
 }
 // Stufe 4: Regeln zu Hause
 p('Fernseher zu Hause: Spiegel frisch, Abruf vor 90 s → grün (Spiegelverzug eingerechnet)', fernseherZustand({ dienst: true, fernmodus: { sekundenAlt: 20 }, geraete: { fernseher: { ...TV, zuletztAbrufVorSek: 90 } } }).farbe === 'gruen');

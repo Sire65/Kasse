@@ -183,7 +183,7 @@ function fertig() { console.log(`\nNeustart-Knöpfe Geräte-LEDs (KC-PCM-LED-DET
     const pr = mc.geraeteNeustart.protokoll(10);
     p('Protokoll: Aufträge von zu Hause als „zuhause“ vermerkt, abgelehnte auch', pr.length === 3 && pr.every((x) => x.von === 'zuhause') && pr.filter((x) => x.ok).length === 1 && pr.filter((x) => x.fehler === 'nur_am_stand').length === 2, JSON.stringify(pr.map((x) => x.aktion + ':' + x.ok)));
     const fm = lies('pc-manager/kc-fernmodus.js');
-    p('Fernmodus: Hinweistext für den neuen Auftrag, Build 1.0.6', fm.includes("'/geraete/neustart-harmlos': 'Neustart-Knopf'") && lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.6'));
+    p('Fernmodus: Hinweistext für den neuen Auftrag, Build 1.0.7', fm.includes("'/geraete/neustart-harmlos': 'Neustart-Knopf'") && lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.7'));
     try { mc._liveMonitorServer?.close?.(); } catch (x) { /* */ }
   }
 

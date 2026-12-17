@@ -591,7 +591,7 @@ class ManagerCompanion {
     // Manager freigegebene Geldfuellung erfolgreich lokal gebucht hat. Derselbe bewaehrte
     // Meldeweg wie Verkauf/Abschluss/Zeiterfassung/Gutschein - keine neue Datenlogik.
     // 17.12.2026 (KC-KASSE-PERSOENLICH): 'operator_prefs' = persoenliche Kassen-Einstellungen eines Bedieners.
-    const ALLOWED_TYPES = new Set(['sale', 'void', 'closing', 'time_clock', 'voucher', 'cash_transfer_confirmed', 'operator_prefs']);
+    const ALLOWED_TYPES = new Set(['sale', 'void', 'closing', 'time_clock', 'voucher', 'cash_transfer_confirmed', 'operator_prefs', 'register_log']);
 
     const acknowledged = [], duplicates = [], rejected = [], neueWechselgeldBestaetigungen = [], neueBons = [];
     const insertEvent = this.db.prepare(
@@ -1411,6 +1411,36 @@ class ManagerCompanion {
         }) }));
         return;
       }
+      // KC-KASSENPROTOKOLL: Protokoll der Kassen-Meldungen für den PC-Manager. Lesen wie /abschluesse/liste (auch für den
+      // Spiegel der Stand-Brücke); Löschen nur vom Stand-PC selbst, aus lokal geladener Seite und mit Bestätigung.
+      if (req.method === 'GET' && (url.pathname === '/kassenprotokoll/liste' || url.pathname === '/kassenprotokoll/spiegel')) {
+        if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+        try {
+          const kp = require('./kassenprotokoll');
+          if (url.pathname === '/kassenprotokoll/spiegel') return this._json(res, 200, kp.spiegel(this.db));
+          const q = url.searchParams;
+          return this._json(res, 200, kp.liste(this.db, { von: q.get('von'), bis: q.get('bis'), kasse: q.get('kasse'), bediener: q.get('bediener'), typ: q.get('typ'), kat: q.get('kat'), suche: q.get('suche'), limit: q.get('limit') }));
+        } catch (e) { return this._json(res, 500, { error: 'lesen_fehlgeschlagen' }); }
+      }
+      if (url.pathname === '/kassenprotokoll/alt-loeschen') {
+        const lokal = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '');
+        const origin = req.headers.origin;
+        let herkunftOk = !origin || origin === 'null';
+        try { const o = new URL(origin); herkunftOk = ['http:', 'https:'].includes(o.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(o.hostname); } catch (_) { /* kein Origin */ }
+        if (!lokal || !herkunftOk) { res.writeHead(403, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'loopback_only' })); return; }
+        if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
+        if (req.method === 'OPTIONS') { res.setHeader('Access-Control-Allow-Methods', 'POST'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type'); res.writeHead(204); res.end(); return; }
+        if (req.method !== 'POST') { res.writeHead(405); res.end(); return; }
+        let koerper = '';
+        req.on('data', (c) => { koerper += c; if (koerper.length > 4096) req.destroy(); });
+        req.on('end', () => {
+          let daten;
+          try { daten = JSON.parse(koerper || '{}'); } catch (e) { return this._json(res, 400, { error: 'payload_invalid' }); }
+          try { const erg = require('./kassenprotokoll').altLoeschen(this.db, daten); return this._json(res, erg.ok ? 200 : 400, erg); }
+          catch (e) { return this._json(res, 500, { error: 'loeschen_fehlgeschlagen' }); }
+        });
+        return;
+      }
       // KC-KASSE-PERSOENLICH-MANAGER: persoenliche Einstellungen der Bediener im PC-Manager ansehen und setzen.
       // Nur vom Stand-PC selbst und nur aus einer lokal geladenen Seite (wie /zeiterfassung/cloud-senden).
       if (url.pathname === '/bediener-einstellungen/liste' || url.pathname === '/bediener-einstellungen/setzen') {
@@ -1649,6 +1679,13 @@ class ManagerCompanion {
 
     // KC-KASSE-PERSOENLICH: merken und - nur bei echter Aenderung - die Stammdaten-Revision erhoehen, damit alle
     // Kassen den neuen Stand beim naechsten Abgleich holen (dasselbe Muster wie beim Stempel-Stand).
+    // KC-KASSENPROTOKOLL: Meldungen der Info-Zeile in die schlanke Protokoll-Tabelle. Sparsam: der Inhalt steht danach
+    // nur dort - im Ereignis-Eingang (received_events) bleibt die Zeile für Duplikatschutz und Reihenfolge, aber ohne Inhalt.
+    if (ev.type === 'register_log') {
+      require('./kassenprotokoll').uebernehmen(this.db, p);
+      if (ev.eventId) { try { this.db.prepare("UPDATE received_events SET payload = '{}' WHERE event_id = ? AND type = 'register_log'").run(ev.eventId); } catch (e) { /* nachrangig */ } }
+      return;
+    }
     if (ev.type === 'operator_prefs') {
       if (require('./bediener-einstellungen').uebernehmen(this.db, p, jetzt)) {
         // Nur ERHOEHEN, nie anlegen: ohne Stammdatensatz bekaeme eine Kasse sonst leere Artikel als "Stammdaten".
@@ -2128,6 +2165,8 @@ class ManagerCompanion {
         // KC-KASSE-PERSOENLICH: persoenliche Einstellungen der Bediener mitgeben (eigene Tabelle, s. bediener-einstellungen.js).
         // Immer mitgeben, auch leer: daran erkennt die Kasse, dass dieser Dienst die Meldung "operator_prefs" annimmt.
         try { settings.operatorPrefs=require('./bediener-einstellungen').alle(this.db); } catch (e) { delete settings.operatorPrefs; }
+        // KC-KASSENPROTOKOLL: daran erkennt die Kasse, dass dieser Dienst die Meldung "register_log" annimmt.
+        settings.kassenprotokoll=true;
         return settings; } catch (e) { return {}; } })(),
       revision: zeile.revision,
       updatedAt: zeile.updated_at,

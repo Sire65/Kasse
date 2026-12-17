@@ -88,6 +88,7 @@
     </button>
     <div class="nav-submenu" id="nav-data" hidden>
       <button class="nav" type="button" data-view="reports">Auswertungen</button>
+      <button class="nav" type="button" data-view="kassenprotokoll">Kassenprotokoll</button>
       <button class="nav" type="button" data-view="sales">Umsatzdaten importieren</button>
       <button class="nav" type="button" data-view="recovery">Datei entschlüsseln</button>
       <button class="nav" type="button" data-view="exchange">Datenaustausch</button>
@@ -1132,6 +1133,28 @@
 </section>
 
 
+<!-- KC-KASSENPROTOKOLL (17.12.2026): Meldungen der Info-Zeile aller Kassen, siehe kc-kassenprotokoll-manager.js -->
+<section class="view" data-view-panel="kassenprotokoll">
+  <div class="page-head"><div><h1>Kassenprotokoll</h1><p>Was an den Kassen oben in der Info-Zeile gemeldet wurde. Reine Bedien-Routine (Artikel antippen, Verkauf abgeschlossen) wird nicht aufbewahrt.</p></div></div>
+  <div class="filters">
+    <label>Kasse<select id="kpKasse"><option value="">Alle Kassen</option></select></label>
+    <label>Tag von<input id="kpVon" type="date"></label><label>Tag bis<input id="kpBis" type="date"></label>
+    <label>Bediener<select id="kpBediener"><option value="">Alle Bediener</option></select></label>
+    <label>Art<select id="kpArt"></select></label>
+    <label>Ereignis<select id="kpEreignis"></select></label>
+    <label>Suche im Text<input id="kpSuche" type="search" placeholder="z. B. Bon gelöscht"></label>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">
+    <button type="button" id="kpHeute">Heute</button>
+    <button type="button" id="kpAktualisieren">↻ Aktualisieren</button>
+    <button type="button" id="kpSpeichern">Als Tabelle speichern</button>
+  </div>
+  <div id="kpMeldung" hidden></div>
+  <div id="kpAlt" hidden></div>
+  <div id="kpStand" class="kc-kp-warn">Wird geladen …</div>
+  <article class="panel"><table id="kpTabelle" hidden><thead><tr><th>Zeit</th><th>Kasse</th><th>Bediener</th><th>Art</th><th>Ereignis</th><th>Meldung</th></tr></thead><tbody id="kpZeilen"></tbody></table></article>
+</section>
+
 <section class="view" data-view-panel="reports">
   <div class="page-head"><div><h1>Auswertungen</h1><p>Filterbare Berichte über einzelne oder mehrere Kassen.</p></div></div>
   <div class="filters">
@@ -1182,7 +1205,7 @@
 </form></dialog>
 
 <!-- KS-04: muss als ERSTES Skript laden - verlängert den Kanal zum Manager-Dienst zu Hause über Supabase -->
-<script src="kc-fernmodus.js?build=1.0.6"></script>
+<script src="kc-fernmodus.js?build=1.0.7"></script>
 <script src="vendor/qrcode-generator.js"></script>
 <!-- Ein QR-Zeichner fuer die ganze Suite (siehe shared/kc-qr.js). -->
 <script src="../shared/kc-qr.js?build=0.1.0"></script>
@@ -1219,6 +1242,7 @@
 <script src="kc-security-card-manager.js?build=0.1.0"></script>
 <script src="kc-abschluesse-manager.js?build=0.4.0"></script>
 <script src="kc-persoenlich-manager.js?build=1.0.0"></script>
+<script src="kc-kassenprotokoll-manager.js?build=1.0.0"></script>
 <!-- 26.11.2026 KC-MANAGER-VERKAEUFE-ABHOLEN: Verkäufe vom Manager-Dienst automatisch in die Auswertungen (Dashboard/Analyse) -->
 <script src="kc-verkaeufe-abholen.js?build=0.3.0"></script>
 <script src="kc-folien-takt.js?build=0.1.0"></script>
