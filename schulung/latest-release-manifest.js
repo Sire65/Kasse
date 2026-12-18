@@ -11,7 +11,7 @@
     uiSchemaVersion: '0.31.3.6-r18-ui.1',
     releaseDate: '2026-07-24',
     status: 'Candidate',
-    stand: Object.freeze({ nummer: 122, kasseBuild: '0.31.3.6-r122-bon-zeile', datum: '2026-12-18' }),
+    stand: Object.freeze({ nummer: 123, kasseBuild: '0.31.3.6-r123-bon-zeile', datum: '2026-12-18' }),
     releaseName: 'Frei positionierte Symbole auf Bau- und TV-Bildschirm sowie eindeutige Auftragscodes',
     priority: Object.freeze({ component: 'tv-presentation-manager', label: 'TV-Präsentation im Manager', freezeOtherFeatures: true }),
     components: Object.freeze({
@@ -49,6 +49,6 @@
     sourceOfTruth: 'latest-release-manifest.js',
     sourceRelease: 'KC_MarktKasse_Suite_V0_31_3_6_Repair_15_Fluid_Text_Input_Candidate',
     updatedAt: '2026-09-18T17:58:00+02:00',
-    update: Object.freeze({ schema: 'KC_UPDATE_V1', buildId: 2026121805, channel: 'candidate', source: 'github-main', checkUrl: 'https://raw.githubusercontent.com/Sire65/Kasse/main/latest-release-manifest.json' })
+    update: Object.freeze({ schema: 'KC_UPDATE_V1', buildId: 2026121806, channel: 'candidate', source: 'github-main', checkUrl: 'https://raw.githubusercontent.com/Sire65/Kasse/main/latest-release-manifest.json' })
   });
 })(window);

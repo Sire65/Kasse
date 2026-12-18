@@ -1,6 +1,6 @@
 # KC-KASSE-BON-ZEILE
 
-**Feature-ID:** KC-KASSE-BON-ZEILE · **Stand:** 18.12.2026 · app.js `0.31.3.6-r122-bon-zeile`
+**Feature-ID:** KC-KASSE-BON-ZEILE · **Stand:** 18.12.2026 · app.js `0.31.3.6-r123-bon-zeile`
 
 ## Anlass (Betreiber)
 „Baue die Bon-Zeile oben im Warenkorb der Kasse, Variante 1 aus dem Konzept. Mach aber eine etwas dickere Linie unter
@@ -58,7 +58,7 @@ Der Bilderrechner vergibt keine Bons – er lädt die Bon-Zeile nicht (`tools/re
 ## Geänderte Dateien (jeweils `pos/` und `schulung/pos/`)
 `kc-bon-zeile.js` (neu), `kc-abschluss-erinnerung.js`, `kc-abschluss-erinnerung.css`, `kc-bedienung-farbig.js`,
 `kc-mengenfenster.js`, `kc-kopfzeile.js`, `kc-sync-live-event.js`,
-`index.html`, `service-worker.js` · `tools/rechner-bauen.cjs`, `rechner/` neu gebaut · Release-Manifest (Stand r122) ·
+`index.html`, `service-worker.js` · `tools/rechner-bauen.cjs`, `rechner/` neu gebaut · Release-Manifest (Stand r123) ·
 `.github/workflows/kassen-marktbetrieb.yml` · Build-Kennung in den vorhandenen Tests.
 
 ## Definition of Done
