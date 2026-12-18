@@ -57,7 +57,7 @@ const KC_BEDIENERSTAMM=[
 // Klarname - an der Kasse gibt es nur Pseudonyme). Ohne angemeldeten Bediener bleibt es "Team".
 function belegBediener(t){return String((t&&t.operator)||state.master.operatorName||"Team").trim()||"Team"}
 Object.defineProperty(window,"KCBelegBediener",{get:()=>belegBediener(null),configurable:true}); // fuer den Gutscheinbon
-const DEFAULTS = {workspaceButtons:null,clubName:"Köcheclub Werne",clubLogo:"",eventName:"Weihnachtsmarkt 2026",registerName:"Kasse 1",operatorName:"Team",operators:KC_BEDIENERSTAMM.map(p=>p.name),operatorProfiles:KC_BEDIENERSTAMM.map(p=>({...p})),requireOperatorConfirmation:false,pinLockEnabled:true,nextBon:123,depositRule:"automatic",showProductInfo:true,highlightAllergens:true,notificationProfile:"standard",buttonSize:"standard",articleColumns:"3",buttonMode:"image",showPrice:true,registerId:"KASSE-01",showStaff:true,showTip:true,showDeposit:true,showPrint:true,showMore:true,digitalBonEnabled:false,showChange:true,showCard:true,showAccount:true,showDiscount:true,showHappyHour:true,showRushMode:true,allowTraining:true,requireChangeFlow:false,abschlussErinnerungSek:30,rushMode:false,trainingMode:false,autoFavorites:true,groupColorMode:true,fiscalMode:"off",tseProvider:"",tseSerial:"",tseEntwicklungAktiv:false,tseRelayAdresse:"",superAdminAccess:null,healthMonitor:{enabled:true,level:"normal",autoRushProtection:true},receipt:{header:true,head1:"Köcheclub Werne",head2:"Weihnachtsmarkt",vat:"summary",foot1:"Vielen Dank!",autoPrint:true}};
+const DEFAULTS = {workspaceButtons:null,clubName:"Köcheclub Werne",clubLogo:"",eventName:"Weihnachtsmarkt 2026",registerName:"Kasse 1",operatorName:"Team",operators:KC_BEDIENERSTAMM.map(p=>p.name),operatorProfiles:KC_BEDIENERSTAMM.map(p=>({...p})),requireOperatorConfirmation:false,pinLockEnabled:true,nextBon:123,depositRule:"automatic",showProductInfo:true,highlightAllergens:true,notificationProfile:"standard",buttonSize:"standard",articleColumns:"3",buttonMode:"image",showPrice:true,registerId:"KASSE-01",showStaff:true,showTip:true,showDeposit:true,showPrint:true,showMore:true,digitalBonEnabled:false,showChange:true,showCard:true,showAccount:true,showDiscount:true,showHappyHour:true,showRushMode:true,allowTraining:true,requireChangeFlow:false,abschlussErinnerungSek:30,rushMode:false,trainingMode:false,autoFavorites:true,groupColorMode:true,taxNumber:"",fiscalMode:"off",tseProvider:"",tseSerial:"",tseEntwicklungAktiv:false,tseRelayAdresse:"",superAdminAccess:null,healthMonitor:{enabled:true,level:"normal",autoRushProtection:true},receipt:{header:true,head1:"Köcheclub Werne",head2:"Weihnachtsmarkt",vat:"summary",foot1:"Vielen Dank!",autoPrint:true}};
 // 09.09.2026 (Betreiber-Anforderung, feste Reihenfolge nach Verkaufshaeufigkeit, nicht aus
 // echten Zahlen berechnet): Getraenke, Speisen, Pfand, Favoriten, Happy Hour. WG01/02/03 sind
 // die festen IDs der Grundgruppen (siehe DEFAULT_GROUPS); "Favoriten" und "Happy Hour" haben
@@ -2633,6 +2633,8 @@ function openSettings(){
     el("fiscalModeSelect").value=state.master.fiscalMode||"off";
     el("tseProviderSetting").value=state.master.tseProvider||"";
     el("tseSerialSetting").value=state.master.tseSerial||"";
+    // 18.12.2026 KC-PCM-DSFINVK: Steuernummer in den verdeckten Stammdaten (kommt sonst mit den Einstellungen vom PC-Manager).
+    if(el("taxNumberSetting"))el("taxNumberSetting").value=state.master.taxNumber||"";
     // TSE-Relay (Entwicklung/experimentell) - siehe kc-tse-relay.js.
     if(el("tseEntwicklungAktivToggle"))el("tseEntwicklungAktivToggle").checked=state.master.tseEntwicklungAktiv===true;
     if(el("tseRelayAdresseSetting"))el("tseRelayAdresseSetting").value=state.master.tseRelayAdresse||"";
@@ -2945,6 +2947,7 @@ el("saveTestSettings").onclick=e=>{
     fiscalMode:el("fiscalModeSelect").value,
     tseProvider:el("tseProviderSetting").value.trim(),
     tseSerial:el("tseSerialSetting").value.trim(),
+    taxNumber:el("taxNumberSetting")?safeText(el("taxNumberSetting").value,20):(state.master.taxNumber||""),
     tseEntwicklungAktiv:el("tseEntwicklungAktivToggle")?el("tseEntwicklungAktivToggle").checked:state.master.tseEntwicklungAktiv===true,
     tseRelayAdresse:el("tseRelayAdresseSetting")?el("tseRelayAdresseSetting").value.trim():(state.master.tseRelayAdresse||""),
     healthMonitor:{enabled:el("healthEnabledSetting")?.checked!==false,level:el("healthLevelSetting")?.value||"normal",autoRushProtection:el("healthRushProtectionSetting")?.checked!==false},
@@ -3191,6 +3194,7 @@ function normalizeIncomingConfig(raw){
       fiscalMode:sourceSettings.fiscalMode??(sourceSettings.tse?"tse":state.master.fiscalMode),
       tseProvider:sourceSettings.tseProvider??state.master.tseProvider,
       tseSerial:sourceSettings.tseSerial??state.master.tseSerial,
+      taxNumber:safeText(sourceSettings.taxNumber??state.master.taxNumber??"",20),
       superAdminAccess:sourceSettings.superAdminAccess??state.master.superAdminAccess
     },
     groups:Array.isArray(raw.groups)?raw.groups:[],

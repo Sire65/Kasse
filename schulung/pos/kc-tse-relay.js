@@ -27,13 +27,15 @@
  * Schnittstelle des Mini-PC-Dienstes (fest abgestimmt):
  *   GET  /health                          -> {ok, tseVerfuegbar, warteschlangeLaenge}
  *   POST /signieren (Bearer)              -> 200 {ok:true, signatur, signaturzaehler, transaktionsnummer, tseSeriennummer}
+ *                                            optional (0.2.0, fuer den Finanzamt-Export): tseStartzeit, tseEndzeit, vorgangsdaten,
+ *                                            tse:{signaturAlgorithmus, zeitformat, vorgangsdatenKodierung, publicKey, zertifikat, zertifikat2}
  *                                            503 {ok:false, grund:"tse_nicht_erreichbar", inWarteschlangeGestellt:true}
  *   GET  /warteschlange (Bearer)          -> {ok:true, offen:[uuid,...]}
  *   POST /warteschlange/verarbeiten (Bearer) -> {ok:true, verarbeitet, weiterhinOffen}
  */
 'use strict';
 (function (global) {
-  const VERSION = '0.1.0';
+  const VERSION = '0.2.0';
   const LAGER_SIGNATUREN = 'kc_tse_signaturen_v1';
   const LAGER_OFFEN = 'kc_tse_offen_v1';
   const LAGER_TOKEN = 'kc_tse_relay_token_v1';
@@ -73,11 +75,62 @@
       .finally(() => clearTimeout(uhr));
   }
 
-  function alsSigniert(id, daten) {
-    const s = signaturen();
-    s[id] = { status: 'signiert', signatur: daten.signatur, signaturzaehler: daten.signaturzaehler, transaktionsnummer: daten.transaktionsnummer, tseSeriennummer: daten.tseSeriennummer, signiertAm: new Date().toISOString() };
+  function alsSigniert(id, daten, anfrageDaten) {
+    const s = signaturen(), a = anfrageDaten || {};
+    // 0.2.0 (KC-PCM-DSFINVK): Kasse, Vorgangsart und Zeiten bleiben an der Signatur - der Finanzamt-Export braucht sie.
+    // tseStartzeit/tseEndzeit = Zeitstempel der TSE selbst (falls der Dienst sie liefert), sonst die Zeiten der Kasse.
+    s[id] = { status: 'signiert', signatur: daten.signatur, signaturzaehler: daten.signaturzaehler, transaktionsnummer: daten.transaktionsnummer, tseSeriennummer: daten.tseSeriennummer, signiertAm: new Date().toISOString(),
+      kasseId: a.kasseId || '', vorgangsart: a.vorgangsart || VORGANGSART, startzeit: daten.tseStartzeit || a.startzeit || '', endzeit: daten.tseEndzeit || a.endzeit || '' };
+    if (typeof daten.vorgangsdaten === 'string' && daten.vorgangsdaten.length <= 1000) s[id].vorgangsdaten = daten.vorgangsdaten;
     schreiben(LAGER_SIGNATUREN, s);
     schreiben(LAGER_OFFEN, offene().filter((e) => e.transaktionId !== id));
+    stammMerken(daten);
+    signaturenMelden();
+  }
+
+  // ---- 0.2.0 (KC-PCM-DSFINVK): Signaturen und TSE-Stammdaten an den PC-Manager melden ---------------------------------
+  // Über denselben sicheren Weg wie Trinkgeld und Entnahmen (Kennzeichen kcArt), mit eigener Warteschlange dort.
+  // Der Bon selbst bleibt unberührt. Nur bei eingeschaltetem Schalter; nie ein Fehler nach außen.
+  // TSE-Stammdaten (Algorithmus, Zeitformat, Schlüssel, Zertifikat) liefert der Mini-PC-Dienst OPTIONAL in der Antwort
+  // von /signieren mit (Feld tse). Fehlen sie, bleibt das im Finanzamt-Export ein sichtbarer Befund - es wird nichts erfunden.
+  const LAGER_STAMM = 'kc_tse_stamm_v1';
+  const STAMM_FELDER = ['signaturAlgorithmus', 'zeitformat', 'vorgangsdatenKodierung', 'publicKey', 'zertifikat', 'zertifikat2'];
+  function stammMerken(daten) {
+    try {
+      const serie = String(daten.tseSeriennummer || ''), t = daten.tse;
+      if (!serie || !t || typeof t !== 'object') return;
+      const neu = { tseSeriennummer: serie };
+      for (const f of STAMM_FELDER) if (typeof t[f] === 'string' && t[f]) neu[f] = t[f].slice(0, 1000);
+      const alle = lesen(LAGER_STAMM, {}), alt = alle[serie] || {};
+      if (STAMM_FELDER.every((f) => (alt[f] || '') === (neu[f] || ''))) return;
+      alle[serie] = { ...neu, gemeldet: false }; schreiben(LAGER_STAMM, alle);
+    } catch (e) { /* nur Zusatzangaben */ }
+  }
+  function signaturenMelden() {
+    try {
+      const sender = global.KCSyncLiveEvent && global.KCSyncLiveEvent.recordReliable;
+      if (!aktiv() || typeof sender !== 'function') return 0;
+      const kasse = (master() && master().registerId) || '';
+      const stamm = lesen(LAGER_STAMM, {}); let stammNeu = false;
+      for (const serie of Object.keys(stamm)) {
+        const e = stamm[serie]; if (!e || e.gemeldet) continue;
+        const { gemeldet, ...p } = e;
+        Promise.resolve(sender('sale', { kcArt: 'tse-stamm', id: 'tse-stamm:' + serie, registerId: kasse, time: new Date().toISOString(), ...p })).catch(() => {});
+        e.gemeldet = true; stammNeu = true;
+      }
+      if (stammNeu) schreiben(LAGER_STAMM, stamm);
+      const s = signaturen(); let n = 0;
+      for (const id of Object.keys(s)) {
+        const e = s[id]; if (!e || e.status !== 'signiert' || e.gemeldet) continue;
+        if (n >= MAX_PRO_RUNDE) break;
+        const p = { kcArt: 'tse', id: 'tse:' + id, transactionId: id, registerId: e.kasseId || kasse, time: e.signiertAm, signatur: e.signatur, signaturzaehler: e.signaturzaehler, transaktionsnummer: e.transaktionsnummer, tseSeriennummer: e.tseSeriennummer, vorgangsart: e.vorgangsart || VORGANGSART, startzeit: e.startzeit || '', endzeit: e.endzeit || '' };
+        if (e.vorgangsdaten) p.vorgangsdaten = e.vorgangsdaten;
+        Promise.resolve(sender('sale', p)).catch(() => {});
+        e.gemeldet = true; n++;
+      }
+      if (n) schreiben(LAGER_SIGNATUREN, s);
+      return n;
+    } catch (e) { console.warn('TSE-Relay: Melden an den PC-Manager fehlgeschlagen', e); return 0; }
   }
   const LAEUFT = 'Anfrage läuft';
   // Erstversuch direkt nach dem Verkauf: zaehlt noch nicht als offen (kein Aufblinken des
@@ -100,7 +153,7 @@
   // Eine /signieren-Anfrage. Liefert immer ein Promise, das NIE rejected.
   function signieren(anfrageDaten) {
     return anfrage('/signieren', { methode: 'POST', body: anfrageDaten }).then(({ http, daten }) => {
-      if (http === 200 && daten.ok === true && daten.signatur) { alsSigniert(anfrageDaten.transaktionId, daten); return true; }
+      if (http === 200 && daten.ok === true && daten.signatur) { alsSigniert(anfrageDaten.transaktionId, daten, anfrageDaten); return true; }
       alsAusstehend(anfrageDaten, daten.grund || ('HTTP ' + http), daten.inWarteschlangeGestellt === true);
       return false;
     }).catch((err) => {
@@ -134,6 +187,7 @@
   // werden in dieser Runde uebersprungen (TSE ist dann offensichtlich noch nicht bereit).
   async function nachtragen() {
     if (laeuft || !aktiv()) return letzteRunde;
+    signaturenMelden(); // 0.2.0: noch nicht gemeldete Signaturen (auch aus der Zeit vor 0.2.0) an den PC-Manager nachreichen
     const liste = offene().filter((e) => !inArbeit(e));
     if (!liste.length) { hinweisAktualisieren(); return letzteRunde; }
     laeuft = true;
@@ -250,7 +304,7 @@
     if (tab) tab.addEventListener('click', () => zeigen(statusText()));
   }
 
-  global.KCTseRelay = { VERSION, signiereVorgang, nachtragen, einstellungenGeaendert, verbindungTesten, offene, status, signaturen, setzeToken, hatToken: () => !!token(), letzteRunde: () => letzteRunde };
+  global.KCTseRelay = { VERSION, signiereVorgang, nachtragen, signaturenMelden, einstellungenGeaendert, verbindungTesten, offene, status, signaturen, setzeToken, hatToken: () => !!token(), letzteRunde: () => letzteRunde };
   try { knoepfeVerdrahten(); } catch (e) { /* nur Einstellungsbereich */ }
   einstellungenGeaendert();
 })(window);
