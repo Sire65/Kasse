@@ -3701,6 +3701,9 @@ function kcSicherMeldenBeleg(art,record){try{if(!record||record.training)return;
   kcSicherMelden(p)}catch(err){console.error("Nachreichen",err)}}
 async function reverseCompletedTransaction(original,reason){
   await _txHydrated;
+  // KC-KASSE-STORNO-TRAINING (18.12.2026): Ein Trainingsbon (T-Nummer) darf nie einen echten Gegenbon erzeugen - der stand sonst
+  // mit echter Bonnummer als Minus-Umsatz im Abschluss. Trainingsbons zaehlen ohnehin nicht; sie werden nicht storniert.
+  if(original?.training||/^T-/.test(String(original?.bon||original?.bonNumber||"")))throw new Error("Das ist ein Trainingsbon. Trainingsbons zählen nicht zum Umsatz und werden nicht storniert.");
   const rows=readTransactions();if(rows.some(row=>row.type==="reversal"&&row.originalTransactionId===original.transactionId))throw new Error("Dieser Bon wurde bereits vollständig storniert.");
   const originalMethod=String(original.method||original.payment||"");
   let linkedAccountEvent=null;
