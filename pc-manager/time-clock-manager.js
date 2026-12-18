@@ -614,7 +614,9 @@
     if (!s || typeof s !== 'object') return Promise.resolve(false);
     s.zeiterfassung = kassenPaket();
     try { global.saveAll?.(); } catch (e) { /* Speicher voll - Paket bleibt im Speicher */ }
-    const gruppen = Array.isArray(global.groups) ? global.groups : [], artikel = Array.isArray(global.articles) ? global.articles : [];
+    // KC-MANAGER-STAMMDATEN-EIN-WEG (18.12.2026): dieselbe Artikelliste wie der Knopf "Stammdaten senden" (Pfandgruppen als
+    // Pfandteile) - roh gesendet kam ein Artikel mit Pfand nur ueber die Pfandgruppe OHNE Pfand an den Kassen an.
+    const gruppen = Array.isArray(global.groups) ? global.groups : [], artikel = typeof global.KCKassenArtikel === 'function' ? global.KCKassenArtikel() : (Array.isArray(global.articles) ? global.articles : []);
     // Nie mit leeren Stammdaten senden: das wuerde im Manager-Dienst den guten Stand ersetzen.
     if (!gruppen.length || !artikel.length) return Promise.resolve(false);
     const konten = (() => { try { return JSON.parse(localStorage.getItem('kcm_accounts') || '[]'); } catch (e) { return []; } })();
