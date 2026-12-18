@@ -314,7 +314,7 @@ class TabletKassenStart {
     for (const k of this.kassen) {
       if (!k.gesperrtGemeldet) continue;
       this._melde(meldung(`verloren-${k.id}`, `${k.id} wurde als VERLOREN gesperrt – der alte QR-Zettel gilt nicht mehr`,
-        'Im Admin-Center wurde „Gerät verloren“ gewählt. Das verlorene Tablet ist ausgesperrt; die anderen Kassen arbeiten normal weiter.',
+        'In der Verwaltung wurde „Gerät verloren“ gewählt. Das verlorene Tablet ist ausgesperrt; die anderen Kassen arbeiten normal weiter.',
         [`PC-Manager → Verbindung prüfen → „QR-Zettel drucken / prüfen“: den Zettel für ${k.id} drucken.`,
           'Ein Ersatz-Tablet damit einmal scannen (Kamera, Link öffnen, „Zum Home-Bildschirm“).']), { drucken: this.aktiv });
     }

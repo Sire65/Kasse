@@ -593,15 +593,15 @@
 
 
 <section class="view" data-view-panel="emergency">
-  <div class="page-head"><div><h1>Superadmin-Zugang</h1><p>Persönlichen QR-Zugang für den schnellen Vor-Ort-Zugriff erzeugen und verwalten.</p></div></div>
+  <div class="page-head"><div><h1>Hauptverwalter-Zugang</h1><p>Persönlichen QR-Zugang für den schnellen Vor-Ort-Zugriff erzeugen und verwalten.</p></div></div>
   <div class="cashprep-layout">
     <article class="secure-card">
-      <h3>Superadmin-QR erzeugen</h3>
+      <h3>Hauptverwalter-QR erzeugen</h3>
       <p>Der QR-Code wird zufällig erzeugt. In die Kassenkonfiguration gelangt nur seine Prüfsumme – niemals das QR-Geheimnis selbst.</p>
       <label>Name für das Protokoll<input id="superAdminOwner" placeholder="z. B. Hans-Joachim Koch"></label>
       <label>Gültigkeit<select id="superAdminValidity"><option value="14">14 Tage</option><option value="30">30 Tage</option><option value="90">90 Tage</option><option value="365" selected>1 Jahr</option></select></label>
       <label>Neue vierstellige Kassen-PIN<input id="superAdminPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" placeholder="••••"></label>
-      <button type="button" id="generateSuperAdminQr" class="primary">Neuen Superadmin-QR erzeugen</button>
+      <button type="button" id="generateSuperAdminQr" class="primary">Neuen Hauptverwalter-QR erzeugen</button>
       <button type="button" id="printEmergencyQr">QR-Karte drucken</button>
       <button type="button" id="saveSuperAdminQr">QR-Karte als Bild speichern</button>
       <button type="button" id="revokeSuperAdminQr">QR-Zugang sperren</button>
@@ -610,8 +610,8 @@
     </article>
     <article class="qr-card emergency-card">
       <h3>KC MarktKasse</h3>
-      <p><strong>SUPERADMIN · PERSÖNLICH</strong></p>
-      <img id="superAdminQrImage" alt="Persönlicher Superadmin QR-Code" style="display:none">
+      <p><strong>HAUPTVERWALTER · PERSÖNLICH</strong></p>
+      <img id="superAdminQrImage" alt="Persönlicher Hauptverwalter-QR-Code" style="display:none">
       <code id="superAdminCredentialSummary" style="display:none"></code>
       <p id="emergencyWarning">Noch kein QR-Zugang erzeugt.</p>
     </article>
@@ -1056,7 +1056,7 @@
       <h3>Benutzer und Rolle</h3>
       <label>Rolle
         <select id="syncRole">
-          <option value="superadmin">Superadmin</option>
+          <option value="superadmin">Hauptverwalter</option>
           <option value="cashier">Kassenwart</option>
         </select>
       </label>
@@ -1227,7 +1227,7 @@
 <script src="kc-demo-daten.js?build=0.1.0"></script>
 <script src="../shared/kc-artikelnummern-core.js?build=1.0.2"></script>
 <script src="../pos/images-v3.js?build=3-pfand"></script>
-<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="app.js?build=20261215-verzehraufstellung"></script>
+<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="app.js?build=20261217-verwaltung"></script>
 <script src="kc-sonderbuchungen.js?build=1.0.0"></script>
 <!-- 15.12.2026 KC-PCM-VERZEHRAUFSTELLUNG: Verzehraufstellung je Kundenkonto als druckfertige A4-Seite -->
 <script src="kc-verzehraufstellung.js?build=1.0.0"></script>
@@ -1281,7 +1281,7 @@
 <script src="vendor/pdfjs/pdf.min.js"></script>
 <script src="kc-tagesprogramm.js?build=1.0.0"></script>
 <script src="kc-fernverkehr-dashboard.js"></script>
-<script src="kc-admin-center.js?build=1.2.0"></script>
+<script src="kc-admin-center.js?build=1.2.1"></script>
 <script src="kc-manager-supabase-status.js?v=2026-12-15"></script>
 <script src="../shared/kc-haendlerausweis.js?build=1.0.0"></script>
 <script src="kc-haendlerausweise-manager.js?build=1.0.0"></script>

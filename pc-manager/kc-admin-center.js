@@ -419,13 +419,13 @@
     if (!nav) return;
     const btn = document.createElement('button');
     btn.className = 'nav'; btn.type = 'button'; btn.dataset.view = 'admin-center';
-    btn.textContent = 'Admin-Center';
+    btn.textContent = 'Verwaltung';
     nav.appendChild(btn);
 
     const neu = document.createElement('section');
     neu.className = 'view'; neu.dataset.viewPanel = 'admin-center'; neu.hidden = true;
     neu.innerHTML = `
-      <div class="page-head"><div><h1>Admin-Center</h1><p>Fernbefehle für die Kassen und schneller Zugriff auf die Dashboards.</p></div></div>
+      <div class="page-head"><div><h1>Verwaltung</h1><p>Fernbefehle für die Kassen und schneller Zugriff auf die Dashboards.</p></div></div>
       <div id="kcAdminCenterBody" style="display:flex;flex-wrap:wrap;gap:18px;"></div>
     `;
     document.querySelector('.content')?.appendChild(neu);

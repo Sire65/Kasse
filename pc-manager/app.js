@@ -805,7 +805,7 @@ function renderPosAdminAudit(){
   const body=el("posAdminAuditBody");if(!body)return;
   body.innerHTML=posAdminAudit.slice().sort((a,b)=>String(b.time).localeCompare(String(a.time))).map(x=>`<tr>
     <td>${new Date(x.time).toLocaleString("de-DE")}</td><td>${x.registerName||x.registerId||"—"}</td>
-    <td>${x.actor||"Superadmin"}</td><td>${x.loginMethod||"—"}</td><td>${x.action||"—"}</td><td>${x.result||"—"}</td></tr>`).join("")||'<tr><td colspan="6">Noch keine Vor-Ort-Änderungen importiert.</td></tr>';
+    <td>${x.actor||"Hauptverwalter"}</td><td>${x.loginMethod||"—"}</td><td>${x.action||"—"}</td><td>${x.result||"—"}</td></tr>`).join("")||'<tr><td colspan="6">Noch keine Vor-Ort-Änderungen importiert.</td></tr>';
 }
 function renderExchangePreview(pkg){
   const rows=diffExchangePackage(pkg);
@@ -2128,7 +2128,7 @@ el("generateSuperAdminQr").onclick=()=>requireAuth(async()=>{
   localStorage.setItem(SUPERADMIN_QR_PAYLOAD_KEY,payload);saveAll();queueSync("settings","upsert",{id:"global",...settings});showSuperAdminCredential();
 });
 el("printEmergencyQr").onclick=()=>requireAuth(()=>{if(!storedSuperAdminPayload())return alert("Zuerst einen QR-Zugang erzeugen.");document.body.classList.add("print-superadmin-qr");window.print();setTimeout(()=>document.body.classList.remove("print-superadmin-qr"),500)});
-el("saveSuperAdminQr").onclick=()=>{const img=el("superAdminQrImage"),access=settings.superAdminAccess;if(!access?.active||!img.src)return alert("Zuerst einen QR-Zugang erzeugen.");const a=document.createElement("a");a.href=img.src;a.download=`KC_Superadmin_${access.owner.replace(/[^A-Za-z0-9_-]+/g,"_")}_${access.credentialId.slice(0,8)}.png`;a.click()};
+el("saveSuperAdminQr").onclick=()=>{const img=el("superAdminQrImage"),access=settings.superAdminAccess;if(!access?.active||!img.src)return alert("Zuerst einen QR-Zugang erzeugen.");const a=document.createElement("a");a.href=img.src;a.download=`KC_Hauptverwalter_${access.owner.replace(/[^A-Za-z0-9_-]+/g,"_")}_${access.credentialId.slice(0,8)}.png`;a.click()};
 el("revokeSuperAdminQr").onclick=()=>requireAuth(()=>{if(!settings.superAdminAccess)return;settings.superAdminAccess={...settings.superAdminAccess,active:false,revokedAt:new Date().toISOString()};localStorage.removeItem(SUPERADMIN_QR_PAYLOAD_KEY);saveAll();queueSync("settings","upsert",{id:"global",...settings});showSuperAdminCredential();el("superAdminQrStatus").textContent="QR-Zugang gesperrt. Die Sperrung jetzt per neuer Konfigurationsdatei an alle Kassen übertragen."});
 window.addEventListener("afterprint",()=>document.body.classList.remove("print-superadmin-qr"));
 showSuperAdminCredential();

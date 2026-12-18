@@ -1,0 +1,88 @@
+/* PC-Manager – Handbuch. Club-CD wie die Money-Butler-Anleitung: Weinrot #741521, Georgia-Überschriften. */
+@page { size: A4 portrait; margin: 14mm 14mm 16mm; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font: 10pt/1.42 "Segoe UI", Roboto, Arial, sans-serif; color: #231f1c; background: #fff; }
+
+h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; color: #741521; }
+h2 { font-size: 17pt; margin: 0 0 4mm; padding-bottom: 1.5mm; border-bottom: .6mm solid #741521; break-after: avoid; }
+h3 { font-size: 12.5pt; margin: 6mm 0 2mm; break-after: avoid; }
+p { margin: 0 0 2.4mm; }
+ul, ol { margin: 0 0 2.6mm; padding-left: 6mm; }
+li { margin: 0 0 1.1mm; }
+code { font: 9pt Consolas, "Courier New", monospace; background: #f4efed; padding: 0 1mm; border-radius: .8mm; }
+b.ui { background: #f3e7e4; color: #5a0f19; padding: 0 .9mm; border-radius: .8mm; font-weight: 700; }
+.klein { font-size: 8.6pt; color: #5b524d; }
+
+.kapitel { break-before: page; }
+.kapitel > h3:first-of-type { margin-top: 3mm; }
+
+/* Bilder */
+figure { margin: 1.5mm 0 2.5mm; break-inside: avoid; }
+figure img { display: block; max-width: 100%; max-height: 100mm; width: auto; margin: 0 auto; border: .3mm solid #cfc5bf; border-radius: 1.5mm; }
+figcaption { font-size: 8.6pt; color: #5b524d; margin-top: 1mm; }
+figure.mittel { width: 60%; }
+figure.mittel img, .zwei figure img, .bild-links figure img { max-height: none; width: 100%; }
+.paar { break-inside: avoid; }
+figcaption { text-align: center; }
+.zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; align-items: start; break-inside: avoid; }
+.bild-links { display: grid; grid-template-columns: 52mm 1fr; gap: 5mm; align-items: start; }
+.bild-links figure.schmal img { width: 100%; }
+pre.bild { font: 8.3pt/1.35 Consolas, "Courier New", monospace; background: #f8f1ef; border-left: 1.2mm solid #741521;
+  padding: 2.5mm 3mm; border-radius: 0 2mm 2mm 0; white-space: pre; overflow: hidden; break-inside: avoid; }
+
+/* Legende zu den Marken: rote Nummern wie im Bild */
+ol.marken { list-style: none; padding-left: 0; counter-reset: m; }
+ol.marken > li { counter-increment: m; position: relative; padding-left: 8.5mm; min-height: 6mm; break-inside: avoid; }
+ol.marken > li::before { content: counter(m); position: absolute; left: 0; top: -.2mm; width: 6mm; height: 6mm; border-radius: 50%;
+  background: #d0021b; color: #fff; font: 700 9pt/6mm Arial, sans-serif; text-align: center; }
+ol.schritte { counter-reset: s; list-style: none; padding-left: 0; }
+ol.schritte > li { counter-increment: s; position: relative; padding-left: 8.5mm; break-inside: avoid; }
+ol.schritte > li::before { content: counter(s) "."; position: absolute; left: 0; font: 700 10pt Georgia, serif; color: #741521; }
+
+/* Kästen */
+.kasten { border-left: 1.4mm solid #741521; background: #f8f1ef; padding: 2.6mm 3.4mm; border-radius: 0 2mm 2mm 0; margin: 2mm 0 3mm; break-inside: avoid; }
+.kasten.achtung { border-color: #b91c1c; background: #fdf0ee; }
+.kasten.tipp { border-color: #166534; background: #eff7f1; }
+.kasten strong:first-child { display: block; margin-bottom: 1mm; }
+.kasten ol { margin-bottom: 0; }
+
+/* Tabellen */
+table.hilfe { width: 100%; border-collapse: collapse; margin: 1.5mm 0 3mm; font-size: 9pt; break-inside: auto; }
+table.hilfe th { background: #741521; color: #fff; text-align: left; padding: 1.4mm 2mm; font-weight: 700; }
+table.hilfe td { border-bottom: .25mm solid #e3d6d0; padding: 1.3mm 2mm; vertical-align: top; }
+table.hilfe tr { break-inside: avoid; }
+table.hilfe tbody tr:nth-child(even) td { background: #fbf7f5; }
+table.eng { font-size: 8.6pt; }
+.farbe { font-weight: 700; } .farbe.gruen { color: #166534; } .farbe.rot { color: #b91c1c; } .farbe.orange { color: #b45309; }
+.farbe.gelb { color: #a16207; } .farbe.grau { color: #6b7280; }
+i.led { display: inline-block; width: 3.4mm; height: 3.4mm; border-radius: 50%; vertical-align: -.5mm; margin-right: 1mm; border: .2mm solid rgba(0,0,0,.25); }
+i.led.gruen { background: #16a34a; } i.led.gruen.blink { background: radial-gradient(#16a34a 45%, #bbf7d0 46%); }
+i.led.blau { background: #2563eb; } i.led.grau { background: #9ca3af; } i.led.rot { background: #dc2626; }
+i.led.gelb { background: #facc15; } i.led.pruefen { background: repeating-linear-gradient(45deg, #9ca3af 0 .6mm, #fff .6mm 1.2mm); }
+
+/* Titelseite */
+.titel { min-height: 262mm; display: flex; flex-direction: column; }
+.titelband { background: #741521; color: #fff; border-radius: 3mm; padding: 12mm 10mm; display: flex; gap: 8mm; align-items: center; }
+.titelband img { height: 30mm; }
+.titelband h1 { color: #fff; font-size: 30pt; margin: 1mm 0 2mm; line-height: 1.1; }
+.titelband .verein { margin: 0; font-size: 11pt; opacity: .9; letter-spacing: .3mm; }
+.titelband .unter { margin: 0; font-size: 11.5pt; opacity: .95; }
+.titeltext { padding: 9mm 2mm 0; }
+.titeltext .gross { font: 14pt/1.4 Georgia, "Times New Roman", serif; color: #3a2a25; margin-bottom: 7mm; }
+.dreier { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; margin-bottom: 7mm; }
+.dreier div { border: .3mm solid #e3d6d0; border-radius: 2.5mm; padding: 3mm 3.5mm; background: #fffdfb; }
+.dreier strong { display: block; font: 700 11pt Georgia, serif; color: #741521; margin-bottom: 1mm; }
+.dreier span { font-size: 9pt; color: #4b403b; }
+
+/* Verzeichnisse */
+.verzeichnis { break-before: page; }
+h2.ohne-nr { margin-bottom: 5mm; }
+#inhaltsverzeichnis .z { display: flex; align-items: baseline; gap: 2mm; margin: 0 0 .55mm; }
+#inhaltsverzeichnis .z.h2 { font: 700 11pt Georgia, serif; color: #741521; margin-top: 2.6mm; }
+#inhaltsverzeichnis .z.h3 { padding-left: 7mm; font-size: 9.6pt; }
+#inhaltsverzeichnis .z .punkte { flex: 1; border-bottom: .3mm dotted #b9aca6; transform: translateY(-1mm); }
+#stichwortverzeichnis { columns: 2; column-gap: 9mm; font-size: 9.8pt; }
+#stichwortverzeichnis .s { display: flex; gap: 2mm; break-inside: avoid; margin-bottom: 1.2mm; }
+#stichwortverzeichnis .s .punkte { flex: 1; border-bottom: .3mm dotted #b9aca6; transform: translateY(-1mm); }
+#stichwortverzeichnis .buchstabe { font: 700 12pt Georgia, serif; color: #741521; margin: 2.5mm 0 1mm; break-after: avoid; }
