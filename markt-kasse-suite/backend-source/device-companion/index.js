@@ -94,6 +94,19 @@ class DeviceCompanion {
     }
   }
 
+  // KC-KASSE-UHR-ABWEICHUNG (18.12.2026): Geht die Uhr eines Tablets mehr als 60 Sekunden anders als die dieses
+  // Rechners, lehnte der Wiedergabeschutz oben JEDE Buchung ab - ohne dass es jemand merkte. Der Schutz bleibt
+  // unveraendert. Neu: bei genau dieser Ablehnung (die Nachricht war also mit dem richtigen Schluessel verschluesselt)
+  // nennt der Dienst seine Uhrzeit - verschluesselt mit demselben Schluessel, damit sie niemand im WLAN faelschen
+  // kann. Die Kasse rechnet den Abstand ein und sendet neu. Das Feld heisst bewusst anders als "ts"/"payload":
+  // die Auskunft kann nie als Buchung zurueckgespielt werden.
+  _uhrNachweis() {
+    const iv = crypto.randomBytes(12);
+    const cipher = crypto.createCipheriv('aes-256-gcm', this._encryptionKey(), iv);
+    const daten = Buffer.concat([cipher.update(JSON.stringify({ serverTime: Date.now() }), 'utf8'), cipher.final(), cipher.getAuthTag()]);
+    return { iv: iv.toString('base64'), data: daten.toString('base64') };
+  }
+
   // Kopplung per QR-Einmaltoken (A-02). Der Fingerprint kommt aus dem QR-Code selbst
   // (out-of-band, dort steht er neben Token/Adresse) - er wird NICHT aus einer ersten, noch
   // ungesicherten /health-Antwort übernommen. Schon der allererste Kontakt wird also gegen
@@ -947,8 +960,10 @@ class DeviceCompanion {
             res.writeHead(200, { 'Content-Type': 'application/json' });
             res.end(JSON.stringify({ recorded: true, eventId }));
           } catch (err) {
+            const antwort = { recorded: false, error: String(err?.message || err) };
+            if (antwort.error.includes('nachricht_zu_alt_oder_zeitstempel_fehlt')) { try { antwort.uhr = this._uhrNachweis(); } catch (e) { /* ohne Auskunft bleibt es bei der Ablehnung */ } }
             res.writeHead(500, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ recorded: false, error: String(err?.message || err) }));
+            res.end(JSON.stringify(antwort));
           }
         });
         return;

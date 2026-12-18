@@ -975,14 +975,14 @@
            Nur wenn sie fehlt (z. B. Kombi mit rundem Zusatzteil), bleibt die bisherige Darstellung mit "+". */
         const kb = p.isPackage && p.kombiBilder && !p.kombiBilder.vorne ? p.kombiBilder : null;
         const bild = sammelAnsicht === 'bild' && kb
-          ? `<span class="kc-sammel-kombi kc-sammel-kombi-schraeg"><img class="kc-sk-oben" src="${kb.oben}" alt=""><img class="kc-sk-unten" src="${kb.unten}" alt=""><svg class="kc-sk-linie" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="100" x2="100" y2="0" vector-effect="non-scaling-stroke"/></svg></span><span class="kc-sammel-kombi-name">${p.name}</span>`
+          ? `<span class="kc-sammel-kombi kc-sammel-kombi-schraeg"><img class="kc-sk-oben" src="${(globalThis.escapeHtml||String)(kb.oben)}" alt=""><img class="kc-sk-unten" src="${(globalThis.escapeHtml||String)(kb.unten)}" alt=""><svg class="kc-sk-linie" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="100" x2="100" y2="0" vector-effect="non-scaling-stroke"/></svg></span><span class="kc-sammel-kombi-name">${(globalThis.escapeHtml||String)(p.name)}</span>`
           : sammelAnsicht === 'bild' && teile.length > 1
-          ? `<span class="kc-sammel-kombi">${teile.map((t) => `<img src="${t.image}" alt="">`).join('<b class="kc-sammel-kombi-plus">+</b>')}</span><span class="kc-sammel-kombi-name">${p.name}</span>`
-          : (sammelAnsicht === 'bild' && p.image ? `<img src="${p.image}" alt="">` : '');
+          ? `<span class="kc-sammel-kombi">${teile.map((t) => `<img src="${(globalThis.escapeHtml||String)(t.image)}" alt="">`).join('<b class="kc-sammel-kombi-plus">+</b>')}</span><span class="kc-sammel-kombi-name">${(globalThis.escapeHtml||String)(p.name)}</span>`
+          : (sammelAnsicht === 'bild' && p.image ? `<img src="${(globalThis.escapeHtml||String)(p.image)}" alt="">` : '');
         const name = o && !alsHauptartikel ? (o.label || o.name) : p.name;
         const preis = Number(p.price || 0) + Number(o?.price || 0);
         const pfand = Array.isArray(p.depositComponents) ? p.depositComponents.reduce((sum, d) => sum + Number(d.price || 0), 0) : 0;
-        return `<div role="button" tabindex="0" data-sammel-key="${k}" class="kc-sammel-karte ansicht-${sammelAnsicht}${p.category === 'Getränke' && !p.isPackage && !/^schuss/.test(p.id) ? ' kat-getraenk' : ''}${n ? ' gewaehlt' : ''}${o && !alsHauptartikel ? ' variante' : ''}" style="--tile-color:${farbe};${textfarbe ? `--tile-text:${textfarbe};` : ''}">${bild}<span class="kc-sammel-name">${name}</span><span class="kc-sammel-preis">${geld(preis)}</span>${pfand > 0 ? `<span class="kc-sammel-pfand">+ ${geld(pfand)} Pfand</span>` : ''}${n ? `<b class="kc-sammel-anzahl">${n}×</b><button type="button" class="kc-sammel-minus" data-sammel-minus="${k}" aria-label="Einen weniger">−</button>` : ''}</div>`;
+        return `<div role="button" tabindex="0" data-sammel-key="${(globalThis.escapeHtml||String)(k)}" class="kc-sammel-karte ansicht-${sammelAnsicht}${p.category === 'Getränke' && !p.isPackage && !/^schuss/.test(p.id) ? ' kat-getraenk' : ''}${n ? ' gewaehlt' : ''}${o && !alsHauptartikel ? ' variante' : ''}" style="--tile-color:${farbe};${textfarbe ? `--tile-text:${textfarbe};` : ''}">${bild}<span class="kc-sammel-name">${(globalThis.escapeHtml||String)(name)}</span><span class="kc-sammel-preis">${geld(preis)}</span>${pfand > 0 ? `<span class="kc-sammel-pfand">+ ${geld(pfand)} Pfand</span>` : ''}${n ? `<b class="kc-sammel-anzahl">${n}×</b><button type="button" class="kc-sammel-minus" data-sammel-minus="${(globalThis.escapeHtml||String)(k)}" aria-label="Einen weniger">−</button>` : ''}</div>`;
       };
       const karten = artikel.map((p) => {
         const opt = p.optionGroup && kOPT()[p.optionGroup];
@@ -1065,7 +1065,7 @@
     const fuellen = () => {
       const g = P.gewaehlteId();
       sel.innerHTML = '<option value="">Standard (wie bisher)</option>' +
-        P.liste().map((o) => `<option value="${o.id}"${o.id === g ? ' selected' : ''}>${o.kcNummer ? o.kcNummer + ' · ' : ''}${o.name} · ${o.geraet}</option>`).join('');
+        P.liste().map((o) => `<option value="${(globalThis.escapeHtml||String)(o.id)}"${o.id === g ? ' selected' : ''}>${(globalThis.escapeHtml||String)((o.kcNummer ? o.kcNummer + ' · ' : '') + o.name + ' · ' + o.geraet)}</option>`).join('');
     };
     fuellen();
     sel.addEventListener('change', () => { sel.value ? anwenden(sel.value) : zuruecksetzen(); });

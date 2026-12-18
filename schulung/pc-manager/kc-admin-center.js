@@ -254,8 +254,8 @@
         <div style="max-height:280px;overflow-y:auto;">
           ${artikel.length ? artikel.map((a) => `
             <label style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid #f1f1f1;cursor:pointer;">
-              <input type="checkbox" class="kc-admin-ausverkauft-checkbox" data-article="${a.id}" ${ausverkauftIds.has(a.id) ? 'checked' : ''}>
-              <span>${a.name}</span>
+              <input type="checkbox" class="kc-admin-ausverkauft-checkbox" data-article="${(globalThis.escAttr||String)(a.id)}" ${ausverkauftIds.has(a.id) ? 'checked' : ''}>
+              <span>${(globalThis.escAttr||String)(a.name)}</span>
             </label>`).join('') : '<p class="kc-live-empty">Keine Artikel gefunden - erst im Artikel-Bereich anlegen.</p>'}
         </div>
       </div>

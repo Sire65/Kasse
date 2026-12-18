@@ -20,7 +20,7 @@ for (const d of ['pos', 'schulung/pos']) {
 }
 pruefe('Fernbefehl Kasse = Schulung', read('pos/kc-sync-remote-command.js') === read('schulung/pos/kc-sync-remote-command.js'));
 const ac = read('pc-manager/kc-admin-center.js');
-pruefe('Verwaltung (kc-admin-center) 1.2.1 in beiden PC-Managern, gleich', ac === read('schulung/pc-manager/kc-admin-center.js') && ['pc-manager', 'schulung/pc-manager'].every((d) => read(d + '/index.html').includes('kc-admin-center.js?build=1.2.1')));
+pruefe('Verwaltung (kc-admin-center) 1.2.1 in beiden PC-Managern, gleich', ac === read('schulung/pc-manager/kc-admin-center.js') && ['pc-manager', 'schulung/pc-manager'].every((d) => read(d + '/index.html').includes('kc-admin-center.js?build=1.2.2')));
 pruefe('Admin-Center: Wahl „An die Kasse“ / „An Mitglieder“', ac.includes('value="kasse"') && ac.includes('value="mitglieder"') && ac.includes('Alle, die sich anmelden'));
 pruefe('Dienstplan-Brücke gibt den letzten Plan heraus (nur Pseudonyme)', read('pc-manager/kc-dienstplan-manager.js').includes('letzteSchichten: () => letzteSchichten.slice()'));
 const lm = read('pc-manager/kc-live-monitor.js');

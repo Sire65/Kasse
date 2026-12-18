@@ -29,13 +29,47 @@
 
   // Gutscheinnummer: Jahr + laufende Nummer + Pruefzeichen. Lesbar genug, um sie im Notfall
   // abzutippen, wenn der QR-Code zerknittert ist.
+  //
+  // KC-KASSE-GUTSCHEIN-NUMMER (18.12.2026): Die Nummer traegt jetzt die Nummer der Kasse:
+  // GS-<Jahr>-<Kasse>-<lfd>-<Pruefzeichen>, z. B. GS-2026-1-0001-xx. Vorher zaehlte jedes Tablet fuer sich ab
+  // 0001 - zwei Kassen stellten dieselbe Nummer aus, und der 50-EUR-Gutschein der einen wurde an der anderen
+  // als deren 5-EUR-Gutschein gefunden. Alte Nummern (GS-<Jahr>-<lfd>-xx) bleiben gueltig und kollidieren nie
+  // mit neuen. Die laufende Nummer steht zusaetzlich in einem eigenen Zaehler: wird die Gutscheinliste geleert
+  // (Marktstart), beginnt die Zaehlung NICHT wieder bei 0001 - sonst gaebe es dieselbe Nummer zweimal im Umlauf.
+  const ZAEHLER = 'kc_voucher_zaehler_v1';
+  const GERAET = 'kc_voucher_geraet_v1';
+  function kassenNummer() {
+    let kennung = '';
+    try { kennung = String(JSON.parse(localStorage.getItem('kc_master_v040') || '{}').registerId || ''); } catch (e) { kennung = ''; }
+    if (!kennung) kennung = String(global.KCSyncConnection?.config?.registerId || '');
+    const nr = Number((kennung.match(/\d+/) || [''])[0]);
+    if (nr > 0) return String(nr);
+    // Kasse ohne Nummer in der Kennung: feste Zufallsnummer 900-999 je Geraet, damit auch dann nichts doppelt wird.
+    let ersatz = '';
+    try { ersatz = localStorage.getItem(GERAET) || ''; } catch (e) { ersatz = ''; }
+    if (!/^9\d\d$/.test(ersatz)) {
+      ersatz = String(900 + Math.floor(Math.random() * 100));
+      try { localStorage.setItem(GERAET, ersatz); } catch (e) {}
+    }
+    return ersatz;
+  }
   function neueNummer() {
     const jahr = new Date().getFullYear();
-    const lfd = lies().filter((g) => g.code.startsWith(`GS-${jahr}`)).length + 1;
-    const stamm = `GS-${jahr}-${String(lfd).padStart(4, '0')}`;
-    let summe = 0;
-    for (const z of stamm) summe += z.charCodeAt(0);
-    return `${stamm}-${String(summe % 97).padStart(2, '0')}`;
+    const vorsatz = `GS-${jahr}-${kassenNummer()}-`;
+    const liste = lies();
+    let zaehler = {};
+    try { zaehler = JSON.parse(localStorage.getItem(ZAEHLER) || '{}') || {}; } catch (e) { zaehler = {}; }
+    let lfd = Math.max(Number(zaehler[vorsatz]) || 0, liste.filter((g) => String(g.code || '').startsWith(vorsatz)).length) + 1;
+    const baue = (n) => {
+      const stamm = `${vorsatz}${String(n).padStart(4, '0')}`;
+      let summe = 0;
+      for (const z of stamm) summe += z.charCodeAt(0);
+      return `${stamm}-${String(summe % 97).padStart(2, '0')}`;
+    };
+    while (liste.some((g) => g.code === baue(lfd))) lfd++;
+    zaehler[vorsatz] = lfd;
+    try { localStorage.setItem(ZAEHLER, JSON.stringify(zaehler)); } catch (e) {}
+    return baue(lfd);
   }
 
   const abgelaufen = (g) => new Date(g.expiresAt).getTime() < Date.now();

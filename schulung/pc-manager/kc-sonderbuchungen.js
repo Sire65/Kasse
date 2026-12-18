@@ -32,7 +32,11 @@
   const alleVorgaenge = () => { try { return Array.isArray(sales) ? sales : []; } catch (e) { return []; } };
   const alleTipps = () => { try { return Array.isArray(managerTips) ? managerTips : []; } catch (e) { return []; } };
   const alleEntnahmen = () => { try { return Array.isArray(cashWithdrawals) ? cashWithdrawals : []; } catch (e) { return []; } };
-  const wert = (t) => Math.abs(Number(t.total ?? t.due ?? 0));
+  /* KC-MANAGER-STORNO-URSPRUNG (18.12.2026): Ein Gegenbon (Storno) zaehlt bei seinem Ursprung mit Minus - vorher stand ein
+     stornierter Kontobon doppelt da (40 statt 0 EUR) und ein stornierter Personalbon blieb stehen. */
+  const istStorno = (t) => t.type === 'reversal';
+  const artVon = (t) => (istStorno(t) ? t.originalType : t.type);
+  const wert = (t) => (istStorno(t) ? -1 : 1) * Math.abs(Number(t.total ?? t.due ?? 0));
   const stueck = (t) => (t.items || []).reduce((n, i) => n + Math.max(0, Number(i.qty || 0)), 0);
   const leih = (t) => (t.items || []).reduce((n, i) => n + Math.max(0, Number(i.qty || 0)) * Number(i.leih || 0), 0);
 
@@ -52,10 +56,10 @@
   function daten() {
     const f = filter();
     const tx = alleVorgaenge().filter((t) => passt(f, t));
-    const helfer = tx.filter((t) => t.type === 'helfer');
-    const personal = tx.filter((t) => t.type === 'personal');
+    const helfer = tx.filter((t) => artVon(t) === 'helfer');
+    const personal = tx.filter((t) => artVon(t) === 'personal');
     const spenden = tx.filter((t) => String(t.method || '') === 'pfand-spende');
-    const konto = tx.filter((t) => t.type !== 'personal' && t.type !== 'helfer' && String(t.method || '') === 'account-charge');
+    const konto = tx.filter((t) => artVon(t) !== 'personal' && artVon(t) !== 'helfer' && String(t.method || '') === 'account-charge');
     const tipps = alleTipps().filter((t) => passt(f, t));
     const entnahmenPersonal = alleEntnahmen().filter((w) => passt(f, w) && /personal/i.test(String(w.reason || '')));
     const summe = (l, fn) => l.reduce((s, x) => s + fn(x), 0);
@@ -116,11 +120,11 @@
   function tabelle(typ, body) {
     if (typ !== 'helfer' && typ !== 'personal') return false;
     const f = filter();
-    const rows = alleVorgaenge().filter((t) => passt(f, t) && t.type === typ);
+    const rows = alleVorgaenge().filter((t) => passt(f, t) && artVon(t) === typ);
     const zeilen = [];
     rows.forEach((t) => (t.items || []).forEach((i) => {
       const wer = typ === 'helfer' ? (t.helperGroup || 'ohne Gruppe') : (t.operator || 'Team');
-      zeilen.push(`<tr><td>${esc(t.registerName || t.registerId)}</td><td>${esc(String(t.time || '').slice(0, 10))}</td><td>${esc(t.bon || '')}</td><td>${esc(wer)} · ${esc(i.name)}${i.leih ? ' · Leihglas' : ''}</td><td>${Number(i.qty || 0)}</td><td>${geld(Number(i.price || 0) * Number(i.qty || 0))}</td></tr>`);
+      zeilen.push(`<tr><td>${esc(t.registerName || t.registerId)}</td><td>${esc(String(t.time || '').slice(0, 10))}</td><td>${esc(t.bon || '')}</td><td>${istStorno(t) ? 'Storno · ' : ''}${esc(wer)} · ${esc(i.name)}${i.leih ? ' · Leihglas' : ''}</td><td>${Number(i.qty || 0)}</td><td>${geld(Number(i.price || 0) * Number(i.qty || 0))}</td></tr>`);
     }));
     body.innerHTML = zeilen.join('') || `<tr><td colspan="6">Keine ${typ === 'helfer' ? 'Helfer' : 'Personal'}-Buchungen im gewählten Zeitraum.</td></tr>`;
     return true;

@@ -27,9 +27,16 @@
       localStorage.setItem(LAST_KEY,JSON.stringify({updatedAt:data.updatedAt||new Date().toISOString()}));
 
       if(publish){
+        // KC-MANAGER-STAMMDATEN-EIN-WEG (18.12.2026): Dieser stille Versand schickte die Artikel ROH - ohne die Umrechnung
+        // der Pfandgruppen in Pfandteile, die der Knopf "Stammdaten senden" macht (KC-KASSE-PFAND-GLAS). Ein Artikel, der sein
+        // Pfand nur ueber die Pfandgruppe fuehrt, kam so OHNE Pfand an den Kassen an. Jetzt dieselbe Artikelliste wie der Knopf.
+        // Und nie mit leeren Stammdaten senden: das wuerde im Manager-Dienst den guten Stand ersetzen.
+        const gruppen=Array.isArray(global.groups)?global.groups:[];
+        const artikel=typeof global.KCKassenArtikel==='function'?global.KCKassenArtikel():(Array.isArray(global.articles)?global.articles:[]);
+        if(!gruppen.length||!Array.isArray(artikel)||!artikel.length){global.dispatchEvent(new CustomEvent('kc-cash-measure-settings-updated',{detail:data.settings}));return true;}
         const body={
-          groups:Array.isArray(global.groups)?global.groups:[],
-          articles:Array.isArray(global.articles)?global.articles:[],
+          groups:gruppen,
+          articles:artikel,
           packages:[],
           accounts:(()=>{try{return JSON.parse(localStorage.getItem('kcm_accounts')||'[]')}catch{return []}})(),
           settings:global.settings||{}

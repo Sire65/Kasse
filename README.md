@@ -87,7 +87,7 @@ Nicht nur einzelne HTML-Dateien hochladen: Die Ordner `training-video`, `avatar-
 
 ## V0.29.19 – Entwicklungs-Schnellzugang
 
-Temporärer, nicht persistenter Schnellzugang: Im Entsperrdialog doppelt auf „Manager entsperren“ klicken. Der gespeicherte Master-PIN bleibt unverändert; nach dem Neuladen ist der Manager wieder gesperrt. Vor Produktivfreigabe entfernen.
+**Entfernt am 18.12.2026 (KC-MANAGER-SPERRE-OHNE-HINTERTUER).** Früher: Im Entsperrdialog doppelt auf „Manager entsperren“ klicken öffnete den Manager ohne PIN. Der Manager öffnet jetzt nur noch mit der Master-PIN (oder „Auf diesem PC angemeldet bleiben“).
 
 V0.29.25 ergänzt automatische Kontextsteuerung und stabile Effektregler.
 

@@ -25,7 +25,7 @@ for(const [seite,vb,vh] of [['pos',1280,800],['schulung/pos',1180,820]]){
  const [fenster]=await Promise.all([ctx.waitForEvent('page'),p.click('#gsAusstellen')]);
  await fenster.waitForLoadState();await fenster.waitForTimeout(300);
  const a=await fenster.evaluate(()=>{const z=document.querySelector('.kc-bon-zurueck'),zr=z&&z.getBoundingClientRect(),kopf=document.querySelector('.kopf')?.getBoundingClientRect();
-  return {zurueck:z&&z.textContent,links:!!zr&&zr.left<20&&zr.top<20,frei:!!zr&&!!kopf&&zr.bottom<=kopf.top,gutschein:/GUTSCHEIN/.test(document.body.textContent)&&/GS-\d{4}-\d{4}-\d{2}/.test(document.body.textContent)}});
+  return {zurueck:z&&z.textContent,links:!!zr&&zr.left<20&&zr.top<20,frei:!!zr&&!!kopf&&zr.bottom<=kopf.top,gutschein:/GUTSCHEIN/.test(document.body.textContent)&&/GS-\d{4}-(\d+-)?\d{4}-\d{2}/.test(document.body.textContent)}});
  pr(`${n}: Gutscheinbon hat oben links „Zurück zur Kasse“`,/Zurück zur Kasse/.test(a.zurueck||'')&&a.links,JSON.stringify(a));
  pr(`${n}: Knopf verdeckt den Gutschein nicht`,a.frei&&a.gutschein);
  const druck=await fenster.evaluate(()=>{const st=[...document.styleSheets].flatMap(x=>[...x.cssRules]).map(r=>r.cssText).join(' ');return /print[\s\S]*kc-bon-zurueck[\s\S]*display:\s*none/.test(st)});

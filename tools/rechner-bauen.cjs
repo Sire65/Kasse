@@ -47,6 +47,7 @@ const NICHT_LADEN = Object.freeze([
   'kc-finance-transfer-kasse.js', // Gelduebergabe mit Bestaetigung
   'kc-kamera-scan.js',            // KC-KASSE-KAMERA-SCAN: Ersatz fuer den Handscanner (Rechner hat keine Scanner-Codes)
   'jsQR.js',                      // dazu: QR-Leser (nur fuer kc-kamera-scan.js)
+  'kc-kasse-fenster.js',          // KC-KASSE-EIN-FENSTER: Sperre gegen doppelte Bonnummern (Rechner vergibt keine Bons)
   'kc-abschluss-fern.js'          // KC-KASSE-ABSCHLUSS-FERN: Tagesabschluss von zu Hause (Rechner speichert keine Verkaeufe)
 ]);
 const NICHT_LADEN_CSS = Object.freeze(['kc-verkaufskurve.css']);

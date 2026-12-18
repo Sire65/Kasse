@@ -187,3 +187,34 @@ jobs:
         run: node tests/allergene-weihnachtsmarkt-2026.test.cjs
       - name: Schulungskasse nach dem Markt sperren, PIN-Freigabe (KC-SCHULUNG-SPERRE)
         run: node tests/schulung-sperre.test.cjs
+  # 18.12.2026: eigener Job, läuft parallel zu "betrieb". Im selben Job hätten diese Tests die 45-Minuten-Grenze gerissen.
+  pruefung:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - name: Abhängigkeiten des Manager-Dienstes (für Kassen-Start-Tests)
+        run: (cd markt-kasse-suite/backend-source && npm install --no-save --no-package-lock --ignore-scripts)
+      - name: Pruefung Kasse und PC-Manager, Punkte 1-14 (Storno, Gutschein, Mengensperre, Abschluss-Druck, Stammdaten, Sicherung, Import, Uhr, ein Fenster, Sperre, PIN-Sperre, Namen)
+        run: |
+          node tests/storno-training.test.cjs
+          node tests/manager-storno-ursprung.test.cjs
+          node tests/gutschein-nummer-je-kasse.test.cjs
+          node tests/menge-gesperrt.test.cjs
+          node tests/abschluss-druck.test.cjs
+          node tests/manager-stammdaten-ein-weg.test.cjs
+          node tests/sicherung-rundlauf.test.cjs
+          node tests/manager-vollbackup-rundlauf.test.cjs
+          node tests/manager-import-sicher.test.cjs
+          node tests/uhr-abweichung.test.cjs
+          node tests/kasse-ein-fenster.test.cjs
+          node tests/manager-sperre-kein-schnellzugang.test.cjs
+          node tests/pin-sperre-dauerhaft.test.cjs
+          node tests/namen-ohne-skript.test.cjs
