@@ -52,7 +52,10 @@ let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  O
       // leere Stammdaten: nichts senden
       gesendet.length = 0;
       const leer = await p.evaluate(async () => { const merk = articles.splice(0, articles.length); const still = await window.KCCashMeasureCentralSync.pull({ publish: true }); const zeit = await window.KCTimeClockManager.anKassenSenden(); articles.push(...merk); return { still, zeit, wieder: articles.length }; });
-      pr(`${seite}: mit leerer Artikelliste wird nichts gesendet`, gesendet.length === 0 && leer.zeit === false && leer.wieder > 0, JSON.stringify(leer));
+      // Der Zeittakt des Managers (siehe oben) kann genau hier eine eigene Sendung mit voller Artikelliste nachliefern - die ist erlaubt.
+      // Verboten ist jede Sendung mit leerer Artikelliste, und mehr als diese eine Zeittakt-Sendung.
+      const leerGesendet = gesendet.filter((x) => !(x?.articles || []).length);
+      pr(`${seite}: mit leerer Artikelliste wird nichts gesendet`, leerGesendet.length === 0 && gesendet.length <= 1 && leer.zeit === false && leer.wieder > 0, JSON.stringify({ ...leer, sendungen: gesendet.length, davonLeer: leerGesendet.length }));
       pr(`${seite}: keine JS-Fehler`, !js.filter((x) => !/Failed to fetch|Load failed|access control|net::ERR|4739/.test(x)).length, js.join('|').slice(0, 200));
       await c.close();
     }
