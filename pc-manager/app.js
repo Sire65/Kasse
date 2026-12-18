@@ -1302,9 +1302,22 @@ el("refreshLabel").onclick=renderLabelPreview;
 el("printLabel").onclick=()=>{document.body.classList.add("print-label");window.print();setTimeout(()=>document.body.classList.remove("print-label"),100)};
 
 
+// KC-MANAGER-VOLLBACKUP-RUNDLAUF (18.12.2026): Das "Vollbackup" war nicht voll - Konten, Rezepte, Bestand, Wechselgeld-
+// Bewegungen, Bargeld-Protokoll, Einkauf/Schichten und Geschaeftsjahr fehlten. Diese Ablagen gehen jetzt unveraendert
+// (als Text, so wie sie im Speicher liegen) mit. Aeltere Sicherungen ohne diesen Block lassen die Ablagen unberuehrt.
+const VOLLBACKUP_ZUSATZ_ABLAGEN=["kcm_accounts","kcm_cash_movements","kcm_cash_audit","kcm_recipes_v1","kcm_recipe_serving_materials_v1","kcm_manager_stock_v1","kcm_manager_stock_ledger_v1","kcm_consumables_v1","kcm_combinations","kcm_closing_vermerke_v1","kcm_versendete_abschluesse_v1","kcm_finance_transfers_freigegeben_v1","kcm_exchange_inventory","kcm_exchange_purchases","kcm_exchange_expenses","kcm_exchange_shifts","kcm_exchange_staff","kcm_exchange_log","kcm_exchange_used","kcm_business_year","kcm_business_year_archive","kcm_warengruppen_reihenfolge_v1"];
+function leseZusatzAblagen(){
+  const ablagen={};
+  VOLLBACKUP_ZUSATZ_ABLAGEN.forEach(schluessel=>{const wert=localStorage.getItem(schluessel);if(wert!==null)ablagen[schluessel]=wert});
+  return ablagen;
+}
+function schreibeZusatzAblagen(ablagen){
+  if(!ablagen||typeof ablagen!=="object"||Array.isArray(ablagen))return;
+  VOLLBACKUP_ZUSATZ_ABLAGEN.forEach(schluessel=>{const wert=ablagen[schluessel];if(typeof wert==="string")localStorage.setItem(schluessel,wert);else localStorage.removeItem(schluessel)});
+}
 function fullBackupObject(){
   return {
-    format:"KC_FULL_BACKUP",version:4,appVersion:VERSION,createdAt:new Date().toISOString(),
+    format:"KC_FULL_BACKUP",version:5,appVersion:VERSION,createdAt:new Date().toISOString(),zusatzAblagen:leseZusatzAblagen(),
     groups,articles,settings,registers,sales,devices,receipt,closings,cashCounts,syncSettings,
     priceHistory,managerTips,cashWithdrawals,managerDiscountAudit,depositGroups,practiceState,
     posUIProfiles:JSON.parse(localStorage.getItem("kcm_pos_ui_profiles_v1")||"[]"),
@@ -1319,12 +1332,13 @@ el("restoreBackup").onclick=async()=>{
   try{
     const b=JSON.parse(await f.text());if(b.format!=="KC_FULL_BACKUP")throw new Error("Ungültiges Format");
     if(b.version>=2){const copy=JSON.parse(JSON.stringify(b)),supplied=copy.checksum;delete copy.checksum;if(!supplied||await sha256Hex(JSON.stringify(copy))!==supplied)throw new Error("Backup-Prüfsumme stimmt nicht")}
+    if(!confirm(`Sicherung vom ${String(b.createdAt||"").slice(0,16).replace("T"," ")||"unbekannten Zeitpunkt"} wiederherstellen?\n\nAlle aktuellen Daten dieses PC-Managers (Artikel, Verkäufe, Abschlüsse, Konten, Bestand, Rezepte) werden durch den Stand der Sicherung ersetzt.`)){el("restoreStatus").textContent="Abgebrochen – nichts wurde geändert.";return}
     groups=(b.groups||groups).map(cleanGroup);articles=(b.articles||articles).map(cleanArticle);settings=b.settings||settings;registers=b.registers||registers;sales=(b.sales||sales).map(cleanTransaction);devices=b.devices||devices;receipt=b.receipt||receipt;closings=b.closings||closings;cashCounts=b.cashCounts||cashCounts;syncSettings=b.syncSettings||syncSettings;priceHistory=b.priceHistory||priceHistory;managerTips=b.managerTips||managerTips;cashWithdrawals=b.cashWithdrawals||cashWithdrawals;managerDiscountAudit=b.managerDiscountAudit||managerDiscountAudit;depositGroups=b.depositGroups||depositGroups;practiceState=b.practiceState||{};
     if(Array.isArray(b.posUIProfiles))localStorage.setItem("kcm_pos_ui_profiles_v1",JSON.stringify(b.posUIProfiles));
     if(b.posUIAssignments&&typeof b.posUIAssignments==="object")localStorage.setItem("kcm_pos_ui_assignments_v1",JSON.stringify(b.posUIAssignments));
     if(Array.isArray(b.posUIHistory))localStorage.setItem("kcm_pos_ui_history_v1",JSON.stringify(b.posUIHistory));
     if(Array.isArray(b.posUIDeployments))localStorage.setItem("kcm_pos_ui_deployments_v1",JSON.stringify(b.posUIDeployments));
-    saveAll();el("restoreStatus").textContent="Sicherung erfolgreich wiederhergestellt.";location.reload();
+    saveAll();schreibeZusatzAblagen(b.zusatzAblagen);el("restoreStatus").textContent="Sicherung erfolgreich wiederhergestellt.";location.reload();
   }catch(err){el("restoreStatus").textContent="Fehler: "+err.message}
 };
 
