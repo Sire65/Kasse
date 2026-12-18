@@ -3870,10 +3870,14 @@ el("bonSearchBtn").onclick=()=>{const n=el("bonSearchInput").value.trim(),t=allT
 // KC-KASSE-STEUERSATZ-AM-BON: Der Steuersatz des Artikels wird beim Verkauf in die Bonzeile geschrieben (Feld taxRate, in Prozent),
 // damit der Finanzamt-Export ihn nicht nachtraeglich aus dem Artikelstamm nehmen muss. Ist am Artikel kein Steuersatz hinterlegt
 // (z. B. "Divers"), bleibt das Feld weg - es wird nichts geraten. Rabatt- und Gutscheinzeilen bekommen keinen Steuersatz.
+// Das automatische Pfand einer Zeile bekommt den Steuersatz der Ware (bei Paketen: des Bestandteils).
 function kcSteuersatz(id){const a=PRODUCTS.find(p=>p.id===String(id||"").replace(/^REFUND-/,""));if(!a||a.taxRate===undefined||a.taxRate===null||a.taxRate==="")return null;const n=Number(a.taxRate);return Number.isFinite(n)&&n>=0&&n<=100?n:null}
 function kcMitSteuersatz(item){try{if(!item||item.discountLine||item.voucherCredit)return item;
-  if(Array.isArray(item.components)&&item.components.length){item.components=item.components.map(c=>{const t=kcSteuersatz(c.id);return t===null?c:{...c,taxRate:t}});const s=new Set(item.components.map(c=>Number.isFinite(c.taxRate)?c.taxRate:"?"));if(s.size===1&&!s.has("?"))item.taxRate=[...s][0];return item}
-  const t=kcSteuersatz(item.id);if(t!==null)item.taxRate=t}catch(e){console.warn("Steuersatz am Bon",e)}return item}
+  if(Array.isArray(item.components)&&item.components.length){item.components=item.components.map(c=>{const t=kcSteuersatz(c.id);return t===null?c:{...c,taxRate:t}});const s=new Set(item.components.map(c=>Number.isFinite(c.taxRate)?c.taxRate:"?"));if(s.size===1&&!s.has("?"))item.taxRate=[...s][0];
+    if(Array.isArray(item.deposits))item.deposits=item.deposits.map(d=>{const c=item.components.find(x=>x.id===d?.componentId);return c&&Number.isFinite(c.taxRate)?{...d,taxRate:c.taxRate}:d});return item}
+  const t=kcSteuersatz(item.id);if(t!==null){item.taxRate=t;
+    // Pfand folgt dem Steuersatz der Ware, zu der es gehoert (Glühwein 19 % -> Glaspfand 19 %, Speise 7 % -> Geschirrpfand 7 %).
+    if(Array.isArray(item.deposits))item.deposits=item.deposits.map(d=>({...d,taxRate:t}))}}catch(e){console.warn("Steuersatz am Bon",e)}return item}
 function kcSchlankerBon(rec){const o={kcSchlank:true};for(const k of ["transactionId","bon","bonNumber","time","endTime","startTime","registerId","registerName","operator","type","training","method","payment","helperGroup","due","total","grossDue","originalTransactionId","originalBon"])if(rec[k]!==undefined&&rec[k]!==null)o[k]=rec[k];
   o.items=(Array.isArray(rec.items)?rec.items:[]).map(i=>{const x={id:i.id,name:i.name,qty:i.qty,price:i.price};if(i.category)x.category=i.category;const leih=Array.isArray(i.leihPfand)?i.leihPfand.length:Number(i.leih||0);if(leih)x.leih=leih;if(i.discountLine)x.discountLine=true;if(Number.isFinite(i.taxRate))x.taxRate=i.taxRate;return x});return o}
 function kcSicherMelden(rec){try{if(rec&&!rec.training&&window.KCSyncLiveEvent?.recordReliable){const p=!rec.kcArt&&JSON.stringify(rec).length>7500?kcSchlankerBon(rec):rec;Promise.resolve(window.KCSyncLiveEvent.recordReliable("sale",p)).catch(err=>console.error("Nachreichen",err))}}catch(err){console.error("Nachreichen",err)}}

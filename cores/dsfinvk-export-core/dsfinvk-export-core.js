@@ -72,6 +72,8 @@
       if(!a||!istZahl(a.taxRate))return 7;
       hinweise.stammdaten++;return schluesselAusSatz(Number(a.taxRate));
     };
+    // 1.2.0: Pfand folgt dem Steuersatz der Ware. Die Kasse (ab r122) schreibt ihn an jedes Pfandteil der Zeile.
+    const pfandAmBon=it=>{const t=(Array.isArray(it.deposits)?it.deposits:[]).filter(d=>num(d?.price));if(!t.length||!t.every(d=>istZahl(d.taxRate)))return null;const s=new Set(t.map(d=>schluesselAusSatz(Number(d.taxRate))));return s.size===1?[...s][0]:7};
     const pfandSchluessel=()=>{const a=[...artikelMap.values()].find(x=>x.category==="Pfand"&&istZahl(x.taxRate));if(!a)return 7;hinweise.stammdaten++;return schluesselAusSatz(Number(a.taxRate))};
     const dazu=(o)=>{if(o.schluessel===7&&!o.ohneSteuerbezug)hinweise.unbekannt++;pos.push(o)};
     const waren=[];
@@ -84,7 +86,7 @@
       const pfand=pfandImBetrag&&jeStueck&&(istZahl(it.lineTotal)||istZahl(it.betrag))?r2(jeStueck*qty):0,ware=r2(voll-pfand);
       if(istPfandName(it)&&!pfand){dazu({...basis,gv:ware<0?"PfandRueckzahlung":"Pfand",schluessel:schluesselFuer(it),brutto:ware});continue}
       const w={...basis,gv:"Umsatz",schluessel:schluesselFuer(it),brutto:ware,key:it.key||null};dazu(w);waren.push(w);
-      if(pfand)dazu({artNr:"PFAND",text:`Pfand zu ${it.name||""}`.trim(),gruppe:"Pfand",menge:qty,gv:"Pfand",schluessel:pfandSchluessel(),brutto:pfand});
+      if(pfand)dazu({artNr:"PFAND",text:`Pfand zu ${it.name||""}`.trim(),gruppe:"Pfand",menge:qty,gv:"Pfand",schluessel:pfandAmBon(it)??pfandSchluessel(),brutto:pfand});
     }
     // Rabatt: Steuerschlüssel der rabattierten Ware. Betrifft er Ware mit verschiedenen Sätzen, ist er nicht bestimmbar (7).
     for(const p of pos.filter(x=>x.rabatt)){

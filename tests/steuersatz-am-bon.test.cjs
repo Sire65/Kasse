@@ -46,6 +46,9 @@ async function verkaufe(p, id) {
       pr(`${seite}: Rabatt, Gutschein und „Divers“ bekommen keinen Steuersatz`, sonder.every((x) => x === false));
       const paket = await p.evaluate((ids) => { PRODUCTS.find((x) => x.id === ids[0]).taxRate = 19; return [kcMitSteuersatz({ id: 'PKG', components: [{ id: ids[1] }, { id: ids[1] }] }), kcMitSteuersatz({ id: 'PKG', components: [{ id: ids[0] }, { id: ids[1] }] }), kcMitSteuersatz({ id: 'REFUND-' + ids[1] })]; }, ids);
       pr(`${seite}: Paket: Satz je Bestandteil; Zeilensatz nur wenn alle gleich; Reklamation nimmt den Satz des Artikels`, paket[0].taxRate === 7 && paket[0].components[0].taxRate === 7 && !('taxRate' in paket[1]) && paket[1].components[0].taxRate === 19 && paket[1].components[1].taxRate === 7 && paket[2].taxRate === 7, JSON.stringify(paket).slice(0, 200));
+      const pfand = await p.evaluate((ids) => [kcMitSteuersatz({ id: ids[0], deposits: [{ id: 'glass', name: 'Glaspfand', price: 2 }] }), kcMitSteuersatz({ id: ids[1], deposits: [{ id: 'teller', name: 'Geschirrpfand', price: 2 }] }), kcMitSteuersatz({ id: ids[2], deposits: [{ id: 'glass', price: 2 }] }), kcMitSteuersatz({ id: 'PKG', components: [{ id: ids[0] }, { id: ids[1] }], deposits: [{ id: 'glass', price: 2, componentId: ids[0] }, { id: 'teller', price: 2, componentId: ids[1] }] })], ids);
+      pr(`${seite}: Pfand folgt der Ware: 19 % -> Pfand 19 %, 7 % -> Pfand 7 %`, pfand[0].deposits[0].taxRate === 19 && pfand[1].deposits[0].taxRate === 7 && pfand[0].deposits[0].price === 2, JSON.stringify(pfand[0].deposits));
+      pr(`${seite}: Ware ohne Steuersatz -> Pfand ohne Steuersatz; Paket: Pfand folgt seinem Bestandteil`, !('taxRate' in pfand[2].deposits[0]) && pfand[3].deposits[0].taxRate === 19 && pfand[3].deposits[1].taxRate === 7);
       pr(`${seite}: keine JS-Fehler`, js.length === 0, js.join('|').slice(0, 200));
       await ctx.close();
     }

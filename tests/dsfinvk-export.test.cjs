@@ -145,6 +145,10 @@ console.log('— Steuersatz am Bon (Kasse ab r122) —');
   pr('Artikel, der im Stamm fehlt, ist mit Satz am Bon nicht mehr „unbekannt“', u(x) <= u({ bericht: b }), `${u({ bericht: b })} -> ${u(x)}`);
   const pk = K.baue({ ...basis(), bons: [{ ...F.BONS[0], items: [{ id: 'paket-x', name: 'Paket', qty: 1, price: 5, lineTotal: 5, components: [{ id: 'a', taxRate: 19 }, { id: 'b', taxRate: 7 }] }, { id: 'paket-y', name: 'Paket 2', qty: 1, price: 5, lineTotal: 5, components: [{ id: 'a', taxRate: 7 }, { id: 'b', taxRate: 7 }] }], due: 10, total: 10, given: 10, change: 0 }] });
   const pv = csv(pk.dateien.find((d) => d.name === 'lines_vat.csv').text).zeilen.map((v) => v.UST_SCHLUESSEL);
+  const pf = K.baue({ ...basis(), artikel: [], bons: [{ ...F.BONS[0], depositRule: 'automatic', items: [{ id: 'x19', name: 'Glühwein', qty: 1, price: 3.5, lineTotal: 5.5, taxRate: 19, deposits: [{ id: 'glass', price: 2, taxRate: 19 }] }, { id: 'x7', name: 'Eintopf', qty: 1, price: 5, lineTotal: 7, taxRate: 7, deposits: [{ id: 'teller', price: 2, taxRate: 7 }] }], due: 12.5, total: 12.5, given: 12.5, change: 0 }] });
+  const pl = csv(pf.dateien.find((d) => d.name === 'lines.csv').text).zeilen, plv = csv(pf.dateien.find((d) => d.name === 'lines_vat.csv').text).zeilen;
+  const pfandZeilen = pl.filter((z) => z.GV_TYP === 'Pfand').map((z) => plv.find((v) => v.BON_ID === z.BON_ID && v.POS_ZEILE === z.POS_ZEILE)?.UST_SCHLUESSEL);
+  pr('Pfand folgt der Ware: Glaspfand Schlüssel 1 (19 %), Geschirrpfand Schlüssel 2 (7 %) – ohne Artikelstamm', pfandZeilen.length === 2 && pfandZeilen.includes('1') && pfandZeilen.includes('2') && !pf.bericht.befunde.some((q) => q.code === 'STEUERSATZ-AUS-STAMMDATEN'), pfandZeilen.join(','));
   pr('Paket mit gemischten Sätzen bleibt „nicht ermittelbar“ (7), mit gleichen Sätzen der Satz', pv.includes('7') && pv.includes('2'), pv.join(','));
 }
 

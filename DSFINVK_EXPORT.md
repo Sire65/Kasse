@@ -52,7 +52,7 @@ Der Export ist formal richtig aufgebaut, aber **inhaltlich nicht vollständig**.
 |---|---|---|---|
 | `TSE-FEHLT` | Fehler | Vorgänge ohne TSE-Signatur. Ohne TSE sind das alle; mit TSE nur die, deren Signatur fehlt (TSE nicht erreichbar, Signatur noch nicht angekommen, oder Vorgangsart wird an der Kasse noch nicht signiert) | TSE in Betrieb nehmen; siehe „TSE-Anschluss“ |
 | `TSE-STAMMDATEN-FEHLEN` | Fehler | Zu einer TSE-Seriennummer fehlen Angaben für `tse.csv` (Algorithmus, Zeitformat, Kodierung, öffentlicher Schlüssel, Zertifikat) | Der TSE-Dienst am Mini-PC muss sie mitliefern |
-| `STEUERSATZ-AUS-STAMMDATEN` | Warnung | Bons von vor r122 tragen keinen Steuersatz; ebenso Pfand. Der Export nimmt dafür den heutigen Artikelstamm | Ab r122 schreibt die Kasse den Steuersatz in die Bonzeile (`KC-KASSE-STEUERSATZ-AM-BON`); alte Bons bleiben, wie sie sind |
+| `STEUERSATZ-AUS-STAMMDATEN` | Warnung | Bons von vor r122 tragen keinen Steuersatz. Der Export nimmt dafür den heutigen Artikelstamm | Ab r122 schreibt die Kasse den Steuersatz in die Bonzeile (`KC-KASSE-STEUERSATZ-AM-BON`); alte Bons bleiben, wie sie sind |
 | `STEUERSATZ-UNBEKANNT` | Fehler | Artikel nicht (mehr) im Artikelstamm, Paket/Rabatt über verschiedene Steuersätze, Trinkgeld | wie oben; Trinkgeld steuerlich festlegen |
 | `BELEG-OHNE-ABSCHLUSS` | Fehler | Bons nach dem letzten Tagesabschluss | Tagesabschluss machen |
 | `ABSCHLUSS-ANZAHL` | Fehler | Der PC-Manager hat weniger/mehr Bons, als der Abschluss nennt | „Verkäufe abholen“, Stand-PC prüfen |
@@ -77,7 +77,10 @@ Der Export nimmt dann diesen Wert und fragt den Artikelstamm nicht mehr.
   `STEUERSATZ-UNBEKANNT`. Es wird nichts geraten.
 - Pakete: Jeder Bestandteil trägt seinen Satz; die Zeile nur, wenn alle gleich sind.
 - Rabatt- und Gutscheinzeilen bekommen keinen Satz.
-- Pfand trägt noch keinen eigenen Satz am Bon (weiter aus dem Artikelstamm, als Warnung sichtbar).
+- Pfand folgt der Ware: Das automatische Pfand einer Zeile bekommt den Steuersatz der Ware (Glühwein 19 % → Glaspfand 19 %,
+  Speise 7 % → Geschirrpfand 7 %; bei Paketen den Satz des Bestandteils). Einzeln gebuchtes Pfand und die Pfandrückgabe sind
+  eigene Artikel und tragen den Satz, der an diesem Artikel hinterlegt ist. Die steuerliche Zuordnung bitte vom Steuerberater
+  bestätigen lassen.
 - Bons von vor r122 werden nicht nachträglich geändert.
 
 ## TSE-Anschluss (vorbereitet seit r121)
@@ -138,7 +141,7 @@ Was dafür noch außerhalb des Exports fehlt (jeweils als Befund sichtbar, solan
 
 ## Tests
 
-- `tests/dsfinvk-export.test.cjs` – 81 Prüfungen: amtliche Spalten, jede Vorgangsart, Summen je Bon und Abschluss,
+- `tests/dsfinvk-export.test.cjs` – 82 Prüfungen: amtliche Spalten, jede Vorgangsart, Summen je Bon und Abschluss,
   Prüfbericht, ZIP, Einbindung, Steuernummer in PC-Manager und Kasse (auch Schulung).
 - `tests/dsfinvk-export-browser.test.cjs` – 22 Prüfungen im echten PC-Manager: Einstellungen speichern, Prüfung mit und
   ohne Manager-Dienst, ZIP-Inhalt.
@@ -156,5 +159,5 @@ Was dafür noch außerhalb des Exports fehlt (jeweils als Befund sichtbar, solan
 - [ ] Einlesen in ein Prüfprogramm (z. B. IDEA) – offen
 - [ ] Steuerliche Prüfung der Zuordnung – offen
 - [x] Steuersatz am Bon (r122)
-- [ ] Folgeschritte an der Kasse: Steuersatz für Pfand am Bon, Einlagen/Gutschein-Verkauf als Vorgang, Storno/Reklamation/Trinkgeld/Entnahme signieren
+- [ ] Folgeschritte an der Kasse: Einlagen/Gutschein-Verkauf als Vorgang, Storno/Reklamation/Trinkgeld/Entnahme signieren
 - [ ] TSE-Probelauf mit echter TSE und echtem Mini-PC-Dienst – offen
