@@ -132,6 +132,22 @@ console.log('— TSE angeschlossen (Signaturen von der Kasse) —');
   pr('Ohne TSE wie bisher: tse.csv leer, TSE-FEHLT für alle Vorgänge', csv(D['tse.csv']).zeilen.length === 0 && b.befunde.find((y) => y.code === 'TSE-FEHLT')?.anzahl === ids.length && b.zahlen.signiert === 0);
 }
 
+console.log('— Steuersatz am Bon (Kasse ab r122) —');
+{
+  // Alle Zeilen tragen 7 %, obwohl der Artikelstamm 19 % sagt: der Bon gilt, der Stamm wird nicht gefragt.
+  const mitSatz = (q) => ({ ...q, items: (q.items || []).map((i) => (i.discountLine || i.voucherCredit ? i : { ...i, taxRate: 7 })) });
+  const x = K.baue({ ...basis(), bons: F.BONS.map(mitSatz) }), L = csv(x.dateien.find((d) => d.name === 'lines.csv').text).zeilen, L0 = csv(D['lines.csv']).zeilen;
+  const vat = csv(x.dateien.find((d) => d.name === 'lines_vat.csv').text).zeilen, vat0 = csv(D['lines_vat.csv']).zeilen;
+  const zaehl = (z, s) => z.filter((v) => v.UST_SCHLUESSEL === s).length, w = (y) => y.bericht.befunde.find((q) => q.code === 'STEUERSATZ-AUS-STAMMDATEN')?.anzahl || 0;
+  pr('Steuersatz am Bon schlägt den Artikelstamm (mehr Schlüssel 2, weniger Schlüssel 1)', L.length === L0.length && zaehl(vat, '2') > zaehl(vat0, '2') && zaehl(vat, '1') < zaehl(vat0, '1'), `7 %: ${zaehl(vat0, '2')} -> ${zaehl(vat, '2')}, 19 %: ${zaehl(vat0, '1')} -> ${zaehl(vat, '1')}`);
+  pr('Warnung „Steuersatz aus heutigem Artikelstamm“ zählt diese Zeilen nicht mehr', w(x) < w({ bericht: b }), `${w({ bericht: b })} -> ${w(x)}`);
+  const u = (y) => y.bericht.befunde.find((q) => q.code === 'STEUERSATZ-UNBEKANNT')?.anzahl || 0;
+  pr('Artikel, der im Stamm fehlt, ist mit Satz am Bon nicht mehr „unbekannt“', u(x) <= u({ bericht: b }), `${u({ bericht: b })} -> ${u(x)}`);
+  const pk = K.baue({ ...basis(), bons: [{ ...F.BONS[0], items: [{ id: 'paket-x', name: 'Paket', qty: 1, price: 5, lineTotal: 5, components: [{ id: 'a', taxRate: 19 }, { id: 'b', taxRate: 7 }] }, { id: 'paket-y', name: 'Paket 2', qty: 1, price: 5, lineTotal: 5, components: [{ id: 'a', taxRate: 7 }, { id: 'b', taxRate: 7 }] }], due: 10, total: 10, given: 10, change: 0 }] });
+  const pv = csv(pk.dateien.find((d) => d.name === 'lines_vat.csv').text).zeilen.map((v) => v.UST_SCHLUESSEL);
+  pr('Paket mit gemischten Sätzen bleibt „nicht ermittelbar“ (7), mit gleichen Sätzen der Satz', pv.includes('7') && pv.includes('2'), pv.join(','));
+}
+
 console.log('— Einbindung —');
 const M = require('../pc-manager/kc-dsfinvk-export.js');
 const html = lies('pc-manager/index.html');

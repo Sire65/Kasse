@@ -12,7 +12,7 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.1.0",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.2.0",TAXONOMIE="2.4",WAEHRUNG="EUR";
   const UST={1:[19,"Allgemeiner Steuersatz (§ 12 Abs. 1 UStG)"],2:[7,"Ermäßigter Steuersatz (§ 12 Abs. 2 UStG)"],5:[0,"Nicht Steuerbar"],6:[0,"Umsatzsteuerfrei"],7:[0,"UmsatzsteuerNichtErmittelbar"]};
   const r2=v=>Math.round((Number(v)||0)*100)/100,num=v=>Number(v)||0;
   const istZahl=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
@@ -61,7 +61,10 @@
     const pos=[],hinweise={stammdaten:0,unbekannt:0,rest:false,gekuerzt};
     const schluesselFuer=it=>{
       const id=String(it.id||"").replace(/^REFUND-/,"");
+      // 1.2.0: Steht der Steuersatz am Bon (Kasse ab r122), gilt er - der heutige Artikelstamm wird dann nicht gefragt.
+      if(istZahl(it.taxRate))return schluesselAusSatz(Number(it.taxRate));
       if(Array.isArray(it.components)&&it.components.length){
+        if(it.components.every(c=>istZahl(c.taxRate))){const s=new Set(it.components.map(c=>schluesselAusSatz(Number(c.taxRate))));return s.size===1?[...s][0]:7}
         const s=new Set(it.components.map(c=>{const a=artikelMap.get(String(c.id));return a&&istZahl(a.taxRate)?schluesselAusSatz(Number(a.taxRate)):7}));
         hinweise.stammdaten++;return s.size===1?[...s][0]:7;
       }
