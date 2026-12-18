@@ -771,7 +771,15 @@ function migrateTransactions(){
 }
 
 const ADMIN_AUDIT_KEY="kc_admin_audit_v017",ADMIN_CHANGES_KEY="kc_admin_changes_v017";
-let adminSession=null,adminNavigationInProgress=false,adminFailedAttempts=0,adminLockedUntil=0;
+// KC-PIN-SPERRE-DAUERHAFT (18.12.2026, Pruefung Punkt 13): Die Fehlversuchssperre lag nur im Arbeitsspeicher - einmal neu
+// laden, und es gab wieder fuenf Versuche. Jetzt steht sie im Geraetespeicher, uebersteht das Neuladen und wird bei
+// wiederholtem Scheitern laenger (30 s, 60 s, 2 min ... hoechstens 10 min). Ein richtiger Zugang setzt sie zurueck.
+const ADMIN_SPERRE_KEY="kc_admin_sperre_v1";
+function adminSperreLesen(){try{const s=JSON.parse(localStorage.getItem(ADMIN_SPERRE_KEY)||"{}"),jetzt=Date.now();return {versuche:Math.max(0,Number(s.versuche)||0),bis:Math.min(Math.max(0,Number(s.bis)||0),jetzt+600000),stufe:Math.min(10,Math.max(0,Number(s.stufe)||0))}}catch{return {versuche:0,bis:0,stufe:0}}}
+const adminSperreStart=adminSperreLesen();
+let adminSession=null,adminNavigationInProgress=false,adminFailedAttempts=adminSperreStart.versuche,adminLockedUntil=adminSperreStart.bis,adminSperrStufe=adminSperreStart.stufe;
+function adminSperreMerken(){try{localStorage.setItem(ADMIN_SPERRE_KEY,JSON.stringify({versuche:adminFailedAttempts,bis:adminLockedUntil,stufe:adminSperrStufe}))}catch{}}
+function adminSperreZurueck(){adminFailedAttempts=0;adminLockedUntil=0;adminSperrStufe=0;try{localStorage.removeItem(ADMIN_SPERRE_KEY)}catch{}}
 const cloneData=value=>value==null?value:JSON.parse(JSON.stringify(value));
 function adminAudit(){return JSON.parse(localStorage.getItem(ADMIN_AUDIT_KEY)||"[]")}
 function adminChanges(){return JSON.parse(localStorage.getItem(ADMIN_CHANGES_KEY)||"[]")}
@@ -809,7 +817,7 @@ function adminAccessLocked(){
   if(Date.now()<adminLockedUntil){el("serviceError").textContent=`Zu viele Fehlversuche. Bitte ${Math.ceil((adminLockedUntil-Date.now())/1000)} Sekunden warten.`;return true}return false;
 }
 function registerAdminFailure(loginMethod,message,credentialId=null){
-  adminFailedAttempts++;appendAdminAudit("login","rejected",{loginMethod,message,credentialId});if(adminFailedAttempts>=5){adminLockedUntil=Date.now()+30000;adminFailedAttempts=0}el("serviceError").textContent=message;
+  adminFailedAttempts++;appendAdminAudit("login","rejected",{loginMethod,message,credentialId});if(adminFailedAttempts>=5){adminLockedUntil=Date.now()+Math.min(30000*2**adminSperrStufe,600000);adminSperrStufe=Math.min(10,adminSperrStufe+1);adminFailedAttempts=0}adminSperreMerken();el("serviceError").textContent=message;
 }
 
 function salesForStats(){
@@ -892,7 +900,7 @@ function applyWorkspace(){
     const text=`${c.symbol||""}${c.symbol?" ":""}${c.label||def.label}`;
     if(def.id==="payBtn"){
       const span=node.querySelector("span");if(span)span.textContent=text;
-    }else node.innerHTML=c.image?`<img class="workspace-button-image" src="${c.image}" alt=""><span>${text}</span>`:text;
+    }else node.innerHTML=c.image?`<img class="workspace-button-image" src="${escapeHtml(c.image)}" alt=""><span>${escapeHtml(text)}</span>`:escapeHtml(text);
   });
 }
 function renderWorkspaceEditor(){
@@ -902,7 +910,7 @@ function renderWorkspaceEditor(){
   list.innerHTML=rows.map((def,index)=>{const c=workspaceDraft[def.id];return `<article class="workspace-editor-row" data-workspace-id="${def.id}">
     <div class="workspace-order"><button type="button" data-ws-move="up" ${index===0?"disabled":""}>↑</button><button type="button" data-ws-move="down" ${index===rows.length-1?"disabled":""}>↓</button></div>
     <label class="workspace-visible"><input type="checkbox" data-ws-field="visible" ${c.visible!==false||def.locked?"checked":""} ${def.locked?"disabled":""}><span>Sichtbar</span></label>
-    <div class="workspace-sample" style="--sample-color:${c.color}">${c.image?`<img src="${c.image}" alt="">`:c.symbol} <b>${c.label}</b></div>
+    <div class="workspace-sample" style="--sample-color:${escapeHtml(c.color)}">${c.image?`<img src="${escapeHtml(c.image)}" alt="">`:escapeHtml(c.symbol)} <b>${escapeHtml(c.label)}</b></div>
     <label>Text<input data-ws-field="label" maxlength="22" value="${String(c.label).replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"></label>
     <label>Symbol<select data-ws-field="symbol">${WORKSPACE_SYMBOLS.map(s=>`<option ${s===c.symbol?"selected":""}>${s}</option>`).join("")}</select></label>
     <label>Größe<select data-ws-field="size"><option value="sm" ${c.size==="sm"?"selected":""}>Klein</option><option value="md" ${c.size==="md"?"selected":""}>Mittel</option><option value="lg" ${c.size==="lg"?"selected":""}>Groß</option><option value="xl" ${c.size==="xl"?"selected":""}>Sehr groß</option></select></label>
@@ -1222,18 +1230,18 @@ function renderProducts(){
     const mode=state.master.buttonMode;
     const autoFav=state.master.autoFavorites&&autoFavoriteIds().includes(p.id);
     return `<div class="product-tile-wrap ${imageV3?"image-v3":""} ${p.isPackage?"package-tile":""} ${p.isOffer?(p.isHappyHour?"happyhour-tile":"offer-tile"):""} ${infoVisible?"":"no-info"} ${state.lastSelectedProduct===p.id?"last-selected":""}">
-      <button class="product-tile mode-${mode}" data-id="${p.id}" style="--tile-color:${p.color||"#315d8d"};--gruppen-rand:${(GROUPS.find(x=>x.name===p.category)||{}).color||p.color||"#315d8d"}" aria-label="${p.name} direkt verkaufen">
+      <button class="product-tile mode-${mode}" data-id="${escapeHtml(p.id)}" style="--tile-color:${escapeHtml(p.color||"#315d8d")};--gruppen-rand:${escapeHtml((GROUPS.find(x=>x.name===p.category)||{}).color||p.color||"#315d8d")}" aria-label="${escapeHtml(p.name)} direkt verkaufen">
         ${p.kombiBilder?`<span class="kombi-bild" role="img" aria-label="${escapeHtml(p.kombiBilder.obenName)} und ${escapeHtml(p.kombiBilder.untenName)}${p.kombiBilder.vorneName?` und ${escapeHtml(p.kombiBilder.vorneName)}`:""}">
-          <img class="kombi-oben" src="${p.kombiBilder.oben}" alt="">
-          <img class="kombi-unten" src="${p.kombiBilder.unten}" alt="">
-          <svg class="kombi-linie" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="100" x2="100" y2="0" vector-effect="non-scaling-stroke"/></svg>${p.kombiBilder.vorne?`<span class="kombi-vorne"><img src="${p.kombiBilder.vorne}" alt=""></span>`:""}
-        </span>`:`<img src="${p.image}" alt="">`}
+          <img class="kombi-oben" src="${escapeHtml(p.kombiBilder.oben)}" alt="">
+          <img class="kombi-unten" src="${escapeHtml(p.kombiBilder.unten)}" alt="">
+          <svg class="kombi-linie" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="100" x2="100" y2="0" vector-effect="non-scaling-stroke"/></svg>${p.kombiBilder.vorne?`<span class="kombi-vorne"><img src="${escapeHtml(p.kombiBilder.vorne)}" alt=""></span>`:""}
+        </span>`:`<img src="${escapeHtml(p.image)}" alt="">`}
         <span class="product-price-tag ${p.isOffer?"offer-price-line":""}">${p.isOffer?`<small class="offer-old-price">${money(state.master.depositRule==="manual"?p.originalPrice:+(Number(p.originalPrice||0)+pfandSumme(p)).toFixed(2))}</small>`:""}${p.isFreieZahlung?"frei":money(displayPrice(p)).replace(/\s?€/,"")}</span>
-        <span class="product-label"><strong>${p.name}</strong>${p.isOffer?`<small class="offer-badge" title="${escapeHtml(p.offerName)}">${p.isHappyHour?"HH":"ANGEBOT"}</small>`:""}${p.isPackage?'<small class="package-tag">beides zusammen</small>':""}${p.optionGroup?'<small class="option-tag" title="Auf den Artikel tippen verkauft die Standardausführung. Das + daneben öffnet die Varianten.">+ = Varianten</small>':""}${pfandSumme(p)>0?`<small class="deposit-tag" title="${depositHint(p)}">${depositKurz(p)}</small>`:""}</span>
+        <span class="product-label"><strong>${escapeHtml(p.name)}</strong>${p.isOffer?`<small class="offer-badge" title="${escapeHtml(p.offerName)}">${p.isHappyHour?"HH":"ANGEBOT"}</small>`:""}${p.isPackage?'<small class="package-tag">beides zusammen</small>':""}${p.optionGroup?'<small class="option-tag" title="Auf den Artikel tippen verkauft die Standardausführung. Das + daneben öffnet die Varianten.">+ = Varianten</small>':""}${pfandSumme(p)>0?`<small class="deposit-tag" title="${escapeHtml(depositHint(p))}">${depositKurz(p)}</small>`:""}</span>
       </button>
-      ${p.optionGroup&&state.master.showVariantPlus!==false?`<button class="product-variant-button" data-variant-id="${p.id}" title="Varianten zu ${p.name}" aria-label="Varianten zu ${p.name} öffnen">+</button>`:""}
-      ${infoVisible?`<button class="product-info-button" data-info-id="${p.id}" title="Artikelinformationen" aria-label="Informationen zu ${p.name}">i</button>`:""}
-      ${autoFav?`<span class="auto-favorite-star" data-star-product-id="${p.id}" title="Automatischer Favorit - antippen für Verkaufszeiten" role="button" tabindex="0">★</span>`:""}
+      ${p.optionGroup&&state.master.showVariantPlus!==false?`<button class="product-variant-button" data-variant-id="${escapeHtml(p.id)}" title="Varianten zu ${escapeHtml(p.name)}" aria-label="Varianten zu ${escapeHtml(p.name)} öffnen">+</button>`:""}
+      ${infoVisible?`<button class="product-info-button" data-info-id="${escapeHtml(p.id)}" title="Artikelinformationen" aria-label="Informationen zu ${escapeHtml(p.name)}">i</button>`:""}
+      ${autoFav?`<span class="auto-favorite-star" data-star-product-id="${escapeHtml(p.id)}" title="Automatischer Favorit - antippen für Verkaufszeiten" role="button" tabindex="0">★</span>`:""}
     </div>`;
   }).join("");
   grid.querySelectorAll(".product-tile").forEach(b=>b.onclick=()=>selectProduct(b.dataset.id));
@@ -1434,7 +1442,7 @@ function kcGutscheinZeilenPruefen(type){
   return "";
 }
 function openProductVariants(id){if(!operatorReadyForArticle())return;const p=PRODUCTS.find(x=>x.id===id);if(!p?.optionGroup)return;state.lastSelectedProduct=id;renderProducts();openOptions(p)}
-function openOptions(p){state.pendingProduct=p;const group=OPTIONS[p.optionGroup];el("optionTitle").textContent=group.title;el("optionSubtitle").textContent=p.name;el("optionButtons").innerHTML=group.choices.map(o=>`<button type="button" class="option-choice" data-option="${o.id}"><span class="option-icon">${o.icon}</span><span><strong>${o.name}</strong><small>${o.price?`Aufpreis ${money(o.price)}`:"ohne Aufpreis"}</small></span><b>${o.price?`+ ${money(o.price)}`:""}</b></button>`).join("");el("optionButtons").querySelectorAll("button").forEach(b=>b.onclick=()=>{const o=group.choices.find(x=>x.id===b.dataset.option);el("optionDialog").close();addConfiguredProduct(p,o)});el("optionDialog").showModal()}
+function openOptions(p){state.pendingProduct=p;const group=OPTIONS[p.optionGroup];el("optionTitle").textContent=group.title;el("optionSubtitle").textContent=p.name;el("optionButtons").innerHTML=group.choices.map(o=>`<button type="button" class="option-choice" data-option="${escapeHtml(o.id)}"><span class="option-icon">${escapeHtml(o.icon)}</span><span><strong>${escapeHtml(o.name)}</strong><small>${o.price?`Aufpreis ${money(o.price)}`:"ohne Aufpreis"}</small></span><b>${o.price?`+ ${money(o.price)}`:""}</b></button>`).join("");el("optionButtons").querySelectorAll("button").forEach(b=>b.onclick=()=>{const o=group.choices.find(x=>x.id===b.dataset.option);el("optionDialog").close();addConfiguredProduct(p,o)});el("optionDialog").showModal()}
 function addConfiguredProduct(p,option){
   if(p?.isPackage){
     const key=`package:${p.id}`;
@@ -1572,9 +1580,9 @@ function halbeAufloesen(i){
 }
 function syncCartQuantityBar(){
   const item=selectedCartItem(),buttons=document.querySelectorAll("[data-cart-qty]"),more=el("moreQuantityBtn");
-  buttons.forEach(button=>{button.disabled=!item||istHalbeZeile(item)||gutscheinZeile(item);button.classList.toggle("active",!!item&&Number(button.dataset.cartQty)===item.qty)});
+  buttons.forEach(button=>{button.disabled=!item||istHalbeZeile(item)||gutscheinZeile(item)||!!item.lockedQuantity;button.classList.toggle("active",!!item&&Number(button.dataset.cartQty)===item.qty)});
   if(more){
-    more.disabled=!item||istHalbeZeile(item)||gutscheinZeile(item);
+    more.disabled=!item||istHalbeZeile(item)||gutscheinZeile(item)||!!item.lockedQuantity;
     const overflow=!!item&&Number(item.qty)>7;
     more.classList.toggle("quantity-overflow-active",overflow);
     more.dataset.currentQty=overflow?String(item.qty):"";
@@ -1597,7 +1605,7 @@ function showExactCashSettlementNotice({due,received,tip}){
   if(paymentState){paymentState.textContent=tip>0?`${money(tip)} ALS TRINKGELD VERBUCHT`:"PASSEND BEZAHLT · KEIN RÜCKGELD";paymentState.classList.add("direct-settlement")}
 }
 
-function renderCart(){if(state.discount.haendlerausweis){if(state.cart.length)state.discount.haendlerausweis.hatArtikel=true;else if(state.discount.haendlerausweis.hatArtikel)resetDiscount();}const list=el("cartList");if(state.cart.length)setCartNotice("Einkaufswagen geöffnet","info");if(!state.cart.length){state.selectedCartKey=null;if(!state.discount.haendlerausweis)resetDiscount();list.innerHTML='<div class="cart-empty">Artikel antippen oder Barcode scannen.</div>'}else{if(!selectedCartItem())state.selectedCartKey=state.cart[state.cart.length-1].key;list.innerHTML=state.cart.map((x,i)=>`<div class="cart-row ${x.key===state.selectedCartKey?"selected":""}" data-cart-index="${i}" tabindex="0" aria-label="${x.name}, Menge ${x.qty}"><img class="cart-thumb" src="${x.image}" alt=""><div class="cart-name"><strong>${Number(x.portionFactor||1)===0.5?"½ ":""}${x.name}</strong>${Number(x.portionFactor||1)===0.5?`<small class="cart-option">½ Portion</small>`:""}${x.option&&x.option.id!=="none"&&x.option.id!=="ohne"?`<small class="cart-option">+ ${x.option.name} (${money(x.option.price)})</small>`:""}${x.option&&(x.option.id==="kartoffeldip")?`<small class="cart-option">mit ${x.option.name}</small>`:""}${x.deposits.length?`<small class="cart-deposit">${x.deposits.map(d=>`${d.name} ${money(d.price)}`).join(" · ")} <span class="rule-chip">${state.master.depositRule==="automatic"?"extra":"inkl."}</span></small>`:""}<small>${money(lineUnit(x))} / Stk.</small>${x.positionDiscount?.percent?`<small class="cart-position-discount">Pos.-Rabatt ${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % · − ${money(positionDiscountAmount(x))}</small>`:""}</div><div class="half-portion-cell">${halbePortionMoeglich(x)?`<button type="button" class="half-portion-button ${Number(x.portionFactor||1)===0.5?"active":""}" data-a="half" data-i="${i}" title="${Number(x.portionFactor||1)===0.5?`Zurück auf ganze Portion`:`½ Portion für ${x.name}`}" aria-label="Halbe Portion">½</button>`:""}</div><button class="position-discount-button ${x.positionDiscount?.percent?"active":""}" data-pos-discount="${i}" title="Positionsrabatt für ${x.name}">${x.positionDiscount?.percent?`${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % Pos.`:"POS. RABATT"}</button><div class="qty-box"><button data-a="minus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>−</button><span>${mengeAnzeige(x)}</span><button data-a="plus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>+</button></div><div class="row-total ${lineUnit(x)<0?"negative":""} cart-line-price ${x.positionDiscount?.percent?"has-discount":"no-discount"}">${x.positionDiscount?.percent?`<small class="original-price">${money((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</small><strong class="net-price">${signedMoney(fromCents(toCents((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)-toCents(positionDiscountAmount(x))))}</strong>`:`<strong class="net-price">${signedMoney((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</strong>`}</div><button class="delete-row" data-a="delete" data-i="${i}" title="Artikel stornieren">🗑</button></div>`).join("");list.querySelectorAll(".cart-row").forEach(row=>{row.onclick=()=>selectCartRow(+row.dataset.cartIndex);row.onkeydown=event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectCartRow(+row.dataset.cartIndex)}}});list.querySelectorAll("button").forEach(button=>button.onclick=event=>{
+function renderCart(){if(state.discount.haendlerausweis){if(state.cart.length)state.discount.haendlerausweis.hatArtikel=true;else if(state.discount.haendlerausweis.hatArtikel)resetDiscount();}const list=el("cartList");if(state.cart.length)setCartNotice("Einkaufswagen geöffnet","info");if(!state.cart.length){state.selectedCartKey=null;if(!state.discount.haendlerausweis)resetDiscount();list.innerHTML='<div class="cart-empty">Artikel antippen oder Barcode scannen.</div>'}else{if(!selectedCartItem())state.selectedCartKey=state.cart[state.cart.length-1].key;list.innerHTML=state.cart.map((x,i)=>`<div class="cart-row ${x.key===state.selectedCartKey?"selected":""}" data-cart-index="${i}" tabindex="0" aria-label="${escapeHtml(x.name)}, Menge ${x.qty}"><img class="cart-thumb" src="${escapeHtml(x.image)}" alt=""><div class="cart-name"><strong>${Number(x.portionFactor||1)===0.5?"½ ":""}${escapeHtml(x.name)}</strong>${Number(x.portionFactor||1)===0.5?`<small class="cart-option">½ Portion</small>`:""}${x.option&&x.option.id!=="none"&&x.option.id!=="ohne"?`<small class="cart-option">+ ${x.option.name} (${money(x.option.price)})</small>`:""}${x.option&&(x.option.id==="kartoffeldip")?`<small class="cart-option">mit ${x.option.name}</small>`:""}${x.deposits.length?`<small class="cart-deposit">${x.deposits.map(d=>`${d.name} ${money(d.price)}`).join(" · ")} <span class="rule-chip">${state.master.depositRule==="automatic"?"extra":"inkl."}</span></small>`:""}<small>${money(lineUnit(x))} / Stk.</small>${x.positionDiscount?.percent?`<small class="cart-position-discount">Pos.-Rabatt ${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % · − ${money(positionDiscountAmount(x))}</small>`:""}</div><div class="half-portion-cell">${halbePortionMoeglich(x)?`<button type="button" class="half-portion-button ${Number(x.portionFactor||1)===0.5?"active":""}" data-a="half" data-i="${i}" title="${Number(x.portionFactor||1)===0.5?`Zurück auf ganze Portion`:`½ Portion für ${escapeHtml(x.name)}`}" aria-label="Halbe Portion">½</button>`:""}</div><button class="position-discount-button ${x.positionDiscount?.percent?"active":""}" data-pos-discount="${i}" title="Positionsrabatt für ${escapeHtml(x.name)}">${x.positionDiscount?.percent?`${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % Pos.`:"POS. RABATT"}</button><div class="qty-box"><button data-a="minus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>−</button><span>${mengeAnzeige(x)}</span><button data-a="plus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>+</button></div><div class="row-total ${lineUnit(x)<0?"negative":""} cart-line-price ${x.positionDiscount?.percent?"has-discount":"no-discount"}">${x.positionDiscount?.percent?`<small class="original-price">${money((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</small><strong class="net-price">${signedMoney(fromCents(toCents((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)-toCents(positionDiscountAmount(x))))}</strong>`:`<strong class="net-price">${signedMoney((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</strong>`}</div><button class="delete-row" data-a="delete" data-i="${i}" title="Artikel stornieren">🗑</button></div>`).join("");list.querySelectorAll(".cart-row").forEach(row=>{row.onclick=()=>selectCartRow(+row.dataset.cartIndex);row.onkeydown=event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectCartRow(+row.dataset.cartIndex)}}});list.querySelectorAll("button").forEach(button=>button.onclick=event=>{
   event.stopPropagation();
   if(button.dataset.posDiscount!==undefined){
     const index=Number(button.dataset.posDiscount);
@@ -2235,6 +2243,8 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
   document.body.classList.add("sale-in-progress");el("app")?.setAttribute("aria-busy","true");
   try{
     if(!await _txHydrated)throw new Error("Umsatzspeicher nicht bereit. Bitte den Betreiber informieren.");
+    // KC-KASSE-EIN-FENSTER: ist dieselbe Kasse in einem anderen Fenster offen, bucht dieses Fenster nichts (sonst doppelte Bonnummer).
+    if(window.KCKasseFenster?.gesperrt?.())throw new Error("Diese Kasse ist in einem anderen Fenster geöffnet. Bitte dort weiterarbeiten oder hier „Hier weiterarbeiten“ wählen.");
     const training=!!state.master.trainingMode,endTime=new Date().toISOString();
     const trainingCounter=Number(localStorage.getItem("kc_training_next_bon_v018")||1);
     const current=training?`T-${String(trainingCounter).padStart(6,"0")}`:bonText();
@@ -2356,7 +2366,7 @@ function zeigeDigitalenBon(rec){
   const alt=document.getElementById("kcDigitalerBon");if(alt)alt.remove();
   const box=document.createElement("div");
   box.id="kcDigitalerBon";box.className="kc-digitaler-bon";
-  box.innerHTML=`<strong>Digitaler Bon ${rec.bon}</strong><canvas class="kc-digitaler-bon-qr" width="150" height="150" aria-label="QR-Code des Bons"></canvas><button type="button" data-schliessen>Schließen</button>`;
+  box.innerHTML=`<strong>Digitaler Bon ${escapeHtml(rec.bon)}</strong><canvas class="kc-digitaler-bon-qr" width="150" height="150" aria-label="QR-Code des Bons"></canvas><button type="button" data-schliessen>Schließen</button>`;
   document.body.appendChild(box);
   if(window.KCQrCode)window.KCQrCode.zeichne(box.querySelector("canvas"),digitalBonText(rec),150);
   // 28.09.2026: vorher links unten fest - dort verdeckte das Fenster 20 s lang den RUECKGELD-Knopf.
@@ -2405,8 +2415,8 @@ function openDisplaySettings(){
   normalizeDisplayProfile();
   const groupList=el("displayGroupList");
   const articleList=el("displayArticleList");
-  groupList.innerHTML=GROUPS.filter(isActiveRecord).sort((a,b)=>a.sortOrder-b.sortOrder).map(g=>`<label><input type="checkbox" data-display-group="${g.id}" ${displayProfile.groupIds.includes(g.id)?"checked":""}><span><b>${g.name}</b><small>${g.shortName||"Warengruppe"}</small></span></label>`).join("");
-  articleList.innerHTML=PRODUCTS.filter(isActiveRecord).map(p=>`<label data-article-category="${p.category}"><input type="checkbox" data-display-product="${p.id}" ${displayProfile.productIds.includes(p.id)?"checked":""}><img src="${p.image}" alt=""><span><b>${p.name}</b><small>${p.category}</small></span></label>`).join("");
+  groupList.innerHTML=GROUPS.filter(isActiveRecord).sort((a,b)=>a.sortOrder-b.sortOrder).map(g=>`<label><input type="checkbox" data-display-group="${escapeHtml(g.id)}" ${displayProfile.groupIds.includes(g.id)?"checked":""}><span><b>${escapeHtml(g.name)}</b><small>${escapeHtml(g.shortName||"Warengruppe")}</small></span></label>`).join("");
+  articleList.innerHTML=PRODUCTS.filter(isActiveRecord).map(p=>`<label data-article-category="${escapeHtml(p.category)}"><input type="checkbox" data-display-product="${escapeHtml(p.id)}" ${displayProfile.productIds.includes(p.id)?"checked":""}><img src="${escapeHtml(p.image)}" alt=""><span><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.category)}</small></span></label>`).join("");
   const syncArticleVisibility=()=>{
     const selected=new Set([...groupList.querySelectorAll("[data-display-group]:checked")].map(x=>GROUPS.find(g=>g.id===x.dataset.displayGroup)?.name));
     articleList.querySelectorAll("[data-article-category]").forEach(row=>row.hidden=!selected.has(row.dataset.articleCategory));
@@ -2521,7 +2531,7 @@ function developerAdminLogin(){
     el("serviceError").textContent="Entwicklerzugang ist in dieser Version deaktiviert.";
     return;
   }
-  adminFailedAttempts=0;
+  adminSperreZurueck();
   beginAdminSession("candidate-developer","Entwicklerzugang",`DEV-${VERSION}`);
   appendAdminAudit("developer-access","warning",{message:"Temporärer Candidate-Entwicklerzugang verwendet. Vor Leading/Release entfernen."});
   setSystemHint("Temporärer Entwicklerzugang aktiv – nicht produktiv einsetzen","warn");
@@ -2555,7 +2565,7 @@ async function serviceLogin(e){
     el("servicePin").select();
     return;
   }
-  adminFailedAttempts=0;
+  adminSperreZurueck();
   beginAdminSession("pin",access.owner||"Superadmin",access.credentialId||null);
 }
 
@@ -2598,7 +2608,7 @@ const articleFieldMap={
 function fillCategorySelect(){
   const s=el("articleCategory");if(!s)return;
   const current=s.value;
-  s.innerHTML=GROUPS.filter(isActiveRecord).sort((a,b)=>a.sortOrder-b.sortOrder).map(g=>`<option value="${g.name}">${g.name}</option>`).join("");
+  s.innerHTML=GROUPS.filter(isActiveRecord).sort((a,b)=>a.sortOrder-b.sortOrder).map(g=>`<option value="${escapeHtml(g.name)}">${escapeHtml(g.name)}</option>`).join("");
   if([...s.options].some(o=>o.value===current))s.value=current;
 }
 function setFormDisabled(map,disabled){
@@ -2627,7 +2637,7 @@ function readGroupForm(){
 }
 function renderGroupTable(){
   el("groupTableBody").innerHTML=GROUPS.map((g,i)=>`<tr data-index="${i}" class="${i===state.groupIndex?"selected":""}">
-    <td>${g.id}</td><td>${g.name}</td><td>${g.shortName||""}</td><td>${g.sortOrder}</td>
+    <td>${escapeHtml(g.id)}</td><td>${escapeHtml(g.name)}</td><td>${escapeHtml(g.shortName||"")}</td><td>${escapeHtml(g.sortOrder)}</td>
     <td><span class="color-swatch" style="background:${g.color}"></span> ${g.color}</td>
     <td class="${isActiveRecord(g)?"status-active":"status-inactive"}">${isActiveRecord(g)?"Aktiv":"Inaktiv"}</td></tr>`).join("");
   el("groupTableBody").querySelectorAll("tr").forEach(r=>r.onclick=()=>loadGroup(+r.dataset.index));
@@ -2721,7 +2731,7 @@ function readArticleForm(){
 }
 function renderArticleTable(){
   el("articleTableBody").innerHTML=PRODUCTS.map((p,i)=>`<tr data-index="${i}" class="${i===state.articleIndex?"selected":""}">
-    <td>${p.id}</td><td>${p.name}</td><td>${p.category}</td><td>${p.receiptText||p.name}</td>
+    <td>${escapeHtml(p.id)}</td><td>${escapeHtml(p.name)}</td><td>${escapeHtml(p.category)}</td><td>${escapeHtml(p.receiptText||p.name)}</td>
     <td>${money(Number(p.price||0))}</td><td class="${p.active===false?"status-inactive":"status-active"}">${p.active===false?"Inaktiv":"Aktiv"}</td></tr>`).join("");
   el("articleTableBody").querySelectorAll("tr").forEach(r=>r.onclick=()=>loadArticle(+r.dataset.index));
 }
@@ -2858,7 +2868,7 @@ async function decryptObject(wrapper,password){
 let pendingConfigImport=null,pendingBackupImport=null;
 
 function populateTransferFilters(){
-  const opts=GROUPS.filter(isActiveRecord).sort((a,b)=>a.sortOrder-b.sortOrder).map(g=>`<option value="${g.name}">${g.name}</option>`).join("");
+  const opts=GROUPS.filter(isActiveRecord).sort((a,b)=>a.sortOrder-b.sortOrder).map(g=>`<option value="${escapeHtml(g.name)}">${escapeHtml(g.name)}</option>`).join("");
   el("exportArticlesGroup").innerHTML=opts;
   el("salesGroupFilter").innerHTML='<option value="">Alle Warengruppen</option>'+opts;
 }
@@ -2875,10 +2885,10 @@ function rowsToCsv(headers,rows){
   return [headers.map(csvEscape).join(";"),...rows.map(r=>r.map(csvEscape).join(";"))].join("\r\n");
 }
 function rowsToExcelHtml(title,headers,rows){
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title>
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
   <style>body{font-family:Arial}h1{font-size:18pt}table{border-collapse:collapse;width:100%}th,td{border:1px solid #888;padding:6px}th{background:#173765;color:#fff}</style>
-  </head><body><h1>${title}</h1><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead>
-  <tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${v??""}</td>`).join("")}</tr>`).join("")}</tbody></table></body></html>`;
+  </head><body><h1>${escapeHtml(title)}</h1><table><thead><tr>${headers.map(h=>`<th>${escapeHtml(h)}</th>`).join("")}</tr></thead>
+  <tbody>${rows.map(r=>`<tr>${r.map(v=>`<td>${escapeHtml(v??"")}</td>`).join("")}</tr>`).join("")}</tbody></table></body></html>`;
 }
 function getArticleExportRows(){
   let items=[...PRODUCTS];
@@ -2903,7 +2913,7 @@ function getGroupExportRows(){
     rows:items.map(g=>[g.id,g.name,g.shortName||"",g.sortOrder,g.color,isActiveRecord(g)?"Ja":"Nein",g.notes||""])
   };
 }
-function helferZeile(s){const kopf=`${money(s.helperTotal)} (${s.helperCount} ${s.helperCount===1?"Vorgang":"Vorgänge"})`;return s.helperBreakdown.length?`${kopf}<small class="helfer-aufteilung">${s.helperBreakdown.map(g=>`${g.name}: ${money(g.amount)}`).join(" · ")}</small>`:kopf}
+function helferZeile(s){const kopf=`${money(s.helperTotal)} (${s.helperCount} ${s.helperCount===1?"Vorgang":"Vorgänge"})`;return s.helperBreakdown.length?`${kopf}<small class="helfer-aufteilung">${s.helperBreakdown.map(g=>`${escapeHtml(g.name)}: ${money(g.amount)}`).join(" · ")}</small>`:kopf}
 function dateOnly(iso){return String(iso||"").slice(0,10)}
 function filterTransactions(){
   let tx=readTransactions().filter(t=>t.type!=="personal"&&t.type!=="helfer");
@@ -2962,15 +2972,15 @@ function buildSalesReport(){
 function renderReportPreview(){
   const r=buildSalesReport();
   el("reportPreviewHead").innerHTML=`<tr>${r.headers.map(h=>`<th>${h}</th>`).join("")}</tr>`;
-  el("reportPreviewBody").innerHTML=r.rows.slice(0,250).map(row=>`<tr>${row.map(v=>`<td>${v}</td>`).join("")}</tr>`).join("");
+  el("reportPreviewBody").innerHTML=r.rows.slice(0,250).map(row=>`<tr>${row.map(v=>`<td>${escapeHtml(v)}</td>`).join("")}</tr>`).join("");
 }
 function printReport(report){
   const logo=el("clubLogo").src;
   const win=window.open("","_blank");
-  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${report.title}</title>
+  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(report.title)}</title>
   <style>@page{margin:14mm}body{font-family:Arial;color:#172033}header{display:flex;align-items:center;border-bottom:2px solid #173765;padding-bottom:10px;margin-bottom:16px}header img{width:70px;height:70px;object-fit:contain;margin-right:15px}h1{margin:0;font-size:20pt}header p{margin:4px 0 0;color:#555}table{width:100%;border-collapse:collapse;font-size:9pt}th,td{border:1px solid #aaa;padding:5px}th{background:#173765;color:white}footer{position:fixed;bottom:0;left:0;right:0;border-top:1px solid #888;padding-top:5px;font-size:8pt;display:flex;justify-content:space-between}</style>
-  </head><body><header><img src="${logo}"><div><h1>${state.master.clubName}</h1><p>${report.title} · ${state.master.eventName}</p></div></header>
-  <table><thead><tr>${report.headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${report.rows.map(r=>`<tr>${r.map(v=>`<td>${v??""}</td>`).join("")}</tr>`).join("")}</tbody></table>
+  </head><body><header><img src="${escapeHtml(logo)}"><div><h1>${escapeHtml(state.master.clubName)}</h1><p>${escapeHtml(report.title)} · ${escapeHtml(state.master.eventName)}</p></div></header>
+  <table><thead><tr>${report.headers.map(h=>`<th>${escapeHtml(h)}</th>`).join("")}</tr></thead><tbody>${report.rows.map(r=>`<tr>${r.map(v=>`<td>${escapeHtml(v??"")}</td>`).join("")}</tr>`).join("")}</tbody></table>
   <footer><span>KC MarktKasse ${VERSION}</span><span>Erstellt: ${new Date().toLocaleString("de-DE")}</span></footer>
   <script>window.onload=()=>window.print()<\/script></body></html>`);
   win.document.close();
@@ -3095,7 +3105,7 @@ function sanitizePackage(raw,index=0){
     note:safeText(raw?.note||"",220),updatedAt:raw?.updatedAt||new Date().toISOString()};
 }
 function packageOptions(selected=""){
-  return PRODUCTS.filter(p=>p.active!==false&&p.category!=="Pfand").map(p=>`<option value="${p.id}" ${p.id===selected?"selected":""}>${escapeHtml(p.name)} · ${money(p.price)}</option>`).join("");
+  return PRODUCTS.filter(p=>p.active!==false&&p.category!=="Pfand").map(p=>`<option value="${escapeHtml(p.id)}" ${p.id===selected?"selected":""}>${escapeHtml(p.name)} · ${money(p.price)}</option>`).join("");
 }
 function fillPackageSelectors(){
   ["packageProduct1","packageProduct2","packageImageProduct"].forEach(id=>{const node=el(id);if(node)node.innerHTML='<option value="">Bitte wählen</option>'+packageOptions(node.value)});
@@ -3121,7 +3131,7 @@ function loadPackage(id){
 function renderPackageTable(){
   const body=el("packageTableBody");if(!body)return;
   body.innerHTML=PACKAGES.map(pkg=>{const comps=(pkg.componentIds||[]).map(id=>PRODUCTS.find(p=>p.id===id)?.name||id);const sum=packageSum(pkg.componentIds||[]);
-    return `<tr data-package-id="${pkg.id}"><td><strong>${escapeHtml(pkg.name)}</strong></td><td>${escapeHtml(comps.join(" + "))}</td><td>${money(sum)}</td><td>${money(pkg.price)}</td><td class="${pkg.source==="ai"?"package-source-ai":"package-source-manual"}">${pkg.source==="ai"?"KI / Verkaufsdaten":"Zentrale Vorgabe"}</td><td>${pkg.active!==false?"Aktiv":"Inaktiv"}</td></tr>`}).join("");
+    return `<tr data-package-id="${escapeHtml(pkg.id)}"><td><strong>${escapeHtml(pkg.name)}</strong></td><td>${escapeHtml(comps.join(" + "))}</td><td>${money(sum)}</td><td>${money(pkg.price)}</td><td class="${pkg.source==="ai"?"package-source-ai":"package-source-manual"}">${pkg.source==="ai"?"KI / Verkaufsdaten":"Zentrale Vorgabe"}</td><td>${pkg.active!==false?"Aktiv":"Inaktiv"}</td></tr>`}).join("");
   body.querySelectorAll("tr").forEach(row=>row.onclick=()=>loadPackage(row.dataset.packageId));
 }
 function savePackageFromForm(){
@@ -3220,7 +3230,7 @@ function sanitizeOffer(raw,index=0){
 }
 function fillOfferProducts(){
   const node=el("offerProducts");if(!node)return;const selected=[...node.selectedOptions].map(o=>o.value);
-  node.innerHTML=PRODUCTS.filter(p=>p.active!==false&&p.category!=="Pfand").map(p=>`<option value="${p.id}" ${selected.includes(p.id)?"selected":""}>${escapeHtml(p.name)} · ${money(p.price)}</option>`).join("");
+  node.innerHTML=PRODUCTS.filter(p=>p.active!==false&&p.category!=="Pfand").map(p=>`<option value="${escapeHtml(p.id)}" ${selected.includes(p.id)?"selected":""}>${escapeHtml(p.name)} · ${money(p.price)}</option>`).join("");
 }
 function selectedOfferProductIds(){return [...(el("offerProducts")?.selectedOptions||[])].map(o=>o.value)}
 function offerWeekdaysFromForm(){return [...document.querySelectorAll("[data-offer-weekday]:checked")].map(x=>Number(x.dataset.offerWeekday))}
@@ -3257,7 +3267,7 @@ function saveOfferFromForm(){
 }
 function offerRuleText(o){return o.priceMode==="fixed"?`${money(o.priceValue)} Aktionspreis`:`${Number(o.priceValue).toLocaleString("de-DE")} % günstiger`}
 function renderOfferTable(){
-  const body=el("offerTableBody");if(!body)return;body.innerHTML=OFFERS.map(o=>`<tr data-offer-id="${o.id}"><td><strong>${escapeHtml(o.name)}</strong></td>
+  const body=el("offerTableBody");if(!body)return;body.innerHTML=OFFERS.map(o=>`<tr data-offer-id="${escapeHtml(o.id)}"><td><strong>${escapeHtml(o.name)}</strong></td>
     <td>${o.type==="happyhour"?"⏰ Happy Hour":"🏷 Angebot"}</td><td>${(o.productIds||[]).length}</td><td>${offerRuleText(o)}</td>
     <td>${o.startTime}–${o.endTime}</td><td>${activeOffers().some(a=>a.id===o.id)?"Aktiv":o.active!==false?"Geplant":"Inaktiv"}</td></tr>`).join("");
   body.querySelectorAll("tr").forEach(row=>row.onclick=()=>loadOffer(row.dataset.offerId));
@@ -3415,9 +3425,28 @@ el("importKCExchangeFile").onchange=async e=>{
   e.target.value="";
 };
 
+// KC-KASSE-SICHERUNG-RUNDLAUF Teil 2 (18.12.2026): Geld, das NICHT in den Bons steht, fehlte in der Sicherung - nach dem
+// Zurueckspielen stimmte das Bargeld-Soll nicht mehr, Gutscheine und Kontobuchungen waren weg. Diese Ablagen gehen jetzt
+// unveraendert (als Text, so wie sie im Speicher liegen) mit. Ablagen, die es auf dem Geraet nicht gibt, stehen nicht drin.
+const SICHERUNG_GELD_ABLAGEN=["kc_cash_movements","kc_cash_import_audit","kc_cash_used_transfers","kc_bargeld_uebergaben_v1","kc_tip_records","kc_donation_records","kc_vouchers_v1","kc_voucher_zaehler_v1","kc_account_events_v029","kc_account_invoices_v029","kc_closings_gemeldet_v1","kc_pos_exchange_used"];
+function leseGeldAblagen(){
+  const ablagen={};
+  SICHERUNG_GELD_ABLAGEN.forEach(schluessel=>{const wert=localStorage.getItem(schluessel);if(wert!==null)ablagen[schluessel]=wert});
+  return ablagen;
+}
+// Zurueckspielen: nur wenn die Sicherung den Block hat (Format 6). Aeltere Sicherungen lassen die Geld-Ablagen des Geraets
+// unberuehrt. Der Gutschein-Zaehler geht nie zurueck - sonst gaebe es dieselbe Gutscheinnummer zweimal.
+function schreibeGeldAblagen(ablagen){
+  if(!ablagen||typeof ablagen!=="object"||Array.isArray(ablagen))return;
+  SICHERUNG_GELD_ABLAGEN.forEach(schluessel=>{
+    const wert=ablagen[schluessel];
+    if(schluessel==="kc_voucher_zaehler_v1"){const neu=Math.max(Number(localStorage.getItem(schluessel))||0,Number(wert)||0);if(neu>0)localStorage.setItem(schluessel,String(neu));return}
+    if(typeof wert==="string")localStorage.setItem(schluessel,wert);else localStorage.removeItem(schluessel);
+  });
+}
 async function baueVollsicherung(){
   const pkg=await buildConfigPackage(true);
-  const backup={format:"KCB_BACKUP_1",formatVersion:5,createdAt:new Date().toISOString(),config:pkg,transactions:readTransactions(),trainingTransactions:readTrainingTransactions(),voids:safeArray("kc_voids_v040"),withdrawals:safeArray(WITHDRAWAL_KEY),discountAudit:safeArray("kc_discount_audit_v020"),closings:safeArray(CLOSING_KEY)};
+  const backup={format:"KCB_BACKUP_1",formatVersion:6,createdAt:new Date().toISOString(),geldAblagen:leseGeldAblagen(),config:pkg,transactions:readTransactions(),trainingTransactions:readTrainingTransactions(),voids:safeArray("kc_voids_v040"),withdrawals:safeArray(WITHDRAWAL_KEY),discountAudit:safeArray("kc_discount_audit_v020"),closings:safeArray(CLOSING_KEY)};
   backup.checksum=await sha256Hex(JSON.stringify(backup));
   return backup;
 }
@@ -3495,7 +3524,7 @@ el("configImportFile").addEventListener("change",async e=>{
     const pkg=normalizeIncomingConfig(raw),errors=validateConfig(pkg);
     if(errors.length)throw new Error(errors.join(", "));
     pendingConfigImport=pkg;
-    el("configImportSummary").innerHTML=`<strong>${f.name}</strong><br>${pkg.groups.length} Warengruppen · ${pkg.products.length} Artikel · Version ${pkg.appVersion||"unbekannt"}`;
+    el("configImportSummary").innerHTML=`<strong>${escapeHtml(f.name)}</strong><br>${pkg.groups.length} Warengruppen · ${pkg.products.length} Artikel · Version ${pkg.appVersion||"unbekannt"}`;
     el("applyConfigImport").disabled=false;
     appendAdminAudit("config-check","success",{message:f.name});
   }catch(err){
@@ -3530,18 +3559,32 @@ el("backupImportFile").addEventListener("change",e=>{
     }catch(err){pendingBackupImport=null;showMessage("Backup ungültig","!",err.message)}
   };r.readAsText(f);
 });
+// Artikel aus einer Sicherung: das eingebettete Bild (embeddedImage) ist nur eine Kopie fuer den Transport. Hat der Artikel
+// seinen Bildverweis (Programmdatei assets/... oder eigenes Bild), bleibt dieser; die Kopie kommt nicht in den Speicher.
+function configOhneEingebetteteBilder(config){
+  if(!config||!Array.isArray(config.products))return config;
+  return {...config,products:config.products.map(p=>{const q={...p};if(!q.image&&q.embeddedImage)q.image=q.embeddedImage;delete q.embeddedImage;return q})};
+}
 el("applyBackupImport").onclick=()=>{
   if(!pendingBackupImport||state.role!=="superadmin")return showMessage("Nicht erlaubt","!","Backup-Wiederherstellung benötigt Hauptverwalter-Rechte.");
   askConfirm("Backup wiederherstellen","Alle aktuellen lokalen Daten werden ersetzt.",()=>{
-    applyConfig(pendingBackupImport.config);
-    saveTransactions(pendingBackupImport.transactions||[],false,{loeschen:true});
-    saveTransactions(pendingBackupImport.trainingTransactions||[],true,{loeschen:true});
-    localStorage.setItem("kc_voids_v040",JSON.stringify(pendingBackupImport.voids||[]));
-    localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(pendingBackupImport.withdrawals||[]));
-    localStorage.setItem("kc_discount_audit_v020",JSON.stringify(pendingBackupImport.discountAudit||[]));
-    localStorage.setItem(CLOSING_KEY,JSON.stringify(pendingBackupImport.closings||[]));
+    // KC-KASSE-SICHERUNG-RUNDLAUF (18.12.2026): Die Sicherung traegt alle Artikelbilder eingebettet (rund 40 MB). Beim
+    // Zurueckspielen liefen sie in den kleinen Browser-Speicher, der Vorgang brach OHNE Meldung ab - und zwar bevor die
+    // Verkaeufe geschrieben waren (0 Bons, 0 Abschluesse). Jetzt: 1. Verkaeufe und Geldbelege ZUERST, 2. Artikelbilder
+    // zeigen wieder auf die Programmdateien statt doppelt im Speicher zu liegen, 3. jeder Teil einzeln, Fehler sichtbar.
+    const b=pendingBackupImport,fehler=[];
+    const schritt=(name,fn)=>{try{fn()}catch(err){fehler.push(`${name} (${err&&err.message?err.message:err})`);console.error("Wiederherstellung",name,err)}};
+    schritt("Verkäufe",()=>{saveTransactions(pendingBackupImport.transactions||[],false,{loeschen:true});});
+    schritt("Trainingsverkäufe",()=>saveTransactions(b.trainingTransactions||[],true,{loeschen:true}));
+    schritt("Stornos",()=>localStorage.setItem("kc_voids_v040",JSON.stringify(b.voids||[])));
+    schritt("Entnahmen",()=>localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(b.withdrawals||[])));
+    schritt("Rabattprotokoll",()=>localStorage.setItem("kc_discount_audit_v020",JSON.stringify(b.discountAudit||[])));
+    schritt("Abschlüsse",()=>localStorage.setItem(CLOSING_KEY,JSON.stringify(b.closings||[])));
+    schritt("Wechselgeld, Trinkgeld, Gutscheine, Kontobuchungen",()=>schreibeGeldAblagen(b.geldAblagen));
+    schritt("Einstellungen und Artikel",()=>applyConfig(configOhneEingebetteteBilder(b.config)));
     pendingBackupImport=null;el("applyBackupImport").disabled=true;
-    showMessage("Backup wiederhergestellt","✓","Die lokalen Daten wurden vollständig ersetzt.");
+    if(fehler.length)showMessage("Wiederherstellung unvollständig","!",`Nicht übernommen: ${fehler.join(" · ")}. Alles andere aus der Sicherung ist zurück. Bitte die Sicherungsdatei aufbewahren und den Verwalter informieren.`);
+    else showMessage("Backup wiederhergestellt","✓","Die lokalen Daten wurden vollständig ersetzt.");
   });
 };
 
@@ -3552,7 +3595,7 @@ el("applyBackupImport").onclick=()=>{
 function allTransactions(){return state.master.trainingMode?readTrainingTransactions():readTransactions()}
 function renderRecentBons(){
   const tx=allTransactions().slice(-5).reverse();
-  el("recentBons").innerHTML=tx.map(t=>`<div class="recent-bon"><span class="recent-bon-view" data-view-bon="${t.bon||t.bonNumber}" role="button" tabindex="0" title="Bon ansehen">Bon ${String(t.bon||t.bonNumber||"").padStart(6,"0")} · ${money(t.due||t.total||0)}</span><button type="button" data-print-bon="${t.bon||t.bonNumber}">Drucken</button>${t.type!=="reversal"?`<button type="button" class="superadmin-only" data-reverse-bon="${t.bon||t.bonNumber}">Stornieren</button>`:""}</div>`).join("")||"<p>Keine Bons vorhanden.</p>";
+  el("recentBons").innerHTML=tx.map(t=>`<div class="recent-bon"><span class="recent-bon-view" data-view-bon="${escapeHtml(t.bon||t.bonNumber)}" role="button" tabindex="0" title="Bon ansehen">Bon ${escapeHtml(String(t.bon||t.bonNumber||"").padStart(6,"0"))} · ${money(t.due||t.total||0)}</span><button type="button" data-print-bon="${escapeHtml(t.bon||t.bonNumber)}">Drucken</button>${t.type!=="reversal"?`<button type="button" class="superadmin-only" data-reverse-bon="${escapeHtml(t.bon||t.bonNumber)}">Stornieren</button>`:""}</div>`).join("")||"<p>Keine Bons vorhanden.</p>";
   // Betreiber: "Letzten Bon anklicken muss ihn oeffnen" - die Bonzeile selbst oeffnet jetzt die
   // Ansicht (kein Druck), der Drucken-Knopf daneben bleibt fuer den tatsaechlichen Ausdruck.
   el("recentBons").querySelectorAll("[data-view-bon]").forEach(s=>{
@@ -3705,6 +3748,9 @@ function kcSicherMeldenBeleg(art,record){try{if(!record||record.training)return;
   kcSicherMelden(p)}catch(err){console.error("Nachreichen",err)}}
 async function reverseCompletedTransaction(original,reason){
   await _txHydrated;
+  // KC-KASSE-STORNO-TRAINING (18.12.2026): Ein Trainingsbon (T-Nummer) darf nie einen echten Gegenbon erzeugen - der stand sonst
+  // mit echter Bonnummer als Minus-Umsatz im Abschluss. Trainingsbons zaehlen ohnehin nicht; sie werden nicht storniert.
+  if(original?.training||/^T-/.test(String(original?.bon||original?.bonNumber||"")))throw new Error("Das ist ein Trainingsbon. Trainingsbons zählen nicht zum Umsatz und werden nicht storniert.");
   const rows=readTransactions();if(rows.some(row=>row.type==="reversal"&&row.originalTransactionId===original.transactionId))throw new Error("Dieser Bon wurde bereits vollständig storniert.");
   const originalMethod=String(original.method||original.payment||"");
   let linkedAccountEvent=null;
@@ -4309,7 +4355,16 @@ function abschliessenMitRueckmeldung(opts={}){
 el("createClosingCode").onclick=()=>abschliessenMitRueckmeldung();
 el("copyClosingCode").onclick=async()=>{const code=el("closingPayload").value;if(!code)return setSystemHint("Zuerst Abschlusscode erzeugen","warn");try{await navigator.clipboard.writeText(code);setSystemHint("Abschlusscode kopiert")}catch{setSystemHint("Kopieren nicht möglich – bitte Datei speichern","warn")}};
 el("saveClosingFile").onclick=()=>{const code=el("closingPayload").value;if(!code)return setSystemHint("Zuerst Abschlusscode erzeugen","warn");downloadText(`${state.master.registerId}_Abschluss_${new Date().toISOString().slice(0,10)}.kcclosing`,code)};
-el("printClosingCode").onclick=()=>{const code=el("closingPayload").value;if(!code)return setSystemHint("Zuerst Abschlusscode erzeugen","warn");const image=el("closingQrCanvas").toDataURL("image/png"),s=closingSnapshot(),w=window.open("","_blank");w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Tagesabschluss</title><style>body{font-family:Arial;max-width:720px;margin:30px auto}img{width:280px;image-rendering:pixelated}dl{display:grid;grid-template-columns:1fr auto;gap:8px}dt,dd{border-bottom:1px solid #ddd;padding:6px}dd{font-weight:bold}</style></head><body><h1>Tagesabschluss ${state.master.registerName}</h1><p>${new Date().toLocaleString("de-DE")}</p><dl><dt>Anfangsbestand + Nachfüllungen</dt><dd>${money(s.cashIn)}</dd><dt>Barverkäufe</dt><dd>${money(s.cashSales)}</dd><dt>Bar-Trinkgeld / Aufrundung</dt><dd>${money(s.cashTips)}</dd><dt>Entnahmen</dt><dd>${money(s.cashOut)}</dd><dt>Erwarteter Bestand</dt><dd>${money(s.expectedCash)}</dd></dl><img src="${image}" alt="Abschluss-QR"><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()};
+// KC-KASSE-ABSCHLUSS-DRUCK (18.12.2026): Der Ausdruck nahm closingSnapshot() - das ist nach dem Speichern schon der NEUE,
+// leere Zeitraum; auf dem Papier stand ueberall 0,00 EUR, obwohl der gespeicherte Abschluss stimmte. Gedruckt werden jetzt
+// die Zahlen des gespeicherten Abschlusses, zu dem der angezeigte Abschlusscode gehoert.
+function abschlussFuerDruck(code){
+  const liste=safeArray(CLOSING_KEY);
+  let treffer=null;
+  for(let i=liste.length-1;i>=0&&!treffer;i--){try{if(encodePayload("KCLOSE1:",liste[i])===code)treffer=liste[i]}catch(e){}}
+  return treffer||liste[liste.length-1]||closingSnapshot();
+}
+el("printClosingCode").onclick=()=>{const code=el("closingPayload").value;if(!code)return setSystemHint("Zuerst Abschlusscode erzeugen","warn");const image=el("closingQrCanvas").toDataURL("image/png"),s=abschlussFuerDruck(code),w=window.open("","_blank");w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Tagesabschluss</title><style>body{font-family:Arial;max-width:720px;margin:30px auto}img{width:280px;image-rendering:pixelated}dl{display:grid;grid-template-columns:1fr auto;gap:8px}dt,dd{border-bottom:1px solid #ddd;padding:6px}dd{font-weight:bold}</style></head><body><h1>Tagesabschluss ${escapeHtml(s.registerName||state.master.registerName)}</h1><p>${new Date(s.createdAt||Date.now()).toLocaleString("de-DE")}</p><dl><dt>Anfangsbestand + Nachfüllungen</dt><dd>${money(s.cashIn)}</dd><dt>Barverkäufe</dt><dd>${money(s.cashSales)}</dd><dt>Bar-Trinkgeld / Aufrundung</dt><dd>${money(s.cashTips)}</dd><dt>Entnahmen</dt><dd>${money(s.cashOut)}</dd><dt>Erwarteter Bestand</dt><dd>${money(s.expectedCash)}</dd></dl><img src="${image}" alt="Abschluss-QR"><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()};
 
 let withdrawalReason="",withdrawalReceiptAvailable=false,withdrawalReceiptAttachment=null,complaintReason="",complaintArticles=new Map(),complaintCategory="Alle";
 function complaintProducts(){return PRODUCTS.filter(product=>isActiveRecord(product)&&product.category!=="Pfand"&&!product.manualDeposit&&Number(product.price||0)>0).sort((a,b)=>String(a.category).localeCompare(String(b.category),"de")||String(a.name).localeCompare(String(b.name),"de"))}
@@ -4318,7 +4373,7 @@ function renderComplaintArticles(){
   const search=(el("complaintArticleSearch")?.value||"").trim().toLowerCase(),all=complaintProducts(),categories=["Alle",...new Set(all.map(product=>product.category))],filters=el("complaintCategoryFilters");
   if(filters){filters.innerHTML=categories.map(category=>`<button type="button" data-complaint-category="${escapeHtml(category)}" class="${category===complaintCategory?"active":""}">${escapeHtml(category)}</button>`).join("");filters.querySelectorAll("button").forEach(button=>button.onclick=()=>{complaintCategory=button.dataset.complaintCategory;renderComplaintArticles()})}
   const visible=all.filter(product=>(complaintCategory==="Alle"||product.category===complaintCategory)&&(!search||product.name.toLowerCase().includes(search)));
-  el("complaintArticleList").innerHTML=visible.map(product=>{const qty=complaintArticles.get(product.id)||0;return `<div class="complaint-article-row ${qty?"selected":""}" data-complaint-article="${product.id}"><span><b>${product.name}</b><small>${product.category} · ${money(product.price)}</small></span><div class="complaint-qty"><button type="button" data-complaint-minus="${product.id}" aria-label="${product.name} Menge verringern">−</button><b>${qty}</b><button type="button" data-complaint-plus="${product.id}" aria-label="${product.name} Menge erhöhen">+</button></div></div>`}).join("")||'<p class="complaint-no-results">Keine passenden Artikel gefunden.</p>';
+  el("complaintArticleList").innerHTML=visible.map(product=>{const qty=complaintArticles.get(product.id)||0;return `<div class="complaint-article-row ${qty?"selected":""}" data-complaint-article="${escapeHtml(product.id)}"><span><b>${escapeHtml(product.name)}</b><small>${escapeHtml(product.category)} · ${money(product.price)}</small></span><div class="complaint-qty"><button type="button" data-complaint-minus="${escapeHtml(product.id)}" aria-label="${escapeHtml(product.name)} Menge verringern">−</button><b>${qty}</b><button type="button" data-complaint-plus="${escapeHtml(product.id)}" aria-label="${escapeHtml(product.name)} Menge erhöhen">+</button></div></div>`}).join("")||'<p class="complaint-no-results">Keine passenden Artikel gefunden.</p>';
   el("complaintArticleList").querySelectorAll("[data-complaint-minus]").forEach(button=>button.onclick=()=>changeComplaintQuantity(button.dataset.complaintMinus,-1));
   el("complaintArticleList").querySelectorAll("[data-complaint-plus]").forEach(button=>button.onclick=()=>changeComplaintQuantity(button.dataset.complaintPlus,1));
   const amount=complaintArticleTotal();el("complaintArticleTotal").textContent=money(amount);if(withdrawalReason==="Reklamation")el("withdrawAmount").value=amount?amount.toFixed(2):""
@@ -4609,7 +4664,7 @@ async function runTuvSelfTest({show=false}={}){
   const button=el("tuvButton");button.classList.remove("warn","fail");if(overall!=="pass")button.classList.add(overall);button.title=`Letzter Selbsttest: ${counts.pass} OK, ${counts.warn} Hinweise, ${counts.fail} Fehler`;
   if(show){
     const summary=el("tuvSummary");summary.className=`tuv-summary ${overall}`;summary.textContent=counts.fail?`${counts.fail} Fehler · ${counts.warn} Hinweise · ${counts.pass} bestanden`:counts.warn?`${counts.pass} bestanden · ${counts.warn} Hinweise`:`Alle ${counts.pass} Prüfungen bestanden`;
-    el("tuvResults").innerHTML=tests.map(test=>`<div class="tuv-result"><span class="${test.status}">${test.status==="pass"?"✓":test.status==="warn"?"!":"×"}</span><div><b>${test.name}</b><small>${test.message}</small></div></div>`).join("");
+    el("tuvResults").innerHTML=tests.map(test=>`<div class="tuv-result"><span class="${test.status}">${test.status==="pass"?"✓":test.status==="warn"?"!":"×"}</span><div><b>${escapeHtml(test.name)}</b><small>${escapeHtml(test.message)}</small></div></div>`).join("");
   }
   return latestTuvReport;
 }
@@ -4667,7 +4722,7 @@ async function trySuperAdminQr(code){
   if(await sha256Hex(raw)!==access.hash){
     registerAdminFailure("qr","Hauptverwalter-QR ist ungültig.",credentialId);return true;
   }
-  adminFailedAttempts=0;
+  adminSperreZurueck();
   beginAdminSession("qr",access.owner||"Superadmin",credentialId);
   return true;
 }
@@ -4983,11 +5038,16 @@ el("moreQuantityBtn").onclick=openSelectedQuantity;
 el("undoQuantityBtn").onclick=undoQuantityChange;
 let quickQuantityKey=null;
 let quickQuantityLastAt=0;
+// KC-KASSE-MENGE-GESPERRT (18.12.2026): Zeilen mit fester Menge (Reklamation, Gutschein) liessen sich ueber die Mengentasten,
+// "Menge eingeben" und den Zahlenblock doch vervielfachen - aus 3,50 EUR Auszahlung wurden 17,50 EUR, im Reklamations-
+// protokoll standen weiter 3,50 EUR. Die Sperre (lockedQuantity) gilt jetzt auf ALLEN Mengenwegen, nicht nur bei + und -.
+const MENGE_GESPERRT="Reklamationspositionen werden im Reklamationsdialog geändert";
 function applyQuantity(q){
   const item=selectedCartItem();
   if(!item)return;
   if(istHalbeZeile(item))return setSystemHint(HALB_GESPERRT,"warn");
   if(gutscheinZeile(item))return setSystemHint("Gutschein-Betrag steht fest","warn");
+  if(item.lockedQuantity)return setSystemHint(MENGE_GESPERRT,"warn");
   rememberQuantityChange(item);
   item.qty=Math.max(1,Number(q)||1);
   quickQuantityKey=null;
@@ -5002,6 +5062,7 @@ function applyQuickQuantity(q){
   if(!item)return;
   if(istHalbeZeile(item))return setSystemHint(HALB_GESPERRT,"warn");
   if(gutscheinZeile(item))return setSystemHint("Gutschein-Betrag steht fest","warn");
+  if(item.lockedQuantity)return setSystemHint(MENGE_GESPERRT,"warn");
   const value=Math.max(1,Number(q)||1);
   const now=Date.now();
   rememberQuantityChange(item);
@@ -5151,7 +5212,7 @@ el("operatorBtn").onclick=()=>{
   // Anwesenheits-LED vor jedem Pseudonym (nicht vor "Team", das ist kein echter Mensch mit
   // eigenem Stempelstatus). Farbe kommt aus kc-team-praesenz.js - zentral vom Manager, wenn
   // erreichbar, sonst aus den rein lokalen Stempel-Daten dieser Kasse.
-  el("operatorList").innerHTML=profiles.map(profile=>`<button type="button" data-operator-id="${profile.id}" class="${profile.name===state.master.operatorName?"active":""}">${profile.id==="team"?"":`<span class="operator-led operator-led-${window.KCTeamPraesenz?window.KCTeamPraesenz.farbe(profile.id):"rot"}"></span>`}${profile.name}${profile.name===state.master.operatorName?" ✓":""}</button>`).join("");
+  el("operatorList").innerHTML=profiles.map(profile=>`<button type="button" data-operator-id="${escapeHtml(profile.id)}" class="${profile.name===state.master.operatorName?"active":""}">${profile.id==="team"?"":`<span class="operator-led operator-led-${window.KCTeamPraesenz?window.KCTeamPraesenz.farbe(profile.id):"rot"}"></span>`}${escapeHtml(profile.name)}${profile.name===state.master.operatorName?" ✓":""}</button>`).join("");
   el("operatorList").querySelectorAll("button").forEach(button=>button.onclick=()=>{confirmOperator(profiles.find(profile=>profile.id===button.dataset.operatorId));el("operatorDialog").close()});
   el("operatorDialog").showModal();
   window.KCTeamPraesenz?.aktualisieren();
@@ -5251,6 +5312,7 @@ function applyKeypadValue(){
   }else if(mode==="quantity"){
     const item=selectedCartItem(),qty=Math.trunc(value);
     if(!item)return setSystemHint("Bitte zuerst eine Bonposition markieren","warn");
+    if(item.lockedQuantity)return setSystemHint(gutscheinZeile(item)?"Gutschein-Betrag steht fest":MENGE_GESPERRT,"warn");
     if(!Number.isFinite(qty)||qty<1||qty>999)return setSystemHint("Menge muss zwischen 1 und 999 liegen","warn");
     rememberQuantityChange(item);item.qty=qty;renderCart();setSystemHint(`${item.name}: Menge auf ${qty} gesetzt`);
   }else if(mode==="discount"){
@@ -5341,7 +5403,7 @@ el("voidBonBtn").onclick=voidBon;
     const liste=allProductsForCategory();
     produktSpalte.innerHTML=`<div class="kc-cep-head">${escapeHtml(state.activeCategory)}</div>`+
       `<div class="kc-cep-grid">`+liste.map(p=>
-      `<button type="button" class="kc-cep-item" data-id="${p.id}" title="${escapeHtml(p.name)}">
+      `<button type="button" class="kc-cep-item" data-id="${escapeHtml(p.id)}" title="${escapeHtml(p.name)}">
          <img src="${safeImage(p.image)}" alt="">
          <span>${escapeHtml(p.shortName||p.name)}</span>
          <b>${money(p.price)}</b>
@@ -5358,7 +5420,7 @@ el("voidBonBtn").onclick=voidBon;
   function renderFavoritenleiste(){
     const liste=favoritenArtikel();
     favoritenLeiste.innerHTML=`<span class="kc-cef-titel">★</span>`+liste.map(p=>
-      `<button type="button" class="kc-cef-item" data-id="${p.id}" title="${escapeHtml(p.name)}">
+      `<button type="button" class="kc-cef-item" data-id="${escapeHtml(p.id)}" title="${escapeHtml(p.name)}">
          <span>${escapeHtml(p.shortName||p.name)}</span><b>${money(p.price)}</b>
        </button>`).join("");
     favoritenLeiste.querySelectorAll(".kc-cef-item").forEach(btn=>btn.addEventListener("click",()=>selectProduct(btn.dataset.id)));
@@ -5968,13 +6030,13 @@ function kcValidateAccountCart(a){
 function kcRenderAccountList(){
   const q=(el("accountSearch")?.value||"").toLowerCase();
   const rows=kcAccounts().filter(a=>kcAccountValid(a)&&a.name.toLowerCase().includes(q));
-  el("accountList").innerHTML=rows.map(a=>{const b=kcBalanceView(a.id);return `<button type="button" data-account="${a.id}"><b>${escapeHtml(a.name)}</b><small>Offen ${money(b.total)} · Limit ${a.limit?money(a.limit):"unbegrenzt"}</small></button>`}).join("")||"<p>Kein freigegebenes Konto gefunden.</p>";
+  el("accountList").innerHTML=rows.map(a=>{const b=kcBalanceView(a.id);return `<button type="button" data-account="${escapeHtml(a.id)}"><b>${escapeHtml(a.name)}</b><small>Offen ${money(b.total)} · Limit ${a.limit?money(a.limit):"unbegrenzt"}</small></button>`}).join("")||"<p>Kein freigegebenes Konto gefunden.</p>";
   el("accountList").querySelectorAll("[data-account]").forEach(b=>b.onclick=()=>kcSelectAccount(b.dataset.account));
 }
 function kcSelectAccount(id){
   kcSelectedAccountId=id;const a=kcAccounts().find(x=>x.id===id),v=kcValidateAccountCart(a),p=el("accountSelectedPanel");p.hidden=false;
   el("accountSelectedName").textContent=a.name;
-  el("accountBalanceInfo").innerHTML=`<p><b>Bisher offen: ${money(v.bal.total)}</b><br><small>${v.bal.quality}${v.bal.asOf?` · Zentralstand ${new Date(v.bal.asOf).toLocaleString("de-DE")}`:""}</small></p>`;
+  el("accountBalanceInfo").innerHTML=`<p><b>Bisher offen: ${money(v.bal.total)}</b><br><small>${escapeHtml(v.bal.quality)}${v.bal.asOf?` · Zentralstand ${new Date(v.bal.asOf).toLocaleString("de-DE")}`:""}</small></p>`;
   el("accountRuleInfo").innerHTML=`<p>Erlaubt: ${(a.allowedGroups||[]).join(", ")||"nur Einzelartikel"} · Höchstbetrag: ${a.limit?money(a.limit):"unbegrenzt"}</p>`;
   el("accountCartValidation").innerHTML=v.denied.length?`<div class="validation-error">${v.denied.map(x=>escapeHtml(x.reason)).join("<br>")}</div>`:`<div class="validation-ok">Alle Positionen freigegeben · neuer Stand ${money(v.newAmount)}</div>`;
   el("postToAccountBtn").disabled=!v.allOk;
@@ -5995,7 +6057,7 @@ async function kcPostAccount(){
 function kcRenderBalanceOverview(){
   const accounts=kcAccounts().filter(kcAccountValid);
   el("balanceDialogTitle").textContent="Kontostände";
-  el("balanceDialogBody").innerHTML=accounts.map(a=>{const b=kcBalanceView(a.id);return `<button type="button" class="balance-row" data-balance-account="${a.id}"><span><b>${escapeHtml(a.name)}</b><small>${escapeHtml(b.quality)}</small></span><strong>${money(b.total)}</strong></button>`}).join("")||'<p class="balance-empty">Keine aktiven Konten vorhanden.</p>';
+  el("balanceDialogBody").innerHTML=accounts.map(a=>{const b=kcBalanceView(a.id);return `<button type="button" class="balance-row" data-balance-account="${escapeHtml(a.id)}"><span><b>${escapeHtml(a.name)}</b><small>${escapeHtml(b.quality)}</small></span><strong>${money(b.total)}</strong></button>`}).join("")||'<p class="balance-empty">Keine aktiven Konten vorhanden.</p>';
   el("balanceDialogBody").querySelectorAll("[data-balance-account]").forEach(btn=>btn.onclick=()=>kcRenderBalanceDetail(btn.dataset.balanceAccount));
 }
 function kcRenderBalanceDetail(id){
@@ -6019,9 +6081,9 @@ function kcOpenBalance(){
 }
 function kcRenderAccountControl(){
   const groups=[...new Set(PRODUCTS.map(p=>p.category))];el("amGroups").innerHTML=groups.map(g=>`<label><input type="checkbox" value="${escapeHtml(g)}">${escapeHtml(g)}</label>`).join("");
-  const rows=kcAccounts();el("amAccounts").innerHTML=rows.map(a=>`<button type="button" data-edit-account="${a.id}"><b>${escapeHtml(a.name)}</b><small>${a.status} · ${a.validFrom||"offen"} bis ${a.validUntil||"offen"} · Limit ${a.limit?money(a.limit):"∞"}</small></button>`).join("");
+  const rows=kcAccounts();el("amAccounts").innerHTML=rows.map(a=>`<button type="button" data-edit-account="${escapeHtml(a.id)}"><b>${escapeHtml(a.name)}</b><small>${a.status} · ${a.validFrom||"offen"} bis ${a.validUntil||"offen"} · Limit ${a.limit?money(a.limit):"∞"}</small></button>`).join("");
   el("amAccounts").querySelectorAll("[data-edit-account]").forEach(b=>b.onclick=()=>kcLoadAccountControl(b.dataset.editAccount));
-  const opts=rows.map(a=>`<option value="${a.id}">${escapeHtml(a.name)}</option>`).join("");el("invoiceAccount").innerHTML=opts;
+  const opts=rows.map(a=>`<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`).join("");el("invoiceAccount").innerHTML=opts;
   const inv=kcInvoices();el("invoiceSelect").innerHTML=inv.filter(x=>x.status==="issued").map(x=>`<option value="${x.invoiceId}">${x.invoiceNo} · ${escapeHtml(x.accountName)} · ${money(x.total)}</option>`).join("");
 }
 function kcLoadAccountControl(id){

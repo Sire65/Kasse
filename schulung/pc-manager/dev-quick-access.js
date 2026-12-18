@@ -1,17 +1,9 @@
-/* KC MarktKasse Manager V0.29.19
-   Temporärer Entwicklungs-Schnellzugang.
-   Aktivierung ausschließlich per Doppelklick auf die Überschrift im Entsperrdialog.
-   Keine Speicherung: Nach jedem Neuladen ist der Manager wieder regulär gesperrt.
+/* KC-MANAGER-SPERRE-OHNE-HINTERTUER (18.12.2026): Der "Entwicklungs-Schnellzugang" aus V0.29.19 (Doppelklick auf die
+   Ueberschrift des Entsperrdialogs oeffnete den Manager ohne PIN) ist ENTFERNT - wie in seiner eigenen Beschreibung
+   fuer die Produktivfreigabe verlangt. Der Manager oeffnet nur noch mit der Master-PIN (oder "Auf diesem PC
+   angemeldet bleiben"). Diese Datei laedt weiterhin die Zusatzmodule (siehe unten); ihr Name bleibt, damit die
+   Einbindung in index.html und die Modulliste unveraendert bleiben.
 */
-(()=>{
-  'use strict';
-  const title=document.getElementById('authTitle');
-  const dialog=document.getElementById('authDialog');
-  if(!title||!dialog)return;
-  function showDevelopmentBadge(){let badge=document.getElementById('devQuickAccessBadge');if(!badge){badge=document.createElement('div');badge.id='devQuickAccessBadge';badge.className='dev-quick-access-badge';badge.setAttribute('role','status');badge.innerHTML='<strong>ENTWICKLUNGSMODUS</strong><span>Manager-Schnellzugang ohne PIN aktiv · endet beim Neuladen</span>';document.body.appendChild(badge);}badge.hidden=false;}
-  function unlockForDevelopment(){try{managerUnlocked=true;document.body.classList.remove('manager-locked');if(dialog.open)dialog.close();showDevelopmentBadge();const fn=pendingAuth;pendingAuth=null;if(typeof fn==='function')fn();}catch(error){console.error('Entwicklungs-Schnellzugang konnte nicht aktiviert werden.',error);alert('Der Entwicklungs-Schnellzugang konnte nicht aktiviert werden.');}}
-  title.classList.add('dev-quick-access-trigger');title.title='Entwicklungsphase: Doppelklick aktiviert den temporären Schnellzugang';title.addEventListener('dblclick',event=>{event.preventDefault();event.stopPropagation();unlockForDevelopment();});
-})();
 
 /* Zusatzmodule getrennt und in fester Reihenfolge laden. Ein gemeinsamer Git-Hauptstand, keine Parallelversion. */
 (()=>{

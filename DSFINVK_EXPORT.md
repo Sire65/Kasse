@@ -1,6 +1,6 @@
 # Finanzamt-Export (DSFinV-K) im PC-Manager
 
-Feature-ID: **KC-PCM-DSFINVK** · Stand 18.12.2026 · Programmstand r120 (`0.31.3.6-r120-tse-export`) · Kern 1.1.0
+Feature-ID: **KC-PCM-DSFINVK** · Stand 18.12.2026 · Programmstand r121 (`0.31.3.6-r121-dsfinvk-tse`) · Kern 1.1.0
 Kern `cores/dsfinvk-export-core/dsfinvk-export-core.js` 1.0.0 · amtliche Vorgabe `dsfinvk-vorgabe-2-4.js` (DSFinV-K 2.4) ·
 PC-Manager `kc-dsfinvk-export.js` 1.0.0 · Status: **DEV** – nicht steuerlich geprüft, keine Aussage zur Ordnungsmäßigkeit
 
@@ -67,7 +67,7 @@ Grundsatz: **Es wird nichts erfunden.** Nicht bestimmbarer Steuersatz = Umsatzst
 („UmsatzsteuerNichtErmittelbar“) und `KEINE_UST_ZUORDNUNG = 1` – genau dafür sieht die DSFinV-K diesen Schlüssel vor.
 Keine TSE = leere `tse.csv`, und `transactions_tse.csv` nennt je Vorgang den Grund; es gibt keine Platzhalter-Signatur.
 
-## TSE-Anschluss (vorbereitet seit r120)
+## TSE-Anschluss (vorbereitet seit r121)
 
 Der Weg ist durchgehend gebaut und getestet, es ist kein Umbau am Export mehr nötig:
 
@@ -137,7 +137,7 @@ Was dafür noch außerhalb des Exports fehlt (jeweils als Befund sichtbar, solan
 - [x] 20 Dateien nach amtlicher Vorgabe, `index.xml`, DTD, Prüfbericht im ZIP
 - [x] Fehlendes wird gemeldet, nie ergänzt; unbekannt ist nie „in Ordnung“
 - [x] Steuernummer im PC-Manager und in den verdeckten Stammdaten der Kasse
-- [x] Programmstand r120, Rechner neu gebaut, Versionsstand-Test grün
+- [x] Programmstand r121, Rechner neu gebaut, Versionsstand-Test grün
 - [x] TSE-Signaturen: Kasse meldet sie zum PC-Manager, Export übernimmt sie (getestet mit nachgebautem Dienst)
 - [ ] Sichtprüfung am Stand-PC mit echten Daten
 - [ ] Einlesen in ein Prüfprogramm (z. B. IDEA) – offen

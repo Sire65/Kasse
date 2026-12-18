@@ -524,7 +524,7 @@ const MANAGER_FEATURES=[
   {key:"groupColorMode",label:"Warengruppenfarben",group:"Darstellung",default:true}
 ];
 function normalizeFeatureSettings(){MANAGER_FEATURES.forEach(f=>{if(typeof settings[f.key]!=="boolean")settings[f.key]=f.default!==false;if(f.locked)settings[f.key]=true});settings.cashPayment=true;settings.showChange=true}
-function renderFeatureConfig(){const root=el("featureConfigSections");if(!root)return;normalizeFeatureSettings();const groups={};MANAGER_FEATURES.forEach(f=>(groups[f.group]??=[]).push(f));root.innerHTML=Object.entries(groups).map(([group,items])=>`<article class="panel feature-config-card"><h3>${group}</h3><div class="feature-switch-list">${items.map(f=>`<div class="feature-switch-row"><div><strong>${f.label}</strong>${f.help?`<small>${f.help}</small>`:""}</div><label class="ios-switch ${f.locked?"locked":""}"><input type="checkbox" data-feature-key="${f.key}" ${settings[f.key]!==false?"checked":""} ${f.locked?"disabled":""}><span></span></label></div>`).join("")}</div></article>`).join("");root.querySelectorAll("[data-feature-key]").forEach(input=>input.onchange=()=>{settings[input.dataset.featureKey]=input.checked});const preview=el("featureDepositPreview");if(preview){const ids=["glasminus","zangeminus","glaszangebundleminus"];preview.innerHTML=ids.map(id=>{const a=articles.find(x=>x.id===id);return a?`<div class="feature-deposit-item"><img src="../pos/${a.image||"assets/pfand_placeholder.svg"}" alt=""><div><strong>${a.name}</strong><span>${Number(a.price).toFixed(2).replace(".",",")} €</span><small>${a.info?.important||"Rückgabeartikel"}</small></div></div>`:""}).join("")}}
+function renderFeatureConfig(){const root=el("featureConfigSections");if(!root)return;normalizeFeatureSettings();const groups={};MANAGER_FEATURES.forEach(f=>(groups[f.group]??=[]).push(f));root.innerHTML=Object.entries(groups).map(([group,items])=>`<article class="panel feature-config-card"><h3>${group}</h3><div class="feature-switch-list">${items.map(f=>`<div class="feature-switch-row"><div><strong>${f.label}</strong>${f.help?`<small>${f.help}</small>`:""}</div><label class="ios-switch ${f.locked?"locked":""}"><input type="checkbox" data-feature-key="${f.key}" ${settings[f.key]!==false?"checked":""} ${f.locked?"disabled":""}><span></span></label></div>`).join("")}</div></article>`).join("");root.querySelectorAll("[data-feature-key]").forEach(input=>input.onchange=()=>{settings[input.dataset.featureKey]=input.checked});const preview=el("featureDepositPreview");if(preview){const ids=["glasminus","zangeminus","glaszangebundleminus"];preview.innerHTML=ids.map(id=>{const a=articles.find(x=>x.id===id);return a?`<div class="feature-deposit-item"><img src="../pos/${escAttr(a.image||"assets/pfand_placeholder.svg")}" alt=""><div><strong>${escAttr(a.name)}</strong><span>${Number(a.price).toFixed(2).replace(".",",")} €</span><small>${escAttr(a.info?.important||"Rückgabeartikel")}</small></div></div>`:""}).join("")}}
 function ensureDepositReturnArticles(){const defs=[{id:"glasminus",name:"Glasrückgabe",category:"Pfand",price:-2,receiptText:"Glasrückgabe",image:"assets/pfandrueckgabe_version_3.png",color:"#9f1239",active:true,quantity:1,unit:"Stück",taxRate:0},{id:"zangeminus",name:"Feuerzange Rückgabe",category:"Pfand",price:-2,receiptText:"Feuerzange Rückgabe",image:"assets/feuerzange_placeholder.svg",color:"#9f1239",active:true,quantity:1,unit:"Stück",taxRate:0,info:{}},{id:"glaszangebundleminus",name:"Glas + Feuerzange Rückgabe",category:"Pfand",price:-4,receiptText:"Komplettrückgabe Glas + Feuerzange",image:"assets/pfand_bundle_placeholder.svg",color:"#9f1239",active:true,quantity:1,unit:"Bundle",taxRate:0,info:{}}];defs.forEach(d=>{const i=articles.findIndex(a=>a.id===d.id);if(i<0)articles.push(d);else articles[i]={...d,...articles[i],price:d.price,category:"Pfand"}})}
 
 function saveAll(){window.KCImagesV3.apply(articles);localStorage.setItem("kcm_groups",JSON.stringify(groups));localStorage.setItem("kcm_articles",JSON.stringify(articles));localStorage.setItem("kcm_accounts",JSON.stringify(accounts));localStorage.setItem("kcm_settings",JSON.stringify(settings));localStorage.setItem("kcm_registers",JSON.stringify(registers));localStorage.setItem("kcm_sales",window.KCSalesImportCore?.stringifyStorage?.(sales)||JSON.stringify(sales));localStorage.setItem("kcm_devices",JSON.stringify(devices));localStorage.setItem("kcm_receipt",JSON.stringify(receipt));localStorage.setItem("kcm_closings",JSON.stringify(closings));localStorage.setItem("kcm_cashcounts",JSON.stringify(cashCounts));localStorage.setItem("kcm_sync",JSON.stringify(syncSettings));localStorage.setItem("kcm_cash_movements",JSON.stringify(cashMovementsLog));localStorage.setItem("kcm_cash_audit",JSON.stringify(cashAuditLog));
@@ -794,23 +794,23 @@ function logExchange(pkg,result,details){
 function renderExchangeLog(){
   const body=el("exchangeLogBody");if(!body)return;
   body.innerHTML=exchangeLog.map(x=>`<tr><td>${new Date(x.time).toLocaleString("de-DE")}</td>
-    <td>${x.packageId}</td><td>${x.type}</td><td>${x.source}</td>
-    <td class="${x.result==="imported"?"exchange-ok":"exchange-conflict"}">${x.result}</td><td>${x.details}</td></tr>`).join("");
+    <td>${escAttr(x.packageId)}</td><td>${escAttr(x.type)}</td><td>${escAttr(x.source)}</td>
+    <td class="${x.result==="imported"?"exchange-ok":"exchange-conflict"}">${escAttr(x.result)}</td><td>${escAttr(x.details)}</td></tr>`).join("");
 }
 function renderPosAdminAudit(){
   const body=el("posAdminAuditBody");if(!body)return;
   body.innerHTML=posAdminAudit.slice().sort((a,b)=>String(b.time).localeCompare(String(a.time))).map(x=>`<tr>
-    <td>${new Date(x.time).toLocaleString("de-DE")}</td><td>${x.registerName||x.registerId||"—"}</td>
-    <td>${x.actor||"Hauptverwalter"}</td><td>${x.loginMethod||"—"}</td><td>${x.action||"—"}</td><td>${x.result||"—"}</td></tr>`).join("")||'<tr><td colspan="6">Noch keine Vor-Ort-Änderungen importiert.</td></tr>';
+    <td>${new Date(x.time).toLocaleString("de-DE")}</td><td>${escAttr(x.registerName||x.registerId||"—")}</td>
+    <td>${escAttr(x.actor||"Hauptverwalter")}</td><td>${escAttr(x.loginMethod||"—")}</td><td>${escAttr(x.action||"—")}</td><td>${escAttr(x.result||"—")}</td></tr>`).join("")||'<tr><td colspan="6">Noch keine Vor-Ort-Änderungen importiert.</td></tr>';
 }
 function renderExchangePreview(pkg){
   const rows=diffExchangePackage(pkg);
   el("exchangeSummary").innerHTML=`
-    <div><span>Quelle</span><strong>${pkg.sourceSystem}</strong></div>
-    <div><span>Paketart</span><strong>${pkg.packageType}</strong></div>
-    <div><span>Paket-ID</span><strong>${pkg.packageId}</strong></div>
+    <div><span>Quelle</span><strong>${escAttr(pkg.sourceSystem)}</strong></div>
+    <div><span>Paketart</span><strong>${escAttr(pkg.packageType)}</strong></div>
+    <div><span>Paket-ID</span><strong>${escAttr(pkg.packageId)}</strong></div>
     <div><span>Erstellt</span><strong>${new Date(pkg.createdAt).toLocaleString("de-DE")}</strong></div>`;
-  el("exchangeDiffBody").innerHTML=rows.map(r=>`<tr><td>${r.name}</td><td>${r.added}</td><td>${r.changed}</td>
+  el("exchangeDiffBody").innerHTML=rows.map(r=>`<tr><td>${escAttr(r.name)}</td><td>${r.added}</td><td>${r.changed}</td>
     <td>${r.same}</td><td class="${r.conflicts?"exchange-conflict":""}">${r.conflicts}</td></tr>`).join("");
 }
 el("createExchangePackage").onclick=()=>{
@@ -849,8 +849,8 @@ el("applyExchangePackage").onclick=()=>{
   }catch(err){logExchange(pkg,"failed",err.message);el("exchangeImportStatus").textContent=`Fehler: ${err.message}`}
 };
 
-function fillCategories(){el("aCategory").innerHTML=groups.filter(g=>g.active).map(g=>`<option>${g.name}</option>`).join("");const auch=el("aAlsoIn");if(auch)auch.innerHTML=groups.filter(g=>g.active&&g.name!=="Kombi"&&g.name!=="Happy Hour").map(g=>`<label class="check"><input type="checkbox" data-also-in="${String(g.name).replace(/"/g,"&quot;")}"> ${g.name}</label>`).join("");el("rGroup").innerHTML='<option value="">Alle Warengruppen</option>'+groups.map(g=>`<option>${g.name}</option>`).join("")}
-function renderGroups(){el("groupBody").innerHTML=groups.map((g,i)=>`<tr data-i="${i}"><td>${g.id}</td><td>${g.name}</td><td>${g.sortOrder}</td><td><span style="display:inline-block;width:20px;height:14px;background:${g.color}"></span></td><td>${g.active?"Aktiv":"Inaktiv"}</td></tr>`).join("");el("groupBody").querySelectorAll("tr").forEach(r=>r.onclick=()=>loadGroup(+r.dataset.i))}
+function fillCategories(){el("aCategory").innerHTML=groups.filter(g=>g.active).map(g=>`<option>${escAttr(g.name)}</option>`).join("");const auch=el("aAlsoIn");if(auch)auch.innerHTML=groups.filter(g=>g.active&&g.name!=="Kombi"&&g.name!=="Happy Hour").map(g=>`<label class="check"><input type="checkbox" data-also-in="${String(g.name).replace(/"/g,"&quot;")}"> ${escAttr(g.name)}</label>`).join("");el("rGroup").innerHTML='<option value="">Alle Warengruppen</option>'+groups.map(g=>`<option>${escAttr(g.name)}</option>`).join("")}
+function renderGroups(){el("groupBody").innerHTML=groups.map((g,i)=>`<tr data-i="${i}"><td>${escAttr(g.id)}</td><td>${escAttr(g.name)}</td><td>${g.sortOrder}</td><td><span style="display:inline-block;width:20px;height:14px;background:${g.color}"></span></td><td>${g.active?"Aktiv":"Inaktiv"}</td></tr>`).join("");el("groupBody").querySelectorAll("tr").forEach(r=>r.onclick=()=>loadGroup(+r.dataset.i))}
 function loadGroup(i){gIndex=i;const g=groups[i];el("gId").value=g.id;el("gName").value=g.name;el("gShort").value=g.shortName||"";el("gSort").value=g.sortOrder;el("gColor").value=g.color;el("gActive").checked=g.active;el("gNotes").value=g.notes||""}
 function readGroup(){return cleanGroup({id:el("gId").value.trim(),name:el("gName").value.trim(),shortName:el("gShort").value.trim(),sortOrder:+el("gSort").value||0,color:el("gColor").value,active:el("gActive").checked,notes:el("gNotes").value},gIndex)}
 document.querySelectorAll("#groupToolbar button").forEach(b=>b.onclick=()=>{const c=b.dataset.cmd;if(c==="new"){gIndex=-1;["gId","gName","gShort","gNotes"].forEach(id=>el(id).value="");el("gActive").checked=true;return}if(c==="save"){const g=readGroup();if(!g.id||!g.name)return alert("Nummer und Bezeichnung erforderlich");if(gIndex>=0)groups[gIndex]=g;else groups.push(g);queueSync("group","upsert",g);saveAll();renderGroups();fillCategories()}if(c==="delete"&&gIndex>=0){groups.splice(gIndex,1);gIndex=0;saveAll();renderGroups();fillCategories()}if(c==="export")download("Warengruppen.json",JSON.stringify(groups,null,2));if(c==="print")window.print()});
@@ -884,9 +884,9 @@ function renderPriceHistory(){
     <td>${money(x.oldPrice)}</td>
     <td>${money(x.newPrice)}</td>
     <td>${new Date(x.changedAt).toLocaleString("de-DE")}</td>
-    <td>${x.user||""}</td>
-    <td>${x.reason||""}</td>
-    <td>${x.status||"scheduled"}</td>
+    <td>${escAttr(x.user||"")}</td>
+    <td>${escAttr(x.reason||"")}</td>
+    <td>${escAttr(x.status||"scheduled")}</td>
   </tr>`).join("");
 }
 
@@ -894,7 +894,7 @@ function renderBig14Editor(){const host=el("aBig14Editor");if(!host)return;host.
 function setBig14Values(info={}){document.querySelectorAll("[data-big14]").forEach(node=>node.value=ALLERGEN_VALUES.includes(info.allergens?.[node.dataset.big14])?info.allergens[node.dataset.big14]:"not-checked")}
 function readBig14Values(){const result={};document.querySelectorAll("[data-big14]").forEach(node=>result[node.dataset.big14]=node.value);return result}
 function fieldNumber(id){const v=el(id).value;return v===""?null:Number(v)}
-function renderArticles(){const body=el("articleBody");const gruppenRang=new Map(groups.slice().sort((a,b)=>a.sortOrder-b.sortOrder).map((g,i)=>[g.name,i]));const rows=articles.map((a,i)=>({a,i})).sort((x,y)=>(gruppenRang.get(x.a.category)??999)-(gruppenRang.get(y.a.category)??999)||(x.a.sortOrder>0?x.a.sortOrder:10000+x.i)-(y.a.sortOrder>0?y.a.sortOrder:10000+y.i));body.innerHTML=rows.map(({a,i})=>`<tr data-i="${i}"><td>${a.id}</td><td>${a.name}</td><td>${a.category}</td><td>${money(a.price)}</td><td><input type="checkbox" data-article-pl="${i}" ${a.priceListVisible!==false?"checked":""} aria-label="${escAttr(a.name)} in Präsentations-Preislisten anzeigen" title="In Präsentations-Preislisten anzeigen"></td></tr>`).join("");body.querySelectorAll("tr").forEach(r=>r.onclick=()=>loadArticle(+r.dataset.i));body.querySelectorAll("[data-article-pl]").forEach(box=>box.onclick=event=>{event.stopPropagation();const article=articles[Number(box.dataset.articlePl)];if(!article)return;article.priceListVisible=box.checked;queueSync("article","upsert",article);saveAll();globalThis.KCManagerMessages?.success?.(`${article.name}: Präsentations-Preisliste ${box.checked?"eingeschaltet":"ausgeschaltet"}.`)})}
+function renderArticles(){const body=el("articleBody");const gruppenRang=new Map(groups.slice().sort((a,b)=>a.sortOrder-b.sortOrder).map((g,i)=>[g.name,i]));const rows=articles.map((a,i)=>({a,i})).sort((x,y)=>(gruppenRang.get(x.a.category)??999)-(gruppenRang.get(y.a.category)??999)||(x.a.sortOrder>0?x.a.sortOrder:10000+x.i)-(y.a.sortOrder>0?y.a.sortOrder:10000+y.i));body.innerHTML=rows.map(({a,i})=>`<tr data-i="${i}"><td>${escAttr(a.id)}</td><td>${escAttr(a.name)}</td><td>${escAttr(a.category)}</td><td>${money(a.price)}</td><td><input type="checkbox" data-article-pl="${i}" ${a.priceListVisible!==false?"checked":""} aria-label="${escAttr(a.name)} in Präsentations-Preislisten anzeigen" title="In Präsentations-Preislisten anzeigen"></td></tr>`).join("");body.querySelectorAll("tr").forEach(r=>r.onclick=()=>loadArticle(+r.dataset.i));body.querySelectorAll("[data-article-pl]").forEach(box=>box.onclick=event=>{event.stopPropagation();const article=articles[Number(box.dataset.articlePl)];if(!article)return;article.priceListVisible=box.checked;queueSync("article","upsert",article);saveAll();globalThis.KCManagerMessages?.success?.(`${escAttr(article.name)}: Präsentations-Preisliste ${box.checked?"eingeschaltet":"ausgeschaltet"}.`)})}
 function loadArticle(i){aIndex=i;const a=articles[i],d=a.depositComponents||[],info=cleanProductInfo(a.info||{}),n=info.nutrition||{};el("aId").value=a.id;el("aName").value=a.name;el("aCategory").value=a.category;el("aShort").value=a.shortName||"";el("aReceipt").value=a.receiptText||a.name;el("aBarcode").value=a.barcode||"";el("aUnit").value=a.unit||"Stück";el("aQty").value=a.quantity||1;el("aActive").checked=a.active!==false;el("aFavorite").checked=!!a.favorite;el("aPrice").value=a.price||0;el("aHalfAllowed").checked=a.halfAllowed===true;el("aHalfPrice").value=Number.isFinite(Number(a.halfPrice))&&Number(a.halfPrice)>0?Number(a.halfPrice).toFixed(2):"";el("aPurchase").value=a.purchasePrice||0;el("aTax").value=a.taxRate||19;el("aStock").value=a.stock||0;el("aMinStock").value=a.minStock||0;el("aStaff").checked=a.allowStaff!==false;el("aDepositRule").value=a.depositRule||"global";el("aOption").value=a.optionGroup||"";{const auch=Array.isArray(a.displayCategories)?a.displayCategories:[];document.querySelectorAll("#aAlsoIn [data-also-in]").forEach(c=>{c.checked=auch.includes(c.dataset.alsoIn);c.disabled=c.dataset.alsoIn===a.category});if(el("aHideOwn"))el("aHideOwn").checked=a.hideInOwnCategory===true&&auch.length>0;}el("aDep1Name").value=d[0]?.name||"";el("aDep1Price").value=d[0]?.price||0;el("aDep2Name").value=d[1]?.name||"";el("aDep2Price").value=d[1]?.price||0;el("aInfoStatus").value=info.status;el("aInfoVersion").value=info.version;el("aInfoShort").value=info.shortDescription||"";el("aIngredients").value=info.ingredients||"";el("aAllergens").value=info.legacyAllergens||"";el("aContents").value=info.additives||"";el("aImportant").value=info.important||"";el("aNotes").value=info.notes||"";el("aManufacturer").value=info.manufacturer||"";el("aSupplier").value=info.supplier||"";el("aInfoSource").value=info.source||"";el("aInfoValidAt").value=info.validAt||"";el("aInfoApprovedAt").value=info.approvedAt||"";el("aInfoApprovedBy").value=info.approvedBy||"";[["aEnergyKj",n.energyKj],["aEnergyKcal",n.energyKcal],["aFat",n.fat],["aSaturates",n.saturates],["aCarbohydrate",n.carbohydrate],["aSugars",n.sugars],["aProtein",n.protein],["aSalt",n.salt]].forEach(([id,v])=>el(id).value=v??"");setBig14Values(info);el("aColor").value=a.color||"#315d8d";el("aDisplay").value=a.displayMode||"global";el("aImage").value=a.image||"";el("aPreview").src=a.embeddedImage||artikelBildPfad(a.image)||"";renderPriceHistory();renderDepositGroups()}
 
 el("schedulePriceChange").onclick=()=>{
@@ -935,7 +935,7 @@ el("schedulePriceChange").onclick=()=>{
 function renderDepositGroups(){
   const a=articles[aIndex];if(!a)return;
   const selected=new Set(a.depositGroupIds||[]);
-  el("depositGroupChoices").innerHTML=depositGroups.map(g=>`<label><input type="checkbox" data-deposit-group="${g.id}" ${selected.has(g.id)?"checked":""}> ${g.name} · ${money(g.amount)}</label>`).join("");
+  el("depositGroupChoices").innerHTML=depositGroups.map(g=>`<label><input type="checkbox" data-deposit-group="${escAttr(g.id)}" ${selected.has(g.id)?"checked":""}> ${escAttr(g.name)} · ${money(g.amount)}</label>`).join("");
 }
 function selectedDepositGroups(){
   return [...document.querySelectorAll("[data-deposit-group]:checked")].map(x=>x.dataset.depositGroup);
@@ -970,7 +970,7 @@ function normalizeManagerOperatorProfiles(names=null){
 }
 function renderOperatorQrCards(){
   const profiles=normalizeManagerOperatorProfiles(),container=el("operatorQrCards");if(!container)return;
-  container.innerHTML=profiles.map(profile=>`<article class="operator-qr-card" data-operator-qr="${profile.id}"><h4>${profile.name}</h4><code>${profile.code}</code><canvas width="180" height="180" aria-label="QR-Code für ${profile.name}"></canvas><button type="button" data-save-operator="${profile.id}">Als Bild speichern</button> <button type="button" data-print-operator="${profile.id}">Drucken</button></article>`).join("");
+  container.innerHTML=profiles.map(profile=>`<article class="operator-qr-card" data-operator-qr="${escAttr(profile.id)}"><h4>${escAttr(profile.name)}</h4><code>${escAttr(profile.code)}</code><canvas width="180" height="180" aria-label="QR-Code für ${escAttr(profile.name)}"></canvas><button type="button" data-save-operator="${escAttr(profile.id)}">Als Bild speichern</button> <button type="button" data-print-operator="${escAttr(profile.id)}">Drucken</button></article>`).join("");
   profiles.forEach(profile=>drawRealQR(container.querySelector(`[data-operator-qr="${profile.id}"] canvas`),profile.code));
   container.querySelectorAll("[data-save-operator]").forEach(button=>button.onclick=()=>{const profile=profiles.find(x=>x.id===button.dataset.saveOperator),canvas=button.closest(".operator-qr-card").querySelector("canvas"),a=document.createElement("a");a.href=canvas.toDataURL("image/png");a.download=`KC_Bediener_${profile.id}.png`;a.click()});
   container.querySelectorAll("[data-print-operator]").forEach(button=>button.onclick=()=>{button.closest(".operator-qr-card").classList.add("print-target");document.body.classList.add("print-operator-qr");window.print();setTimeout(()=>{document.body.classList.remove("print-operator-qr");button.closest(".operator-qr-card").classList.remove("print-target")},500)});
@@ -991,16 +991,25 @@ function openManagerLock(){
   if(!el("authDialog").open)el("authDialog").showModal();setTimeout(()=>setup?el("authOwner").focus():el("authCode").focus(),50);
 }
 function requireAuth(fn){if(managerUnlocked)return fn?.();pendingAuth=fn;openManagerLock()}
+// KC-PIN-SPERRE-DAUERHAFT (18.12.2026, Pruefung Punkt 13): Die Master-PIN liess sich beliebig oft probieren. Jetzt: nach 5
+// Fehlversuchen 30 s Pause, bei weiterem Scheitern laenger (60 s, 2 min ... hoechstens 10 min). Die Sperre steht im
+// Speicher des PCs und uebersteht das Neuladen. Die richtige PIN setzt sie zurueck.
+const MANAGER_SPERRE_KEY="kcm_manager_sperre_v1";
+function managerSperreLesen(){try{const s=JSON.parse(localStorage.getItem(MANAGER_SPERRE_KEY)||"{}"),jetzt=Date.now();return {versuche:Math.max(0,Number(s.versuche)||0),bis:Math.min(Math.max(0,Number(s.bis)||0),jetzt+600000),stufe:Math.min(10,Math.max(0,Number(s.stufe)||0))}}catch{return {versuche:0,bis:0,stufe:0}}}
+function managerSperreRest(){return Math.max(0,Math.ceil((managerSperreLesen().bis-Date.now())/1000))}
+function managerFehlversuch(){const s=managerSperreLesen();s.versuche++;if(s.versuche>=5){s.bis=Date.now()+Math.min(30000*2**s.stufe,600000);s.stufe=Math.min(10,s.stufe+1);s.versuche=0}try{localStorage.setItem(MANAGER_SPERRE_KEY,JSON.stringify(s))}catch{}return s}
 el("authDialog").addEventListener("cancel",event=>event.preventDefault());
 el("authConfirm").onclick=async event=>{
   event.preventDefault();const pin=el("authCode").value,setup=!managerSecurity?.pinHash;
+  if(!setup&&managerSperreRest()>0)return alert(`Zu viele Fehlversuche. Bitte ${managerSperreRest()} Sekunden warten.`);
   if(!/^\d{6}$/.test(pin))return alert("Bitte eine sechsstellige Master-PIN eingeben.");
   if(setup){
     const owner=el("authOwner").value.trim();if(!owner)return alert("Bitte den Namen des Verantwortlichen eingeben.");
     if(pin!==el("authConfirmCode").value)return alert("Die beiden Master-PINs stimmen nicht überein.");
     const salt=b64(crypto.getRandomValues(new Uint8Array(16))),iterations=250000,pinHash=await deriveManagerPin(pin,salt,iterations);
     managerSecurity={version:1,owner,salt,iterations,pinHash,createdAt:new Date().toISOString()};localStorage.setItem(MANAGER_SECURITY_KEY,JSON.stringify(managerSecurity));
-  }else if(await deriveManagerPin(pin,managerSecurity.salt,managerSecurity.iterations)!==managerSecurity.pinHash){return alert("Master-PIN nicht richtig.")}
+  }else if(await deriveManagerPin(pin,managerSecurity.salt,managerSecurity.iterations)!==managerSecurity.pinHash){const s=managerFehlversuch();el("authCode").value="";return alert(s.bis>Date.now()?`Master-PIN nicht richtig. Zu viele Fehlversuche – bitte ${managerSperreRest()} Sekunden warten.`:"Master-PIN nicht richtig.")}
+  try{localStorage.removeItem(MANAGER_SPERRE_KEY)}catch{}
   managerUnlocked=true;document.body.classList.remove("manager-locked");el("authDialog").close();const fn=pendingAuth;pendingAuth=null;fn?.();
 }
 function b64(bytes){return btoa(String.fromCharCode(...bytes))}function unb64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}
@@ -1084,7 +1093,7 @@ el("importSales").onclick=()=>requireAuth(async()=>{
       if(pkg.format!=="KC_ENCRYPTED_V1")throw new Error("Keine mit dem KC-Format verschlüsselte Datei.");
       const payload=await decryptObject(pkg,password);
       entschluesselterInhalt=payload;
-      resultEl.innerHTML=`<strong>Erfolgreich entschlüsselt.</strong><br>Format: ${payload.format||"unbekannt"}${payload.registerName?` · Kasse: ${payload.registerName}`:""}<pre style="max-height:300px;overflow:auto;background:#f8fafc;padding:8px;border-radius:6px;">${JSON.stringify(payload,null,2).slice(0,4000)}</pre>`;
+      resultEl.innerHTML=`<strong>Erfolgreich entschlüsselt.</strong><br>Format: ${payload.format||"unbekannt"}${payload.registerName?` · Kasse: ${escAttr(payload.registerName)}`:""}<pre style="max-height:300px;overflow:auto;background:#f8fafc;padding:8px;border-radius:6px;">${JSON.stringify(payload,null,2).slice(0,4000)}</pre>`;
       el("recoveryDownload").hidden=false;
       window.KCManagerMessages?.success?.("Datei erfolgreich entschlüsselt.");
     }catch(err){
@@ -1108,7 +1117,7 @@ function filteredSales(){
   const payment=el("rPayment")?.value||"";
   let rows=[];
   sales.filter(t=>
-    !t.training&&t.type!=="personal"&&t.type!=="helfer"&&
+    !t.training&&t.type!=="personal"&&t.type!=="helfer"&&t.originalType!=="personal"&&t.originalType!=="helfer"&&
     (!rid||t.registerId===rid)&&
     (!from||String(t.time).slice(0,10)>=from)&&
     (!to||String(t.time).slice(0,10)<=to)&&
@@ -1156,11 +1165,11 @@ function renderReport(){
   if(el("rDataType").value==="tips"){
     const rid=el("rRegister").value,from=el("rFrom").value,to=el("rTo").value,operator=(el("rOperator").value||"").trim().toLowerCase();
     const tips=managerTips.filter(t=>!t.training&&(!rid||t.registerId===rid)&&(!from||String(t.time).slice(0,10)>=from)&&(!to||String(t.time).slice(0,10)<=to)&&(!operator||String(t.operator||"").toLowerCase().includes(operator)));
-    el("reportBody").innerHTML=tips.map(t=>`<tr><td>${t.registerName||t.registerId}</td><td>${String(t.time).slice(0,10)}</td><td>${t.bonNumber||""}</td><td>Trinkgeld · ${t.source}</td><td>1</td><td>${money(t.amount)}</td></tr>`).join("");
+    el("reportBody").innerHTML=tips.map(t=>`<tr><td>${escAttr(t.registerName||t.registerId)}</td><td>${String(t.time).slice(0,10)}</td><td>${t.bonNumber||""}</td><td>Trinkgeld · ${escAttr(t.source)}</td><td>1</td><td>${money(t.amount)}</td></tr>`).join("");
     return;
   }
   const rows=filteredSales();
-  el("reportBody").innerHTML=rows.map(r=>`<tr><td>${r.registerName||r.registerId}</td><td>${r.date}</td><td>${r.bon||""}</td><td>${r.name}${r.zuArtikel?` <small>(zu ${cleanText(r.zuArtikel,60)})</small>`:""}</td><td>${r.qty}</td><td>${money(zeilenBetrag(r))}</td></tr>`).join("")
+  el("reportBody").innerHTML=rows.map(r=>`<tr><td>${escAttr(r.registerName||r.registerId)}</td><td>${escAttr(r.date)}</td><td>${escAttr(r.bon||"")}</td><td>${escAttr(r.name)}${r.zuArtikel?` <small>(zu ${cleanText(r.zuArtikel,60)})</small>`:""}</td><td>${r.qty}</td><td>${money(zeilenBetrag(r))}</td></tr>`).join("")
 }
 el("applyReport").onclick=renderReport;["rRegister","rGroup","rFrom","rTo","rPayment","rDataType"].forEach(id=>el(id).onchange=renderReport);el("rOperator").oninput=renderReport
 
@@ -1177,7 +1186,7 @@ const PRACTICE_STEPS=[
 {id:"backup",label:"Sicherung erstellen"}
 ];
 function renderPractice(){
-  el("practiceSteps").innerHTML=PRACTICE_STEPS.map((s,i)=>`<div class="practice-step ${practiceState[s.id]?"done":""}"><strong>${i+1}</strong><span>${s.label}</span><button type="button" data-practice="${s.id}">${practiceState[s.id]?"Bestanden ✓":"Als bestanden markieren"}</button></div>`).join("");
+  el("practiceSteps").innerHTML=PRACTICE_STEPS.map((s,i)=>`<div class="practice-step ${practiceState[s.id]?"done":""}"><strong>${i+1}</strong><span>${escAttr(s.label)}</span><button type="button" data-practice="${s.id}">${practiceState[s.id]?"Bestanden ✓":"Als bestanden markieren"}</button></div>`).join("");
   el("practiceSteps").querySelectorAll("button").forEach(b=>b.onclick=()=>{practiceState[b.dataset.practice]=true;saveAll();renderPractice()});
 }
 el("resetPractice").onclick=()=>{practiceState={};saveAll();renderPractice()};
@@ -1218,7 +1227,7 @@ function renderDashboard(){
   const combos={};
   sales.forEach(t=>{const names=(t.items||[]).map(i=>i.name).sort();for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){const k=`${names[i]} + ${names[j]}`;combos[k]=(combos[k]||0)+1}});
   localStorage.setItem("kcm_combinations",JSON.stringify(combos));
-  el("gaugeContainer").innerHTML=registers.map(r=>`<div class="gauge" style="--value:${Math.min(100,rows.filter(x=>x.registerId===r.id).length*5)}"><span>${r.name}<br>${rows.filter(x=>x.registerId===r.id).length} Pos.</span></div>`).join("")
+  el("gaugeContainer").innerHTML=registers.map(r=>`<div class="gauge" style="--value:${Math.min(100,rows.filter(x=>x.registerId===r.id).length*5)}"><span>${escAttr(r.name)}<br>${rows.filter(x=>x.registerId===r.id).length} Pos.</span></div>`).join("")
 }
 function aggregate(rows,key){const m={};rows.forEach(r=>m[key(r)]=(m[key(r)]||0)+zeilenBetrag(r));return m}
 /* BEFUND 31.08.2026: der Betrag wurde starr hinter das Balkenende geschrieben (155+w). Beim
@@ -1250,16 +1259,16 @@ function drawBar(c,data,top=false){
 function drawPie(c,data){const ctx=c.getContext("2d"),entries=Object.entries(data),total=entries.reduce((s,x)=>s+x[1],0)||1,colors=["#175d9d","#efb13c","#15942a","#c82c25","#7b61a8"];ctx.clearRect(0,0,c.width,c.height);let a=-Math.PI/2;entries.forEach((e,i)=>{const color=colors[i%colors.length],n=e[1]/total*Math.PI*2;ctx.beginPath();ctx.moveTo(150,130);ctx.arc(150,130,95,a,a+n);ctx.closePath();ctx.fillStyle=color;ctx.fill();a+=n;ctx.fillStyle=color;ctx.fillRect(288,26+i*25,13,13);ctx.fillStyle="#172033";ctx.fillText(`${e[0]} ${Math.round(e[1]/total*100)}%`,308,37+i*25)})}
 function exportRows(){return filteredSales().map(r=>[r.registerName||r.registerId,r.date,r.bon||"",r.zuArtikel?`${r.name} (zu ${r.zuArtikel})`:r.name,r.qty,zeilenBetrag(r).toFixed(2)])}
 el("reportCsv").onclick=()=>requireAuth(()=>download("Auswertung.csv",["Kasse;Datum;Bon;Artikel;Menge;Umsatz",...exportRows().map(r=>r.join(";"))].join("\n")));
-el("reportExcel").onclick=()=>requireAuth(()=>download("Auswertung.xls",`<table>${exportRows().map(r=>`<tr>${r.map(v=>`<td>${v}</td>`).join("")}</tr>`).join("")}</table>`));
+el("reportExcel").onclick=()=>requireAuth(()=>download("Auswertung.xls",`<table>${exportRows().map(r=>`<tr>${r.map(v=>`<td>${escAttr(v)}</td>`).join("")}</tr>`).join("")}</table>`));
 el("reportPrint").onclick=()=>requireAuth(()=>window.print());
 
 
 function fillLabelArticles(){
-  el("labelArticle").innerHTML=articles.map((a,i)=>`<option value="${i}">${a.name}</option>`).join("");
+  el("labelArticle").innerHTML=articles.map((a,i)=>`<option value="${i}">${escAttr(a.name)}</option>`).join("");
 }
 function labelCodeHtml(type,text){
   if(type==="none")return "";
-  return `<img class="label-code" src="${renderQrDataUrl(String(text||""))}" alt="QR-Code"><small>${text}</small>`;
+  return `<img class="label-code" src="${renderQrDataUrl(String(text||""))}" alt="QR-Code"><small>${escAttr(text)}</small>`;
 }
 function renderLabelPreview(){
   const a=articles[Number(el("labelArticle").value)||0];if(!a)return;
@@ -1282,14 +1291,14 @@ function renderLabelPreview(){
     : (a.info?.legacyAllergens||"");
   el("labelPreview").className=`label-preview ${el("labelSize").value}`;
   el("labelPreview").innerHTML=`
-    ${checks.club?`<strong>${settings.clubName}</strong><br>`:""}
-    ${checks.image&&a.embeddedImage?`<img src="${a.embeddedImage}">`:checks.image&&a.image?`<img src="${artikelBildPfad(a.image)}">`:""}
-    ${checks.name?`<h2>${a.name}</h2>`:""}
+    ${checks.club?`<strong>${escAttr(settings.clubName)}</strong><br>`:""}
+    ${checks.image&&a.embeddedImage?`<img src="${escAttr(a.embeddedImage)}">`:checks.image&&a.image?`<img src="${escAttr(artikelBildPfad(a.image))}">`:""}
+    ${checks.name?`<h2>${escAttr(a.name)}</h2>`:""}
     ${checks.price?`<div style="font-size:2.2rem;font-weight:900">${money(a.price)}</div>`:""}
-    ${checks.deposit&&deps.length?`<p>Pfand: ${deps.map(d=>`${d.name} ${money(d.amount)}`).join(" · ")}</p>`:""}
-    ${checks.allergens&&allergenText?`<p><strong>Allergene:</strong> ${allergenText}</p>`:""}
-    ${checks.ingredients&&a.info?.ingredients?`<p><strong>Zutaten:</strong> ${a.info.ingredients}</p>`:""}
-    ${checks.id?`<p>Art.-Nr. ${a.barcode||a.id}</p>`:""}
+    ${checks.deposit&&deps.length?`<p>Pfand: ${deps.map(d=>`${escAttr(d.name)} ${money(d.amount)}`).join(" · ")}</p>`:""}
+    ${checks.allergens&&allergenText?`<p><strong>Allergene:</strong> ${escAttr(allergenText)}</p>`:""}
+    ${checks.ingredients&&a.info?.ingredients?`<p><strong>Zutaten:</strong> ${escAttr(a.info.ingredients)}</p>`:""}
+    ${checks.id?`<p>Art.-Nr. ${escAttr(a.barcode||a.id)}</p>`:""}
     ${labelCodeHtml(el("labelCodeType").value,a.barcode||a.id)}
   `;
 }
@@ -1298,9 +1307,22 @@ el("refreshLabel").onclick=renderLabelPreview;
 el("printLabel").onclick=()=>{document.body.classList.add("print-label");window.print();setTimeout(()=>document.body.classList.remove("print-label"),100)};
 
 
+// KC-MANAGER-VOLLBACKUP-RUNDLAUF (18.12.2026): Das "Vollbackup" war nicht voll - Konten, Rezepte, Bestand, Wechselgeld-
+// Bewegungen, Bargeld-Protokoll, Einkauf/Schichten und Geschaeftsjahr fehlten. Diese Ablagen gehen jetzt unveraendert
+// (als Text, so wie sie im Speicher liegen) mit. Aeltere Sicherungen ohne diesen Block lassen die Ablagen unberuehrt.
+const VOLLBACKUP_ZUSATZ_ABLAGEN=["kcm_accounts","kcm_cash_movements","kcm_cash_audit","kcm_recipes_v1","kcm_recipe_serving_materials_v1","kcm_manager_stock_v1","kcm_manager_stock_ledger_v1","kcm_consumables_v1","kcm_combinations","kcm_closing_vermerke_v1","kcm_versendete_abschluesse_v1","kcm_finance_transfers_freigegeben_v1","kcm_exchange_inventory","kcm_exchange_purchases","kcm_exchange_expenses","kcm_exchange_shifts","kcm_exchange_staff","kcm_exchange_log","kcm_exchange_used","kcm_business_year","kcm_business_year_archive","kcm_warengruppen_reihenfolge_v1"];
+function leseZusatzAblagen(){
+  const ablagen={};
+  VOLLBACKUP_ZUSATZ_ABLAGEN.forEach(schluessel=>{const wert=localStorage.getItem(schluessel);if(wert!==null)ablagen[schluessel]=wert});
+  return ablagen;
+}
+function schreibeZusatzAblagen(ablagen){
+  if(!ablagen||typeof ablagen!=="object"||Array.isArray(ablagen))return;
+  VOLLBACKUP_ZUSATZ_ABLAGEN.forEach(schluessel=>{const wert=ablagen[schluessel];if(typeof wert==="string")localStorage.setItem(schluessel,wert);else localStorage.removeItem(schluessel)});
+}
 function fullBackupObject(){
   return {
-    format:"KC_FULL_BACKUP",version:4,appVersion:VERSION,createdAt:new Date().toISOString(),
+    format:"KC_FULL_BACKUP",version:5,appVersion:VERSION,createdAt:new Date().toISOString(),zusatzAblagen:leseZusatzAblagen(),
     groups,articles,settings,registers,sales,devices,receipt,closings,cashCounts,syncSettings,
     priceHistory,managerTips,cashWithdrawals,managerDiscountAudit,depositGroups,practiceState,
     posUIProfiles:JSON.parse(localStorage.getItem("kcm_pos_ui_profiles_v1")||"[]"),
@@ -1315,12 +1337,13 @@ el("restoreBackup").onclick=async()=>{
   try{
     const b=JSON.parse(await f.text());if(b.format!=="KC_FULL_BACKUP")throw new Error("Ungültiges Format");
     if(b.version>=2){const copy=JSON.parse(JSON.stringify(b)),supplied=copy.checksum;delete copy.checksum;if(!supplied||await sha256Hex(JSON.stringify(copy))!==supplied)throw new Error("Backup-Prüfsumme stimmt nicht")}
+    if(!confirm(`Sicherung vom ${String(b.createdAt||"").slice(0,16).replace("T"," ")||"unbekannten Zeitpunkt"} wiederherstellen?\n\nAlle aktuellen Daten dieses PC-Managers (Artikel, Verkäufe, Abschlüsse, Konten, Bestand, Rezepte) werden durch den Stand der Sicherung ersetzt.`)){el("restoreStatus").textContent="Abgebrochen – nichts wurde geändert.";return}
     groups=(b.groups||groups).map(cleanGroup);articles=(b.articles||articles).map(cleanArticle);settings=b.settings||settings;registers=b.registers||registers;sales=(b.sales||sales).map(cleanTransaction);devices=b.devices||devices;receipt=b.receipt||receipt;closings=b.closings||closings;cashCounts=b.cashCounts||cashCounts;syncSettings=b.syncSettings||syncSettings;priceHistory=b.priceHistory||priceHistory;managerTips=b.managerTips||managerTips;cashWithdrawals=b.cashWithdrawals||cashWithdrawals;managerDiscountAudit=b.managerDiscountAudit||managerDiscountAudit;depositGroups=b.depositGroups||depositGroups;practiceState=b.practiceState||{};
     if(Array.isArray(b.posUIProfiles))localStorage.setItem("kcm_pos_ui_profiles_v1",JSON.stringify(b.posUIProfiles));
     if(b.posUIAssignments&&typeof b.posUIAssignments==="object")localStorage.setItem("kcm_pos_ui_assignments_v1",JSON.stringify(b.posUIAssignments));
     if(Array.isArray(b.posUIHistory))localStorage.setItem("kcm_pos_ui_history_v1",JSON.stringify(b.posUIHistory));
     if(Array.isArray(b.posUIDeployments))localStorage.setItem("kcm_pos_ui_deployments_v1",JSON.stringify(b.posUIDeployments));
-    saveAll();el("restoreStatus").textContent="Sicherung erfolgreich wiederhergestellt.";location.reload();
+    saveAll();schreibeZusatzAblagen(b.zusatzAblagen);el("restoreStatus").textContent="Sicherung erfolgreich wiederhergestellt.";location.reload();
   }catch(err){el("restoreStatus").textContent="Fehler: "+err.message}
 };
 
@@ -1987,8 +2010,8 @@ function sollZelle(c){return `${money(c.expectedCash)}${c.uebertragRein?`<br><sm
 function renderClosings(){
   const rows=closingRows();
   const offen=globalThis.KCAbschlussVermerk?.berechne?globalThis.KCAbschlussVermerk.berechne(closings,closingVermerke()).offen:new Map();
-  el("closingBody").innerHTML=rows.map(r=>{if(r.irrtum)return `<tr class="closing-irrtum-zeile"><td>${r.closing.registerName||r.closing.registerId}</td><td>${r.businessDate||String(r.closing.createdAt).slice(0,10)}</td><td><s>${money(r.closing.sollKasse)}</s> → 0,00 €</td><td>—</td><td>—</td><td>—</td><td>⚠ Als Irrtum gekennzeichnet (${String(r.closing.irrtum.name||"").replace(/[<>&"]/g,"")}: ${String(r.closing.irrtum.grund||"").replace(/[<>&"]/g,"")}) – Soll geht in den nächsten Abschluss dieser Kasse</td></tr>`;if(r.kassette){const einzel=`<tr><td>${r.closing.registerName||r.closing.registerId}</td><td>${r.businessDate||String(r.closing.createdAt).slice(0,10)}</td><td>${sollZelle(r.closing)}</td><td>—</td><td>—</td><td>${Number(r.closing.staffTotal||0)?`${money(r.closing.staffTotal)} (${r.closing.staffCount||0})`:"—"}</td><td>In Kassette gemeinsam gezählt</td></tr>`;return einzel+(r.kassette.letzte?kassettenZeile(r):"")}const methode=r.count?(r.count.inputMode==="weigh"?"Gewogen":r.count.inputMode==="notes"?"Nur Scheine":"Gezählt"):"",countStatus=!r.count?"Zählung fehlt":r.nurScheine?"Nur Scheine gezählt · Münzen/Rollen offen":`${r.count.countKind==="late"?"Nachzählung · ":""}${methode} · ${r.diff===0?"Stimmt":"Differenz"}`;return `<tr><td>${r.closing.registerName||r.closing.registerId}</td><td>${r.businessDate||String(r.closing.createdAt).slice(0,10)}</td><td>${sollZelle(r.closing)}</td><td>${r.actual===null?"—":(r.nurScheine?"Scheine ":"")+money(r.actual)}</td><td class="${r.diff===0?"diff-ok":"diff-warn"}">${r.diff===null?"—":money(r.diff)}</td><td>${Number(r.closing.staffTotal||0)?`${money(r.closing.staffTotal)} (${r.closing.staffCount||0})`:"—"}</td><td>${countStatus}</td></tr>`}).join("");
-  el("closingPairs").innerHTML=[...offen.entries()].map(([kasse,o])=>`<div class="closing-pair closing-uebertrag-offen"><strong>${kasse.toUpperCase()}</strong><br>Offener Übertrag ${money(o.betrag)} aus Irrtum-Abschluss – wird beim nächsten Abschluss dieser Kasse zum Soll dazugerechnet.</div>`).concat(rows.filter(r=>!r.irrtum&&!r.kassette&&(!r.count||r.nurScheine)).map(r=>`<div class="closing-pair"><strong>${r.closing.registerName||r.closing.registerId}</strong><br>Soll ${money(r.closing.expectedCash)} · ${r.nurScheine?`Scheine ${money(r.actual)} gezählt – Münzen/Rollen noch zählen (Money Butler, Nachzählung)`:"Zählcode fehlt"}</div>`)).concat(rows.filter(r=>r.kassette&&r.kassette.erste&&r.kassette.diff===null).map(r=>`<div class="closing-pair"><strong>Kassette gemeinsam (${r.kassette.registers.join(" + ")}) · ${r.businessDate}</strong><br>${kassettenStatus(r.kassette)}</div>`)).join("")||"<p>Keine offenen Abschlüsse.</p>";
+  el("closingBody").innerHTML=rows.map(r=>{if(r.irrtum)return `<tr class="closing-irrtum-zeile"><td>${escAttr(r.closing.registerName||r.closing.registerId)}</td><td>${r.businessDate||String(r.closing.createdAt).slice(0,10)}</td><td><s>${money(r.closing.sollKasse)}</s> → 0,00 €</td><td>—</td><td>—</td><td>—</td><td>⚠ Als Irrtum gekennzeichnet (${String(r.closing.irrtum.name||"").replace(/[<>&"]/g,"")}: ${String(r.closing.irrtum.grund||"").replace(/[<>&"]/g,"")}) – Soll geht in den nächsten Abschluss dieser Kasse</td></tr>`;if(r.kassette){const einzel=`<tr><td>${escAttr(r.closing.registerName||r.closing.registerId)}</td><td>${r.businessDate||String(r.closing.createdAt).slice(0,10)}</td><td>${sollZelle(r.closing)}</td><td>—</td><td>—</td><td>${Number(r.closing.staffTotal||0)?`${money(r.closing.staffTotal)} (${r.closing.staffCount||0})`:"—"}</td><td>In Kassette gemeinsam gezählt</td></tr>`;return einzel+(r.kassette.letzte?kassettenZeile(r):"")}const methode=r.count?(r.count.inputMode==="weigh"?"Gewogen":r.count.inputMode==="notes"?"Nur Scheine":"Gezählt"):"",countStatus=!r.count?"Zählung fehlt":r.nurScheine?"Nur Scheine gezählt · Münzen/Rollen offen":`${r.count.countKind==="late"?"Nachzählung · ":""}${methode} · ${r.diff===0?"Stimmt":"Differenz"}`;return `<tr><td>${escAttr(r.closing.registerName||r.closing.registerId)}</td><td>${r.businessDate||String(r.closing.createdAt).slice(0,10)}</td><td>${sollZelle(r.closing)}</td><td>${r.actual===null?"—":(r.nurScheine?"Scheine ":"")+money(r.actual)}</td><td class="${r.diff===0?"diff-ok":"diff-warn"}">${r.diff===null?"—":money(r.diff)}</td><td>${Number(r.closing.staffTotal||0)?`${money(r.closing.staffTotal)} (${r.closing.staffCount||0})`:"—"}</td><td>${countStatus}</td></tr>`}).join("");
+  el("closingPairs").innerHTML=[...offen.entries()].map(([kasse,o])=>`<div class="closing-pair closing-uebertrag-offen"><strong>${kasse.toUpperCase()}</strong><br>Offener Übertrag ${money(o.betrag)} aus Irrtum-Abschluss – wird beim nächsten Abschluss dieser Kasse zum Soll dazugerechnet.</div>`).concat(rows.filter(r=>!r.irrtum&&!r.kassette&&(!r.count||r.nurScheine)).map(r=>`<div class="closing-pair"><strong>${escAttr(r.closing.registerName||r.closing.registerId)}</strong><br>Soll ${money(r.closing.expectedCash)} · ${r.nurScheine?`Scheine ${money(r.actual)} gezählt – Münzen/Rollen noch zählen (Money Butler, Nachzählung)`:"Zählcode fehlt"}</div>`)).concat(rows.filter(r=>r.kassette&&r.kassette.erste&&r.kassette.diff===null).map(r=>`<div class="closing-pair"><strong>Kassette gemeinsam (${r.kassette.registers.join(" + ")}) · ${r.businessDate}</strong><br>${kassettenStatus(r.kassette)}</div>`)).join("")||"<p>Keine offenen Abschlüsse.</p>";
   renderCashMovementsOverview();
 }
 const CASH_REJECT_GRUND={
@@ -2172,7 +2195,7 @@ function renderBusinessYear(){
   el("currentNextBon").textContent=String(y.nextBon).padStart(6,"0");
   el("currentYearSales").textContent=sales.filter(x=>String(x.time||x.createdAt||"").startsWith(String(y.year))).length;
   el("newBusinessYear").value=Math.max(Number(y.year)||2025,2026);
-  el("businessYearArchive").innerHTML=archive.length?archive.slice().reverse().map(a=>`<div class="year-archive-row"><b>${a.year}</b><span>${new Date(a.archivedAt).toLocaleString("de-DE")}</span><span>Letzte Bonnummer: ${String(a.lastBon||0).padStart(6,"0")}</span><span>${a.owner||"—"}</span></div>`).join(""):"<p>Noch kein Geschäftsjahr archiviert.</p>";
+  el("businessYearArchive").innerHTML=archive.length?archive.slice().reverse().map(a=>`<div class="year-archive-row"><b>${a.year}</b><span>${new Date(a.archivedAt).toLocaleString("de-DE")}</span><span>Letzte Bonnummer: ${String(a.lastBon||0).padStart(6,"0")}</span><span>${escAttr(a.owner||"—")}</span></div>`).join(""):"<p>Noch kein Geschäftsjahr archiviert.</p>";
 }
 function createBusinessYearBackup(){
   return {format:"KC_BUSINESS_YEAR_BACKUP",version:1,createdAt:new Date().toISOString(),appVersion:VERSION,businessYear:readBusinessYear(),groups,articles,settings,registers,sales,closings,cashCounts,receipt,managerTips,cashWithdrawals,managerDiscountAudit};
@@ -2281,7 +2304,7 @@ function tvPreviewStep(d=1){if(!tvPresentation.slides.length)return;tvSlideIndex
 function stopTvPreview(){clearTimeout(tvPreviewTimer);tvPreviewPlaying=false;el('tvPreviewPlay').textContent='▶ Präsentation testen';el('tvPreviewStatus').textContent='Vorschau angehalten'}
 function runTvPreview(){if(!tvPreviewPlaying)return;const active=tvPresentation.slides.filter(s=>s&&s.enabled!==false);if(!active.length){stopTvPreview();el('tvPreviewStatus').textContent='Keine aktive Folie vorhanden';return}const s=currentTvSlide();el('tvPreviewStatus').textContent=active.length===1?`Nur eine aktive Folie · ${s.duration||8} Sek.`:`Folie ${tvSlideIndex+1}/${tvPresentation.slides.length} · ${s.duration||8} Sek.`;clearTimeout(tvPreviewTimer);tvPreviewTimer=setTimeout(()=>{if(!tvPreviewPlaying)return;try{let guard=0;do{tvSlideIndex=(tvSlideIndex+1)%tvPresentation.slides.length;guard++}while(tvPresentation.slides[tvSlideIndex]?.enabled===false&&guard<tvPresentation.slides.length);loadTvEditor();renderTvSlideList()}catch(error){console.error('TV-Vorschaufehler; automatischer Ablauf wird fortgesetzt.',error)}finally{runTvPreview()}},Math.max(3,+s.duration||8)*1000)}
 function renderWeekMatrix(){el('tvWeekMatrix').innerHTML=tvPresentation.schedule.week.map((r,i)=>`<div class="tv-week-row"><label class="check"><input data-week-enabled="${i}" type="checkbox" ${r.enabled?'checked':''}>${r.day}</label><input data-week-start="${i}" type="time" value="${r.start}"><input data-week-end="${i}" type="time" value="${r.end}"></div>`).join('');el('tvWeekMatrix').querySelectorAll('input').forEach(x=>x.onchange=()=>{const i=+(x.dataset.weekEnabled??x.dataset.weekStart??x.dataset.weekEnd),r=tvPresentation.schedule.week[i];if(x.dataset.weekEnabled!==undefined)r.enabled=x.checked;if(x.dataset.weekStart!==undefined)r.start=x.value;if(x.dataset.weekEnd!==undefined)r.end=x.value;saveTvPresentation()})}
-function renderSpecials(){el('tvSpecialList').innerHTML=tvPresentation.schedule.special.map((r,i)=>`<div class="tv-special-row"><strong>${r.date}</strong><span>${r.closed?'Geschlossen':`${r.start}–${r.end}`}</span><button data-special-del="${i}">Löschen</button></div>`).join('');el('tvSpecialList').querySelectorAll('[data-special-del]').forEach(b=>b.onclick=()=>{tvPresentation.schedule.special.splice(+b.dataset.specialDel,1);saveTvPresentation();renderSpecials()})}
+function renderSpecials(){el('tvSpecialList').innerHTML=tvPresentation.schedule.special.map((r,i)=>`<div class="tv-special-row"><strong>${escAttr(r.date)}</strong><span>${r.closed?'Geschlossen':`${r.start}–${r.end}`}</span><button data-special-del="${i}">Löschen</button></div>`).join('');el('tvSpecialList').querySelectorAll('[data-special-del]').forEach(b=>b.onclick=()=>{tvPresentation.schedule.special.splice(+b.dataset.specialDel,1);saveTvPresentation();renderSpecials()})}
 function fakeWeather(){const loc=tvPresentation.weather.location||'Werne',days=+tvPresentation.weather.days||3,icons=['❄️','☁️','🌨️','⛅','🌤️','🌧️','🌬️'];const now=new Date();tvPresentation.weather.lastData=Array.from({length:days},(_,i)=>({date:new Date(now.getTime()+i*86400000).toISOString().slice(0,10),label:i===0?'Heute':i===1?'Morgen':i===2?'Übermorgen':new Date(now.getTime()+i*86400000).toLocaleDateString('de-DE',{weekday:'short'}),icon:icons[i%icons.length],summary:i===0?'Leichter Schneefall':'Wechselnd bewölkt',min:-2+i,max:2+i}));tvPresentation.weather.lastUpdated=new Date().toISOString();saveTvPresentation();el('tvWeatherStatus').textContent=`Wettervorschau für ${loc} aktualisiert. Online-Schnittstelle kann später im TV-Player angebunden werden.`;renderWeatherPreview()}
 function renderWeatherCards(inSlide=false){const d=tvPresentation.weather.lastData||[];return`<div class="tv-weather-cards ${inSlide?'in-slide':''}">${d.map(x=>`<div><strong>${x.label}</strong><b>${x.icon}</b><span>${x.min}° / ${x.max}°</span><small>${x.summary}</small></div>`).join('')}</div>`}
 function renderWeatherPreview(){el('tvWeatherPreview').innerHTML=renderWeatherCards(false)}
@@ -2307,7 +2330,7 @@ renderTvSlideList=function(){const l=el('tvSlideList');if(!l)return;el('tvSlideC
 const oldRenderSlideInto=renderSlideInto;
 renderSlideInto=function(screen,raw){oldRenderSlideInto(screen,raw);if(!screen||!raw)return;const s=raw;if(s.media?.dataUrl){const m=document.createElement(s.media.type?.startsWith('video')?'video':'img');m.className='tv-slide-media';m.src=s.media.dataUrl;if(m.tagName==='VIDEO'){m.autoplay=true;m.muted=true;m.loop=true}screen.querySelector('.tv-preview-content')?.prepend(m)}}
 async function analyzeTvImports(){const files=[...(el('tvImportFiles')?.files||[])];tvImportFiles=[];for(const f of files){const item={id:tvUuid(),name:f.name,size:f.size,type:f.type||'',ext:f.name.split('.').pop().toLowerCase(),status:'bereit'};if(f.size>25*1024*1024){item.status='zu groß';item.error='Maximal 25 MB je Datei';tvImportFiles.push(item);continue}if(['jpg','jpeg','png','webp','mp4','webm'].includes(item.ext)){item.dataUrl=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});item.kind=item.ext==='mp4'||item.ext==='webm'?'video':'image'}else if(['csv','txt'].includes(item.ext)){item.text=await f.text();item.kind=item.ext==='csv'?'table':'text'}else {item.dataUrl=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});item.kind='document';item.status='als Dokumentdatei'}item.hash=await tvSha256(item.dataUrl||item.text||item.name);tvImportFiles.push(item)}renderTvImportQueue()}
-function renderTvImportQueue(){const q=el('tvImportQueue');if(!q)return;q.innerHTML=tvImportFiles.length?tvImportFiles.map(x=>`<label class="tv-import-row"><input type="checkbox" data-import-id="${x.id}" ${x.error?'':'checked'} ${x.error?'disabled':''}><strong>${tvEsc(x.name)}</strong><span>${tvEsc(x.kind||x.ext)} · ${(x.size/1024).toFixed(0)} KB</span><b>${tvEsc(x.status)}</b></label>`).join(''):'<p>Noch keine Dateien analysiert.</p>'}
+function renderTvImportQueue(){const q=el('tvImportQueue');if(!q)return;q.innerHTML=tvImportFiles.length?tvImportFiles.map(x=>`<label class="tv-import-row"><input type="checkbox" data-import-id="${escAttr(x.id)}" ${x.error?'':'checked'} ${x.error?'disabled':''}><strong>${tvEsc(x.name)}</strong><span>${tvEsc(x.kind||x.ext)} · ${(x.size/1024).toFixed(0)} KB</span><b>${tvEsc(x.status)}</b></label>`).join(''):'<p>Noch keine Dateien analysiert.</p>'}
 function createSlidesFromImports(){const ids=[...document.querySelectorAll('[data-import-id]:checked')].map(x=>x.dataset.importId),selected=tvImportFiles.filter(x=>ids.includes(x.id));if(!selected.length)return alert('Bitte mindestens eine geprüfte Datei auswählen.');for(const x of selected){if(x.kind==='table'){const lines=x.text.split(/\r?\n/).filter(Boolean);const rows=lines.slice(0,30).map(r=>r.split(/[;,\t]/));const title=rows.shift()?.join(' · ')||x.name;const chunks=[];while(rows.length)chunks.push(rows.splice(0,6));chunks.forEach((c,i)=>tvPresentation.slides.push({id:tvUuid(),type:'menu',title:i?`${title} – Fortsetzung`:title,text:c.map(r=>r.join('   ')).join('\n'),price:'',duration:12,noTime:true,start:'00:00',end:'23:59',ticker:'',theme:'gold',decorations:['⭐'],animation:'glitter',enabled:true,sourceFile:{name:x.name,hash:x.hash}}))}else if(x.kind==='text'){const parts=(el('tvImportSplit').checked?x.text.match(/[\s\S]{1,450}/g):[x.text])||[''];parts.forEach((p,i)=>tvPresentation.slides.push({id:tvUuid(),type:'notice',title:i?`${x.name} – ${i+1}`:x.name,text:p,duration:10,noTime:true,start:'00:00',end:'23:59',ticker:'',theme:'club',decorations:[],animation:'none',enabled:true,sourceFile:{name:x.name,hash:x.hash}}))}else {tvPresentation.slides.push({id:tvUuid(),type:x.kind==='image'?'gallery':x.kind==='video'?'video':'document',title:x.name,text:x.kind==='document'?'Importierte Dokumentdatei – zur sicheren Anzeige als Anlage übernommen.':'',duration:x.kind==='video'?20:10,noTime:true,start:'00:00',end:'23:59',ticker:'',theme:'dark',decorations:[],animation:'none',enabled:true,media:{name:x.name,type:x.type,dataUrl:x.dataUrl,hash:x.hash}})}}tvSlideIndex=Math.max(0,tvPresentation.slides.length-selected.length);saveTvPresentation();renderTvSlideList();loadTvEditor();switchTvTab('slides')}
 async function createMobileJob(){const builder=el('tvJobBuilder').value.trim();if(!builder)return alert('Bitte Erbauer oder Empfängerkennung eintragen.');const job={schema:'kc-mobile-tv-job-v1',jobId:`KCTV-JOB-${Date.now()}-${Math.random().toString(36).slice(2,7).toUpperCase()}`,assignmentId:tvUuid(),name:el('tvJobName').value.trim(),event:el('tvJobEvent').value.trim(),builder,creatorId:(settings?.owner||'KC-Manager'),createdAt:new Date().toISOString(),expiresAt:el('tvJobExpiry').value||'',maxReturns:+el('tvJobReturns').value||3,returnCount:0,status:'open',permissions:{editor:true,templates:true,decorations:true,articles:'placeholders',manager:false,pos:false,moneyButler:false},basePresentation:{profile:tvPresentation.profile,design:tvPresentation.design,weather:tvPresentation.weather,slides:[]},articlePlaceholders:el('tvJobPlaceholders').checked?articles.filter(a=>a.active!==false).slice(0,100).map(a=>({token:`{{ARTICLE_${String(a.id).replace(/\W/g,'_')}}}`,id:a.id,name:a.name,priceToken:`{{PRICE_${String(a.id).replace(/\W/g,'_')}}}`})):[]};job.activationCode=job.jobId.split('-').slice(-2).join('-');job.checksum=await tvSha256(tvStable(job));tvMobileJobs.push(job);localStorage.setItem(TV_JOB_KEY,JSON.stringify(tvMobileJobs));tvDownload(`${job.jobId}.kctva`,job);el('tvJobResult').innerHTML=`<strong>Auftrag erstellt:</strong> ${tvEsc(job.jobId)}<br>Erbauer: ${tvEsc(builder)} · Aktivierungscode: <b>${tvEsc(job.activationCode)}</b><br>Prüfsumme: <code>${job.checksum.slice(0,20)}…</code>`;renderTvJobs()}
 function renderTvJobs(){const l=el('tvJobList');if(!l)return;l.innerHTML=tvMobileJobs.length?tvMobileJobs.map(j=>`<div class="tv-job"><strong>${tvEsc(j.name)}</strong><span>${tvEsc(j.builder)} · ${tvEsc(j.jobId)}</span><b>${j.returnCount||0}/${j.maxReturns} Rückgaben · ${j.status}</b><button data-job-export="${j.jobId}">Auftrag erneut exportieren</button></div>`).join(''):'<p>Noch keine Bauaufträge.</p>';l.querySelectorAll('[data-job-export]').forEach(b=>b.onclick=()=>{const j=tvMobileJobs.find(x=>x.jobId===b.dataset.jobExport);if(j)tvDownload(`${j.jobId}.kctva`,j)})}
@@ -2343,7 +2366,7 @@ document.addEventListener('DOMContentLoaded',()=>setTimeout(initTv296,0));
    screen.querySelectorAll('[data-tv-object]').forEach(n=>n.onclick=e=>{e.stopPropagation();selectObject(n.dataset.tvObject)});screen.onclick=()=>selectObject('slide');
    if(screen.id==='tvPreviewScreen')setTimeout(()=>selectObject(selectedObject),0);
  }
- window.renderTvSlideList=function(){const l=ctx('tvSlideList');if(!l)return;ctx('tvSlideCount').textContent=`${tvPresentation.slides.length} Folien`;l.innerHTML=tvPresentation.slides.map((s,i)=>{const d=design(s),p=KCDesignCorePresentation.palettes[d.palette]||KCDesignCorePresentation.palettes.warm,chips=[p.name,tvEffectLabel(s.animation||'none'),transitionName(d.transition?.type)].slice(0,3);return`<button class="tv-slide-item ${i===tvSlideIndex?'active':''}" data-tv-index="${i}"><span class="tv-thumb"><span class="tv-thumb-mini" style="--mini-bg:${paletteBg(s)};--mini-text:${p.text}"><span class="mini-decor">${(s.decorations||[]).slice(0,2).join(' ')}</span>${esc((hydrateTvSlide(s).title||'Folie').slice(0,22))}${d.banner?.type!=='none'?'<span class="mini-banner">Banner</span>':''}</span></span><strong>${esc(hydrateTvSlide(s).title||'Ohne Titel')}</strong><span>${esc(s.type)} · ${s.duration||8} Sek.</span><em>${chips.map(c=>`<b>${esc(c)}</b>`).join('')}</em></button>`}).join('');l.querySelectorAll('[data-tv-index]').forEach(b=>b.onclick=()=>{tvSlideIndex=+b.dataset.tvIndex;selectedObject='slide';loadTvEditor();renderTvSlideList()})}
+ window.renderTvSlideList=function(){const l=ctx('tvSlideList');if(!l)return;ctx('tvSlideCount').textContent=`${tvPresentation.slides.length} Folien`;l.innerHTML=tvPresentation.slides.map((s,i)=>{const d=design(s),p=KCDesignCorePresentation.palettes[d.palette]||KCDesignCorePresentation.palettes.warm,chips=[p.name,tvEffectLabel(s.animation||'none'),transitionName(d.transition?.type)].slice(0,3);return`<button class="tv-slide-item ${i===tvSlideIndex?'active':''}" data-tv-index="${i}"><span class="tv-thumb"><span class="tv-thumb-mini" style="--mini-bg:${paletteBg(s)};--mini-text:${escAttr(p.text)}"><span class="mini-decor">${(s.decorations||[]).slice(0,2).join(' ')}</span>${esc((hydrateTvSlide(s).title||'Folie').slice(0,22))}${d.banner?.type!=='none'?'<span class="mini-banner">Banner</span>':''}</span></span><strong>${esc(hydrateTvSlide(s).title||'Ohne Titel')}</strong><span>${esc(s.type)} · ${s.duration||8} Sek.</span><em>${chips.map(c=>`<b>${esc(c)}</b>`).join('')}</em></button>`}).join('');l.querySelectorAll('[data-tv-index]').forEach(b=>b.onclick=()=>{tvSlideIndex=+b.dataset.tvIndex;selectedObject='slide';loadTvEditor();renderTvSlideList()})}
  function syncLegacy(){const s=currentTvSlide();if(!s)return;renderTvArticleOptions();['Type','Title','Text','Price','Duration','Start','End','Ticker','Theme'].forEach(k=>{const e=ctx('tvSlide'+k);if(e)e.value=s[k.charAt(0).toLowerCase()+k.slice(1)]??(k==='Duration'?8:'')});if(ctx('tvArticleLink'))ctx('tvArticleLink').value=s.articleId||'';if(ctx('tvSlideNoTime'))ctx('tvSlideNoTime').checked=s.noTime!==false;if(ctx('tvSlideEnabled'))ctx('tvSlideEnabled').checked=s.enabled!==false;if(ctx('tvSlideStart'))ctx('tvSlideStart').disabled=ctx('tvSlideEnd').disabled=ctx('tvSlideNoTime')?.checked;if(ctx('tvAnimation'))ctx('tvAnimation').value=s.animation||'none';if(ctx('tvDecorationsText'))ctx('tvDecorationsText').value=(s.decorations||[]).join(' ')}
  window.loadTvEditor=function(){syncLegacy();renderTvPreview();renderContextEditor()}
  function bindInputs(){ctx('tvContextEditor')?.querySelectorAll('[data-bind]').forEach(e=>{const handler=()=>{const s=currentTvSlide(),d=design(s),key=e.dataset.bind,v=e.type==='checkbox'?e.checked:e.type==='number'||e.type==='range'?+e.value:e.value;

@@ -57,7 +57,7 @@
           ${zeichneLagGrafik(gruppen[id])}
         </div>`).join('');
     } catch (e) {
-      ziel.innerHTML = `<p class="kc-live-empty">Konnte nicht geladen werden: ${e.message}</p>`;
+      ziel.innerHTML = `<p class="kc-live-empty">Konnte nicht geladen werden: ${(globalThis.escAttr||String)(e.message)}</p>`;
     }
   }
 

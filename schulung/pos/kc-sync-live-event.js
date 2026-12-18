@@ -143,11 +143,34 @@
   // aktiv, wenn ein Zugangs-Schlüssel vorhanden ist (WLAN-Mehrgeräte-Fall, wo tatsächlich ein
   // Netzwerk-Hop mit Mitlese-Risiko existiert). Im reinen Loopback-Fall (Windows-Rechner selbst)
   // bleibt es unverändert unverschlüsselt - dort gibt es kein Netzwerk, das mitlesen könnte.
+  // KC-KASSE-UHR-ABWEICHUNG (18.12.2026): Der Kassen-PC nimmt verschluesselte Buchungen nur an, wenn ihr Zeitstempel
+  // hoechstens 60 Sekunden von seiner Uhr abweicht (Schutz gegen mitgeschnittene, spaeter wiederholte Nachrichten).
+  // Ging die Uhr dieses Geraets falsch, kam deshalb KEINE Buchung mehr an - ohne Hinweis. Jetzt nennt der Kassen-PC
+  // bei dieser Ablehnung seine Uhrzeit (verschluesselt mit demselben Schluessel, also nicht faelschbar); der Abstand
+  // wird hier gemerkt und in den Zeitstempel eingerechnet. Die Uhr des Geraets selbst wird nicht verstellt.
+  let uhrVersatzMs = 0, uhrHinweisGezeigt = false;
+  async function uebernimmUhr(uhr, token) {
+    try {
+      const vonB64 = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+      const keyMaterial = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+      const key = await crypto.subtle.importKey('raw', keyMaterial, 'AES-GCM', false, ['decrypt']);
+      const klar = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: vonB64(uhr.iv) }, key, vonB64(uhr.data));
+      const zeit = JSON.parse(new TextDecoder().decode(klar)).serverTime;
+      if (typeof zeit !== 'number' || !isFinite(zeit)) return false;
+      uhrVersatzMs = zeit - Date.now();
+      if (!uhrHinweisGezeigt && Math.abs(uhrVersatzMs) > 60000) {
+        uhrHinweisGezeigt = true;
+        const minuten = Math.max(1, Math.round(Math.abs(uhrVersatzMs) / 60000));
+        try { global.setSystemHint?.(`Die Uhr dieses Geräts geht etwa ${minuten} Minute(n) ${uhrVersatzMs < 0 ? 'vor' : 'nach'} (verglichen mit dem Kassen-PC). Verkäufe werden trotzdem gesichert – bitte die Uhrzeit des Geräts richtig stellen.`, 'warn'); } catch (e) { /* egal */ }
+      }
+      return true;
+    } catch (e) { return false; }   // nicht mit unserem Schluessel verschluesselt -> nicht glauben
+  }
   async function encryptPayload(payload, token) {
     const keyMaterial = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
     const key = await crypto.subtle.importKey('raw', keyMaterial, 'AES-GCM', false, ['encrypt']);
     const iv = crypto.getRandomValues(new Uint8Array(12));
-    const plaintext = new TextEncoder().encode(JSON.stringify({ ts: Date.now(), payload }));
+    const plaintext = new TextEncoder().encode(JSON.stringify({ ts: Date.now() + uhrVersatzMs, payload }));
     const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext);
     const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
     return { encrypted: true, iv: toB64(iv), data: toB64(cipher) };
@@ -225,7 +248,7 @@
 
   // Ein einzelner Sendeversuch. Gibt true zurueck, wenn der Companion die Uebernahme
   // ausdruecklich bestaetigt hat - alles andere gilt als nicht angekommen.
-  async function sendeEinmal(type, payload) {
+  async function sendeEinmal(type, payload, nachUhrAbgleich = false) {
     const token = global.KCSyncConnection?.config?.token;
     let body;
     try {
@@ -239,7 +262,10 @@
         signal: AbortSignal.timeout(5000),
       });
       const ergebnis = await antwort.json().catch(() => null);
-      return ergebnis?.recorded === true;
+      if (ergebnis?.recorded === true) return true;
+      // Abgelehnt wegen der Uhrzeit: Abstand uebernehmen und genau EINMAL sofort neu senden.
+      if (token && !nachUhrAbgleich && ergebnis?.uhr && await uebernimmUhr(ergebnis.uhr, token)) return sendeEinmal(type, payload, true);
+      return false;
     } catch (e) { return false; }
   }
 
