@@ -30,7 +30,7 @@ Im Kasten gibt es außerdem **↩ Meine laden** (wenn gerade etwas anders einges
 Persönlich: Kassenton, Artikel nebeneinander (3 / 4 / Automatisch), Ansicht, Kopfzeile, Mengenfenster,
 grüner Haken, Erinnerung „Verkauf abschließen“ samt Zeit, Zum Fertigmachen (drei Schalter).
 
-Nicht persönlich (bleibt Sache der Kasse bzw. des Vorstands): Akku-Warnung, Oberfläche des Geräts,
+Nicht persönlich (bleibt Sache der Kasse bzw. des Vorstands): Akku-Warnung, Bon-Zeile im Warenkorb, Oberfläche des Geräts,
 Pluszeichen, Preise, Artikel, alle verdeckten Einstellungen.
 
 ## Technik

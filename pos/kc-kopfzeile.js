@@ -161,5 +161,6 @@
   new MutationObserver(() => anlegen()).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', anlegen); else anlegen();
 
-  global.KCKopfzeile = { version: VERSION, schlag, liste: () => liste.slice(), herzListe, uebersicht };
+  // uhrenAbstandMs (KC-KASSE-BON-ZEILE): nur lesen – null, solange der PC-Manager nicht direkt erreichbar war (= unbekannt).
+  global.KCKopfzeile = { version: VERSION, schlag, liste: () => liste.slice(), herzListe, uebersicht, uhrenAbstandMs: () => uhrenAbstandMs };
 })(window);

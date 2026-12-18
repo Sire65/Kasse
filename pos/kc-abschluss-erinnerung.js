@@ -49,6 +49,10 @@
 //      1,6-mal so groß („Mach den Mülleimer etwas größer“).
 //    - Er löst die ECHTE Taste aus (#voidBonBtn.click()) – dieselbe Rückfrage „Offenen Bon verwerfen?“, dasselbe Protokoll.
 //      Bei „Abbrechen“ bleibt der Bon, die Zeit beginnt neu.
+// 6) KC-KASSE-BON-ZEILE (18.12.2026, Wunsch Betreiber): „Wenn ja, dann auch oben im Warnfenster links neben den Mülleimer.“
+//    Ist die Bon-Zeile im Warenkorb eingeschaltet (kc-bon-zeile.js), steht dieselbe Angabe (Bon · Kasse · Bediener ·
+//    Datum Uhrzeit) oben im Fenster, links neben dem Mülleimer, mit derselben kräftigen Linie darunter. Nur Anzeige –
+//    ein Tipp darauf tut nichts. Ausgeschaltet oder Baustein fehlt: das Fenster sieht aus wie bisher.
 // 2) „Ein Mitglied mit Sehproblemen hat heute echte Verkäufe auf Trainingsmodus gemacht.“
 //    Im Trainingsmodus pulsiert der ganze Einkaufswagen orange, groß „TRAINING“ quer darüber, oben ein dunkles Band
 //    „TRAINING – KEIN ECHTER VERKAUF“, die Zahlknöpfe bekommen einen gestrichelten Rahmen. Gilt auch bei leerem Bon.
@@ -123,6 +127,7 @@
     alarm.id = 'kcAbschlussAlarm'; alarm.hidden = true;
     alarm.setAttribute('role', 'alert');
     alarm.innerHTML = '<button type="button" class="kc-aa-verwerfen" data-kc-aa="verwerfen" title="Offenen Bon verwerfen" aria-label="Offenen Bon verwerfen – Kunde möchte nichts"></button>'
+      + '<div class="kc-aa-bon" hidden></div>'
       + '<div class="kc-aa-zeichen" aria-hidden="true">!</div>'
       + '<div class="kc-aa-titel">Verkauf abschließen !!!</div>'
       + '<div class="kc-aa-tasten">'
@@ -224,6 +229,35 @@
       try { if (ziel.width !== quelle.width) ziel.width = quelle.width; if (ziel.height !== quelle.height) ziel.height = quelle.height;
         const c = ziel.getContext('2d'); c.clearRect(0, 0, ziel.width, ziel.height); c.drawImage(quelle, 0, 0); ziel.hidden = false; } catch (e) { ziel.hidden = true; }
     } else if (ziel) ziel.hidden = true;
+    // Bon-Zeile oben links neben dem Mülleimer – nur wenn sie im Warenkorb eingeschaltet ist.
+    // Mit der Zeile rückt der Inhalt des Fensters unter sie (Klasse kc-aa-mit-bon), nichts überdeckt sich.
+    const bz = global.KCBonZeile && typeof global.KCBonZeile.text === 'function' ? global.KCBonZeile : null;
+    const bonLang = bz ? String(bz.text() || '') : '';
+    const bon = alarm.querySelector('.kc-aa-bon');
+    if (bon) {
+      if (bon.hidden !== !bonLang) bon.hidden = !bonLang;
+      alarm.classList.toggle('kc-aa-mit-bon', !!bonLang);
+      bon.classList.toggle('kc-aa-bon-uhr', bonLang.indexOf('⚠') !== -1);   // Tablet-Uhr weicht ab: orange
+      // Passt die lange Angabe nicht neben den Mülleimer, wird die Schrift kleiner; reicht das nicht, steht die Kurzform „Bon 0464 · 19:30“.
+      // Gemessen wird nur, wenn sich Text oder Platz geändert haben (kein Umschreiben im Viertelsekundentakt).
+      const merk = bonLang + '|' + bon.clientWidth;
+      if (bonLang && bon.dataset.kcMerk !== merk) {
+        bon.classList.remove('kc-aa-bon-klein'); bon.textContent = bonLang;
+        if (bon.scrollWidth > bon.clientWidth + 1) bon.classList.add('kc-aa-bon-klein');        // erst kleinere Schrift …
+        if (bon.scrollWidth > bon.clientWidth + 1) { bon.classList.remove('kc-aa-bon-klein'); bon.textContent = String(bz.text({ kurz: true }) || bonLang); }   // … dann Kurzform
+        bon.dataset.kcMerk = bonLang + '|' + bon.clientWidth;
+      }
+    }
+    // Wird das Fenster mit der Bon-Zeile zu hoch (kleines Tablet), weicht das Ausrufezeichen – die Tasten behalten ihren Platz.
+    const engMerk = alarm.clientHeight + '|' + alarm.clientWidth + '|' + bonLang.length;
+    if (alarm.clientHeight > 0 && alarm.dataset.kcEng !== engMerk) {
+      alarm.classList.remove('kc-aa-eng');
+      // Maß ist der letzte Inhalt (Hinweiszeile): ragt er unten aus dem Fenster, ist es zu eng. (Der leere Innenrand zählt nicht.)
+      const letzte = alarm.querySelector('.kc-aa-text');
+      const innenUnten = alarm.getBoundingClientRect().top + alarm.clientTop + alarm.clientHeight;
+      if (bonLang && letzte && letzte.getBoundingClientRect().bottom > innenUnten + 1) alarm.classList.add('kc-aa-eng');
+      alarm.dataset.kcEng = engMerk;
+    }
     // Mülleimer im Fenster: geformt wie „Bon verwerfen“ über dem Warenkorb, aber EIMER_FAKTOR-mal so groß
     // (Betreiber 16.12.2026: „Mach den Mülleimer etwas größer“) – Seitenverhältnis und Bild bleiben gleich.
     const muster = doc.getElementById('voidBonBtn'), eimer = alarm.querySelector('.kc-aa-verwerfen');
@@ -235,6 +269,11 @@
         if (eimer.style.width !== b) eimer.style.width = b;
         if (eimer.style.height !== h) eimer.style.height = h;
         if (eimer.style.borderRadius !== rund) eimer.style.borderRadius = rund;
+        // Die Bon-Zeile endet vor dem Mülleimer und steht auf seiner Höhe.
+        if (bon) {
+          const frei = (Math.round(r.width * EIMER_FAKTOR) + 28) + 'px'; if (bon.style.right !== frei) bon.style.right = frei; if (bon.style.minHeight !== h) bon.style.minHeight = h;
+          const oben = bon.hidden ? '' : (Math.round(r.height * EIMER_FAKTOR) + 24) + 'px'; if (alarm.style.paddingTop !== oben) alarm.style.paddingTop = oben;
+        }
       }
     }
   }
@@ -347,6 +386,6 @@
     const more = doc.getElementById('moreDialog');
     if (more && global.MutationObserver) new MutationObserver(beschriften).observe(more, { attributes: true, attributeFilter: ['open'] });
   }
-  global.KCAbschlussErinnerung = { pruefen: takt, alarmAus, sekunden, istAn, zeit: zeitWert, stufen: STUFEN.slice(), setzeSekunden, vorwarnSek: VORWARN_SEK, version: '1.3.0' };
+  global.KCAbschlussErinnerung = { pruefen: takt, alarmAus, sekunden, istAn, zeit: zeitWert, stufen: STUFEN.slice(), setzeSekunden, vorwarnSek: VORWARN_SEK, version: '1.5.0' };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
 })(window);

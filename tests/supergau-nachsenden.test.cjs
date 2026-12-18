@@ -97,7 +97,7 @@ const nummern = (k) => k.netz.angekommen.map((x) => x.payload.transactionId || x
   // Eine Fassung in Kasse und Schulungskasse, Seite und Offline-Liste passen dazu (Regel 16)
   pruefe('Kasse und Schulungskasse haben dieselbe Fassung', fs.readFileSync(path.join(W, 'pos/kc-sync-live-event.js'), 'utf8') === fs.readFileSync(path.join(W, 'schulung/pos/kc-sync-live-event.js'), 'utf8'));
   for (const d of ['pos', 'schulung/pos']) pruefe(`${d}: Seite und Offline-Liste laden die Fassung 0.9.0`,
-    fs.readFileSync(path.join(W, d, 'index.html'), 'utf8').includes('kc-sync-live-event.js?build=0.9.2') && fs.readFileSync(path.join(W, d, 'service-worker.js'), 'utf8').includes('kc-sync-live-event.js?build=0.9.2'));
+    fs.readFileSync(path.join(W, d, 'index.html'), 'utf8').includes('kc-sync-live-event.js?build=0.9.3') && fs.readFileSync(path.join(W, d, 'service-worker.js'), 'utf8').includes('kc-sync-live-event.js?build=0.9.3'));
   console.log(fehler ? `\n${fehler} FEHLER` : '\nsupergau-nachsenden: alles in Ordnung');
   process.exit(fehler ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -43,6 +43,26 @@ body.kc-au-laeuft #cartList { padding-bottom: 44px !important; }
   border: 3px solid #fca5a5; border-radius: 10px; font-size: 0; color: transparent;
   background: #fef2f2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23dc2626' d='M9 3h6l1 2h4v2H4V5h4l1-2zm-3 6h12l-1 12H7L6 9zm4 2v8h1.6v-8H10zm2.4 0v8H14v-8h-1.6z'/%3E%3C/svg%3E") center/42px 42px no-repeat; }
 #kcAbschlussAlarm .kc-aa-verwerfen:active { transform: translateY(2px); }
+/* 6) KC-KASSE-BON-ZEILE: dieselbe Angabe wie über dem Warenkorb, oben links neben dem Mülleimer, kräftige Linie darunter.
+   Rechter Rand und Mindesthöhe rechnet das Programm aus dem Mülleimer. Nur Anzeige. */
+#kcAbschlussAlarm .kc-aa-bon { position: absolute; top: 14px; left: 14px; right: 121px; min-height: 54px; box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start;
+  padding: 0 4px 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; color: #fff; border-bottom: 4px solid #fff;
+  font: 800 clamp(16px, 2vw, 26px)/1.1 Arial, sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 rgba(0,0,0,.35); pointer-events: none; }
+#kcAbschlussAlarm .kc-aa-bon[hidden] { display: none !important; }
+/* Uhr des Tablets weicht vom Kassen-PC ab: Angabe orange (wie in der Bon-Zeile). */
+#kcAbschlussAlarm .kc-aa-bon.kc-aa-bon-uhr { color: #fbbf24; border-bottom-color: #fbbf24; }
+#kcAbschlussAlarm .kc-aa-bon.kc-aa-bon-klein { font-size: clamp(14px, 1.6vw, 21px); }
+/* Mit Bon-Zeile rückt der Inhalt unter sie (Abstand oben setzt das Programm); das Ausrufezeichen wird dafür kleiner, damit die Tasten ihren Platz behalten. */
+#kcAbschlussAlarm.kc-aa-mit-bon { padding-top: 78px; }
+#kcAbschlussAlarm.kc-aa-mit-bon .kc-aa-zeichen { font-size: clamp(22px, 2.9vw, 44px); }
+/* Reicht die Höhe nicht, läuft der Inhalt nur nach UNTEN über (wie bisher), nie nach oben in die Bon-Zeile: oben anfangen,
+   freien Platz über automatische Ränder gleich verteilen (ohne „safe center“ – das kennen alte Tablets nicht). */
+#kcAbschlussAlarm.kc-aa-mit-bon { justify-content: flex-start; }
+#kcAbschlussAlarm.kc-aa-mit-bon .kc-aa-zeichen { margin-top: auto; }
+#kcAbschlussAlarm.kc-aa-mit-bon .kc-aa-text { margin-bottom: auto; }
+/* Kleines Tablet: passt der Inhalt mit Bon-Zeile nicht, entfällt das Ausrufezeichen (setzt das Programm nach Messung). */
+#kcAbschlussAlarm.kc-aa-mit-bon.kc-aa-eng .kc-aa-zeichen { display: none; }
+#kcAbschlussAlarm.kc-aa-mit-bon.kc-aa-eng .kc-aa-titel { margin-top: auto; }
 @keyframes kcAaBlink { 0%, 49% { background-color: #dc2626; } 50%, 100% { background-color: #7f1d1d; } }
 
 /* 3) Vorwarnung (06.12.2026): BAR schwillt die letzten 5 s vor dem Fenster auf und ab.
