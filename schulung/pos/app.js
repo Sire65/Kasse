@@ -3544,9 +3544,28 @@ el("importKCExchangeFile").onchange=async e=>{
   e.target.value="";
 };
 
+// KC-KASSE-SICHERUNG-RUNDLAUF Teil 2 (18.12.2026): Geld, das NICHT in den Bons steht, fehlte in der Sicherung - nach dem
+// Zurueckspielen stimmte das Bargeld-Soll nicht mehr, Gutscheine und Kontobuchungen waren weg. Diese Ablagen gehen jetzt
+// unveraendert (als Text, so wie sie im Speicher liegen) mit. Ablagen, die es auf dem Geraet nicht gibt, stehen nicht drin.
+const SICHERUNG_GELD_ABLAGEN=["kc_cash_movements","kc_cash_import_audit","kc_cash_used_transfers","kc_bargeld_uebergaben_v1","kc_tip_records","kc_donation_records","kc_vouchers_v1","kc_voucher_zaehler_v1","kc_account_events_v029","kc_account_invoices_v029","kc_closings_gemeldet_v1","kc_pos_exchange_used"];
+function leseGeldAblagen(){
+  const ablagen={};
+  SICHERUNG_GELD_ABLAGEN.forEach(schluessel=>{const wert=localStorage.getItem(schluessel);if(wert!==null)ablagen[schluessel]=wert});
+  return ablagen;
+}
+// Zurueckspielen: nur wenn die Sicherung den Block hat (Format 6). Aeltere Sicherungen lassen die Geld-Ablagen des Geraets
+// unberuehrt. Der Gutschein-Zaehler geht nie zurueck - sonst gaebe es dieselbe Gutscheinnummer zweimal.
+function schreibeGeldAblagen(ablagen){
+  if(!ablagen||typeof ablagen!=="object"||Array.isArray(ablagen))return;
+  SICHERUNG_GELD_ABLAGEN.forEach(schluessel=>{
+    const wert=ablagen[schluessel];
+    if(schluessel==="kc_voucher_zaehler_v1"){const neu=Math.max(Number(localStorage.getItem(schluessel))||0,Number(wert)||0);if(neu>0)localStorage.setItem(schluessel,String(neu));return}
+    if(typeof wert==="string")localStorage.setItem(schluessel,wert);else localStorage.removeItem(schluessel);
+  });
+}
 async function baueVollsicherung(){
   const pkg=await buildConfigPackage(true);
-  const backup={format:"KCB_BACKUP_1",formatVersion:5,createdAt:new Date().toISOString(),config:pkg,transactions:readTransactions(),trainingTransactions:readTrainingTransactions(),voids:safeArray("kc_voids_v040"),withdrawals:safeArray(WITHDRAWAL_KEY),discountAudit:safeArray("kc_discount_audit_v020"),closings:safeArray(CLOSING_KEY)};
+  const backup={format:"KCB_BACKUP_1",formatVersion:6,createdAt:new Date().toISOString(),geldAblagen:leseGeldAblagen(),config:pkg,transactions:readTransactions(),trainingTransactions:readTrainingTransactions(),voids:safeArray("kc_voids_v040"),withdrawals:safeArray(WITHDRAWAL_KEY),discountAudit:safeArray("kc_discount_audit_v020"),closings:safeArray(CLOSING_KEY)};
   backup.checksum=await sha256Hex(JSON.stringify(backup));
   return backup;
 }
@@ -3674,12 +3693,13 @@ el("applyBackupImport").onclick=()=>{
     // zeigen wieder auf die Programmdateien statt doppelt im Speicher zu liegen, 3. jeder Teil einzeln, Fehler sichtbar.
     const b=pendingBackupImport,fehler=[];
     const schritt=(name,fn)=>{try{fn()}catch(err){fehler.push(`${name} (${err&&err.message?err.message:err})`);console.error("Wiederherstellung",name,err)}};
-    schritt("Verkäufe",()=>saveTransactions(b.transactions||[],false,{loeschen:true}));
+    schritt("Verkäufe",()=>{saveTransactions(pendingBackupImport.transactions||[],false,{loeschen:true});});
     schritt("Trainingsverkäufe",()=>saveTransactions(b.trainingTransactions||[],true,{loeschen:true}));
     schritt("Stornos",()=>localStorage.setItem("kc_voids_v040",JSON.stringify(b.voids||[])));
     schritt("Entnahmen",()=>localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(b.withdrawals||[])));
     schritt("Rabattprotokoll",()=>localStorage.setItem("kc_discount_audit_v020",JSON.stringify(b.discountAudit||[])));
     schritt("Abschlüsse",()=>localStorage.setItem(CLOSING_KEY,JSON.stringify(b.closings||[])));
+    schritt("Wechselgeld, Trinkgeld, Gutscheine, Kontobuchungen",()=>schreibeGeldAblagen(b.geldAblagen));
     schritt("Einstellungen und Artikel",()=>applyConfig(configOhneEingebetteteBilder(b.config)));
     pendingBackupImport=null;el("applyBackupImport").disabled=true;
     if(fehler.length)showMessage("Wiederherstellung unvollständig","!",`Nicht übernommen: ${fehler.join(" · ")}. Alles andere aus der Sicherung ist zurück. Bitte die Sicherungsdatei aufbewahren und den Verwalter informieren.`);
