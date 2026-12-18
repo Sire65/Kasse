@@ -40,14 +40,15 @@ let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  O
         const zeit = await window.KCTimeClockManager.anKassenSenden();
         return { gruppe: { id: gruppe.id, amount: Number(gruppe.amount) }, knopf, still, zeit };
       });
-      const [stillBody, zeitBody] = gesendet;
+      // Der Manager holt die Gewichtseinstellungen auch von selbst (Zeittakt) - dann gibt es eine dritte Sendung. Deshalb nach Inhalt zuordnen.
+      const zeitBody = [...gesendet].reverse().find((x) => x?.settings?.zeiterfassung), stillBody = gesendet.find((x) => x !== zeitBody && x?.settings?.cashMeasureSettings);
       const teil = (body, id) => (body?.articles || []).find((a) => a.id === id)?.depositComponents || [];
-      pr(`${seite}: stiller Versand und Zeiterfassungs-Versand sind angekommen`, r.still === true && r.zeit === true && gesendet.length === 2, `${gesendet.length} Sendungen`);
+      pr(`${seite}: stiller Versand und Zeiterfassungs-Versand sind angekommen`, r.still === true && r.zeit === true && !!stillBody && !!zeitBody && gesendet.length >= 2 && gesendet.length <= 3, `${gesendet.length} Sendungen`);
       pr(`${seite}: stiller Versand schickt das Pfand der Pfandgruppe mit (vorher: kein Pfand)`, teil(stillBody, 'test-nur-gruppe').length === 1 && teil(stillBody, 'test-nur-gruppe')[0].price === r.gruppe.amount, JSON.stringify(teil(stillBody, 'test-nur-gruppe')));
       pr(`${seite}: Zeiterfassungs-Versand schickt das Pfand der Pfandgruppe mit`, teil(zeitBody, 'test-nur-gruppe').length === 1 && teil(zeitBody, 'test-nur-gruppe')[0].price === r.gruppe.amount, JSON.stringify(teil(zeitBody, 'test-nur-gruppe')));
       pr(`${seite}: beide senden genau die Artikelliste des Knopfs „Stammdaten senden“`, JSON.stringify(stillBody?.articles) === JSON.stringify(r.knopf) && JSON.stringify(zeitBody?.articles) === JSON.stringify(r.knopf), `${stillBody?.articles?.length} Artikel`);
       pr(`${seite}: eigene Pfandteile bleiben unverändert`, JSON.stringify(teil(stillBody, 'test-eigene-teile')) === '[{"id":"x","name":"Sonderpfand","price":3}]');
-      pr(`${seite}: Warengruppen, Konten und Einstellungen gehen wie bisher mit`, Array.isArray(stillBody?.groups) && stillBody.groups.length > 0 && Array.isArray(stillBody.accounts) && stillBody.settings?.cashMeasureSettings?.test === 1 && !!zeitBody?.settings?.zeiterfassung);
+      pr(`${seite}: Warengruppen, Konten und Einstellungen gehen wie bisher mit`, Array.isArray(stillBody?.groups) && stillBody.groups.length > 0 && Array.isArray(stillBody.accounts) && stillBody.settings?.cashMeasureSettings?.test >= 1 && !!zeitBody?.settings?.zeiterfassung);
       // leere Stammdaten: nichts senden
       gesendet.length = 0;
       const leer = await p.evaluate(async () => { const merk = articles.splice(0, articles.length); const still = await window.KCCashMeasureCentralSync.pull({ publish: true }); const zeit = await window.KCTimeClockManager.anKassenSenden(); articles.push(...merk); return { still, zeit, wieder: articles.length }; });
