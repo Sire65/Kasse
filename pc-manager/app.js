@@ -995,16 +995,25 @@ function openManagerLock(){
   if(!el("authDialog").open)el("authDialog").showModal();setTimeout(()=>setup?el("authOwner").focus():el("authCode").focus(),50);
 }
 function requireAuth(fn){if(managerUnlocked)return fn?.();pendingAuth=fn;openManagerLock()}
+// KC-PIN-SPERRE-DAUERHAFT (18.12.2026, Pruefung Punkt 13): Die Master-PIN liess sich beliebig oft probieren. Jetzt: nach 5
+// Fehlversuchen 30 s Pause, bei weiterem Scheitern laenger (60 s, 2 min ... hoechstens 10 min). Die Sperre steht im
+// Speicher des PCs und uebersteht das Neuladen. Die richtige PIN setzt sie zurueck.
+const MANAGER_SPERRE_KEY="kcm_manager_sperre_v1";
+function managerSperreLesen(){try{const s=JSON.parse(localStorage.getItem(MANAGER_SPERRE_KEY)||"{}"),jetzt=Date.now();return {versuche:Math.max(0,Number(s.versuche)||0),bis:Math.min(Math.max(0,Number(s.bis)||0),jetzt+600000),stufe:Math.min(10,Math.max(0,Number(s.stufe)||0))}}catch{return {versuche:0,bis:0,stufe:0}}}
+function managerSperreRest(){return Math.max(0,Math.ceil((managerSperreLesen().bis-Date.now())/1000))}
+function managerFehlversuch(){const s=managerSperreLesen();s.versuche++;if(s.versuche>=5){s.bis=Date.now()+Math.min(30000*2**s.stufe,600000);s.stufe=Math.min(10,s.stufe+1);s.versuche=0}try{localStorage.setItem(MANAGER_SPERRE_KEY,JSON.stringify(s))}catch{}return s}
 el("authDialog").addEventListener("cancel",event=>event.preventDefault());
 el("authConfirm").onclick=async event=>{
   event.preventDefault();const pin=el("authCode").value,setup=!managerSecurity?.pinHash;
+  if(!setup&&managerSperreRest()>0)return alert(`Zu viele Fehlversuche. Bitte ${managerSperreRest()} Sekunden warten.`);
   if(!/^\d{6}$/.test(pin))return alert("Bitte eine sechsstellige Master-PIN eingeben.");
   if(setup){
     const owner=el("authOwner").value.trim();if(!owner)return alert("Bitte den Namen des Verantwortlichen eingeben.");
     if(pin!==el("authConfirmCode").value)return alert("Die beiden Master-PINs stimmen nicht überein.");
     const salt=b64(crypto.getRandomValues(new Uint8Array(16))),iterations=250000,pinHash=await deriveManagerPin(pin,salt,iterations);
     managerSecurity={version:1,owner,salt,iterations,pinHash,createdAt:new Date().toISOString()};localStorage.setItem(MANAGER_SECURITY_KEY,JSON.stringify(managerSecurity));
-  }else if(await deriveManagerPin(pin,managerSecurity.salt,managerSecurity.iterations)!==managerSecurity.pinHash){return alert("Master-PIN nicht richtig.")}
+  }else if(await deriveManagerPin(pin,managerSecurity.salt,managerSecurity.iterations)!==managerSecurity.pinHash){const s=managerFehlversuch();el("authCode").value="";return alert(s.bis>Date.now()?`Master-PIN nicht richtig. Zu viele Fehlversuche – bitte ${managerSperreRest()} Sekunden warten.`:"Master-PIN nicht richtig.")}
+  try{localStorage.removeItem(MANAGER_SPERRE_KEY)}catch{}
   managerUnlocked=true;if(el("authRemember")?.checked)managerRemember(true);document.body.classList.remove("manager-locked");el("authDialog").close();const fn=pendingAuth;pendingAuth=null;fn?.();
 }
 function b64(bytes){return btoa(String.fromCharCode(...bytes))}function unb64(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}

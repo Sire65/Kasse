@@ -771,7 +771,15 @@ function migrateTransactions(){
 }
 
 const ADMIN_AUDIT_KEY="kc_admin_audit_v017",ADMIN_CHANGES_KEY="kc_admin_changes_v017";
-let adminSession=null,adminNavigationInProgress=false,adminFailedAttempts=0,adminLockedUntil=0;
+// KC-PIN-SPERRE-DAUERHAFT (18.12.2026, Pruefung Punkt 13): Die Fehlversuchssperre lag nur im Arbeitsspeicher - einmal neu
+// laden, und es gab wieder fuenf Versuche. Jetzt steht sie im Geraetespeicher, uebersteht das Neuladen und wird bei
+// wiederholtem Scheitern laenger (30 s, 60 s, 2 min ... hoechstens 10 min). Ein richtiger Zugang setzt sie zurueck.
+const ADMIN_SPERRE_KEY="kc_admin_sperre_v1";
+function adminSperreLesen(){try{const s=JSON.parse(localStorage.getItem(ADMIN_SPERRE_KEY)||"{}"),jetzt=Date.now();return {versuche:Math.max(0,Number(s.versuche)||0),bis:Math.min(Math.max(0,Number(s.bis)||0),jetzt+600000),stufe:Math.min(10,Math.max(0,Number(s.stufe)||0))}}catch{return {versuche:0,bis:0,stufe:0}}}
+const adminSperreStart=adminSperreLesen();
+let adminSession=null,adminNavigationInProgress=false,adminFailedAttempts=adminSperreStart.versuche,adminLockedUntil=adminSperreStart.bis,adminSperrStufe=adminSperreStart.stufe;
+function adminSperreMerken(){try{localStorage.setItem(ADMIN_SPERRE_KEY,JSON.stringify({versuche:adminFailedAttempts,bis:adminLockedUntil,stufe:adminSperrStufe}))}catch{}}
+function adminSperreZurueck(){adminFailedAttempts=0;adminLockedUntil=0;adminSperrStufe=0;try{localStorage.removeItem(ADMIN_SPERRE_KEY)}catch{}}
 const cloneData=value=>value==null?value:JSON.parse(JSON.stringify(value));
 function adminAudit(){return JSON.parse(localStorage.getItem(ADMIN_AUDIT_KEY)||"[]")}
 function adminChanges(){return JSON.parse(localStorage.getItem(ADMIN_CHANGES_KEY)||"[]")}
@@ -809,7 +817,7 @@ function adminAccessLocked(){
   if(Date.now()<adminLockedUntil){el("serviceError").textContent=`Zu viele Fehlversuche. Bitte ${Math.ceil((adminLockedUntil-Date.now())/1000)} Sekunden warten.`;return true}return false;
 }
 function registerAdminFailure(loginMethod,message,credentialId=null){
-  adminFailedAttempts++;appendAdminAudit("login","rejected",{loginMethod,message,credentialId});if(adminFailedAttempts>=5){adminLockedUntil=Date.now()+30000;adminFailedAttempts=0}el("serviceError").textContent=message;
+  adminFailedAttempts++;appendAdminAudit("login","rejected",{loginMethod,message,credentialId});if(adminFailedAttempts>=5){adminLockedUntil=Date.now()+Math.min(30000*2**adminSperrStufe,600000);adminSperrStufe=Math.min(10,adminSperrStufe+1);adminFailedAttempts=0}adminSperreMerken();el("serviceError").textContent=message;
 }
 
 function salesForStats(){
@@ -2521,7 +2529,7 @@ function developerAdminLogin(){
     el("serviceError").textContent="Entwicklerzugang ist in dieser Version deaktiviert.";
     return;
   }
-  adminFailedAttempts=0;
+  adminSperreZurueck();
   beginAdminSession("candidate-developer","Entwicklerzugang",`DEV-${VERSION}`);
   appendAdminAudit("developer-access","warning",{message:"Temporärer Candidate-Entwicklerzugang verwendet. Vor Leading/Release entfernen."});
   setSystemHint("Temporärer Entwicklerzugang aktiv – nicht produktiv einsetzen","warn");
@@ -2555,7 +2563,7 @@ async function serviceLogin(e){
     el("servicePin").select();
     return;
   }
-  adminFailedAttempts=0;
+  adminSperreZurueck();
   beginAdminSession("pin",access.owner||"Superadmin",access.credentialId||null);
 }
 
@@ -4710,7 +4718,7 @@ async function trySuperAdminQr(code){
   if(await sha256Hex(raw)!==access.hash){
     registerAdminFailure("qr","Hauptverwalter-QR ist ungültig.",credentialId);return true;
   }
-  adminFailedAttempts=0;
+  adminSperreZurueck();
   beginAdminSession("qr",access.owner||"Superadmin",credentialId);
   return true;
 }

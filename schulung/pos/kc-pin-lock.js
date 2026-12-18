@@ -8,6 +8,10 @@
 (function (global) {
   'use strict';
   const PIN_HASH_KEY = 'kc_pin_lock_hash_v1';
+  const SPERRE_KEY = 'kc_pin_lock_sperre_v1';
+  function sperreLesen() { try { const s = JSON.parse(localStorage.getItem(SPERRE_KEY) || '{}'), jetzt = Date.now(); return { versuche: Math.max(0, Number(s.versuche) || 0), bis: Math.min(Math.max(0, Number(s.bis) || 0), jetzt + 600000), stufe: Math.min(10, Math.max(0, Number(s.stufe) || 0)) }; } catch (e) { return { versuche: 0, bis: 0, stufe: 0 }; } }
+  function sperreRest() { return Math.max(0, Math.ceil((sperreLesen().bis - Date.now()) / 1000)); }
+  function fehlversuch() { const s = sperreLesen(); s.versuche++; if (s.versuche >= 5) { s.bis = Date.now() + Math.min(30000 * Math.pow(2, s.stufe), 600000); s.stufe = Math.min(10, s.stufe + 1); s.versuche = 0; } try { localStorage.setItem(SPERRE_KEY, JSON.stringify(s)); } catch (e) { /* egal */ } return s; }
   const SESSION_KEY = 'kc_pin_markttag_v1';
   let unlocked = false;
   let submitBusy = false;
@@ -105,6 +109,9 @@
       const pin = input.value.trim();
       const errorEl = document.getElementById('kcPinError');
       if (!/^\d{4,8}$/.test(pin)) { errorEl.textContent = 'Bitte 4 bis 8 Ziffern eingeben.'; return; }
+      // KC-PIN-SPERRE-DAUERHAFT (18.12.2026, Pruefung Punkt 13): die PIN liess sich beliebig oft probieren.
+      // Jetzt nach 5 Fehlversuchen 30 s Pause, danach laenger (hoechstens 10 min); uebersteht das Neuladen.
+      if (bereitsEingerichtet && sperreRest() > 0) { errorEl.textContent = `Zu viele Fehlversuche. Bitte ${sperreRest()} Sekunden warten.`; input.value = ''; return; }
       const hash = await sha256(pin);
       if (!bereitsEingerichtet) {
         localStorage.setItem(PIN_HASH_KEY, hash);
@@ -114,11 +121,13 @@
         return;
       }
       if (hash === localStorage.getItem(PIN_HASH_KEY)) {
+        try { localStorage.removeItem(SPERRE_KEY); } catch (e) { /* egal */ }
         encryptionKeyBytes = await sha256Bytes('kc-encryption-key:' + pin);
         unlocked = true; merkeFreigabe(hash); overlay.remove();
         await global.__kcRehydrate?.();
       } else {
-        errorEl.textContent = 'Falsche PIN.'; input.value = ''; input.focus();
+        const s = fehlversuch();
+        errorEl.textContent = s.bis > Date.now() ? `Falsche PIN. Zu viele Fehlversuche – bitte ${sperreRest()} Sekunden warten.` : 'Falsche PIN.'; input.value = ''; input.focus();
       }
     }
     // Ein Knopf, der nichts tut und nichts sagt, ist das Schlimmste, was am Stand passieren
