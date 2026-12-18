@@ -150,8 +150,8 @@ function tablet() {
   // ---------- 5. Einbau ----------
   for (const d of ['pos', 'schulung/pos']) {
     const html = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    p(`${d}: Seite und Zwischenspeicher laden kc-haenger-messung.js 1.1.0 und kc-sync-live-event.js 0.9.0`, html.includes('kc-haenger-messung.js?build=1.1.0') && html.includes('kc-sync-live-event.js?build=0.9.1')
-      && sw.includes('"./kc-haenger-messung.js?build=1.1.0"') && sw.includes('"./kc-sync-live-event.js?build=0.9.1"') && !html.includes('kc-sync-live-event.js?build=0.7.0'));
+    p(`${d}: Seite und Zwischenspeicher laden kc-haenger-messung.js 1.1.0 und kc-sync-live-event.js 0.9.0`, html.includes('kc-haenger-messung.js?build=1.1.0') && html.includes('kc-sync-live-event.js?build=0.9.2')
+      && sw.includes('"./kc-haenger-messung.js?build=1.1.0"') && sw.includes('"./kc-sync-live-event.js?build=0.9.2"') && !html.includes('kc-sync-live-event.js?build=0.7.0'));
     p(`${d}: Messung vor dem Lebenszeichen geladen`, html.indexOf('kc-haenger-messung.js') < html.indexOf('kc-sync-live-event.js'));
   }
   p('Schulung: identische Fassungen', lies('pos/kc-haenger-messung.js') === lies('schulung/pos/kc-haenger-messung.js') && lies('pos/kc-sync-live-event.js') === lies('schulung/pos/kc-sync-live-event.js'));
