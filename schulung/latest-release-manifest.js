@@ -49,6 +49,6 @@
     sourceOfTruth: 'latest-release-manifest.js',
     sourceRelease: 'KC_MarktKasse_Suite_V0_31_3_6_Repair_15_Fluid_Text_Input_Candidate',
     updatedAt: '2026-09-18T17:58:00+02:00',
-    update: Object.freeze({ schema: 'KC_UPDATE_V1', buildId: 2026121806, channel: 'candidate', source: 'github-main', checkUrl: 'https://raw.githubusercontent.com/Sire65/Kasse/main/latest-release-manifest.json' })
+    update: Object.freeze({ schema: 'KC_UPDATE_V1', buildId: 2026121807, channel: 'candidate', source: 'github-main', checkUrl: 'https://raw.githubusercontent.com/Sire65/Kasse/main/latest-release-manifest.json' })
   });
 })(window);
