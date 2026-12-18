@@ -21,7 +21,7 @@ const zipNamen = (zip) => { const e = zip.length - 22, n = zip.readUInt16LE(e + 
       if (url.startsWith('http://127.0.0.1:47392/verkaeufe-abholen')) {
         dienstAufrufe.push(r.request().method());
         if (!dienstDa) return r.abort();
-        return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ verkaeufe: [...F.BONS, ...F.TRINKGELD.map((t) => ({ ...t, kcArt: 'trinkgeld' })), ...F.ENTNAHMEN.map((w) => ({ ...w, kcArt: 'entnahme' }))], anzahl: 1, abgefragtUm: F.JETZT }) });
+        return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ verkaeufe: [...F.BONS, ...F.TRINKGELD.map((t) => ({ ...t, kcArt: 'trinkgeld' })), ...F.ENTNAHMEN.map((w) => ({ ...w, kcArt: 'entnahme' })), { kcArt: 'tse', id: 'tse:' + F.BONS[0].transactionId, transactionId: F.BONS[0].transactionId, signatur: 'SIG-1', signaturzaehler: 7, transaktionsnummer: 3, tseSeriennummer: 'SERIE-A' }, { kcArt: 'tse-stamm', id: 'tse-stamm:SERIE-A', tseSeriennummer: 'SERIE-A', zeitformat: 'unixTime' }], anzahl: 1, abgefragtUm: F.JETZT }) });
       }
       return url.startsWith(`http://127.0.0.1:${PORT}/`) ? r.continue() : r.abort();
     });
@@ -62,7 +62,8 @@ const zipNamen = (zip) => { const e = zip.length - 22, n = zip.readUInt16LE(e + 
     await klick('kcDsfPruefen'); await p.waitForFunction(() => /vollständige Bons/.test(document.getElementById('kcDsfBericht').innerText));
     const mit = await p.evaluate(() => ({ text: document.getElementById('kcDsfBericht').innerText.replace(/\s+/g, ' '), quelleWarn: document.querySelector('.kc-dsf-quelle').classList.contains('warn'), codes: [...document.querySelectorAll('.kc-dsf-befunde li')].map((l) => l.dataset.code), zeilen: [...document.querySelectorAll('#kcDsfBericht tbody tr')].map((t) => t.innerText.replace(/\s+/g, ' ')), rot: [...document.querySelectorAll('#kcDsfBericht td.kc-dsf-rot')].map((t) => t.textContent) }));
     pr('Quelle „Manager-Dienst am Stand-PC (vollständige Bons)“', !mit.quelleWarn && /Manager-Dienst am Stand-PC \(vollständige Bons\)/.test(mit.text));
-    pr('3 Tagesabschlüsse · 16 Vorgänge · 31 Positionen · Bar 27,40 €', /3 Tagesabschlüsse · 16 Vorgänge · 31 Positionen · Umsatz 60,80 € · Bar 27,40 €/.test(mit.text), mit.text.slice(0, 260));
+    pr('3 Tagesabschlüsse · 16 Vorgänge (1 mit TSE-Signatur) · 31 Positionen · Bar 27,40 €', /3 Tagesabschlüsse · 16 Vorgänge \(1 mit TSE-Signatur\) · 31 Positionen · Umsatz 60,80 € · Bar 27,40 €/.test(mit.text), mit.text.slice(0, 260));
+    pr('TSE-Stammdaten vom Dienst unvollständig: eigener Fehler im Bericht', /TSE-STAMMDATEN-FEHLEN|SERIE-A/.test(mit.text), '');
     pr('Befunde: TSE fehlt, Bon ohne Abschluss, Steuersatz, Zahlart, Bon-Anzahl', ['TSE-FEHLT', 'BELEG-OHNE-ABSCHLUSS', 'STEUERSATZ-UNBEKANNT', 'ZAHLART-UNBEKANNT', 'ABSCHLUSS-ANZAHL', 'STEUERSATZ-AUS-STAMMDATEN'].every((x) => mit.codes.includes(x)), mit.codes.join());
     pr('Tabelle der Abschlüsse, Abweichung bei Kasse 2 rot', mit.zeilen.length === 3 && /^Kasse 1 1 05\.12\.2026 14 12 \(12\)/.test(mit.zeilen[0]) && mit.rot.join() === '1 (2)', mit.zeilen.join(' | '));
     pr('Dienst nur gelesen (GET)', dienstAufrufe.length >= 2 && dienstAufrufe.every((m) => m === 'GET' || m === 'OPTIONS'), dienstAufrufe.join());

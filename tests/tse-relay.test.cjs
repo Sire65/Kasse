@@ -60,6 +60,7 @@ const ledger=p=>p.evaluate(async()=>inspectLedger(readTransactions(),'Umsatz'));
     pruefe('Schalter aus: nichts in localStorage angelegt',sp.sig===null&&sp.offen===null);
     pruefe('Schalter aus: kein Hinweis im Kopfbereich',sp.hinweis===null);
     pruefe('Schalter aus: Bon hat kein tse-Feld',!('tse' in v.rec));
+    pruefe('Schalter aus: es wird auch nichts an den PC-Manager gemeldet',await p.evaluate(()=>KCTseRelay.signaturenMelden()===0));
     await ctx.close();
   }
   // ---------------- 2. Schalter AN, Mini-PC ok -> Signatur ----------------
@@ -68,10 +69,17 @@ const ledger=p=>p.evaluate(async()=>inspectLedger(readTransactions(),'Umsatz'));
   {
     const {ctx,p}=await neueKasse(b,master);
     await p.evaluate(()=>{localStorage.setItem('kc_tse_relay_token_v1','geheim-123')});
+    await p.evaluate(()=>{window.__gemeldet=[];window.KCSyncLiveEvent=window.KCSyncLiveEvent||{};const alt=KCSyncLiveEvent.recordReliable;KCSyncLiveEvent.recordReliable=(t,d)=>{if(d&&/^tse/.test(d.kcArt||''))window.__gemeldet.push({t,d});return alt?alt(t,d):Promise.resolve()}});
     const start=mock.zustand.anfragen.length;
     const v=await verkaufen(p);
     await p.waitForTimeout(800);
     const sp=await tseSpeicher(p);
+    {
+      const g=await p.evaluate(()=>window.__gemeldet),m=g.find(x=>x.d.kcArt==='tse');
+      pruefe('0.2.0: Signatur wird über den sicheren Meldeweg an den PC-Manager gemeldet',g.length===1&&m.t==='sale'&&m.d.transactionId===v.rec.transactionId&&m.d.id==='tse:'+v.rec.transactionId&&!!m.d.signatur&&m.d.tseSeriennummer==='MOCK-SWISSBIT-0001'&&Number.isFinite(m.d.signaturzaehler)&&Number.isFinite(m.d.transaktionsnummer)&&m.d.vorgangsart==='Kassenbeleg-V1'&&m.d.startzeit===v.rec.startTime&&m.d.endzeit===v.rec.endTime&&m.d.registerId==='KASSE-01',JSON.stringify(g).slice(0,300));
+      pruefe('0.2.0: Meldung enthält kein Passwort/Token',!JSON.stringify(g).includes('geheim-123'));
+      pruefe('0.2.0: nichts wird doppelt gemeldet',await p.evaluate(()=>KCTseRelay.signaturenMelden()===0&&window.__gemeldet.length===1));
+    }
     const req=mock.zustand.anfragen.slice(start).find(a=>a.pfad==='/signieren'&&a.methode==='POST');
     pruefe('AN + ok: POST /signieren kam an',!!req);
     pruefe('Bearer-Token wird mitgeschickt',req&&req.auth==='Bearer geheim-123',req&&req.auth);

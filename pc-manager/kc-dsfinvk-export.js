@@ -11,7 +11,7 @@
 // „Unvollständig exportieren“ und der Prüfbericht liegt als KC_Pruefbericht.txt im ZIP.
 (function (global) {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const DIENST = 'http://127.0.0.1:47392';
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -41,7 +41,9 @@
       if (!daten || !Array.isArray(daten.verkaeufe)) return null;
       const liste = daten.verkaeufe.filter((r) => r && typeof r === 'object');
       return {
-        bons: liste.filter((r) => !r.kcArt), trinkgeld: liste.filter((r) => r.kcArt === 'trinkgeld'), entnahmen: liste.filter((r) => r.kcArt === 'entnahme')
+        bons: liste.filter((r) => !r.kcArt), trinkgeld: liste.filter((r) => r.kcArt === 'trinkgeld'), entnahmen: liste.filter((r) => r.kcArt === 'entnahme'),
+        // 1.1.0: TSE-Signaturen und TSE-Stammdaten, die die Kasse meldet (kc-tse-relay.js ab 0.2.0). Ohne TSE: leere Listen.
+        tse: { signaturen: liste.filter((r) => r.kcArt === 'tse'), stamm: liste.filter((r) => r.kcArt === 'tse-stamm') }
       };
     } catch (e) { return null; }
   }
@@ -56,6 +58,7 @@
       bons: voll ? nachId(dienst.bons, m.sales, 'transactionId') : m.sales,
       trinkgeld: voll ? nachId(dienst.trinkgeld, m.trinkgeld, 'id') : m.trinkgeld,
       entnahmen: voll ? nachId(dienst.entnahmen, m.entnahmen, 'withdrawalId') : m.entnahmen,
+      tse: voll ? dienst.tse : null,
       abschluesse: m.closings, artikel: m.articles, unternehmen: unternehmen(m.settings), von, bis,
       software: { marke: 'KC MarktKasse', version: lies(() => global.KC_CENTRAL_RELEASE_MANIFEST.stand.kasseBuild, '') },
       quelle: voll ? 'Manager-Dienst am Stand-PC (vollständige Bons)' : 'Speicher des PC-Managers (gekürzte Bons – Manager-Dienst nicht erreichbar)'
@@ -74,7 +77,7 @@
     const titel = { fehler: '⛔ Fehlt / falsch', warnung: '⚠ Warnung', hinweis: 'ℹ Hinweis' };
     let h = `<div class="kc-dsf-status ${kopf[0]}"><strong>${esc(kopf[1])}</strong><span>${b.fehler} Fehler · ${b.warnungen} Warnung(en)</span></div>`;
     h += `<p class="kc-dsf-quelle ${vollQuelle ? '' : 'warn'}">Datenquelle: ${esc(b.quelle)}</p>`;
-    h += `<p>Zeitraum ${esc(tagDe(b.von))} bis ${esc(tagDe(b.bis))} · ${b.zahlen.abschluesse} Tagesabschlüsse · ${b.zahlen.belege} Vorgänge · ${b.zahlen.positionen} Positionen · Umsatz ${geld(b.zahlen.umsatz)} · Bar ${geld(b.zahlen.bar)}</p>`;
+    h += `<p>Zeitraum ${esc(tagDe(b.von))} bis ${esc(tagDe(b.bis))} · ${b.zahlen.abschluesse} Tagesabschlüsse · ${b.zahlen.belege} Vorgänge (${b.zahlen.signiert} mit TSE-Signatur) · ${b.zahlen.positionen} Positionen · Umsatz ${geld(b.zahlen.umsatz)} · Bar ${geld(b.zahlen.bar)}</p>`;
     for (const stufe of ['fehler', 'warnung', 'hinweis']) {
       const liste = b.befunde.filter((x) => x.stufe === stufe); if (!liste.length) continue;
       h += `<h3>${titel[stufe]}</h3><ul class="kc-dsf-befunde ${stufe}">` + liste.map((x) => `<li data-code="${esc(x.code)}">${x.anzahl === undefined ? '' : `<b>${x.anzahl}×</b> `}${esc(x.text)}</li>`).join('') + '</ul>';

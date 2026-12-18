@@ -59,6 +59,13 @@ gibt es eine eigene Liste, zugeordnet über die `transactionId` (mit dem Betreib
   Aufrufe an `http://192.168…`. Das funktioniert nur, wenn die Kasse selbst über `http://` im WLAN
   geladen wird (Markttag-Start) oder wenn der Dienst https anbietet.
 
+* **Angaben für den Finanzamt-Export (ab Relay 0.2.0, alle optional)**: Die Antwort von `/signieren` darf zusätzlich
+  enthalten: `tseStartzeit`, `tseEndzeit` (Zeiten der TSE), `vorgangsdaten` (processData) und
+  `tse: { signaturAlgorithmus, zeitformat, vorgangsdatenKodierung, publicKey, zertifikat, zertifikat2 }`.
+  Die Kasse meldet Signatur und diese Angaben an den PC-Manager (`kcArt: "tse"` / `"tse-stamm"`), nur bei
+  eingeschaltetem Schalter. Fehlen sie, zeigt der Export `TSE-STAMMDATEN-FEHLEN` – es wird nichts erfunden.
+  Siehe `DSFINVK_EXPORT.md`, Abschnitt „TSE-Anschluss“.
+
 ## Bekannte Grenzen
 * Die Signaturliste liegt im localStorage (~250 Byte pro Vorgang). Das reicht für die Entwicklung.
   Vor einem Echtbetrieb sollte sie in die IndexedDB wandern (localStorage ≈ 5 MB pro Gerät).
@@ -66,7 +73,7 @@ gibt es eine eigene Liste, zugeordnet über die `transactionId` (mit dem Betreib
   deshalb (noch) nicht signiert.
 
 ## Tests
-`tests/tse-relay.test.cjs` (mit Nachbau des Dienstes: `tests/tse-relay-mock.cjs`), 39 Prüfpunkte, echt im
+`tests/tse-relay.test.cjs` (mit Nachbau des Dienstes: `tests/tse-relay-mock.cjs`), 44 Prüfpunkte, echt im
 Browser. Abgedeckt sind:
 
 * Schalter aus = keine Anfrage

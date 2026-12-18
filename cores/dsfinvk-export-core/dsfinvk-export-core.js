@@ -12,7 +12,7 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.0.0",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.1.0",TAXONOMIE="2.4",WAEHRUNG="EUR";
   const UST={1:[19,"Allgemeiner Steuersatz (§ 12 Abs. 1 UStG)"],2:[7,"Ermäßigter Steuersatz (§ 12 Abs. 2 UStG)"],5:[0,"Nicht Steuerbar"],6:[0,"Umsatzsteuerfrei"],7:[0,"UmsatzsteuerNichtErmittelbar"]};
   const r2=v=>Math.round((Number(v)||0)*100)/100,num=v=>Number(v)||0;
   const istZahl=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
@@ -130,6 +130,12 @@
     const u=e.unternehmen||{},von=e.von||"",bis=e.bis||"",befunde=[];
     const befund=(stufe,code,text,anzahl)=>befunde.push({stufe,code,text,...(anzahl===undefined?{}:{anzahl})});
     const artikelMap=new Map((e.artikel||[]).map(a=>[String(a.id),a]));
+    // TSE (1.1.0): Signaturen je Vorgang und Stammdaten je TSE-Seriennummer, wie sie die Kasse meldet (kc-tse-relay.js ab 0.2.0).
+    const tseSig=new Map(),tseStamm=new Map();
+    for(const x of e.tse?.signaturen||[])if(x&&x.transactionId&&x.signatur&&x.tseSeriennummer)tseSig.set(String(x.transactionId),x);
+    for(const x of e.tse?.stamm||[])if(x&&x.tseSeriennummer)tseStamm.set(String(x.tseSeriennummer),x);
+    const STAMM_PFLICHT=[["signaturAlgorithmus","Signaturalgorithmus"],["zeitformat","Zeitformat"],["vorgangsdatenKodierung","Kodierung der Vorgangsdaten"],["publicKey","öffentlicher Schlüssel"],["zertifikat","Zertifikat"]];
+    const stammLuecken=new Map();let signiert=0,unsigniert=0;
     const kassenFilter=Array.isArray(e.kassen)&&e.kassen.length?new Set(e.kassen.map(String)):null;
 
     // Abschlüsse je Kasse in zeitlicher Reihenfolge -> Z_NR (fortlaufend je Kasse, vom Export vergeben)
@@ -165,6 +171,7 @@
     for(const a of gewaehlt){
       const k={Z_KASSE_ID:a.kasse,Z_ERSTELLUNG:a.erstellt,Z_NR:a.zNr};
       a.belege.sort((x,y)=>x.t-y.t||x.id.localeCompare(y.id));
+      const tseIds=new Map();
       const gv=new Map(),zahl=new Map(),schluesselBenutzt=new Set([1,2,5,7]);let ohneZuordnung=false,zahlSumme=0,barSumme=0;
       for(const b of a.belege){
         zaehler.belege++;if(b.hinweise.gekuerzt)zaehler.gekuerzt++;if(b.hinweise.rest)zaehler.rest++;zaehler.stammdaten+=b.hinweise.stammdaten;zaehler.unbekannt+=b.hinweise.unbekannt;if(b.nr===null&&b.bonText)zaehler.ohneNr++;
@@ -184,11 +191,22 @@
         Z["datapayment.csv"].push({...kb,ZAHLART_TYP:b.zahlTyp,ZAHLART_NAME:b.zahlName,ZAHLWAEH_CODE:WAEHRUNG,ZAHLWAEH_BETRAG:b.zahlBetrag,BASISWAEH_BETRAG:b.zahlBetrag});
         if(b.bonTyp==="Beleg"){const key=`${b.zahlTyp}\u0000${b.zahlName}`;zahl.set(key,{typ:b.zahlTyp,name:b.zahlName,betrag:(zahl.get(key)?.betrag||0)+b.zahlBetrag});zahlSumme+=b.zahlBetrag;if(b.zahlTyp==="Bar")barSumme+=b.zahlBetrag}
         if(b.referenz){const o=ort.get(b.referenz);Z["references.csv"].push({...kb,POS_ZEILE:"",REF_TYP:"Transaktion",REF_NAME:"",REF_DATUM:o?o.erstellt:"",REF_Z_KASSE_ID:o?o.kasse:"",REF_Z_NR:o?o.zNr:null,REF_BON_ID:b.referenz})}
-        Z["transactions_tse.csv"].push({...kb,TSE_ID:null,TSE_TANR:null,TSE_TA_START:"",TSE_TA_ENDE:"",TSE_TA_VORGANGSART:"",TSE_TA_SIGZ:null,TSE_TA_SIG:"",TSE_TA_FEHLER:"Keine TSE-Signatur vorhanden (Kasse ohne TSE-Anbindung betrieben)",TSE_VORGANGSDATEN:""});
+        const sig=tseSig.get(b.id);
+        if(sig){
+          signiert++;const serie=String(sig.tseSeriennummer);if(!tseIds.has(serie))tseIds.set(serie,tseIds.size+1);
+          Z["transactions_tse.csv"].push({...kb,TSE_ID:tseIds.get(serie),TSE_TANR:sig.transaktionsnummer,TSE_TA_START:sig.startzeit||"",TSE_TA_ENDE:sig.endzeit||"",TSE_TA_VORGANGSART:sig.vorgangsart||"",TSE_TA_SIGZ:sig.signaturzaehler,TSE_TA_SIG:sig.signatur,TSE_TA_FEHLER:"",TSE_VORGANGSDATEN:sig.vorgangsdaten||""});
+        }else{
+          unsigniert++;
+          Z["transactions_tse.csv"].push({...kb,TSE_ID:null,TSE_TANR:null,TSE_TA_START:"",TSE_TA_ENDE:"",TSE_TA_VORGANGSART:"",TSE_TA_SIGZ:null,TSE_TA_SIG:"",TSE_TA_FEHLER:"Keine TSE-Signatur vorhanden",TSE_VORGANGSDATEN:""});
+        }
       }
       Z["cashpointclosing.csv"].push({...k,Z_BUCHUNGSTAG:a.tag,TAXONOMIE_VERSION:TAXONOMIE,Z_START_ID:a.belege[0]?.id||"",Z_ENDE_ID:a.belege[a.belege.length-1]?.id||"",NAME:u.name||"",STRASSE:u.strasse||"",PLZ:u.plz||"",ORT:u.ort||"",LAND:u.land||"DEU",STNR:u.steuernummer||"",USTID:u.ustId||"",Z_SE_ZAHLUNGEN:zahlSumme,Z_SE_BARZAHLUNGEN:barSumme});
       Z["location.csv"].push({...k,LOC_NAME:u.standort||u.name||"",LOC_STRASSE:u.strasse||"",LOC_PLZ:u.plz||"",LOC_ORT:u.ort||"",LOC_LAND:u.land||"DEU",LOC_USTID:u.ustId||""});
       Z["cashregister.csv"].push({...k,KASSE_BRAND:e.software?.marke||"KC MarktKasse",KASSE_MODELL:a.c.registerName||a.kasse,KASSE_SERIENNR:a.kasse,KASSE_SW_BRAND:e.software?.marke||"KC MarktKasse",KASSE_SW_VERSION:e.software?.version||"",KASSE_BASISWAEH_CODE:WAEHRUNG,KEINE_UST_ZUORDNUNG:ohneZuordnung?"1":"0"});
+      for(const [serie,id] of tseIds){
+        const st=tseStamm.get(serie)||{},fehlt=STAMM_PFLICHT.filter(([f])=>!st[f]).map(x=>x[1]);if(fehlt.length)stammLuecken.set(serie,fehlt);
+        Z["tse.csv"].push({...k,TSE_ID:id,TSE_SERIAL:serie,TSE_SIG_ALGO:st.signaturAlgorithmus||"",TSE_ZEITFORMAT:st.zeitformat||"",TSE_PD_ENCODING:st.vorgangsdatenKodierung||"",TSE_PUBLIC_KEY:st.publicKey||"",TSE_ZERTIFIKAT_I:st.zertifikat||"",TSE_ZERTIFIKAT_II:st.zertifikat2||""});
+      }
       for(const s of [...schluesselBenutzt].sort((x,y)=>x-y))Z["vat.csv"].push({...k,UST_SCHLUESSEL:s,UST_SATZ:(UST[s]||[0])[0],UST_BESCHR:(UST[s]||[0,""])[1]});
       for(const g of [...gv.values()].sort((x,y)=>x.gv.localeCompare(y.gv)||x.schluessel-y.schluessel))Z["businesscases.csv"].push({...k,GV_TYP:g.gv,GV_NAME:"",AGENTUR_ID:0,UST_SCHLUESSEL:g.schluessel,Z_UMS_BRUTTO:g.brutto,Z_UMS_NETTO:g.netto,Z_UST:g.ust});
       for(const p of [...zahl.values()].sort((x,y)=>x.typ.localeCompare(y.typ)||x.name.localeCompare(y.name)))Z["payment.csv"].push({...k,ZAHLART_TYP:p.typ,ZAHLART_NAME:p.name,Z_ZAHLART_BETRAG:p.betrag});
@@ -204,7 +222,9 @@
     const fehlt=[["name","Name"],["strasse","Straße"],["plz","PLZ"],["ort","Ort"],["steuernummer","Steuernummer"]].filter(([k])=>!String(u[k]||"").trim()).map(x=>x[1]);
     if(!gewaehlt.length)befund("fehler","KEIN-ABSCHLUSS","Im gewählten Zeitraum gibt es keinen Tagesabschluss. Ohne Abschluss kann nichts exportiert werden.");
     if(fehlt.length)befund("fehler","UNTERNEHMEN-UNVOLLSTAENDIG",`Angaben zum Unternehmen fehlen: ${fehlt.join(", ")}. Bitte in den Einstellungen des PC-Managers eintragen.`);
-    if(zaehler.belege)befund("fehler","TSE-FEHLT",`Kein Vorgang trägt eine TSE-Signatur (die Kasse wurde ohne TSE betrieben). Die Datei transactions_tse.csv nennt das je Vorgang, tse.csv ist leer.`,zaehler.belege);
+    if(unsigniert&&!signiert)befund("fehler","TSE-FEHLT",`Kein Vorgang trägt eine TSE-Signatur (die Kasse wurde ohne TSE betrieben). Die Datei transactions_tse.csv nennt das je Vorgang, tse.csv ist leer.`,unsigniert);
+    else if(unsigniert)befund("fehler","TSE-FEHLT",`Vorgänge ohne TSE-Signatur (${signiert} sind signiert). Mögliche Ursachen: TSE war nicht erreichbar, die Signatur ist noch nicht beim PC-Manager angekommen, oder die Vorgangsart wird an der Kasse noch nicht signiert (Storno, Reklamation, Trinkgeld, Entnahme).`,unsigniert);
+    for(const [serie,fehlt] of stammLuecken)befund("fehler","TSE-STAMMDATEN-FEHLEN",`TSE ${serie}: in tse.csv fehlen ${fehlt.join(", ")}. Der TSE-Dienst am Mini-PC muss diese Angaben mitliefern.`);
     if(ohneAbschluss.length)befund("fehler","BELEG-OHNE-ABSCHLUSS",`Vorgänge im Zeitraum gehören zu keinem Tagesabschluss und fehlen deshalb im Export (Summe ${geld(ohneAbschluss.reduce((s,b)=>s+b.brutto,0))}). Erst den Tagesabschluss der Kasse machen, dann neu exportieren.`,ohneAbschluss.length);
     if(zaehler.unbekannt)befund("fehler","STEUERSATZ-UNBEKANNT","Positionen ohne bestimmbaren Steuersatz (Artikel nicht im Artikelstamm, Paket oder Rabatt über verschiedene Steuersätze, Trinkgeld, Bon ohne Einzelbeträge). Sie stehen mit Umsatzsteuerschlüssel 7 „UmsatzsteuerNichtErmittelbar“ im Export.",zaehler.unbekannt);
     for(const [m,n] of unbekannteZahlarten)befund("fehler","ZAHLART-UNBEKANNT",`Zahlart „${m}“ ist dem Export nicht bekannt und steht als „Unbar“ in der Datei.`,n);
@@ -223,7 +243,7 @@
       befund("hinweis","TRAINING",training?`${training} Übungsbon(s) lagen vor und wurden nicht exportiert.`:"Übungsbons bleiben auf der Kasse und sind nicht im Export (die DSFinV-K sieht dafür AVTraining vor).");
     }
     const fehler=befunde.filter(b=>b.stufe==="fehler").length,warnungen=befunde.filter(b=>b.stufe==="warnung").length;
-    const bericht={status:!gewaehlt.length?"leer":fehler?"unvollstaendig":warnungen?"mit-warnungen":"vollstaendig",fehler,warnungen,befunde,abschluesse:abschlussInfo,zahlen:{abschluesse:gewaehlt.length,belege:zaehler.belege,positionen:zaehler.positionen,umsatz:zaehler.umsatz,bar:zaehler.bar,ohneAbschluss:ohneAbschluss.length},von,bis,quelle:e.quelle||"",erstellt:zeit(e.jetzt||new Date().toISOString()),unternehmen:{name:u.name||"",steuernummer:u.steuernummer||""},dsfinvk:TAXONOMIE,kern:VERSION};
+    const bericht={status:!gewaehlt.length?"leer":fehler?"unvollstaendig":warnungen?"mit-warnungen":"vollstaendig",fehler,warnungen,befunde,abschluesse:abschlussInfo,zahlen:{abschluesse:gewaehlt.length,belege:zaehler.belege,signiert,positionen:zaehler.positionen,umsatz:zaehler.umsatz,bar:zaehler.bar,ohneAbschluss:ohneAbschluss.length},von,bis,quelle:e.quelle||"",erstellt:zeit(e.jetzt||new Date().toISOString()),unternehmen:{name:u.name||"",steuernummer:u.steuernummer||""},dsfinvk:TAXONOMIE,kern:VERSION};
     const dateien=[];
     if(gewaehlt.length){
       const lieferant=s=>String(s||"").replace(/[<>&]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;"}[c]));
@@ -240,7 +260,7 @@
     L.push("KC MarktKasse – Prüfbericht zum DSFinV-K-Export","===============================================","");
     L.push(`Erstellt: ${b.erstellt}`,`Zeitraum (Buchungstag): ${tagDe(b.von)||"Anfang"} bis ${tagDe(b.bis)||"Ende"}`,`Unternehmen: ${b.unternehmen.name||"(fehlt)"} · Steuernummer: ${b.unternehmen.steuernummer||"(fehlt)"}`,`Datenquelle: ${b.quelle||"(nicht angegeben)"}`,`Format: DSFinV-K ${b.dsfinvk} · Export-Kern ${b.kern}`,"");
     L.push(`ERGEBNIS: ${({leer:"KEIN EXPORT – kein Tagesabschluss im Zeitraum",unvollstaendig:"UNVOLLSTÄNDIG – der Export erfüllt die DSFinV-K nicht vollständig (siehe unten)","mit-warnungen":"MIT WARNUNGEN",vollstaendig:"ohne Befund"})[b.status]}`,`${b.fehler} Fehler · ${b.warnungen} Warnung(en)`,"");
-    L.push(`Inhalt: ${b.zahlen.abschluesse} Tagesabschlüsse · ${b.zahlen.belege} Vorgänge · ${b.zahlen.positionen} Positionen · Umsatz ${geld(b.zahlen.umsatz)} · Bar ${geld(b.zahlen.bar)}`,"");
+    L.push(`Inhalt: ${b.zahlen.abschluesse} Tagesabschlüsse · ${b.zahlen.belege} Vorgänge (${b.zahlen.signiert} mit TSE-Signatur) · ${b.zahlen.positionen} Positionen · Umsatz ${geld(b.zahlen.umsatz)} · Bar ${geld(b.zahlen.bar)}`,"");
     for(const stufe of ["fehler","warnung","hinweis"]){const liste=b.befunde.filter(x=>x.stufe===stufe);if(!liste.length)continue;L.push(titel[stufe],"-".repeat(titel[stufe].length));for(const x of liste)L.push(`[${x.code}]${x.anzahl===undefined?"":" ("+x.anzahl+")"} ${x.text}`);L.push("")}
     L.push("Tagesabschlüsse im Export","-------------------------");
     for(const a of b.abschluesse)L.push(`${a.name} · Z_NR ${a.zNr} · ${tagDe(a.tag)} · ${a.belege} Vorgänge (${a.bons} Bons, Abschluss nennt ${a.gemeldet===null?"keine Zahl":a.gemeldet}${a.stimmt===false?" – ABWEICHUNG":a.stimmt===null?" – nicht prüfbar":""}) · Umsatz ${geld(a.umsatz)} · Zahlungen ${geld(a.zahlungen)} · Bar ${geld(a.bar)}`);

@@ -111,6 +111,27 @@ for (let i = 0; i < anzahl; i++) {
 }
 pr('ZIP: 23 Dateien, Prüfsummen und Inhalte stimmen', zipOk && anzahl === 23 && namen[0] === 'index.xml' && namen.includes('cashpointclosing.csv') && namen.includes('KC_Pruefbericht.txt'), String(anzahl));
 
+console.log('— TSE angeschlossen (Signaturen von der Kasse) —');
+{
+  const ids = csv(D['transactions.csv']).zeilen.map((z) => z.BON_ID);
+  const sig = (id, i) => ({ kcArt: 'tse', id: 'tse:' + id, transactionId: id, signatur: 'SIG-' + id, signaturzaehler: 100 + i, transaktionsnummer: 50 + i, tseSeriennummer: 'SERIE-A', vorgangsart: 'Kassenbeleg-V1', startzeit: '2026-12-05T10:00:00.000Z', endzeit: '2026-12-05T10:00:05.000Z', vorgangsdaten: 'Beleg^1.00' });
+  const stamm = { kcArt: 'tse-stamm', tseSeriennummer: 'SERIE-A', signaturAlgorithmus: 'ecdsa-plain-SHA384', zeitformat: 'unixTime', vorgangsdatenKodierung: 'UTF-8', publicKey: 'PUBKEY==', zertifikat: 'ZERT==' };
+  const bonIds = [...new Set(F.BONS.map((q) => q.transactionId))].filter((i) => ids.includes(i));
+  pr('BON_ID der Verkaufsbons ist die transactionId (Zuordnung der Signatur)', bonIds.length >= 10, String(bonIds.length));
+  const x = K.baue({ ...basis(), tse: { signaturen: bonIds.map(sig), stamm: [stamm] } }), X = Object.fromEntries(x.dateien.map((d) => [d.name, d.text]));
+  const tt = csv(X['transactions_tse.csv']).zeilen, t1 = tt.find((z) => z.BON_ID === bonIds[0]), ts = csv(X['tse.csv']).zeilen, f = x.bericht.befunde.find((q) => q.code === 'TSE-FEHLT');
+  pr('Signierter Bon: Signatur, Zähler, Transaktionsnummer, Zeiten, Vorgangsdaten stehen in transactions_tse.csv', t1.TSE_TA_SIG === 'SIG-' + bonIds[0] && t1.TSE_TA_SIGZ === '100' && t1.TSE_TANR === '50' && bonIds[0] === t1.BON_ID && t1.TSE_ID === '1' && t1.TSE_TA_VORGANGSART === 'Kassenbeleg-V1' && t1.TSE_TA_START === '2026-12-05T10:00:00.000Z' && t1.TSE_VORGANGSDATEN === 'Beleg^1.00' && t1.TSE_TA_FEHLER === '', JSON.stringify(t1));
+  pr('tse.csv: je Abschluss eine Zeile mit Seriennummer, Algorithmus, Schlüssel, Zertifikat', ts.length >= 1 && ts.every((z) => z.TSE_ID === '1' && z.TSE_SERIAL === 'SERIE-A' && z.TSE_SIG_ALGO === 'ecdsa-plain-SHA384' && z.TSE_PUBLIC_KEY === 'PUBKEY==' && z.TSE_ZERTIFIKAT_I === 'ZERT==' && z.TSE_PD_ENCODING === 'UTF-8'), JSON.stringify(ts[0]));
+  pr('TSE-FEHLT zählt nur noch die Vorgänge ohne Signatur', x.bericht.zahlen.signiert === bonIds.length && f?.anzahl === ids.length - bonIds.length && /sind signiert/.test(f.text), `${f?.anzahl} von ${ids.length}`);
+  pr('Unsignierter Vorgang bleibt leer und begründet – keine Platzhalter-Signatur', tt.filter((z) => !bonIds.includes(z.BON_ID)).every((z) => z.TSE_TA_SIG === '' && z.TSE_ID === '' && /Keine TSE-Signatur/.test(z.TSE_TA_FEHLER)));
+  const voll = K.baue({ ...basis(), tse: { signaturen: ids.map(sig), stamm: [stamm] } });
+  pr('Alle Vorgänge signiert + Stammdaten da: kein TSE-Befund mehr', !voll.bericht.befunde.some((q) => /^TSE-/.test(q.code)) && voll.bericht.zahlen.signiert === ids.length);
+  const ohne = K.baue({ ...basis(), tse: { signaturen: ids.map(sig), stamm: [{ tseSeriennummer: 'SERIE-A', zeitformat: 'unixTime' }] } }), q = ohne.bericht.befunde.find((y) => y.code === 'TSE-STAMMDATEN-FEHLEN');
+  pr('Fehlende TSE-Stammdaten: Fehler nennt die Felder, nichts wird erfunden', q?.stufe === 'fehler' && /Signaturalgorithmus/.test(q.text) && /öffentlicher Schlüssel/.test(q.text) && /Zertifikat/.test(q.text) && !/Zeitformat/.test(q.text) && csv(ohne.dateien.find((d) => d.name === 'tse.csv').text).zeilen.every((z) => z.TSE_PUBLIC_KEY === '' && z.TSE_SERIAL === 'SERIE-A') && ohne.bericht.status === 'unvollstaendig');
+  pr('Unbrauchbare Signatur-Datensätze (ohne Signatur/Seriennummer) zählen nicht als signiert', K.baue({ ...basis(), tse: { signaturen: [{ transactionId: bonIds[0], tseSeriennummer: 'X' }, { transactionId: bonIds[1], signatur: 'S' }] } }).bericht.zahlen.signiert === 0);
+  pr('Ohne TSE wie bisher: tse.csv leer, TSE-FEHLT für alle Vorgänge', csv(D['tse.csv']).zeilen.length === 0 && b.befunde.find((y) => y.code === 'TSE-FEHLT')?.anzahl === ids.length && b.zahlen.signiert === 0);
+}
+
 console.log('— Einbindung —');
 const M = require('../pc-manager/kc-dsfinvk-export.js');
 const html = lies('pc-manager/index.html');

@@ -1,6 +1,6 @@
 # Finanzamt-Export (DSFinV-K) im PC-Manager
 
-Feature-ID: **KC-PCM-DSFINVK** · Stand 18.12.2026 · Programmstand r119 (`0.31.3.6-r119-dsfinvk`)
+Feature-ID: **KC-PCM-DSFINVK** · Stand 18.12.2026 · Programmstand r120 (`0.31.3.6-r120-tse-export`) · Kern 1.1.0
 Kern `cores/dsfinvk-export-core/dsfinvk-export-core.js` 1.0.0 · amtliche Vorgabe `dsfinvk-vorgabe-2-4.js` (DSFinV-K 2.4) ·
 PC-Manager `kc-dsfinvk-export.js` 1.0.0 · Status: **DEV** – nicht steuerlich geprüft, keine Aussage zur Ordnungsmäßigkeit
 
@@ -50,7 +50,8 @@ Der Export ist formal richtig aufgebaut, aber **inhaltlich nicht vollständig**.
 
 | Befund | Stufe | Ursache | Abhilfe |
 |---|---|---|---|
-| `TSE-FEHLT` | Fehler | Die Kasse läuft ohne TSE. Das TSE-Relay ist ein Entwicklungsstand (Schalter aus), Signaturen lägen nur auf dem Tablet | TSE in Betrieb nehmen und Signaturen zum PC-Manager melden |
+| `TSE-FEHLT` | Fehler | Vorgänge ohne TSE-Signatur. Ohne TSE sind das alle; mit TSE nur die, deren Signatur fehlt (TSE nicht erreichbar, Signatur noch nicht angekommen, oder Vorgangsart wird an der Kasse noch nicht signiert) | TSE in Betrieb nehmen; siehe „TSE-Anschluss“ |
+| `TSE-STAMMDATEN-FEHLEN` | Fehler | Zu einer TSE-Seriennummer fehlen Angaben für `tse.csv` (Algorithmus, Zeitformat, Kodierung, öffentlicher Schlüssel, Zertifikat) | Der TSE-Dienst am Mini-PC muss sie mitliefern |
 | `STEUERSATZ-AUS-STAMMDATEN` | Warnung | Der Steuersatz steht am Artikel, aber **nicht am Bon**. Der Export nimmt den heutigen Artikelstamm | Kasse: Steuersatz in die Bonzeile schreiben |
 | `STEUERSATZ-UNBEKANNT` | Fehler | Artikel nicht (mehr) im Artikelstamm, Paket/Rabatt über verschiedene Steuersätze, Trinkgeld | wie oben; Trinkgeld steuerlich festlegen |
 | `BELEG-OHNE-ABSCHLUSS` | Fehler | Bons nach dem letzten Tagesabschluss | Tagesabschluss machen |
@@ -65,6 +66,26 @@ Der Export ist formal richtig aufgebaut, aber **inhaltlich nicht vollständig**.
 Grundsatz: **Es wird nichts erfunden.** Nicht bestimmbarer Steuersatz = Umsatzsteuerschlüssel 7
 („UmsatzsteuerNichtErmittelbar“) und `KEINE_UST_ZUORDNUNG = 1` – genau dafür sieht die DSFinV-K diesen Schlüssel vor.
 Keine TSE = leere `tse.csv`, und `transactions_tse.csv` nennt je Vorgang den Grund; es gibt keine Platzhalter-Signatur.
+
+## TSE-Anschluss (vorbereitet seit r120)
+
+Der Weg ist durchgehend gebaut und getestet, es ist kein Umbau am Export mehr nötig:
+
+1. Die Kasse lässt den Verkauf vom TSE-Dienst am Mini-PC signieren (`pos/kc-tse-relay.js`, Schalter „TSE-Relay aktiv“).
+2. Ab Relay 0.2.0 meldet die Kasse jede Signatur über den sicheren Meldeweg (derselbe wie für Bons) an den
+   Manager-Dienst: Datensätze `kcArt: "tse"` (je Vorgang) und `kcArt: "tse-stamm"` (je TSE-Seriennummer).
+   Ist der Schalter aus, wird nichts gemeldet. Das Passwort des Mini-PC wird nie gemeldet.
+3. Der Export liest diese Datensätze aus `/verkaeufe-abholen`, füllt `transactions_tse.csv` (TSE_ID, TSE_TANR,
+   Start, Ende, Vorgangsart, Signaturzähler, Signatur, Vorgangsdaten) und `tse.csv` (Seriennummer, Algorithmus,
+   Zeitformat, Kodierung, öffentlicher Schlüssel, Zertifikat) und zählt `TSE-FEHLT` nur noch für unsignierte Vorgänge.
+
+Was dafür noch außerhalb des Exports fehlt (jeweils als Befund sichtbar, solange es fehlt):
+
+- Der Mini-PC-Dienst muss zusätzlich zur Signatur liefern: `tseStartzeit`, `tseEndzeit`, `vorgangsdaten` und einmalig
+  die Stammdaten `tse: { signaturAlgorithmus, zeitformat, vorgangsdatenKodierung, publicKey, zertifikat, zertifikat2 }`
+  (siehe `TSE_RELAY_KASSE_ENTWICKLUNG.md`). Ohne `tseStartzeit`/`tseEndzeit` stehen die Zeiten der Kasse in der Datei.
+- Die Kasse signiert bisher nur Verkäufe. Storno, Reklamation, Trinkgeld und Entnahme bleiben unsigniert.
+- Signaturen liegen nur am Stand-PC (Manager-Dienst) vor, nicht im gekürzten Speicher zu Hause.
 
 ## Zuordnung (Annahmen – bitte steuerlich prüfen lassen)
 
@@ -104,9 +125,9 @@ Keine TSE = leere `tse.csv`, und `transactions_tse.csv` nennt je Vorgang den Gru
 
 ## Tests
 
-- `tests/dsfinvk-export.test.cjs` – 68 Prüfungen: amtliche Spalten, jede Vorgangsart, Summen je Bon und Abschluss,
+- `tests/dsfinvk-export.test.cjs` – 77 Prüfungen: amtliche Spalten, jede Vorgangsart, Summen je Bon und Abschluss,
   Prüfbericht, ZIP, Einbindung, Steuernummer in PC-Manager und Kasse (auch Schulung).
-- `tests/dsfinvk-export-browser.test.cjs` – 21 Prüfungen im echten PC-Manager: Einstellungen speichern, Prüfung mit und
+- `tests/dsfinvk-export-browser.test.cjs` – 22 Prüfungen im echten PC-Manager: Einstellungen speichern, Prüfung mit und
   ohne Manager-Dienst, ZIP-Inhalt.
 - Beispieldaten (erfunden): `tests/fixtures/dsfinvk-beispiel.js`. Beide Tests laufen im Workflow `kassen-marktbetrieb`.
 
@@ -116,8 +137,10 @@ Keine TSE = leere `tse.csv`, und `transactions_tse.csv` nennt je Vorgang den Gru
 - [x] 20 Dateien nach amtlicher Vorgabe, `index.xml`, DTD, Prüfbericht im ZIP
 - [x] Fehlendes wird gemeldet, nie ergänzt; unbekannt ist nie „in Ordnung“
 - [x] Steuernummer im PC-Manager und in den verdeckten Stammdaten der Kasse
-- [x] Programmstand r119, Rechner neu gebaut, Versionsstand-Test grün
+- [x] Programmstand r120, Rechner neu gebaut, Versionsstand-Test grün
+- [x] TSE-Signaturen: Kasse meldet sie zum PC-Manager, Export übernimmt sie (getestet mit nachgebautem Dienst)
 - [ ] Sichtprüfung am Stand-PC mit echten Daten
 - [ ] Einlesen in ein Prüfprogramm (z. B. IDEA) – offen
 - [ ] Steuerliche Prüfung der Zuordnung – offen
-- [ ] Folgeschritte an der Kasse: Steuersatz am Bon, TSE-Signaturen zum PC-Manager, Einlagen/Gutschein-Verkauf als Vorgang
+- [ ] Folgeschritte an der Kasse: Steuersatz am Bon, Einlagen/Gutschein-Verkauf als Vorgang, Storno/Reklamation/Trinkgeld/Entnahme signieren
+- [ ] TSE-Probelauf mit echter TSE und echtem Mini-PC-Dienst – offen
