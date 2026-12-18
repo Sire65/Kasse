@@ -201,3 +201,5 @@ jobs:
           node tests/uhr-abweichung.test.cjs
           node tests/kasse-ein-fenster.test.cjs
           node tests/manager-sperre-kein-schnellzugang.test.cjs
+          node tests/pin-sperre-dauerhaft.test.cjs
+          node tests/namen-ohne-skript.test.cjs
