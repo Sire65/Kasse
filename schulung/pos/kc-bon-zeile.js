@@ -1,0 +1,129 @@
+// KC-KASSE-BON-ZEILE (18.12.2026, Wunsch Betreiber)
+//
+// „Baue die Bon-Zeile oben im Warenkorb der Kasse, Variante 1 aus dem Konzept. Mach aber eine etwas dickere Linie
+//  unter die Anzeige und mach unter Einstellungen, ob die Zeile eingeblendet werden soll. Wenn ja, dann auch oben im
+//  Warnfenster links neben den Mülleimer.“
+//
+// WAS DIESE DATEI TUT (nur Anzeige – keine Buchung, kein Eingriff in fremde Klick-Funktionen, kein eigener Zähler):
+// - Eine schmale Zeile fest als erste Zeile im Warenkorb – direkt über den Positionen, unter Einkaufswagen/Mengenleiste;
+//   sie scrollt nicht mit:
+//       Bon 0464 · Kasse 1 · Petra · 18.12. 19:30
+//   Bonnummer = die Nummer, die der offene Bon beim Abschluss bekommt (state.master.nextBon, nur gelesen).
+//   Kasse und Bediener wie in der Kopfzeile. Datum und Uhrzeit = Uhr des Tablets.
+// - Wird es eng (kleines Tablet, langer Name), steht nur „Bon 0464 · 19:30“.
+// - Trainingsmodus und Schulungskasse: „ÜBUNG“ statt der Bonnummer – niemand hält einen Übungsbon für echt.
+// - Unter der Zeile eine kräftige blaue Linie (LINIE_PX) – sie trennt die Angabe von den Positionen.
+// - Einstellung „Bon-Zeile im Warenkorb: An / Aus“ (MEHR → Einstellungen → Anzeige). Voreinstellung: An.
+//   Gilt für DIESE Kasse (localStorage), wirkt sofort.
+// - Das Warnfenster „Verkauf abschließen“ (kc-abschluss-erinnerung.js) fragt hier text() ab und zeigt dieselbe
+//   Angabe oben links neben dem Mülleimer – nur solange die Zeile eingeschaltet ist.
+// NICHT enthalten (im Konzept als Zusatz genannt, nicht bestellt): orange Uhr-Warnung, Antippen der Zeile.
+(function (global) {
+  'use strict';
+  if (global.KCBonZeile) return;
+  const doc = global.document;
+  const VERSION = '1.0.0';
+  const LAGER = 'kc-bon-zeile';
+  const LINIE_PX = 4;
+  const LINIE_FARBE = '#1d4ed8';   // trennt die Angabe deutlich von den Positionen darunter
+  const TAKT_MS = 1000;
+
+  const STIL = `
+#kcBonZeile { flex: 0 0 auto; display: flex; align-items: center; gap: 0; box-sizing: border-box; width: 100%; min-width: 0; height: 32px; margin: 0; padding: 0 8px;
+  overflow: hidden; white-space: nowrap; background: #fff; color: #172338; border-bottom: ${LINIE_PX}px solid ${LINIE_FARBE};
+  font: 800 15px/1 Arial, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .01em; user-select: none; cursor: default; }
+#kcBonZeile[hidden] { display: none !important; }
+#kcBonZeile > span { flex: 0 0 auto; }
+#kcBonZeile > span + span::before { content: '·'; margin: 0 7px; color: #64748b; font-weight: 900; }
+#kcBonZeile > .kc-bz-wer { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#kcBonZeile > .kc-bz-zeit { margin-left: auto; padding-left: 0; }
+#kcBonZeile > .kc-bz-zeit::before { content: none !important; }
+#kcBonZeile.kc-bz-uebung > .kc-bz-bon { color: #9a3412; letter-spacing: .06em; }
+#kcBonZeile.kc-bz-kurz > .kc-bz-kasse, #kcBonZeile.kc-bz-kurz > .kc-bz-wer, #kcBonZeile.kc-bz-kurz .kc-bz-datum { display: none !important; }
+`;
+
+  let zeile = null;
+
+  function lies() { try { return global.localStorage.getItem(LAGER); } catch (e) { return null; } }
+  function an() { return lies() !== '0'; }
+  function st() { try { return (typeof state !== 'undefined' && state) ? state : null; } catch (e) { return null; } }
+  function zwei(n) { return String(n).padStart(2, '0'); }
+  function schulungskasse() { return /\/schulung\//.test(String(global.location && global.location.pathname || '')); }
+
+  // Die Angaben der Zeile – nur gelesen. null, solange die Kasse noch nicht geladen ist.
+  function daten(jetzt) {
+    const s = st(); const m = s && s.master; if (!m) return null;
+    const d = jetzt || new Date();
+    const uebung = !!m.trainingMode || schulungskasse();
+    const nr = Number(m.nextBon);
+    return {
+      uebung,
+      bon: uebung ? 'ÜBUNG' : (Number.isFinite(nr) && nr > 0 ? 'Bon ' + String(nr).padStart(4, '0') : 'Bon –'),
+      kasse: String(m.registerName || '').trim(),
+      wer: String(m.operatorName || '').trim(),
+      datum: zwei(d.getDate()) + '.' + zwei(d.getMonth() + 1) + '.',
+      zeit: zwei(d.getHours()) + ':' + zwei(d.getMinutes())
+    };
+  }
+  // Dieselbe Angabe als Text (für das Warnfenster). Leer, wenn die Zeile ausgeschaltet ist.
+  // text({kurz: true}) = Kurzform „Bon 0464 · 19:30“ für enge Stellen.
+  function text(wie) {
+    if (!an()) return '';
+    const a = daten(wie && wie.jetzt); if (!a) return '';
+    if (wie && wie.kurz) return a.bon + ' · ' + a.zeit;
+    return [a.bon, a.kasse, a.wer, a.datum + ' ' + a.zeit].filter(Boolean).join(' · ');
+  }
+
+  function bauen() {
+    if (zeile) return zeile;
+    zeile = doc.createElement('div');
+    zeile.id = 'kcBonZeile'; zeile.hidden = true;
+    zeile.setAttribute('role', 'status'); zeile.setAttribute('aria-label', 'Offener Bon');
+    zeile.innerHTML = '<span class="kc-bz-bon"></span><span class="kc-bz-kasse"></span><span class="kc-bz-wer"></span>'
+      + '<span class="kc-bz-zeit"><span class="kc-bz-datum"></span><b class="kc-bz-uhr"></b></span>';
+    return zeile;
+  }
+  // Die Oberfläche baut den Warenkorb später (und bei Ansichtswechsel neu) – die Zeile gehört immer direkt vor die Liste
+  // der Positionen. (Dort kann das Mengenfenster sie auf kleinen Tablets mit überdecken, siehe kc-mengenfenster.js.)
+  function platz() {
+    const liste = doc.getElementById('cartList');
+    if (!liste || !liste.parentNode) return false;
+    if (zeile.parentNode !== liste.parentNode || zeile.nextElementSibling !== liste) liste.parentNode.insertBefore(zeile, liste);
+    return true;
+  }
+  function setze(sel, t) { const e = zeile.querySelector(sel); if (e && e.textContent !== t) e.textContent = t; if (e && e.hidden !== !t) e.hidden = !t; }
+  function takt() {
+    bauen();
+    const a = an() ? daten() : null;
+    if (!a || !platz()) { if (!zeile.hidden) zeile.hidden = true; doc.body.classList.remove('kc-bon-zeile-an'); return; }
+    setze('.kc-bz-bon', a.bon); setze('.kc-bz-kasse', a.kasse); setze('.kc-bz-wer', a.wer);
+    setze('.kc-bz-datum', a.datum + ' '); setze('.kc-bz-uhr', a.zeit);
+    zeile.classList.toggle('kc-bz-uebung', a.uebung);
+    zeile.title = [a.bon, a.kasse, a.wer, a.datum + ' ' + a.zeit].filter(Boolean).join(' · ');
+    if (zeile.hidden) zeile.hidden = false;
+    doc.body.classList.add('kc-bon-zeile-an');
+    // Passt nicht alles in die Zeile: Kurzform „Bon 0464 · 19:30“. Erst lang messen, dann entscheiden.
+    zeile.classList.remove('kc-bz-kurz');
+    const wer = zeile.querySelector('.kc-bz-wer');
+    const eng = zeile.scrollWidth > zeile.clientWidth + 1 || (wer && !wer.hidden && wer.scrollWidth > wer.clientWidth + 1);
+    zeile.classList.toggle('kc-bz-kurz', eng);
+  }
+  function sicherTakt() { try { takt(); } catch (e) { console.warn('Bon-Zeile', e); } }
+  function setzeAn(wert) {
+    try { global.localStorage.setItem(LAGER, wert ? '1' : '0'); } catch (e) { /* Speicher gesperrt: bleibt bei der Voreinstellung */ }
+    sicherTakt();
+    return an();
+  }
+
+  function start() {
+    if (start.laeuft) return; start.laeuft = true;
+    const stil = doc.createElement('style'); stil.id = 'kcBonZeileStil'; stil.textContent = STIL;
+    (doc.head || doc.documentElement).appendChild(stil);
+    sicherTakt();
+    global.setInterval(sicherTakt, TAKT_MS);
+    global.addEventListener('resize', sicherTakt);
+  }
+
+  global.KCBonZeile = { an, setze: setzeAn, text, daten, pruefen: sicherTakt, liniePx: LINIE_PX, linieFarbe: LINIE_FARBE, version: VERSION };
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
+})(window);

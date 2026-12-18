@@ -133,17 +133,29 @@
   }
 
   // Lage: über der Bon-Liste (samt Mengenreihe darüber), GESAMT/BAR/KONTO bleiben frei.
+  const MIN_TASTE_PX = 70;   // so hoch sollen die Mengentasten 1–6 mindestens sein
   function lage() {
     const w = doc.getElementById('kcMenge'); if (!w || w.hidden) return;
     const liste = doc.getElementById('cartList'); if (!liste) return;
     const r = liste.getBoundingClientRect();
     const reihe = doc.querySelector('.cart-area [data-qty]')?.closest('div');
     const oben = reihe && reihe.getBoundingClientRect().height ? Math.min(r.top, reihe.getBoundingClientRect().top) : r.top;
-    const hoehe = Math.max(300, r.bottom - oben);
-    w.style.left = Math.round(r.left + 4) + 'px';
-    w.style.width = Math.round(r.width - 8) + 'px';
-    w.style.top = Math.round(Math.min(oben, r.bottom - hoehe)) + 'px';
-    w.style.height = Math.round(hoehe) + 'px';
+    const legen = (ab) => {
+      const hoehe = Math.max(300, r.bottom - ab);
+      w.style.left = Math.round(r.left + 4) + 'px';
+      w.style.width = Math.round(r.width - 8) + 'px';
+      w.style.top = Math.round(Math.min(ab, r.bottom - hoehe)) + 'px';
+      w.style.height = Math.round(hoehe) + 'px';
+    };
+    legen(oben);
+    // KC-KASSE-BON-ZEILE (18.12.2026): Die Bon-Zeile steht direkt über der Liste und nimmt ihr eine Zeile Höhe. Werden die
+    // Mengentasten dadurch kleiner als MIN_TASTE_PX (kleines Tablet, 1024×768), überdeckt das Fenster die Bon-Zeile mit,
+    // solange es offen ist. Wo die Tasten ohnehin groß genug sind, bleibt die Bon-Zeile sichtbar.
+    const bonZeile = doc.getElementById('kcBonZeile'), taste = w.querySelector('.km-zahl');
+    if (bonZeile && !bonZeile.hidden && taste && taste.getBoundingClientRect().height < MIN_TASTE_PX) {
+      const bz = bonZeile.getBoundingClientRect();
+      if (bz.height && bz.top < oben) legen(bz.top);
+    }
   }
 
   function zeile() { const s = S(); return s && offen ? s.cart.find((x) => x.key === offen.key) : null; }
@@ -212,7 +224,7 @@
       // Dieselbe Kachel nochmal angetippt, Fenster offen: +1 zählt im Fenster mit, die nächste Zahl kommt dazu.
       offen.getippt = true; offen.gewaehlt = 0;
     } else offen = { key, basis: Math.max(0, Number(basis) || 0), getippt: false, gewaehlt: 0 };
-    w.hidden = false; lage(); zeichnen(); zeitNeu();
+    w.hidden = false; lage(); zeichnen(); lage(); zeitNeu();
     if (wechsel || w.dataset.einmal !== '1') { w.classList.remove('km-neu'); void w.offsetWidth; w.classList.add('km-neu'); w.dataset.einmal = '1'; }
     clearInterval(lageTimer); lageTimer = setInterval(() => { lage(); if (!zeile()) zu(); else zeichnen(); }, 700);   // Bon-Zeile folgt auch Änderungen von anderer Stelle
   }
@@ -262,7 +274,7 @@
     if (!rest.length || s.cart.includes(x)) { if (!rest.length) zu(); else zeichnen(); return; }
     const vorher = rest[rest.length - 1];   // der Artikel davor (zuletzt in den Bon gekommen)
     const w = fenster(); offen = { key: vorher.key, basis: 0, getippt: false, gewaehlt: 0 };
-    w.hidden = false; lage(); zeichnen(); zeitNeu();
+    w.hidden = false; lage(); zeichnen(); lage(); zeitNeu();
     w.classList.remove('km-neu'); void w.offsetWidth; w.classList.add('km-neu');
   }
 
@@ -386,5 +398,5 @@
     global.addEventListener('adaptive-layout-change', lage);
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', los); else los();
-  global.KCMengenfenster = { oeffnen, zu, an, offen: () => (offen ? { ...offen } : null), abzeichen, version: '1.7.0' };
+  global.KCMengenfenster = { oeffnen, zu, an, offen: () => (offen ? { ...offen } : null), abzeichen, version: '1.8.1' };
 })(window);
