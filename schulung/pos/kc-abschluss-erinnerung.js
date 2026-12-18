@@ -237,6 +237,7 @@
     if (bon) {
       if (bon.hidden !== !bonLang) bon.hidden = !bonLang;
       alarm.classList.toggle('kc-aa-mit-bon', !!bonLang);
+      bon.classList.toggle('kc-aa-bon-uhr', bonLang.indexOf('⚠') !== -1);   // Tablet-Uhr weicht ab: orange
       // Passt die lange Angabe nicht neben den Mülleimer, wird die Schrift kleiner; reicht das nicht, steht die Kurzform „Bon 0464 · 19:30“.
       // Gemessen wird nur, wenn sich Text oder Platz geändert haben (kein Umschreiben im Viertelsekundentakt).
       const merk = bonLang + '|' + bon.clientWidth;

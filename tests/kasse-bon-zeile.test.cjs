@@ -11,6 +11,8 @@
       „Aus“ gibt dem Warenkorb den Platz zurück.
    D) Mengenfenster: auf 1280×800 bleibt die Zeile sichtbar; auf 1024×768 überdeckt das Fenster sie, solange es offen
       ist – so bleiben die Mengentasten groß (≥ 70 px).
+   E) Orange Uhr („Uhr noch orange“): weicht die Tablet-Uhr mehr als 60 s vom Kassen-PC ab, steht die Uhrzeit orange mit ⚠
+      – in der Zeile und im Warnfenster; bis 60 s und bei unbekanntem Abstand bleibt sie normal.
    C) Warnfenster: dieselbe Angabe oben links neben dem Mülleimer, überdeckt nichts; „Aus“ = Fenster wie bisher.
    Aufruf: node tests/kasse-bon-zeile.test.cjs   (BILD=<Ordner> legt Bildschirmfotos ab) */
 const pw = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
@@ -23,12 +25,12 @@ const BILD = process.env.BILD || '';
 const lies = (d) => fs.readFileSync(path.join(W, d), 'utf8');
 
 // ---------- ohne Browser: Dateien, Kennungen, Regeln ----------
-const DATEIEN = ['kc-bon-zeile.js', 'kc-mengenfenster.js', 'kc-abschluss-erinnerung.js', 'kc-abschluss-erinnerung.css', 'kc-bedienung-farbig.js'];
+const DATEIEN = ['kc-bon-zeile.js', 'kc-sync-live-event.js', 'kc-kopfzeile.js', 'kc-mengenfenster.js', 'kc-abschluss-erinnerung.js', 'kc-abschluss-erinnerung.css', 'kc-bedienung-farbig.js'];
 pr('Schulungskasse hat denselben Baustein, dasselbe Warnfenster und dieselbe Einstellungszeile', DATEIEN.every((d) => lies('pos/' + d) === lies('schulung/pos/' + d)));
 for (const d of ['pos', 'schulung/pos']) {
   const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
   pr(`${d}: Seite und Zwischenspeicher laden Bon-Zeile 1.0.0, Warnfenster 1.5.0/1.4.0, Einstellungen 0.1.9, Mengenfenster 1.8.1`,
-    ['kc-bon-zeile.js?build=1.0.0', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-abschluss-erinnerung.css?build=1.4.0', 'kc-bedienung-farbig.js?build=0.1.9', 'kc-mengenfenster.js?build=1.8.1'].every((x) => h.includes(x) && sw.includes(`"./${x}"`)));
+    ['kc-bon-zeile.js?build=1.0.0', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-abschluss-erinnerung.css?build=1.4.0', 'kc-bedienung-farbig.js?build=0.1.9', 'kc-mengenfenster.js?build=1.8.1', 'kc-sync-live-event.js?build=0.9.3', 'kc-kopfzeile.js?build=0.3.1'].every((x) => h.includes(x) && sw.includes(`"./${x}"`)));
 }
 const quell = lies('pos/kc-bon-zeile.js');
 pr('Baustein liest nur: kein Schreiben in state, keine Klick-Funktion, kein eigener Zähler', !/state\.[\w.]+\s*(=[^=]|\+\+|--)/.test(quell) && !/saveMaster|addEventListener\('(click|pointerdown|touchstart)'/.test(quell) && !/nextBon\s*(=[^=]|\+\+)/.test(quell));
@@ -126,6 +128,22 @@ pr('Persönliche Einstellungen unverändert: Bon-Zeile ist Sache des Geräts (PC
       await p.evaluate(() => { state.master.operatorName = 'Petra'; window.KCBonZeile.pruefen(); });
       pr(`${seite}: kurzer Name → wieder die ganze Angabe`, !(await bild(p)).kurz);
 
+      // ================= E) Orange Uhr =================
+      const uhr = (kopf, sender) => p.evaluate(([k, v]) => { window.KCKopfzeile.uhrenAbstandMs = () => k; window.KCSyncLiveEvent.uhrVersatzMs = () => v; window.KCBonZeile.pruefen();
+        const z = document.getElementById('kcBonZeile'), u = z.querySelector('.kc-bz-uhr'), cs = getComputedStyle(u);
+        return { falsch: z.classList.contains('kc-bz-uhr-falsch'), grund: cs.backgroundColor, zeichen: getComputedStyle(u, '::before').content, text: window.KCBonZeile.text(), kurz: window.KCBonZeile.text({ kurz: true }), titel: z.title, abgeschnitten: z.scrollWidth > z.clientWidth + 1, daten: window.KCBonZeile.daten().uhrFalsch }; }, [kopf, sender]);
+      pr(`${seite}: Schnittstellen für den Uhrenvergleich vorhanden (nur lesend), Grenze 60 s`, await p.evaluate(() => typeof window.KCKopfzeile.uhrenAbstandMs === 'function' && typeof window.KCSyncLiveEvent.uhrVersatzMs === 'function' && window.KCSyncLiveEvent.uhrVersatzMs() === 0 && window.KCBonZeile.uhrGrenzeMs === 60000));
+      let u = await uhr(null, 0);
+      pr(`${seite}: Abstand unbekannt → Uhr normal (kein Orange, kein ⚠)`, !u.falsch && !u.daten && !/⚠/.test(u.text) && u.grund !== 'rgb(245, 158, 11)', JSON.stringify(u));
+      u = await uhr(45000, 0);
+      pr(`${seite}: 45 s Abstand → Uhr normal`, !u.falsch && !/⚠/.test(u.text));
+      u = await uhr(-5 * 60000, 0);
+      pr(`${seite}: Tablet 5 Minuten vor → Uhrzeit orange mit ⚠, Hinweis nennt „5 Minute(n) vor“, nichts abgeschnitten`, u.falsch && u.daten && u.grund === 'rgb(245, 158, 11)' && /⚠/.test(u.zeichen) && /⚠ \d{2}:\d{2}$/.test(u.text) && /⚠ \d{2}:\d{2}$/.test(u.kurz) && /5 Minute\(n\) vor/.test(u.titel) && !u.abgeschnitten, JSON.stringify(u));
+      u = await uhr(null, 3 * 60000);
+      pr(`${seite}: Kassen-PC hat eine Buchung wegen der Uhr zurückgewiesen (3 Minuten nach) → ebenfalls orange`, u.falsch && /3 Minute\(n\) nach/.test(u.titel), u.titel);
+      u = await uhr(2000, 3 * 60000);
+      pr(`${seite}: laufender Vergleich hat Vorrang – Uhr inzwischen richtig gestellt → wieder normal`, !u.falsch && !/⚠/.test(u.text));
+      await uhr(null, 0);
       // ================= D) Mengenfenster, großes Tablet =================
       const mg = await mengenfenster(p);
       pr(`${seite}: Mengenfenster lässt die Bon-Zeile sichtbar (liegt nur über den Positionen), Mengentasten ≥ 70 px`, !!mg && mg.anzahl === 6 && mg.fensterOben >= mg.zeileUnten - 1 && mg.taste >= 70, JSON.stringify(mg));
@@ -143,6 +161,12 @@ pr('Persönliche Einstellungen unverändert: Bon-Zeile ist Sache des Geräts (PC
       pr(`${seite}: Warnfenster zeigt die Angabe oben links neben dem Mülleimer („${w.text}“)`, w.da && w.mitBon && (w.text === w.lang || w.text === w.kurz) && w.linksVomEimer && w.gleicheHoehe && !w.abgeschnitten, JSON.stringify(w));
       pr(`${seite}: kräftige Linie auch im Fenster; nichts überdeckt sich; BAR und „Weiter verkaufen“ bleiben im Fenster`, w.linie >= 3 && w.frei && w.tastenInnen, JSON.stringify(w));
       if (BILD) await p.screenshot({ path: path.join(BILD, `bonzeile_warnfenster_${seite.replace('/', '_')}.png`) });
+      const wu = await p.evaluate(() => { window.KCKopfzeile.uhrenAbstandMs = () => -5 * 60000; window.KCBonZeile.pruefen(); window.KCAbschlussErinnerung.pruefen();
+        const bz = document.querySelector('#kcAbschlussAlarm .kc-aa-bon'); const r = { text: bz.textContent, orange: bz.classList.contains('kc-aa-bon-uhr'), farbe: getComputedStyle(bz).color, abgeschnitten: bz.scrollWidth > bz.clientWidth + 1 };
+        return r; });
+      if (BILD) await p.screenshot({ path: path.join(BILD, `bonzeile_uhr_orange_${seite.replace('/', '_')}.png`) });
+      const wn = await p.evaluate(() => { window.KCKopfzeile.uhrenAbstandMs = () => null; window.KCBonZeile.pruefen(); window.KCAbschlussErinnerung.pruefen(); const bz = document.querySelector('#kcAbschlussAlarm .kc-aa-bon'); return { text: bz.textContent, orange: bz.classList.contains('kc-aa-bon-uhr') }; });
+      pr(`${seite}: Warnfenster – bei falscher Uhr Angabe orange mit ⚠ („${wu.text}“), danach wieder weiß`, wu.orange && /⚠/.test(wu.text) && wu.farbe === 'rgb(251, 191, 36)' && !wu.abgeschnitten && !wn.orange && !/⚠/.test(wn.text), JSON.stringify([wu, wn]));
       const bz = await p.evaluate(() => { const r = document.querySelector('#kcAbschlussAlarm .kc-aa-bon').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       const mengeVor = await menge(p);
       await p.touchscreen.tap(bz.x, bz.y); await p.waitForTimeout(700);

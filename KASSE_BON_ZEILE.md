@@ -39,16 +39,25 @@ links neben den Mülleimer.“
   misst dafür die echte Tastenhöhe (Grenze 70 px), es gibt keine feste Bildschirmgröße im Programm.
 - Bon-Zeile „Aus“: Mengenfenster genau wie vorher.
 
+## 5. Orange Uhr (Nachtrag Betreiber: „Uhr noch orange“)
+- Weicht die Uhr des Tablets um **mehr als 60 Sekunden** vom Kassen-PC ab, steht die Uhrzeit **orange mit ⚠** – in der
+  Bon-Zeile und im Warnfenster. 60 Sekunden ist dieselbe Grenze, ab der der Kassen-PC Buchungen wegen der Uhr zurückweist.
+- Die Bon-Zeile misst nicht selbst, sie liest zwei vorhandene Quellen:
+  `KCKopfzeile.uhrenAbstandMs()` (laufender Vergleich, wenn der PC-Manager direkt erreichbar ist – `kc-kopfzeile.js` 0.3.1)
+  und `KCSyncLiveEvent.uhrVersatzMs()` (vom Kassen-PC gemeldet, sobald er eine Buchung wegen der Uhr zurückweist –
+  `kc-sync-live-event.js` 0.9.3). Der laufende Vergleich hat Vorrang.
+- **Grenze:** Ist kein Abstand bekannt (Tablet erreicht den PC-Manager nicht direkt und es wurde noch keine Buchung
+  zurückgewiesen), bleibt die Uhr normal. Orange heißt „sicher falsch“; normal heißt nicht „geprüft“.
+
 ## Nicht enthalten
-Im Konzept als Zusatz genannt, nicht bestellt: **orange Uhr-Warnung** bei abweichender Tablet-Uhr und **Antippen** der
-Zeile (Liste der letzten Bons).
+Im Konzept als Zusatz genannt, nicht bestellt: **Antippen** der Zeile (Liste der letzten Bons).
 
 ## Bilderrechner
 Der Bilderrechner vergibt keine Bons – er lädt die Bon-Zeile nicht (`tools/rechner-bauen.cjs`, Liste `NICHT_LADEN`).
 
 ## Geänderte Dateien (jeweils `pos/` und `schulung/pos/`)
 `kc-bon-zeile.js` (neu), `kc-abschluss-erinnerung.js`, `kc-abschluss-erinnerung.css`, `kc-bedienung-farbig.js`,
-`kc-mengenfenster.js`,
+`kc-mengenfenster.js`, `kc-kopfzeile.js`, `kc-sync-live-event.js`,
 `index.html`, `service-worker.js` · `tools/rechner-bauen.cjs`, `rechner/` neu gebaut · Release-Manifest (Stand r122) ·
 `.github/workflows/kassen-marktbetrieb.yml` · Build-Kennung in den vorhandenen Tests.
 
@@ -59,6 +68,7 @@ Der Bilderrechner vergibt keine Bons – er lädt die Bon-Zeile nicht (`tools/re
 - [x] Einstellung An/Aus wirkt sofort und bleibt nach dem Neuladen; „Aus“ = Warenkorb und Warnfenster wie vorher
 - [x] Warnfenster: Angabe links neben dem Mülleimer, überdeckt nichts, Tasten bleiben im Fenster
 - [x] Mengenfenster: Mengentasten bleiben ≥ 70 px (1024×768), Zeile bleibt auf 1280×800 sichtbar
+- [x] Orange Uhr ab 60 s Abweichung in Zeile und Warnfenster; unbekannt = normal
 - [x] Tipp auf die Zeile oder die Angabe im Fenster bucht und öffnet nichts
 - [x] Kasse und Schulungskasse gleich; Bilderrechner ohne Bon-Zeile
 - [x] Test `tests/kasse-bon-zeile.test.cjs` (neu), im Prüfablauf „Kassen-Marktbetrieb“ (Abschnitt „pruefung“)

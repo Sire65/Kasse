@@ -132,7 +132,8 @@
     } catch (e) { /* dito - niemals eine Ausnahme nach außen durchreichen */ }
   }
 
-  global.KCSyncLiveEvent = { send: sendLiveEvent, akku: akkuMeldung };
+  // uhrVersatzMs (KC-KASSE-BON-ZEILE): nur lesen – 0, solange der Kassen-PC keine Abweichung gemeldet hat.
+  global.KCSyncLiveEvent = { send: sendLiveEvent, akku: akkuMeldung, uhrVersatzMs: () => uhrVersatzMs };
 
   // Zuverlässige Aufzeichnung über den echten KC-Sync-Kanal (Outbox, Wiederholung,
   // Duplikatschutz - alles bereits im Companion vorhanden). Anders als sendLiveEvent() oben

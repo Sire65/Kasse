@@ -49,6 +49,8 @@ body.kc-au-laeuft #cartList { padding-bottom: 44px !important; }
   padding: 0 4px 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; color: #fff; border-bottom: 4px solid #fff;
   font: 800 clamp(16px, 2vw, 26px)/1.1 Arial, sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 2px 0 rgba(0,0,0,.35); pointer-events: none; }
 #kcAbschlussAlarm .kc-aa-bon[hidden] { display: none !important; }
+/* Uhr des Tablets weicht vom Kassen-PC ab: Angabe orange (wie in der Bon-Zeile). */
+#kcAbschlussAlarm .kc-aa-bon.kc-aa-bon-uhr { color: #fbbf24; border-bottom-color: #fbbf24; }
 #kcAbschlussAlarm .kc-aa-bon.kc-aa-bon-klein { font-size: clamp(14px, 1.6vw, 21px); }
 /* Mit Bon-Zeile rückt der Inhalt unter sie (Abstand oben setzt das Programm); das Ausrufezeichen wird dafür kleiner, damit die Tasten ihren Platz behalten. */
 #kcAbschlussAlarm.kc-aa-mit-bon { padding-top: 78px; }
