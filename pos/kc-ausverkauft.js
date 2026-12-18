@@ -281,8 +281,8 @@
       angehakt = new Set(gefunden.map((p) => p.id));
       liste.innerHTML = gefunden.map((p) => `
         <label class="kc-sammel-zeile">
-          <input type="checkbox" data-artikel-id="${p.id}" checked>
-          <span>${p.name}</span>
+          <input type="checkbox" data-artikel-id="${(globalThis.escapeHtml||String)(p.id)}" checked>
+          <span>${(globalThis.escapeHtml||String)(p.name)}</span>
         </label>`).join('') || '<p class="kc-sammel-leer">Kein passender Artikel gefunden.</p>';
       liste.querySelectorAll('input[data-artikel-id]').forEach((box) => {
         box.addEventListener('change', () => {

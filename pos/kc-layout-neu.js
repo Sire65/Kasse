@@ -257,7 +257,7 @@
       <div class="kc-led-gruppe" data-led="${g.schluessel}" title="${g.titel}">
         <span class="kc-led-punkt kc-led-zustand"></span>
         <span class="kc-led-punkt kc-led-aktivitaet"></span>
-        <span class="kc-led-name">${g.name}</span>
+        <span class="kc-led-name">${(globalThis.escapeHtml||String)(g.name)}</span>
       </div>`).join('');
     // Vor dem Menue einsortieren, damit die Werkzeugknoepfe rechts zusammenbleiben.
     leiste.insertBefore(block, document.getElementById('menuBtn'));
