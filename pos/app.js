@@ -1572,9 +1572,9 @@ function halbeAufloesen(i){
 }
 function syncCartQuantityBar(){
   const item=selectedCartItem(),buttons=document.querySelectorAll("[data-cart-qty]"),more=el("moreQuantityBtn");
-  buttons.forEach(button=>{button.disabled=!item||istHalbeZeile(item)||gutscheinZeile(item);button.classList.toggle("active",!!item&&Number(button.dataset.cartQty)===item.qty)});
+  buttons.forEach(button=>{button.disabled=!item||istHalbeZeile(item)||gutscheinZeile(item)||!!item.lockedQuantity;button.classList.toggle("active",!!item&&Number(button.dataset.cartQty)===item.qty)});
   if(more){
-    more.disabled=!item||istHalbeZeile(item)||gutscheinZeile(item);
+    more.disabled=!item||istHalbeZeile(item)||gutscheinZeile(item)||!!item.lockedQuantity;
     const overflow=!!item&&Number(item.qty)>7;
     more.classList.toggle("quantity-overflow-active",overflow);
     more.dataset.currentQty=overflow?String(item.qty):"";
@@ -4982,11 +4982,16 @@ el("moreQuantityBtn").onclick=openSelectedQuantity;
 el("undoQuantityBtn").onclick=undoQuantityChange;
 let quickQuantityKey=null;
 let quickQuantityLastAt=0;
+// KC-KASSE-MENGE-GESPERRT (18.12.2026): Zeilen mit fester Menge (Reklamation, Gutschein) liessen sich ueber die Mengentasten,
+// "Menge eingeben" und den Zahlenblock doch vervielfachen - aus 3,50 EUR Auszahlung wurden 17,50 EUR, im Reklamations-
+// protokoll standen weiter 3,50 EUR. Die Sperre (lockedQuantity) gilt jetzt auf ALLEN Mengenwegen, nicht nur bei + und -.
+const MENGE_GESPERRT="Reklamationspositionen werden im Reklamationsdialog geändert";
 function applyQuantity(q){
   const item=selectedCartItem();
   if(!item)return;
   if(istHalbeZeile(item))return setSystemHint(HALB_GESPERRT,"warn");
   if(gutscheinZeile(item))return setSystemHint("Gutschein-Betrag steht fest","warn");
+  if(item.lockedQuantity)return setSystemHint(MENGE_GESPERRT,"warn");
   rememberQuantityChange(item);
   item.qty=Math.max(1,Number(q)||1);
   quickQuantityKey=null;
@@ -5001,6 +5006,7 @@ function applyQuickQuantity(q){
   if(!item)return;
   if(istHalbeZeile(item))return setSystemHint(HALB_GESPERRT,"warn");
   if(gutscheinZeile(item))return setSystemHint("Gutschein-Betrag steht fest","warn");
+  if(item.lockedQuantity)return setSystemHint(MENGE_GESPERRT,"warn");
   const value=Math.max(1,Number(q)||1);
   const now=Date.now();
   rememberQuantityChange(item);
@@ -5250,6 +5256,7 @@ function applyKeypadValue(){
   }else if(mode==="quantity"){
     const item=selectedCartItem(),qty=Math.trunc(value);
     if(!item)return setSystemHint("Bitte zuerst eine Bonposition markieren","warn");
+    if(item.lockedQuantity)return setSystemHint(gutscheinZeile(item)?"Gutschein-Betrag steht fest":MENGE_GESPERRT,"warn");
     if(!Number.isFinite(qty)||qty<1||qty>999)return setSystemHint("Menge muss zwischen 1 und 999 liegen","warn");
     rememberQuantityChange(item);item.qty=qty;renderCart();setSystemHint(`${item.name}: Menge auf ${qty} gesetzt`);
   }else if(mode==="discount"){
