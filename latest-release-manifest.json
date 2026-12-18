@@ -115,7 +115,7 @@
       "label": "PC-Manager Analyse- und Bestandsdashboard mit Legende und Listenaktionen"
     },
     "salesImportCore": {
-      "requiredVersion": "0.4.0",
+      "requiredVersion": "0.5.0",
       "label": "Quota-sicherer kompakter Umsatzimport"
     },
     "eventSimulationCore": {

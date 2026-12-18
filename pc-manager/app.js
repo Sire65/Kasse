@@ -1112,7 +1112,7 @@ function filteredSales(){
   const payment=el("rPayment")?.value||"";
   let rows=[];
   sales.filter(t=>
-    !t.training&&t.type!=="personal"&&t.type!=="helfer"&&
+    !t.training&&t.type!=="personal"&&t.type!=="helfer"&&t.originalType!=="personal"&&t.originalType!=="helfer"&&
     (!rid||t.registerId===rid)&&
     (!from||String(t.time).slice(0,10)>=from)&&
     (!to||String(t.time).slice(0,10)<=to)&&
