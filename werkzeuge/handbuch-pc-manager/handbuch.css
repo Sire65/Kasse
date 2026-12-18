@@ -1,0 +1,78 @@
+/* Aufmachung des Handbuchs (A4 hoch). Kopf- und Fußzeile setzt pdf-bauen.cjs. */
+@page { size: A4; margin: 19mm 15mm 17mm 15mm; }
+* { box-sizing: border-box; }
+html { font-size: 10.2pt; }
+body { margin: 0; font-family: "Carlito", "Calibri", "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #1b2430; line-height: 1.42; }
+h1, h2, h3, h4 { color: #1f3a5f; font-weight: 400; margin: 0; }
+h1 { font-size: 21pt; margin-top: 0; }
+h1 + .unter { font-style: italic; color: #5b6878; margin: 1mm 0 4mm; }
+h2 { font-size: 14.5pt; margin: 6mm 0 2mm; padding-top: 1mm; border-top: 0.4pt solid #c9d3df; break-after: avoid; }
+h2 .nr, h3 .nr { display: inline-block; min-width: 5.2mm; height: 5.2mm; line-height: 5.2mm; margin-right: 2mm; padding: 0 1mm; background: #1f3a5f; color: #fff; font-size: 9.5pt; font-weight: 700; text-align: center; vertical-align: 1px; }
+h3 { font-size: 11.5pt; font-weight: 700; margin: 4mm 0 1.2mm; break-after: avoid; }
+p { margin: 0 0 2mm; }
+ul, ol { margin: 0 0 2mm; padding-left: 5.5mm; }
+li { margin-bottom: 0.8mm; }
+b, strong { color: #14253d; }
+.knopf { font-weight: 700; color: #14253d; white-space: nowrap; }
+.kapitel { break-before: page; }
+.zusammen { break-inside: avoid; }
+
+/* Deckblatt */
+.deckblatt { text-align: center; padding-top: 16mm; }
+.deckblatt img.logo { width: 30mm; height: 30mm; object-fit: contain; background: #0f1b2d; border-radius: 4mm; padding: 4mm; }
+.deckblatt .verein { font-size: 27pt; color: #1f3a5f; margin-top: 5mm; }
+.deckblatt .titel { font-size: 15pt; font-weight: 700; color: #1f3a5f; margin-top: 1mm; }
+.deckblatt .stand { color: #5b6878; margin-top: 1.5mm; }
+.inhalt { text-align: left; margin: 9mm 8mm 0; }
+.inhalt h2 { border: 0; color: #7a1f2b; font-size: 12pt; font-weight: 700; margin-bottom: 2mm; }
+.inhalt ol { list-style: none; padding: 0; margin: 0; }
+.inhalt li { margin: 0 0 1.4mm; padding-left: 5mm; }
+.inhalt li b { color: #1f3a5f; }
+.inhalt li span { color: #5b6878; }
+
+/* Kästen */
+.kasten { background: #eef6ee; border-left: 1.2mm solid #2e7d32; padding: 2.4mm 3.5mm; margin: 3mm 0; break-inside: avoid; }
+.kasten.achtung { background: #fdf3e2; border-left-color: #c77700; }
+.kasten.grau { background: #eef2f7; border-left-color: #1f3a5f; }
+.kasten p:last-child, .kasten ul:last-child { margin-bottom: 0; }
+
+/* Bilder */
+figure { margin: 2.5mm 0 3mm; break-inside: avoid; }
+figure img { display: block; max-width: 100%; height: auto; border: 0.5pt solid #b7c2cf; }
+figure.mitte img { margin: 0 auto; }
+figcaption { font-size: 8.6pt; color: #5b6878; margin-top: 1mm; }
+.b90 img { width: 90%; } .b80 img { width: 80%; } .b70 img { width: 70%; } .b60 img { width: 60%; } .b50 img { width: 50%; } .b40 img { width: 40%; }
+.bildnr { position: relative; }
+.bildnr .m { position: absolute; width: 5.6mm; height: 5.6mm; margin: -2.8mm 0 0 -2.8mm; border-radius: 50%; background: #c62828; color: #fff; font-weight: 700; font-size: 9.5pt; line-height: 5.6mm; text-align: center; border: 0.5pt solid #fff; box-shadow: 0 0 0 0.3pt #7a1414; }
+
+/* Nummernliste zum Bild */
+.legende { list-style: none; padding: 0; margin: 2mm 0 3mm; }
+.legende li { display: grid; grid-template-columns: 7mm 1fr; gap: 1mm; padding: 1.1mm 0; border-bottom: 0.4pt solid #dfe5ec; margin: 0; }
+.legende li > span { width: 5.2mm; height: 5.2mm; line-height: 5.2mm; background: #1f3a5f; color: #fff; font-weight: 700; font-size: 9.2pt; text-align: center; }
+
+/* Ausschnitt links, Erklärung rechts */
+.paar { display: grid; grid-template-columns: 56mm 1fr; gap: 5mm; align-items: center; padding: 2mm 0; border-bottom: 0.4pt solid #dfe5ec; break-inside: avoid; }
+.paar.breit { grid-template-columns: 82mm 1fr; }
+.paar.schmal { grid-template-columns: 38mm 1fr; }
+.paar > .links { text-align: center; }
+.paar img { max-width: 100%; max-height: 62mm; border: 0.5pt solid #b7c2cf; }
+.paar h4 { font-size: 10.4pt; font-weight: 700; margin-bottom: 0.6mm; }
+.paar p { margin: 0 0 1mm; }
+.paar .wort { display: inline-block; padding: 1.2mm 2.6mm; border: 0.6pt solid #1f3a5f; border-radius: 1.4mm; background: #f2f5f9; font-weight: 700; color: #14253d; font-size: 9.6pt; }
+
+/* Schritte */
+.schritte { list-style: none; counter-reset: s; padding: 0; margin: 2mm 0 3mm; }
+.schritte li { counter-increment: s; position: relative; padding: 0.6mm 0 0.6mm 8.5mm; margin-bottom: 1.2mm; break-inside: avoid; }
+.schritte li::before { content: counter(s); position: absolute; left: 0; top: 0.5mm; width: 5.4mm; height: 5.4mm; line-height: 5.4mm; background: #2e7d32; color: #fff; font-weight: 700; font-size: 9.4pt; text-align: center; }
+
+/* Tabellen */
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 3mm; font-size: 9.5pt; break-inside: avoid; }
+th { background: #1f3a5f; color: #fff; text-align: left; padding: 1.2mm 2mm; font-weight: 700; }
+td { padding: 1.2mm 2mm; border-bottom: 0.4pt solid #dfe5ec; vertical-align: top; }
+td:first-child { font-weight: 700; color: #14253d; white-space: nowrap; }
+td.frei:first-child { white-space: normal; }
+.spalten { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.navbilder { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2.5mm; align-items: start; margin: 2.5mm 0 3mm; break-inside: avoid; }
+.navbilder img { width: 100%; border: 0.5pt solid #b7c2cf; }
+.klein { font-size: 9pt; color: #5b6878; }
+.lampe { display: inline-block; width: 3mm; height: 3mm; border-radius: 50%; vertical-align: -0.3mm; border: 0.4pt solid #444; }

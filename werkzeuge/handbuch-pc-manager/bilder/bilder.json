@@ -1,0 +1,272 @@
+[
+ {
+  "name": "fenster-ganz",
+  "breite": 1360,
+  "hoehe": 860
+ },
+ {
+  "name": "kopfzeile",
+  "breite": 1360,
+  "hoehe": 84
+ },
+ {
+  "name": "kopf-lampen",
+  "breite": 446,
+  "hoehe": 79
+ },
+ {
+  "name": "nav-werkzeuge",
+  "breite": 258,
+  "hoehe": 63
+ },
+ {
+  "name": "nav-leiste-unten",
+  "breite": 258,
+  "hoehe": 58
+ },
+ {
+  "name": "nav-masterdata",
+  "breite": 254,
+  "hoehe": 335
+ },
+ {
+  "name": "nav-operation",
+  "breite": 254,
+  "hoehe": 728
+ },
+ {
+  "name": "nav-program",
+  "breite": 254,
+  "hoehe": 236
+ },
+ {
+  "name": "nav-data",
+  "breite": 254,
+  "hoehe": 359
+ },
+ {
+  "name": "nav-system",
+  "breite": 254,
+  "hoehe": 400
+ },
+ {
+  "name": "dashboard-geraete",
+  "breite": 1062,
+  "hoehe": 68
+ },
+ {
+  "name": "dashboard-holen",
+  "breite": 1062,
+  "hoehe": 65
+ },
+ {
+  "name": "dashboard-reiter",
+  "breite": 1062,
+  "hoehe": 68
+ },
+ {
+  "name": "dashboard-kennzahlen",
+  "breite": 1062,
+  "hoehe": 210
+ },
+ {
+  "name": "dashboard-grafiken",
+  "breite": 1062,
+  "hoehe": 640
+ },
+ {
+  "name": "dashboard-analyse",
+  "breite": 1062,
+  "hoehe": 830
+ },
+ {
+  "name": "dashboard-mengen",
+  "breite": 1062,
+  "hoehe": 700
+ },
+ {
+  "name": "verkaufstafel",
+  "breite": 1062,
+  "hoehe": 716
+ },
+ {
+  "name": "geraete-info",
+  "breite": 728,
+  "hoehe": 591
+ },
+ {
+  "name": "warengruppen",
+  "breite": 1062,
+  "hoehe": 600
+ },
+ {
+  "name": "artikel-grunddaten",
+  "breite": 1062,
+  "hoehe": 700
+ },
+ {
+  "name": "artikel-knoepfe",
+  "breite": 1062,
+  "hoehe": 54
+ },
+ {
+  "name": "artikel-reiter",
+  "breite": 981,
+  "hoehe": 70
+ },
+ {
+  "name": "artikel-senden",
+  "breite": 549,
+  "hoehe": 50
+ },
+ {
+  "name": "artikel-verkauf",
+  "breite": 1018,
+  "hoehe": 383
+ },
+ {
+  "name": "artikel-informationen",
+  "breite": 1006,
+  "hoehe": 1075
+ },
+ {
+  "name": "artikel-preishistorie",
+  "breite": 981,
+  "hoehe": 381
+ },
+ {
+  "name": "artikel-darstellung",
+  "breite": 1020,
+  "hoehe": 356
+ },
+ {
+  "name": "happyhour",
+  "breite": 1062,
+  "hoehe": 968
+ },
+ {
+  "name": "etiketten",
+  "breite": 1062,
+  "hoehe": 744
+ },
+ {
+  "name": "kassen",
+  "breite": 1070,
+  "hoehe": 554
+ },
+ {
+  "name": "moneybutler",
+  "breite": 1070,
+  "hoehe": 195
+ },
+ {
+  "name": "abschluss-gemeldet",
+  "breite": 712,
+  "hoehe": 552
+ },
+ {
+  "name": "abschluss-offen",
+  "breite": 1062,
+  "hoehe": 330
+ },
+ {
+  "name": "geschaeftsjahr",
+  "breite": 1062,
+  "hoehe": 840
+ },
+ {
+  "name": "schulung",
+  "breite": 1062,
+  "hoehe": 799
+ },
+ {
+  "name": "tv",
+  "breite": 1070,
+  "hoehe": 770
+ },
+ {
+  "name": "bonlayout",
+  "breite": 1062,
+  "hoehe": 606
+ },
+ {
+  "name": "preisliste",
+  "breite": 1062,
+  "hoehe": 1227
+ },
+ {
+  "name": "verbindung",
+  "breite": 1070,
+  "hoehe": 847
+ },
+ {
+  "name": "gutscheine",
+  "breite": 1062,
+  "hoehe": 678
+ },
+ {
+  "name": "vorfuehrdaten",
+  "breite": 1062,
+  "hoehe": 300
+ },
+ {
+  "name": "zeiterfassung",
+  "breite": 1054,
+  "hoehe": 410
+ },
+ {
+  "name": "zeiterfassung-gemeldet",
+  "breite": 529,
+  "hoehe": 515
+ },
+ {
+  "name": "live-monitor",
+  "breite": 1062,
+  "hoehe": 1159
+ },
+ {
+  "name": "programm-hand",
+  "breite": 1032,
+  "hoehe": 137
+ },
+ {
+  "name": "auswertungen",
+  "breite": 1062,
+  "hoehe": 660
+ },
+ {
+  "name": "kassenprotokoll",
+  "breite": 1062,
+  "hoehe": 764
+ },
+ {
+  "name": "einstellungen",
+  "breite": 1070,
+  "hoehe": 879
+ },
+ {
+  "name": "funktionen",
+  "breite": 1062,
+  "hoehe": 600
+ },
+ {
+  "name": "kassenoberflaeche",
+  "breite": 1070,
+  "hoehe": 487
+ },
+ {
+  "name": "geraete",
+  "breite": 1062,
+  "hoehe": 412
+ },
+ {
+  "name": "sicherung",
+  "breite": 1062,
+  "hoehe": 341
+ },
+ {
+  "name": "entsperren",
+  "breite": 568,
+  "hoehe": 535
+ }
+]

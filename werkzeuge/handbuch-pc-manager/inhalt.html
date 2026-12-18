@@ -1,0 +1,868 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>PC-Manager – Handbuch Version 1</title>
+<meta name="author" content="Köcheclub Werne">
+<link rel="stylesheet" href="handbuch.css">
+</head>
+<body>
+
+<!-- ======================= Deckblatt ======================= -->
+<section class="deckblatt">
+  <img class="logo" src="../../pc-manager/assets/kochmuetze.png" alt="">
+  <div class="verein">Köcheclub Werne</div>
+  <div class="titel">PC-Manager — Handbuch</div>
+  <div class="stand">Handbuch Version 1 · PC-Manager {{VERSION}} · Stand 18.12.2026</div>
+
+  <div class="inhalt">
+    <h2>Inhalt</h2>
+    <ol>
+      <li><b>Gut zu wissen</b> <span>– das Wichtigste in einer Minute</span></li>
+      <li><b>1. Überblick</b> <span>– wofür, starten, entsperren, Aufbau des Fensters</span></li>
+      <li><b>2. Dashboard</b> <span>– Umsatz, Geräte am Stand, Verkaufstafel</span></li>
+      <li><b>3. Stammdaten</b> <span>– Warengruppen, Artikel und Preise, Happy Hour, Etiketten</span></li>
+      <li><b>4. Kassenbetrieb</b> <span>– Kassen, Money Butler, Kassenabschluss, Schulung, Fernseher, Preisliste, Verbindung, Gutscheine, Zeiterfassung, Live-Monitor</span></li>
+      <li><b>5. Programm</b> <span>– das Tagesprogramm für den Fernseher</span></li>
+      <li><b>6. Auswertung &amp; Daten</b> <span>– Auswertungen, Kassenprotokoll, Dateien</span></li>
+      <li><b>7. System &amp; Sicherheit</b> <span>– Einstellungen, Funktionen, Kassenoberfläche, Geräte, Sicherung</span></li>
+      <li><b>8. Häufige Aufgaben</b> <span>– kurz und knapp</span></li>
+      <li><b>9. Wenn etwas nicht klappt</b></li>
+    </ol>
+  </div>
+
+  <div class="kasten" style="text-align:left;margin:8mm 8mm 0">
+    <p><b>Für wen ist dieses Handbuch?</b> Für alle im Kassenteam, die am PC die Kassen vorbereiten und auswerten. Du brauchst keine Technikkenntnisse.</p>
+    <p><b>Die Bilder</b> zeigen den PC-Manager mit erfundenen Beispieldaten. Bei dir stehen andere Zahlen und Namen.</p>
+    <p><b>Beachte:</b> Am PC-Manager wird weitergebaut. Einzelne Knöpfe können später anders aussehen.</p>
+  </div>
+</section>
+
+<!-- ======================= Gut zu wissen ======================= -->
+<section class="kapitel">
+<h1>Gut zu wissen</h1>
+<p class="unter">Das Wichtigste in einer Minute</p>
+
+<div class="kasten">
+  <p><b>Der PC-Manager ist das Büro der Kasse.</b> Verkauft wird an den Kassen (Tablets). Am PC legst du fest, <i>was</i> die Kassen verkaufen und zu welchem Preis – und du siehst, was verkauft wurde.</p>
+</div>
+
+<ol class="schritte">
+  <li><b>Ändern – Speichern – Senden.</b> Eine Änderung an Artikeln oder Preisen gilt erst an den Kassen, wenn du gespeichert <i>und</i> den grünen Knopf <span class="knopf">Artikel, Warengruppen und Darstellung an alle Kassen senden</span> gedrückt hast.</li>
+  <li><b>Die Kassen arbeiten auch ohne den PC weiter.</b> Fällt der PC oder das Netz aus, kassieren die Tablets weiter. Die Verkäufe kommen später von selbst nach.</li>
+  <li><b>Das schwarze Fenster bleibt offen.</b> Es startet den PC-Manager und verbindet ihn mit den Kassen. Schließt du es, sieht der PC-Manager die Kassen nicht mehr.</li>
+  <li><b>„unbekannt“ heißt nicht „in Ordnung“.</b> Weiß der PC-Manager etwas nicht, schreibt er <i>unbekannt</i> oder <i>keine Verbindung</i>. Er zeigt dann lieber nichts als alte Zahlen.</li>
+  <li><b>Nichts geht leise verloren.</b> Vor großen Schritten (neues Geschäftsjahr, Wiederherstellen) legt der PC-Manager erst eine Sicherung an und fragt nach.</li>
+</ol>
+
+<h2>Wörter, die oft vorkommen</h2>
+<table>
+  <tr><th style="width:42mm">Wort</th><th>Bedeutung</th></tr>
+  <tr><td>Kasse</td><td>Ein Tablet am Stand, an dem verkauft wird. Jede Kasse hat einen Namen, zum Beispiel „Kasse 1“.</td></tr>
+  <tr><td>Stand-PC / Mini-PC</td><td>Der kleine PC am Stand. Auf ihm laufen der PC-Manager und der Dienst, mit dem die Kassen sprechen.</td></tr>
+  <tr><td>Schwarzes Fenster</td><td>Das Startfenster auf dem PC. Im Programm heißt es auch „Markttag-Fenster“ oder „Manager-Dienst“.</td></tr>
+  <tr><td>Stammdaten</td><td>Alles, was die Kasse kennen muss: Warengruppen, Artikel, Preise, Bilder, Pfand.</td></tr>
+  <tr><td>Bediener</td><td>Wer an der Kasse steht. An der Kasse erscheint nur ein Spitzname (Pseudonym), nie der echte Name.</td></tr>
+  <tr><td>Bon</td><td>Ein abgeschlossener Verkauf.</td></tr>
+  <tr><td>Kassenabschluss</td><td>Der Tagesabschluss einer Kasse: Soll (laut Kasse) und Ist (gezähltes Geld).</td></tr>
+  <tr><td>Supabase</td><td>Der Name des Speichers im Internet. Darüber kann man von zu Hause mitschauen.</td></tr>
+</table>
+
+<div class="kasten grau">
+  <p><b>Was dieses Handbuch nicht beschreibt:</b> die erste Einrichtung von PC, Router und Tablets (dafür gibt es die Einrichtungsanleitung) und die Bedienung der Kasse selbst (dafür gibt es die Kurzanleitung zum Bilderrechner). Zugangsdaten, PINs und Schlüssel werden einmal bei der Einrichtung eingetragen und stehen bewusst nicht in diesem Handbuch.</p>
+</div>
+</section>
+
+<!-- ======================= 1 Überblick ======================= -->
+<section class="kapitel">
+<h1>1. Überblick</h1>
+<p class="unter">Wofür der PC-Manager da ist, wie du ihn startest und wie das Fenster aufgebaut ist</p>
+
+<h2><span class="nr">1</span>Wofür ist der PC-Manager da?</h2>
+<div class="spalten">
+  <ul>
+    <li><b>Vorbereiten:</b> Artikel, Preise, Bilder, Pfand und Happy Hour pflegen und an die Kassen senden.</li>
+    <li><b>Zuschauen:</b> sehen, ob Kassen, Mini-PC und Fernseher verbunden sind und was gerade verkauft wird.</li>
+    <li><b>Auswerten:</b> Tagesumsatz, meistverkaufte Artikel, Stückzahlen je Tag, Trinkgeld.</li>
+  </ul>
+  <ul>
+    <li><b>Abschließen:</b> die Tagesabschlüsse der Kassen sammeln und an den Kassenwart geben.</li>
+    <li><b>Drumherum:</b> Fernseher-Präsentation, Preisliste für den Stand, Etiketten, Gutscheine, Kommen und Gehen des Teams.</li>
+    <li><b>Sichern:</b> alle Daten des PC-Managers in eine Datei sichern.</li>
+  </ul>
+</div>
+
+<h2><span class="nr">2</span>Starten</h2>
+<ol class="schritte">
+  <li><b>Am Stand:</b> Auf dem Desktop <span class="knopf">KC Kasse starten</span> doppelklicken. Ist der Stand-PC so eingerichtet, startet alles von selbst, sobald der PC an ist.</li>
+  <li><b>Warten</b>, bis im schwarzen Fenster <b>ALLES BEREIT</b> steht. Steht dort „BEREIT MIT WARNUNGEN“, steht die Ursache direkt darüber.</li>
+  <li><b>Der PC-Manager öffnet sich von selbst</b> im Browser.</li>
+  <li><b>Zu Hause</b> startest du mit <span class="knopf">KC Manager zu Hause</span>. Dort siehst du den Stand über das Internet. Manche Bereiche gibt es nur direkt am Stand-PC; der PC-Manager sagt das dann dazu.</li>
+</ol>
+<div class="kasten achtung">
+  <p><b>Wichtig:</b> Das schwarze Fenster nicht schließen, solange gearbeitet wird. Und den PC-Manager nicht per Doppelklick auf eine Datei öffnen – immer über die Verknüpfung.</p>
+</div>
+
+<h2><span class="nr">3</span>Entsperren</h2>
+<div class="paar breit">
+  <div class="links"><img src="bilder/entsperren.png" alt=""></div>
+  <div>
+    <h4>Manager entsperren</h4>
+    <p>Beim Öffnen fragt der PC-Manager nach der <b>sechsstelligen Master-PIN</b>. Die PIN bekommst du vom Kassenwart. Tippe sie in das Feld „Sechsstellige Master-PIN“ und drücke <span class="knopf">Entsperren</span>. Die anderen Felder bleiben leer.</p>
+    <p><b>Auf diesem PC angemeldet bleiben:</b> Mit diesem Häkchen öffnet der PC-Manager beim nächsten Mal ohne PIN. Das ist für den Stand-PC gedacht.</p>
+    <p>Wieder sperren: das <b>Schloss</b> oben in der Kopfzeile drücken.</p>
+  </div>
+</div>
+
+<h2><span class="nr">4</span>Aufbau des Fensters</h2>
+<figure class="bildnr">
+  <img src="bilder/fenster-ganz.png" alt="">
+  <span class="m" style="left:26.5%;top:2.8%">1</span>
+  <span class="m" style="left:54.3%;top:2.8%">2</span>
+  <span class="m" style="left:57.5%;top:10.6%">3</span>
+  <span class="m" style="left:78.2%;top:10.6%">4</span>
+  <span class="m" style="left:17%;top:14.8%">5</span>
+  <span class="m" style="left:10%;top:66%">6</span>
+  <span class="m" style="left:36%;top:13.8%">7</span>
+  <span class="m" style="left:85%;top:72%">8</span>
+</figure>
+<ul class="legende">
+  <li><span>1</span><div><b>Kopfzeile links</b> – Vereinsname und darunter die Version, zum Beispiel „{{VERSION_LANG}}“.</div></li>
+  <li><span>2</span><div><b>Projekt, Kassen, Status</b> – für welche Veranstaltung gearbeitet wird, wie viele Kassen angelegt sind und ob der Arbeitsstand gespeichert ist.</div></li>
+  <li><span>3</span><div><b>Schloss</b> – sperrt den PC-Manager sofort. Es erscheint, wenn „angemeldet bleiben“ eingeschaltet ist.</div></li>
+  <li><span>4</span><div><b>Lampen</b> – je Kasse eine Lampe, daneben der Knopf <span class="knopf">Verbindungen prüfen</span> und die Lampe „Supabase“ (siehe Abschnitt 6).</div></li>
+  <li><span>5</span><div><b>Werkzeugleiste</b> – fünf kleine Knöpfe für die Navigation (siehe Abschnitt 5).</div></li>
+  <li><span>6</span><div><b>Navigation</b> – links die Bereiche. Ein Klick auf eine Gruppe klappt sie auf.</div></li>
+  <li><span>7</span><div><b>Wegweiser</b> – zeigt, wo du gerade bist, zum Beispiel „PC-Manager › Dashboard“.</div></li>
+  <li><span>8</span><div><b>Arbeitsbereich</b> – hier erscheint der gewählte Bereich.</div></li>
+</ul>
+</section>
+
+<section>
+<h2><span class="nr">5</span>Die Navigation</h2>
+<p>Ganz oben steht <span class="knopf">Dashboard</span>. Darunter stehen fünf Gruppen. Dieses Handbuch geht sie in derselben Reihenfolge durch.</p>
+<div class="navbilder">
+  <img src="bilder/nav-masterdata.png" alt="">
+  <img src="bilder/nav-operation.png" alt="">
+  <img src="bilder/nav-program.png" alt="">
+  <img src="bilder/nav-data.png" alt="">
+  <img src="bilder/nav-system.png" alt="">
+</div>
+<table>
+  <tr><th style="width:46mm">Gruppe</th><th>Was du dort findest</th><th style="width:20mm">Kapitel</th></tr>
+  <tr><td>Stammdaten</td><td>Warengruppen, Artikel und Preise, Happy Hour, Etiketten</td><td>3</td></tr>
+  <tr><td>Kassenbetrieb</td><td>Alles für den laufenden Markt: Kassen, Geld, Abschluss, Schulung, Fernseher, Verbindung</td><td>4</td></tr>
+  <tr><td>Programm</td><td>Das Bühnenprogramm für den Fernseher</td><td>5</td></tr>
+  <tr><td>Auswertung &amp; Daten</td><td>Berichte, Kassenprotokoll, Dateien einlesen und ausgeben</td><td>6</td></tr>
+  <tr><td>System &amp; Sicherheit</td><td>Einstellungen, Funktionen der Kasse, Geräte, Sicherung</td><td>7</td></tr>
+</table>
+
+<div class="paar">
+  <div class="links"><img src="bilder/nav-werkzeuge.png" alt=""></div>
+  <div>
+    <h4>Werkzeugleiste über der Navigation</h4>
+    <p>Von links: <b>Aktionsmenü</b> (Drucken, Ansicht aktualisieren, Letzte Ziele, Navigation zurücksetzen) · <b>Navigation anheften</b> · <b>Breite sperren</b> · <b>Büroansicht</b> (mehr Platz für den Arbeitsbereich) · <b>Alle Menüs einklappen</b>.</p>
+  </div>
+</div>
+<div class="paar">
+  <div class="links"><img src="bilder/nav-leiste-unten.png" alt=""></div>
+  <div>
+    <h4>Schnellleiste ganz unten</h4>
+    <p>Fünf Abkürzungen: <b>Dashboard</b>, <b>TV</b>, <b>Auswertung</b>, <b>Einstellungen</b> und <b>Tagesprogramm</b>.</p>
+  </div>
+</div>
+<p class="klein">Die Navigation lässt sich am Trennsteg breiter oder schmaler ziehen.</p>
+
+<h2><span class="nr">6</span>Die Lampen in der Kopfzeile</h2>
+<figure class="b60"><img src="bilder/kopf-lampen.png" alt=""></figure>
+<p>Jede Kasse hat zwei Lampen übereinander. Die <b>obere</b> zeigt den Zustand, die <b>untere</b> flackert kurz, wenn die Kasse gerade etwas meldet.</p>
+<table>
+  <tr><th style="width:46mm">Obere Lampe</th><th>Bedeutung</th></tr>
+  <tr><td><span class="lampe" style="background:#22a52b"></span> grün</td><td>Die Kasse ist mit dem PC verbunden.</td></tr>
+  <tr><td><span class="lampe" style="background:#d32f2f"></span> rot</td><td>Keine Verbindung. Entweder läuft das schwarze Fenster nicht, oder die Kasse ist nicht gekoppelt.</td></tr>
+  <tr><td>Kreuz statt Lampe</td><td>Die Kasse ist ausgeschaltet (Häkchen „Aktiv“ fehlt, siehe Kapitel 4, Kassen).</td></tr>
+</table>
+<table>
+  <tr><th style="width:46mm">Lampe „Supabase“</th><th>Bedeutung</th></tr>
+  <tr><td><span class="lampe" style="background:#22a52b"></span> grün</td><td>Verbunden und angemeldet.</td></tr>
+  <tr><td><span class="lampe" style="background:#f2b233"></span> gelb</td><td>Erreichbar, aber nicht angemeldet. Ein Klick auf die Lampe öffnet die Anmeldung.</td></tr>
+  <tr><td><span class="lampe" style="background:#d32f2f"></span> rot</td><td>Nicht erreichbar – meist fehlt das Internet.</td></tr>
+</table>
+<div class="kasten">
+  <p><b>Gut zu wissen:</b> Der Knopf <span class="knopf">Verbindungen prüfen</span> in der Kopfzeile und ein Klick auf eine Kassen-Lampe öffnen eine Prüfung in Klartext. Du musst nicht aus Farben raten. Steht in der Kopfzeile hinter der Version „⚠ Kasse 2: anderer Stand“, läuft diese Kasse mit einer anderen Programmversion: Kasse neu laden.</p>
+  <p>Steht hinter der Version „Prüfhinweise“, ist die Sichtprüfung am echten Bildschirm noch nicht bestätigt (siehe Kapitel 4, Vorführdaten).</p>
+</div>
+</section>
+
+<!-- ======================= 2 Dashboard ======================= -->
+<section class="kapitel">
+<h1>2. Dashboard</h1>
+<p class="unter">Der Gesamtüberblick: Umsatz, Geräte am Stand, Stückzahlen</p>
+<p><b>Wofür:</b> Das Dashboard ist die Startseite. Hier siehst du auf einen Blick, wie der Markt läuft.</p>
+
+<h2><span class="nr">1</span>Geräte am Stand</h2>
+<figure><img src="bilder/dashboard-geraete.png" alt=""></figure>
+<p>Die Leiste zeigt Mini-PC, jede Kasse und den Fernseher. Grün heißt verbunden. Ein Klick auf ein Gerät öffnet ein Info-Fenster.</p>
+<div class="paar breit">
+  <div class="links"><img src="bilder/geraete-info.png" alt=""></div>
+  <div>
+    <h4>Info-Fenster einer Kasse</h4>
+    <p>Zeigt, seit wann die Kasse verbunden ist, wann sie sich zuletzt gemeldet hat, Akku und Version des Tablets und die letzte Buchung.</p>
+    <p>Kennt der PC-Manager einen Wert nicht, steht dort <i>unbekannt</i>.</p>
+    <p>Unter <b>Wenn es klemmt</b> stehen Knöpfe zum Neustarten. Sie sind grau, solange alles läuft. <span class="knopf">Kasseninfo (Geld, Abschluss) ›</span> zeigt Tagesabschluss, Entnahmen und Wechselgeld dieser Kasse.</p>
+  </div>
+</div>
+
+<h2><span class="nr">2</span>Verkäufe von den Kassen</h2>
+<figure><img src="bilder/dashboard-holen.png" alt=""></figure>
+<p>Der PC-Manager holt die Verkäufe jede Minute von selbst. Die Zeile sagt, wann zuletzt geholt wurde.</p>
+<ul>
+  <li><span class="knopf">⟳ Jetzt holen</span> – sofort nachsehen.</li>
+  <li><b>Verkäufe zählen ab</b> – ab diesem Tag wird gezählt. So bleiben Probeläufe vor dem Markt draußen.</li>
+</ul>
+
+<h2><span class="nr">3</span>Die vier Reiter</h2>
+<figure class="b70"><img src="bilder/dashboard-reiter.png" alt=""></figure>
+
+<h3>Übersicht</h3>
+<figure><img src="bilder/dashboard-kennzahlen.png" alt=""></figure>
+<table>
+  <tr><th style="width:42mm">Kachel</th><th>Bedeutung</th></tr>
+  <tr><td>Gesamtumsatz</td><td>Summe aller Bons. Personal- und Helferverzehr zählt nicht mit, Trinkgeld auch nicht.</td></tr>
+  <tr><td>Verkäufe / Ø Bon</td><td>Anzahl der Bons und der Durchschnitt je Bon.</td></tr>
+  <tr><td>Pfandrückgaben</td><td>Wie viele Pfandteile zurückgegeben wurden.</td></tr>
+  <tr><td>Aktive Kassen</td><td>Wie viele Kassen Verkäufe gemeldet haben.</td></tr>
+  <tr><td>Trainingsbons</td><td>Übungsverkäufe. Sie zählen nie zum Umsatz.</td></tr>
+  <tr><td>Trinkgeld gesamt</td><td>Trinkgeld aller Kassen.</td></tr>
+  <tr><td>½ Portionen</td><td>Wie viele halbe Portionen verkauft wurden.</td></tr>
+</table>
+</section>
+
+<section>
+<figure class="b80"><img src="bilder/dashboard-grafiken.png" alt=""><figcaption>Unter den Kacheln: wie sich der Gesamtumsatz zusammensetzt, darunter Grafiken nach Kasse, Warengruppe, Artikel, Uhrzeit und Bediener.</figcaption></figure>
+
+<h3>Umsatz- und Kundenanalyse</h3>
+<figure class="b90"><img src="bilder/dashboard-analyse.png" alt=""></figure>
+<p>Oben stellst du ein, was du sehen willst: Zeitraum, Wochentag, Uhrzeit, Artikel, Warengruppe, Kasse, Bediener. Die Grafiken und die Tabelle darunter folgen sofort. <span class="knopf">Filter zurücksetzen</span> zeigt wieder alles.</p>
+</section>
+
+<section>
+<h3>Mengen und Bestand</h3>
+<figure class="b90"><img src="bilder/dashboard-mengen.png" alt=""></figure>
+<p>Hier führst du den Vorrat an Verbrauchsmaterial (zum Beispiel Servietten). Trage einen Zugang mit <span class="knopf">Bestand buchen</span> ein. Die Ampel zeigt, was knapp wird; rechts steht die <b>Nachkaufliste</b>. Gezählt wird nur am PC – an den Kassen gibt es keine Inventur.</p>
+
+<h3>📋 Verkaufstafel</h3>
+<figure class="b90"><img src="bilder/verkaufstafel.png" alt=""></figure>
+<p>Die Verkaufstafel zeigt die <b>Stückzahl je Artikel und Tag</b>, Speisen und Getränke getrennt, dazu das Pfand: ausgegeben, zurück und noch draußen. Der heutige Tag ist blau hinterlegt.</p>
+<ul>
+  <li>Halbe Portionen zählen als 0,5. „Pfand behalten“ zählt als Glas zurück.</li>
+  <li><span class="knopf">Jetzt holen</span> lädt sofort neu, <span class="knopf">Vollbild</span> zeigt die Tafel bildschirmfüllend.</li>
+  <li>Steht oben <b>VERALTET</b>, konnte länger als drei Minuten nichts geholt werden. Die Zahlen bleiben stehen, sind aber nicht mehr frisch.</li>
+</ul>
+<div class="kasten">
+  <p><b>Gut zu wissen:</b> Die Verkaufstafel gibt es nur direkt am Stand-PC. Zu Hause steht dort ein Hinweis statt der Tabelle.</p>
+  <p>Ganz unten im Reiter „Übersicht“ gibt es <b>Demodaten für Auswertungen</b>: erfundene Verkäufe zum Ausprobieren. Sie sind markiert und lassen sich mit <span class="knopf">Demodaten entfernen</span> wieder löschen. Vor dem echten Markt entfernen.</p>
+</div>
+</section>
+
+<!-- ======================= 3 Stammdaten ======================= -->
+<section class="kapitel">
+<h1>3. Stammdaten</h1>
+<p class="unter">Warengruppen, Artikel und Preise, Happy Hour, Etiketten</p>
+
+<h2><span class="nr">1</span>Warengruppen</h2>
+<p><b>Wofür:</b> Warengruppen sind die Reiter an der Kasse, zum Beispiel Getränke, Speisen, Pfand.</p>
+<figure class="b90"><img src="bilder/warengruppen.png" alt=""></figure>
+<ol class="schritte">
+  <li>Rechts in der Liste eine Gruppe anklicken. Links erscheinen ihre Angaben.</li>
+  <li>Bezeichnung, Sortierung (kleine Zahl = weiter vorn) und Farbe ändern. <span class="knopf">Farbe übernehmen</span> übernimmt die gewählte Farbe.</li>
+  <li><span class="knopf">💾 Speichern</span> drücken.</li>
+</ol>
+<table>
+  <tr><th style="width:42mm">Knopf</th><th>Bedeutung</th></tr>
+  <tr><td>＋ Neu</td><td>Leert die Felder für eine neue Gruppe.</td></tr>
+  <tr><td>💾 Speichern</td><td>Speichert die Gruppe im PC-Manager.</td></tr>
+  <tr><td>🗑 Löschen</td><td>Löscht die gewählte Gruppe.</td></tr>
+  <tr><td>⇩ Import / ⇧ Export</td><td>Liste aus einer Datei einlesen oder in eine Datei ausgeben.</td></tr>
+  <tr><td>🖨 Drucken</td><td>Druckt die Liste.</td></tr>
+</table>
+<p class="klein">Das Häkchen „Aktiv“ entscheidet, ob die Gruppe benutzt wird. Die kleinen Pfeile im Tabellenkopf sortieren die Liste und ändern die Spaltenbreite – das gilt für alle Tabellen im PC-Manager.</p>
+</section>
+
+<section>
+<h2><span class="nr">2</span>Artikel</h2>
+<p><b>Wofür:</b> Hier pflegst du alles zu einem Artikel: Name, Preis, Bild, Pfand, Allergene.</p>
+<figure><img src="bilder/artikel-grunddaten.png" alt=""></figure>
+<p>Rechts steht die Artikelliste. Klicke einen Artikel an, dann erscheinen links seine Angaben. Die Spalte <b>HH</b> zeigt, wer bei der Happy Hour mitmacht, die Spalte <b>PL</b>, wer auf der Preisliste steht.</p>
+
+<div class="paar breit">
+  <div class="links"><img src="bilder/artikel-senden.png" alt=""></div>
+  <div>
+    <h4>An alle Kassen senden</h4>
+    <p>Der wichtigste Knopf. Er schickt Artikel, Warengruppen und Darstellung an alle Kassen. Ohne diesen Knopf bleibt an den Kassen alles beim Alten.</p>
+  </div>
+</div>
+<div class="paar breit">
+  <div class="links"><img src="bilder/artikel-knoepfe.png" alt=""></div>
+  <div>
+    <h4>Knöpfe über dem Artikel</h4>
+    <p><b>＋ Neu</b> neuer Artikel · <b>💾 Speichern</b> · <b>🗑 Löschen</b> · <b>🖼 Bild auswählen</b> Foto für die Kachel · <b>⇩ Import / ⇧ Export</b> · <b>🖨 Drucken</b>.</p>
+  </div>
+</div>
+<p><span class="knopf">🏷️ Für Preisetiketten in der Club-App veröffentlichen</span> stellt die Artikelangaben für die Preisetiketten der Club-App bereit.</p>
+
+<h3>Die Reiter eines Artikels</h3>
+<figure><img src="bilder/artikel-reiter.png" alt=""></figure>
+<table>
+  <tr><th style="width:42mm">Reiter</th><th>Was du dort einträgst</th></tr>
+  <tr><td>Grunddaten</td><td>Artikel-Nr., Bezeichnung, Warengruppe, Bontext, Code für den Scanner. Häkchen <b>Aktiv</b>, <b>Favorit</b> und <b>PL · Preisliste</b>. Unten: in welcher Warengruppe der Artikel zusätzlich erscheinen soll.</td></tr>
+  <tr><td>Verkauf</td><td>Verkaufspreis, Happy-Hour-Preis, halbe Portion, Steuersatz, Bestand, Personalverbrauch.</td></tr>
+  <tr><td>Pfand/Optionen</td><td>Welches Pfand automatisch dazukommt (Pfandart und Betrag) und ob es Zusätze gibt, zum Beispiel einen Schuss.</td></tr>
+  <tr><td>Informationen</td><td>Kurzbeschreibung, Zutaten, Hinweise und die 14 Allergene.</td></tr>
+  <tr><td>Darstellung</td><td>Farbe und Bild der Kachel, mit Vorschau.</td></tr>
+  <tr><td>Preishistorie</td><td>Einen neuen Preis für ein späteres Datum vormerken und frühere Preise nachlesen.</td></tr>
+  <tr><td>Pfandgruppen</td><td>Welche Pfandteile zum Artikel gehören (Glas, Feuerzange, Tasse, Teller).</td></tr>
+  <tr><td>Rezeptur &amp; Kalkulation</td><td>Rezept, Zutatenmengen und Kosten je Portion.</td></tr>
+</table>
+</section>
+
+<section>
+<h3>Reiter „Verkauf“ – der Preis</h3>
+<figure class="b90"><img src="bilder/artikel-verkauf.png" alt=""></figure>
+<ol class="schritte">
+  <li>Artikel in der Liste anklicken, Reiter <span class="knopf">Verkauf</span> wählen.</li>
+  <li>Bei <b>Verkaufspreis brutto</b> den neuen Preis eintragen.</li>
+  <li><span class="knopf">💾 Speichern</span> drücken.</li>
+  <li>Den grünen Knopf <span class="knopf">Artikel, Warengruppen und Darstellung an alle Kassen senden</span> drücken.</li>
+</ol>
+<table>
+  <tr><th style="width:42mm">Feld</th><th>Bedeutung</th></tr>
+  <tr><td>Happy Hour · nimmt teil</td><td>Der Artikel macht bei der Happy Hour mit. Darunter den <b>Happy-Hour-Preis</b> eintragen. Unter dem Feld steht sofort, wie viel das weniger ist.</td></tr>
+  <tr><td>½ Portion · erlaubt</td><td>Die Kasse darf eine halbe Portion verkaufen. <b>½-Preis</b>: eigener Preis oder die Hälfte.</td></tr>
+  <tr><td>Personalverbrauch</td><td>Der Artikel darf auf Personal gebucht werden.</td></tr>
+  <tr><td>Bestand / Mindestbestand</td><td>Vorrat und die Grenze, ab der nachgekauft werden soll.</td></tr>
+</table>
+<div class="kasten achtung">
+  <p><b>Achtung:</b> Ein Häkchen bei Happy Hour ohne Preis wird nicht gespeichert. Der PC-Manager sagt das in roter Schrift unter dem Feld.</p>
+</div>
+
+<h3>Reiter „Preishistorie“ – Preis für später vormerken</h3>
+<figure class="b80"><img src="bilder/artikel-preishistorie.png" alt=""></figure>
+<p>Trage den <b>neuen VK-Preis</b> ein, dazu <b>Gültig ab Datum</b> und Uhrzeit und einen Grund. <span class="knopf">Preisanpassung speichern</span> merkt die Änderung vor. In der Tabelle darunter stehen alle bisherigen Preise.</p>
+
+<h3>Reiter „Informationen“ – Allergene</h3>
+<figure class="b70"><img src="bilder/artikel-informationen.png" alt=""></figure>
+<p>Für jedes der 14 Allergene wählst du: <b>Enthalten</b>, <b>Spuren möglich</b>, <b>Nicht enthalten</b> oder <b>Nicht geprüft</b>. Diese Angaben erscheinen an der Kasse im Info-Fenster des Artikels, auf den Etiketten und auf dem Fernseher.</p>
+<div class="kasten">
+  <p><b>Gut zu wissen:</b> Fehlt eine Angabe, bleibt sie „Nicht geprüft“. Der PC-Manager schreibt nie von selbst „allergenfrei“.</p>
+</div>
+</section>
+
+<section>
+<h2><span class="nr">3</span>Happy Hour</h2>
+<p><b>Wofür:</b> Hier legst du fest, <i>wann</i> die Happy Hour gilt. <i>Welcher Artikel zu welchem Preis</i> mitmacht, steht am Artikel (Reiter „Verkauf“).</p>
+<figure class="b90"><img src="bilder/happyhour.png" alt=""></figure>
+<ol class="schritte">
+  <li><b>Preise setzen:</b> Bei jedem Artikel, der mitmachen soll, im Reiter „Verkauf“ das Häkchen „Happy Hour · nimmt teil“ setzen und den Happy-Hour-Preis eintragen. Speichern.</li>
+  <li><b>Einschalten:</b> Im Bereich Happy Hour das Häkchen <span class="knopf">Happy Hour einschalten</span> setzen. Solange es fehlt, gilt überall der normale Preis.</li>
+  <li><b>Zeitraum:</b> „Weihnachtsmarkt von“ und „Weihnachtsmarkt bis“ eintragen.</li>
+  <li><b>Standardzeiten:</b> bis zu drei Zeitbereiche am Tag, zum Beispiel 17:00 bis 18:00. Nicht benötigte Felder bleiben leer.</li>
+  <li><b>Einzelne Tage abweichend:</b> Mit <span class="knopf">+ Tag hinzufügen</span> bekommt ein Tag eigene Zeiten oder gar keine Happy Hour.</li>
+  <li><span class="knopf">Zeitplan speichern</span> drücken.</li>
+  <li>Bei den Artikeln den grünen Knopf <span class="knopf">Artikel, Warengruppen und Darstellung an alle Kassen senden</span> drücken. Der Zeitplan fährt mit.</li>
+</ol>
+<div class="kasten">
+  <p><b>Gut zu wissen:</b> Oben steht immer, was gerade gilt, zum Beispiel „Die Happy Hour läuft gerade – bis 18:00 Uhr“. Die Kassen schalten von selbst um. Ein Artikel, der schon im Bon liegt, behält seinen Preis.</p>
+</div>
+</section>
+
+<section>
+<h2><span class="nr">4</span>Artikel-Etiketten</h2>
+<p><b>Wofür:</b> Etiketten mit Bild, Preis, Allergenen und QR-Code drucken, zum Beispiel für die Theke.</p>
+<figure class="b80"><img src="bilder/etiketten.png" alt=""></figure>
+<ol class="schritte">
+  <li>Artikel, Etikettengröße (Klein, Mittel, Groß) und Codeart wählen.</li>
+  <li>Mit den Häkchen festlegen, was aufs Etikett kommt: Artikelname, Preis, Foto, Allergene, Zutaten, Pfandhinweis, Vereinslogo, Artikelnummer.</li>
+  <li><span class="knopf">Vorschau aktualisieren</span> zeigt rechts das Ergebnis.</li>
+  <li><span class="knopf">Drucken / PDF</span> druckt das Etikett.</li>
+</ol>
+
+<h2><span class="nr">5</span>Änderungen aus der Club-App</h2>
+<p><b>Wofür:</b> Hat ein Mitglied in der Club-App eine Änderung an seinen Daten gemeldet und wurde sie freigegeben, erscheint sie hier. Übernommen wird nur, was du ausdrücklich bestätigst. <span class="knopf">Neu laden</span> holt die Liste neu. Dafür muss die Lampe „Supabase“ grün sein.</p>
+
+<h2><span class="nr">6</span>Supabase-Überwachung</h2>
+<p>Dieser Bereich zeigt den Zustand des Speichers im Internet. Er ist für die Betreuung gedacht. Im normalen Kassenbetrieb brauchst du ihn nicht.</p>
+</section>
+
+<!-- ======================= 4 Kassenbetrieb ======================= -->
+<section class="kapitel">
+<h1>4. Kassenbetrieb</h1>
+<p class="unter">Alles für den laufenden Markt</p>
+
+<h2><span class="nr">1</span>Kassen</h2>
+<p><b>Wofür:</b> Hier stehen alle Kassen. Jede Kasse hat eine Kassen-ID und einen Namen.</p>
+<figure class="b90"><img src="bilder/kassen.png" alt=""></figure>
+<table>
+  <tr><th style="width:42mm">Feld / Knopf</th><th>Bedeutung</th></tr>
+  <tr><td>Kassen-ID, Name</td><td>Die feste Kennung (zum Beispiel KASSE-01) und der Name, der überall angezeigt wird.</td></tr>
+  <tr><td>Standardbediener</td><td>Wer an dieser Kasse vorgewählt ist.</td></tr>
+  <tr><td>Aktiv</td><td>Ohne Häkchen ist die Kasse abgeschaltet. In der Kopfzeile erscheint dann ein Kreuz statt der Lampe.</td></tr>
+  <tr><td>＋ Neue Kasse</td><td>Legt eine weitere Kasse an.</td></tr>
+  <tr><td>💾 Speichern</td><td>Speichert die Angaben.</td></tr>
+  <tr><td>🗑 Kasse löschen</td><td>Löscht die markierte Kasse (blauer Rahmen).</td></tr>
+  <tr><td>🖨 Tablet-QR-Zettel</td><td>Öffnet die Zettel, mit denen ein Tablet einmal mit seiner Kasse gekoppelt wird.</td></tr>
+</table>
+<p class="klein">Die Sicherheitskarte („Security Card“) unter jeder Kasse und die Liste „Anmeldungen der Kassen“ gehören zur Einrichtung. Sie werden einmal bei der Einrichtung erledigt.</p>
+
+<h2><span class="nr">2</span>Money Butler</h2>
+<p><b>Wofür:</b> Der Money Butler ist das Programm des Kassenwarts für das Wechselgeld. Er ist hier eingebettet, damit am PC und beim Kassenwart immer dieselbe Fassung läuft.</p>
+<figure><img src="bilder/moneybutler.png" alt=""></figure>
+<ul>
+  <li><b>Anmelden:</b> Der Money Butler fragt nach dem persönlichen KC-Zugang. Den hat der Kassenwart.</li>
+  <li><span class="knopf">Money Butler in eigenem Fenster öffnen</span> zeigt ihn groß in einem eigenen Fenster.</li>
+  <li><b>Von zuhause eingegangene Geldübergaben:</b> Bereitet der Kassenwart zu Hause eine Übergabe vor, steht sie hier. Der PC-Manager gibt sie von selbst an die Kasse weiter. Dort wird der Empfang bestätigt.</li>
+  <li><b>Statistik über die Zeit:</b> welche Scheine, Münzen und Rollen bisher übergeben wurden – eine Hilfe für die Planung.</li>
+  <li><b>Übergabeprotokolle der Geldkassette:</b> wer wann welche Kassette gebracht hat. Mit <span class="knopf">Beleg nachtragen</span> lässt sich ein Beleg vom Papier ergänzen.</li>
+</ul>
+</section>
+
+<section>
+<h2><span class="nr">3</span>Kassenabschluss</h2>
+<p><b>Wofür:</b> Hier kommen die Tagesabschlüsse der Kassen an. Der PC-Manager führt <b>Soll</b> (laut Kasse) und <b>Ist</b> (gezähltes Geld) je Kasse und Tag zusammen.</p>
+<div class="paar breit">
+  <div class="links"><img src="bilder/abschluss-gemeldet.png" alt=""></div>
+  <div>
+    <h4>Von den Kassen gemeldet</h4>
+    <p>Jede Kasse meldet ihren Tagesabschluss selbst, sobald er fertig ist.</p>
+    <p><span class="knopf">Abschluss anfordern</span> fragt bei der gewählten Kasse nach einem fertigen Abschluss. Gibt es noch keinen, kommt eine Rückmeldung statt halber Zahlen.</p>
+    <p><span class="knopf">🏠 Tagesabschluss von hier auslösen</span> startet den Abschluss der gewählten Kasse vom PC aus.</p>
+    <p><span class="knopf">✉ An Kassenwart senden (neue Abschlüsse)</span> schickt neue Abschlüsse an den Kassenwart.</p>
+  </div>
+</div>
+<figure><img src="bilder/abschluss-offen.png" alt=""><figcaption>Rechts „Offene Abschlüsse“: Hier fehlt noch die Zählung. Links der Scanner-Eingang für den Fall, dass ein Abschluss als Code oder Datei kommt.</figcaption></figure>
+<ul>
+  <li><b>Tabelle darunter:</b> je Kasse und Tag Soll, Ist, Differenz und Status. „Zählung fehlt“ heißt: Das Geld wurde noch nicht gezählt.</li>
+  <li><b>Bargeldbewegungen:</b> Anfangsbestand und Nachfüllungen, angenommen oder abgelehnt.</li>
+  <li><span class="knopf">Zentrale Übergabe prüfen</span> ganz oben prüft, ob die fertigen Abschlüsse bei der Vereinsverwaltung angekommen sind.</li>
+</ul>
+
+<h2><span class="nr">4</span>Geschäftsjahr</h2>
+<p><b>Wofür:</b> Ein neues Jahr beginnen. Die Bonnummern fangen dann wieder vorn an.</p>
+<figure class="b80"><img src="bilder/geschaeftsjahr.png" alt=""></figure>
+<ol class="schritte">
+  <li>Neues Geschäftsjahr und erste Bonnummer eintragen.</li>
+  <li>Verantwortliche Person und Begründung eintragen.</li>
+  <li>Häkchen bei „Ich habe die Angaben geprüft.“ setzen.</li>
+  <li><span class="knopf">Sicherung erstellen und Geschäftsjahr starten</span> drücken.</li>
+</ol>
+<div class="kasten">
+  <p><b>Gut zu wissen:</b> Der Assistent legt zuerst eine Sicherung an und hebt den alten Stand unter „Archivierte Geschäftsjahre“ auf. Erst danach stellt er um.</p>
+</div>
+</section>
+
+<section>
+<h2><span class="nr">5</span>Schulung</h2>
+<p><b>Wofür:</b> Mitglieder üben den Verkauf, ohne dass echte Umsätze entstehen.</p>
+<figure class="b80"><img src="bilder/schulung.png" alt=""></figure>
+<table>
+  <tr><th style="width:52mm">Knopf</th><th>Bedeutung</th></tr>
+  <tr><td>▶ Schulungsvideo ansehen</td><td>Zeigt zuerst den ganzen Verkauf als Video.</td></tr>
+  <tr><td>🎓 Interaktive Schulung öffnen</td><td>Öffnet die Übungskasse. Dort kann nichts kaputtgehen.</td></tr>
+  <tr><td>Kurzanleitung drucken</td><td>Druckt die Kurzanleitung für die Kasse.</td></tr>
+</table>
+<p>Im Dashboard (Reiter „Übersicht“, unten) siehst du, welche Übungstablets gerade dabei sind. <span class="knopf">Schulung beenden (Liste leeren)</span> räumt diese Liste auf.</p>
+
+<h2><span class="nr">6</span>TV-Bildschirm</h2>
+<p><b>Wofür:</b> Die Präsentation für den Fernseher am Stand: Begrüßung, Preise, Programm.</p>
+<figure class="b90"><img src="bilder/tv.png" alt=""></figure>
+<table>
+  <tr><th style="width:56mm">Knopf</th><th>Bedeutung</th></tr>
+  <tr><td>🖥️ Präsentation bearbeiten</td><td>Öffnet den Gestalter für die Folien.</td></tr>
+  <tr><td>▶ Präsentation testen</td><td>Spielt die Präsentation zur Probe ab.</td></tr>
+  <tr><td>⇧ Speichern unter / Exportieren</td><td>Speichert die Präsentation als Datei.</td></tr>
+  <tr><td>📺 An den Fernseher senden</td><td>Schickt den aktuellen Stand an den Fernseher am Stand.</td></tr>
+</table>
+<p><b>Wie oft welche Folie kommt:</b> Drei Knöpfe stellen den Ablauf ein – <span class="knopf">Vorführung: alle Folien nacheinander</span>, <span class="knopf">Markttag: Preise häufig, Mitglieder selten</span> und <span class="knopf">Verein im Vordergrund</span>. In der Tabelle darunter lässt sich je Folie einstellen, wie lange sie steht und in welchem Durchgang sie kommt.</p>
+</section>
+
+<section>
+<h2><span class="nr">7</span>Bonlayout</h2>
+<p><b>Wofür:</b> Festlegen, was auf dem Kundenbon steht.</p>
+<figure class="b80"><img src="bilder/bonlayout.png" alt=""></figure>
+<p>Links setzt du Häkchen und Texte: Kopfzeilen, Logo, Kassen-ID, Bediener, Bonnummer, Pfand getrennt, Zahlungsart, Gegeben/Rückgeld, Fußzeilen. Rechts siehst du sofort einen Beispielbon. <span class="knopf">Bonlayout speichern</span> übernimmt die Angaben.</p>
+
+<h2><span class="nr">8</span>Preisliste drucken</h2>
+<p><b>Wofür:</b> Ein Aushang für das Team am Stand: zu jedem Artikel der Preis für 1 bis 10 Stück. Nur für Mitarbeiter, nicht für Kunden.</p>
+<figure class="b80"><img src="bilder/preisliste.png" alt=""></figure>
+<ol class="schritte">
+  <li>Überschrift und Jahr eintragen, Warengruppen anhaken.</li>
+  <li><b>Pfandzeilen mitrechnen</b> zeigt die Preise einschließlich Pfand. <b>Ausverkauftes mitdrucken</b> nimmt auch ausverkaufte Artikel auf.</li>
+  <li><span class="knopf">Vorschau aktualisieren</span>, dann <span class="knopf">Drucken (A4 quer)</span>.</li>
+</ol>
+<p class="klein">Auf die Liste kommen nur Artikel mit dem Häkchen „PL · Preisliste“ (Artikel, Reiter „Grunddaten“).</p>
+</section>
+
+<section>
+<h2><span class="nr">9</span>Verbindung prüfen</h2>
+<p><b>Wofür:</b> In Klartext sehen, was verbunden ist und was nicht.</p>
+<figure class="b80"><img src="bilder/verbindung.png" alt=""></figure>
+<ul>
+  <li><span class="knopf">Jetzt prüfen</span> prüft sofort. Mit dem Häkchen „Alle 10 Sekunden wiederholen“ läuft die Prüfung weiter.</li>
+  <li>Jede Zeile hat einen grünen Haken oder ein rotes Kreuz. Bei einem Kreuz steht darunter, was zu tun ist.</li>
+  <li><span class="knopf">🖨 QR-Zettel drucken / prüfen</span> öffnet die Zettel zum Koppeln der Tablets. Jedes Tablet wird nur einmal gekoppelt.</li>
+  <li><b>Verbindung nach Hause (Supabase):</b> zeigt, ob der Stand seine Daten ins Internet meldet.</li>
+  <li><b>🌙 Feierabend – PC sauber herunterfahren:</b> Abends hier den PC herunterfahren. Der PC prüft, ob alles übertragen ist, wartet höchstens zwei Minuten und fährt dann herunter. Hier stellst du auch die Uhrzeit ein, zu der sich der PC sonst von selbst ausschaltet.</li>
+</ul>
+<div class="kasten achtung">
+  <p><b>Wichtig am Abend:</b> Erst wenn der Bildschirm am PC schwarz ist, den Strom ausschalten.</p>
+</div>
+
+<h2><span class="nr">10</span>Gutscheine</h2>
+<p><b>Wofür:</b> Alle ausgegebenen Gutscheine mit ihrem Restwert.</p>
+<figure class="b70"><img src="bilder/gutscheine.png" alt=""></figure>
+<p>Oben stehen drei Summen: <b>Ausgegeben insgesamt</b>, <b>Davon eingelöst</b> und <b>Offenes Guthaben</b>. Das offene Guthaben ist Ware, die der Verein noch schuldet. Mit dem Suchfeld findest du eine Gutscheinnummer. Die Auswahl daneben zeigt nur offene, teilweise eingelöste, vollständig eingelöste oder abgelaufene Gutscheine.</p>
+</section>
+
+<section>
+<h2><span class="nr">11</span>Vorführdaten</h2>
+<p><b>Wofür:</b> Beispieldaten für eine Vorführung, damit Dashboard und Auswertungen etwas zeigen.</p>
+<figure class="b70"><img src="bilder/vorfuehrdaten.png" alt=""></figure>
+<ul>
+  <li><span class="knopf">Vorführdaten laden</span> legt den echten Bestand beiseite und lädt die Beispieldaten.</li>
+  <li><span class="knopf">Vorführdaten entfernen</span> holt den echten Bestand zurück.</li>
+</ul>
+<div class="kasten achtung">
+  <p><b>Achtung:</b> Vor dem echten Markttag müssen die Vorführdaten entfernt sein. Sonst mischen sie sich in die Auswertungen.</p>
+</div>
+<p><b>Praktische Sichtprüfung:</b> Darunter steht eine kurze Liste. Wer am echten Bildschirm einmal alles angesehen hat, bestätigt das mit <span class="knopf">Rundlauf gemacht - bestätigen</span>. Dann verschwindet „Prüfhinweise“ aus der Kopfzeile.</p>
+
+<h2><span class="nr">12</span>Zeiterfassung</h2>
+<p><b>Wofür:</b> Kommen und Gehen des Teams. Gestempelt wird an der Kasse; hier siehst du die Zeiten und gibst sie an den Dienstplan weiter.</p>
+<figure><img src="bilder/zeiterfassung.png" alt=""></figure>
+<table>
+  <tr><th style="width:58mm">Bereich / Knopf</th><th>Bedeutung</th></tr>
+  <tr><td>Freigabe für Kassen</td><td>Ob die Stechuhr an den Kassen erscheint und ob eine Uhrzeit dort berichtigt werden darf. Mit <span class="knopf">Einstellungen speichern</span> übernehmen.</td></tr>
+  <tr><td>Mitglieder einlesen</td><td>Liest die Mitgliederliste aus einer Datei ein.</td></tr>
+  <tr><td class="frei">Zugänge für alle einrichten (Ausweis + Geburtstag)</td><td>Richtet für alle eingelesenen Personen den Zugang zur Stechuhr ein.</td></tr>
+  <tr><td>Mitglied / Aushilfe anlegen</td><td>Eine einzelne Person anlegen. Der Name bleibt im PC-Manager. An die Kasse geht nur das <b>Pseudonym</b>. Mit <span class="knopf">Person und Zugang anlegen</span> speichern.</td></tr>
+</table>
+<div class="paar breit">
+  <div class="links"><img src="bilder/zeiterfassung-gemeldet.png" alt=""></div>
+  <div>
+    <h4>Von den Kassen gemeldet</h4>
+    <p>Die Kassen melden Kommen und Gehen von selbst. Die Seite sieht alle 30 Sekunden nach. <span class="knopf">Jetzt abrufen</span> sieht sofort nach.</p>
+    <h4>Dienstplan-Schnittstelle</h4>
+    <p><span class="knopf">Ist-Zeiten für Dienstplan exportieren</span> gibt alle Buchungen für den Dienstplan aus – auch unvollständige.</p>
+  </div>
+</div>
+<p>Weiter unten: <b>Unvollständige Buchungen</b> (jemand hat das Kommen oder das Gehen vergessen), <b>Aktueller Stand</b> (wer gerade da ist) und <b>Letzte Buchungen</b> mit dem Grund, falls an der Kasse einer angegeben wurde.</p>
+</section>
+
+<section>
+<h2><span class="nr">13</span>Live-Monitor</h2>
+<p><b>Wofür:</b> Zusehen, was gerade an den Kassen passiert.</p>
+<figure class="b90"><img src="bilder/live-monitor.png" alt=""></figure>
+<ul>
+  <li><b>Oben links</b> zeigt der Zeiger, wie viele Meldungen je Minute kommen.</li>
+  <li><b>Geräte am Stand:</b> je Gerät zwei Lampen. Die obere zeigt den Zustand, die untere flackert bei echtem Datenverkehr. Die Farben erklärt die Zeile darunter: verbunden, Bildschirm aus (blinkt), Wartung, nicht verbunden, keine Verbindung, unbekannt.</li>
+  <li><b>Je Kasse eine Zeile:</b> Verbindung, Tagesabschluss, Entnahmen und Trinkgeld, Wechselgeld.</li>
+  <li><b>Die Liste</b> zeigt jede Meldung: Verkauf mit Betrag, Kommen und Gehen, „Ausverkauft“, Bildschirm aus oder an, Verbindung verloren oder wieder da, Wechselgeld, Nachrichten.</li>
+  <li><b>Filter:</b> nach Kasse, Art, Bediener oder Betrag.</li>
+  <li>Der Reiter <span class="knopf">📈 Statistik</span> zeigt, wie gut die Verbindung der Kassen über den Tag war.</li>
+</ul>
+<div class="kasten">
+  <p><b>Gut zu wissen:</b> Meldet eine Kasse einen Artikel als ausverkauft, steht das hier in einer roten Zeile. Ausverkauft gemeldet wird an der Kasse selbst (Info-Fenster des Artikels).</p>
+</div>
+
+<h2><span class="nr">14</span>Zentrale Daten, Datenbank, Fernverkehr-Dashboard</h2>
+<table>
+  <tr><th style="width:46mm">Bereich</th><th>Wofür</th></tr>
+  <tr><td>Zentrale Daten</td><td>Verbindet den PC-Manager mit der gemeinsamen Datenhaltung des Vereins. <span class="knopf">Personen abholen</span> holt Namen und Pseudonyme für die Zeiterfassung. <span class="knopf">Arbeitszeiten hochmelden</span> gibt Kommen und Gehen weiter. <span class="knopf">Pseudonyme hochschreiben</span> stellt die Spitznamen der Kasse für den Dienstplan bereit. Das Zugangswort wird einmal bei der Einrichtung eingetragen.</td></tr>
+  <tr><td>Datenbank</td><td>Eine einfache Ansicht der Tabellen im Internet-Speicher. Nur für die Betreuung.</td></tr>
+  <tr><td>Fernverkehr-Dashboard</td><td>Antwortzeit und Qualität der Verbindung aller Kassen über die Zeit. Nur für die Betreuung.</td></tr>
+</table>
+</section>
+
+<!-- ======================= 5 Programm ======================= -->
+<section class="kapitel">
+<h1>5. Programm</h1>
+<p class="unter">Das Bühnenprogramm für den Fernseher</p>
+<p><b>Wofür:</b> Der Fernseher am Stand zeigt, was heute auf dem Markt los ist. Die Programmpunkte pflegst du hier. Alle vier Menüpunkte führen in den Bereich „TV-Bildschirm“, jeweils an die passende Stelle.</p>
+<table>
+  <tr><th style="width:46mm">Menüpunkt</th><th>Bedeutung</th></tr>
+  <tr><td>Tagesprogramm</td><td>Die Liste aller Programmpunkte nach Tagen. Das Häkchen vor einem Punkt entscheidet, ob er gezeigt wird. Der Papierkorb löscht ihn.</td></tr>
+  <tr><td>Programmarchiv 2025</td><td>Das Programm des Vorjahres – nur zum Ansehen.</td></tr>
+  <tr><td>Prospektimport</td><td>Das Programm der Stadt als Datei (PDF, TXT oder CSV) einlesen. Der PC-Manager schlägt die Programmpunkte vor; du prüfst sie und übernimmst sie.</td></tr>
+  <tr><td>QR-Programmfolie</td><td>Eine Folie mit QR-Code, über den Besucher das Programm aufs Handy holen.</td></tr>
+</table>
+<h3>Einen Programmpunkt von Hand ergänzen</h3>
+<figure><img src="bilder/programm-hand.png" alt=""></figure>
+<ol class="schritte">
+  <li>Unter der Liste „Programmpunkt von Hand ergänzen“ aufklappen.</li>
+  <li>Datum, Uhrzeit von und bis, Programmpunkt und Ort eintragen.</li>
+  <li><span class="knopf">＋ Programmpunkt speichern</span> drücken.</li>
+</ol>
+<div class="kasten">
+  <p><b>Gut zu wissen:</b> Unter der Liste steht, wie viele Programmpunkte es gibt und wie viele davon angezeigt werden. Damit der Fernseher die Änderung zeigt: im Bereich TV-Bildschirm <span class="knopf">📺 An den Fernseher senden</span> drücken.</p>
+</div>
+</section>
+
+<!-- ======================= 6 Auswertung & Daten ======================= -->
+<section class="kapitel">
+<h1>6. Auswertung &amp; Daten</h1>
+<p class="unter">Berichte, Kassenprotokoll und Dateien</p>
+
+<h2><span class="nr">1</span>Auswertungen</h2>
+<p><b>Wofür:</b> Berichte nach Kasse, Warengruppe, Tag, Bediener und Zahlungsart.</p>
+<figure class="b90"><img src="bilder/auswertungen.png" alt=""></figure>
+<ol class="schritte">
+  <li>Oben die Filter wählen: Kasse, Warengruppe, Datum von und bis, Bediener, Zahlungsart.</li>
+  <li>Bei <b>Datentyp</b> wählen, was du sehen willst: Umsätze / Rabatte, Trinkgeld, Entnahmen / Reklamationen, Helfer-Buchungen oder Personal-Buchungen.</li>
+  <li><span class="knopf">Auswertung aktualisieren</span> drücken.</li>
+</ol>
+<p><b>Ohne Umsatz gebucht:</b> Die sechs Kacheln zeigen, was bewusst nicht als Verkauf zählt – Helfer-Verpflegung, Personalverbrauch, Trinkgeld, Spenden, Auf Konto und Leihgläser. Darunter stehen die Einzelheiten je Gruppe und je Bediener.</p>
+<table>
+  <tr><th style="width:42mm">Knopf</th><th>Bedeutung</th></tr>
+  <tr><td>CSV / Excel</td><td>Gibt die Tabelle als Datei aus.</td></tr>
+  <tr><td>PDF / Drucken</td><td>Druckt den Bericht oder speichert ihn als PDF.</td></tr>
+  <tr><td>Verzehraufstellung</td><td>Erstellt für ein Kundenkonto eine fertige A4-Seite: was an welchem Tag auf das Konto gebucht wurde, mit Tagessummen und Gesamtbetrag.</td></tr>
+</table>
+<div class="kasten">
+  <p><b>Gut zu wissen:</b> Der Gesamtumsatz hier ist dieselbe Zahl wie „Umsatz laut Kasse“ in der Club-App und „Umsatz gesamt“ im Tagesabschluss.</p>
+</div>
+</section>
+
+<section>
+<h2><span class="nr">2</span>Kassenprotokoll</h2>
+<p><b>Wofür:</b> Nachlesen, was die Kassen gemeldet haben: Stornos, Rabatte, Bedienerwechsel, Geld, Verbindung.</p>
+<figure class="b90"><img src="bilder/kassenprotokoll.png" alt=""></figure>
+<ul>
+  <li><b>Filter:</b> Kasse, Tag von und bis, Bediener, Art (Erfolg, Hinweis, Warnung, Fehler), Ereignis und ein Suchwort.</li>
+  <li><span class="knopf">Heute</span> stellt beide Tage auf heute. <span class="knopf">↻ Aktualisieren</span> lädt neu.</li>
+  <li><span class="knopf">Als Tabelle speichern</span> gibt die gezeigten Zeilen als Datei aus.</li>
+  <li>„× 2“ hinter einer Meldung heißt: Sie kam zweimal hintereinander.</li>
+</ul>
+<p class="klein">Reine Routine (Artikel antippen, Verkauf abgeschlossen) wird nicht aufbewahrt. Antwortet der Stand-PC nicht, zeigt die Seite „Stand unbekannt“ und keine alten Einträge.</p>
+
+<h2><span class="nr">3</span>Weitere Bereiche für Dateien</h2>
+<p>Diese Bereiche brauchst du selten. Sie sind für den Fall da, dass etwas nicht über das Netz ankommt.</p>
+<table>
+  <tr><th style="width:52mm">Bereich</th><th>Wofür</th></tr>
+  <tr><td>Umsatzdaten importieren</td><td>Eine verschlüsselte Umsatzdatei einer Kasse von Hand einlesen. Dazu braucht es das Passwort der Datei und einen zweiten Code. Oben steht derselbe Knopf <span class="knopf">⟳ Jetzt holen</span> wie im Dashboard.</td></tr>
+  <tr><td>Datei entschlüsseln</td><td>Eine verschlüsselte KC-Datei öffnen und den Inhalt ansehen, zum Beispiel zur Wiederherstellung.</td></tr>
+  <tr><td>Datenaustausch</td><td>Pakete für andere Vereinsprogramme erzeugen und einlesen. Ein Paket wird erst geprüft (<span class="knopf">Paket prüfen</span>) und dann übernommen (<span class="knopf">Geprüftes Paket übernehmen</span>).</td></tr>
+  <tr><td>Konfiguration exportieren</td><td>Die Einstellungen für eine bestimmte Kasse als verschlüsselte Datei ausgeben – für den Fall, dass eine Kasse nicht über das Netz erreichbar ist.</td></tr>
+  <tr><td>Teammodus</td><td>Technische Einstellungen für die gemeinsame Arbeit über das Internet. Sie werden einmal bei der Einrichtung eingetragen. Im normalen Betrieb musst du hier nichts ändern.</td></tr>
+</table>
+</section>
+
+<!-- ======================= 7 System & Sicherheit ======================= -->
+<section class="kapitel">
+<h1>7. System &amp; Sicherheit</h1>
+<p class="unter">Einstellungen, Funktionen der Kasse, Geräte und Sicherung</p>
+
+<h2><span class="nr">1</span>Einstellungen</h2>
+<p><b>Wofür:</b> Grundeinstellungen, die für alle Kassen gelten.</p>
+<figure class="b90"><img src="bilder/einstellungen.png" alt=""></figure>
+<table>
+  <tr><th style="width:56mm">Feld</th><th>Bedeutung</th></tr>
+  <tr><td>Vereins-/Firmenname, Veranstaltung</td><td>Pflichtfelder. Sie stehen auf Kasse, Bon und Ausdrucken.</td></tr>
+  <tr><td>Logo als Datei hinterlegen</td><td>Eigenes Logo wählen. <span class="knopf">Standardlogo verwenden</span> nimmt wieder die Kochmütze.</td></tr>
+  <tr><td>PIN-Sperre auf den Kassen aktiv</td><td>Die Kassen verlangen für geschützte Funktionen eine PIN.</td></tr>
+  <tr><td>Button-Größe, Darstellung</td><td>Wie groß die Artikeltasten sind und ob sie Bild, Farbe oder Text zeigen.</td></tr>
+  <tr><td>Taste … sichtbar</td><td>Welche Tasten die Kasse zeigt: Personal, Trinkgeld, Pfandrückgabe, Bondruck, Mehr, Rückgeld.</td></tr>
+  <tr><td class="frei">Bediener vor jedem Verkauf bestätigen</td><td>Die Kasse fragt vor jedem Verkauf, wer bedient.</td></tr>
+  <tr><td>Bediener – eine Person pro Zeile</td><td>Die Liste der Spitznamen, die an den Kassen zur Auswahl stehen.</td></tr>
+</table>
+<p>Mit <span class="knopf">Einstellungen speichern</span> übernehmen. Damit die Kassen die Änderung bekommen, danach bei den Artikeln den grünen Sende-Knopf drücken.</p>
+<p>Weiter unten auf derselben Seite:</p>
+<ul>
+  <li><b>Bediener-QR-Codes:</b> je Bediener ein Code zum Ausdrucken (<span class="knopf">Als Bild speichern</span>, <span class="knopf">Drucken</span>).</li>
+  <li><b>Persönliche Einstellungen der Bediener:</b> was sich ein Bediener an der Kasse gemerkt hat. Du kannst es hier ansehen und ändern.</li>
+  <li><b>Mitgliedsausweise:</b> Ausweise im Scheckkartenformat drucken, mit <span class="knopf">Foto wählen</span> und <span class="knopf">Alle Ausweise drucken</span>.</li>
+</ul>
+</section>
+
+<section>
+<h2><span class="nr">2</span>Funktionskonfiguration</h2>
+<p><b>Wofür:</b> Festlegen, welche Funktionen die Kasse anbietet. An der Kasse selbst lässt sich das nicht umstellen.</p>
+<figure class="b80"><img src="bilder/funktionen.png" alt=""></figure>
+<ul>
+  <li>Jede Funktion hat einen Schalter. Grün heißt eingeschaltet.</li>
+  <li>Schalter mit Schloss sind Pflicht (zum Beispiel Barzahlung) und lassen sich nicht ausschalten.</li>
+  <li><span class="knopf">Empfohlene Grundeinstellung</span> stellt alles auf den empfohlenen Stand.</li>
+  <li><span class="knopf">💾 Funktionskonfiguration speichern</span> übernimmt die Schalter.</li>
+</ul>
+
+<h2><span class="nr">3</span>Kassenoberfläche</h2>
+<p><b>Wofür:</b> Festlegen, wie die Kasse aussieht: Reihenfolge der Reiter, Tasten, Größen, Farben.</p>
+<figure class="b90"><img src="bilder/kassenoberflaeche.png" alt=""></figure>
+<ul>
+  <li><b>Vorlagen:</b> <span class="knopf">Kompakt</span>, <span class="knopf">Große Touch-Kasse</span>, <span class="knopf">Professionell ausgewogen</span>. <span class="knopf">Standard wiederherstellen</span> setzt alles zurück.</li>
+  <li><b>Reihenfolge der Karteikartenreiter:</b> Mit den Pfeilen schiebst du eine Warengruppe nach vorn oder hinten.</li>
+  <li><b>Darunter je Taste</b> (BEZAHLEN, PERSONAL, PFANDRÜCKGABE, TRINKGELD, BONDRUCK, MEHR): sichtbar oder nicht, Text, Symbol, Größe, Schrift, Farbe.</li>
+  <li><span class="knopf">Kassenoberfläche speichern</span> übernimmt die Angaben.</li>
+</ul>
+<p class="klein">Der Teil „Oberflächenprofile“ darunter und der Bereich „Core-Katalog &amp; Zuordnung“ sind für die Betreuung gedacht.</p>
+</section>
+
+<section>
+<h2><span class="nr">4</span>Geräte &amp; QR-Codes</h2>
+<p><b>Wofür:</b> Bondrucker, Scanner und Kartenterminal je Kasse eintragen.</p>
+<figure class="b90"><img src="bilder/geraete.png" alt=""></figure>
+<ol class="schritte">
+  <li><span class="knopf">＋ Gerät</span> drücken. Zielkasse und Geräteart wählen.</li>
+  <li>Hersteller, Modell und Verbindung (Bluetooth, USB, WLAN/LAN) eintragen. Beim Bondrucker auch die Papierbreite.</li>
+  <li><span class="knopf">💾 Speichern</span>. Mit <span class="knopf">🖨 Testbon</span> prüfst du den Drucker.</li>
+</ol>
+<p>Weiter unten druckst du QR-Karten für den Scanner der Kasse, zum Beispiel den <b>Bezahl-QR</b>: Er macht dasselbe wie die Taste BEZAHLEN. Die Karten für Kassenfunktionen und Tagesabschluss gehören in die Geldkassette, nicht offen an den Stand.</p>
+
+<h2><span class="nr">5</span>Sicherung</h2>
+<p><b>Wofür:</b> Alle Daten des PC-Managers in eine Datei sichern und daraus wiederherstellen.</p>
+<figure class="b80"><img src="bilder/sicherung.png" alt=""></figure>
+<ul>
+  <li><span class="knopf">Sicherung erstellen</span> speichert Stammdaten, Preise, Kassen, Geräte, Bons, Trinkgeld, Abschlüsse und Einstellungen in einer Datei.</li>
+  <li><b>Wiederherstellung:</b> Datei wählen, dann <span class="knopf">Sicherung prüfen und wiederherstellen</span>. Der PC-Manager prüft die Datei zuerst.</li>
+</ul>
+<div class="kasten">
+  <p><b>Gut zu wissen:</b> Mache vor jedem Markt und nach größeren Änderungen eine Sicherung. Lege die Datei auch auf einen USB-Stick.</p>
+</div>
+
+<h2><span class="nr">6</span>Praxistest und Marktstart 2026</h2>
+<table>
+  <tr><th style="width:42mm">Bereich</th><th>Wofür</th></tr>
+  <tr><td>Praxistest</td><td>Eine Prüfliste für einen kompletten Probelauf vom Öffnen bis zum Tagesabschluss. <span class="knopf">Test zurücksetzen</span> beginnt neu, <span class="knopf">Prüfbericht exportieren</span> gibt das Ergebnis aus.</td></tr>
+  <tr><td>Marktstart 2026</td><td>Öffnet eine eigene Seite für den Start in den Markt. Sie räumt auf dem Gerät, an dem du sitzt, Test- und Bewegungsdaten weg (Umsätze, Abschlüsse, Zählungen). Stammdaten und Einstellungen bleiben. Nur nach Absprache mit dem Kassenwart benutzen.</td></tr>
+</table>
+</section>
+
+<!-- ======================= 8 Häufige Aufgaben ======================= -->
+<section class="kapitel">
+<h1>8. Häufige Aufgaben</h1>
+<p class="unter">Kurz und knapp</p>
+
+<div class="zusammen">
+<h3>Preis ändern</h3>
+<ol class="schritte">
+  <li>Stammdaten › <span class="knopf">Artikel</span>. Artikel in der Liste anklicken.</li>
+  <li>Reiter <span class="knopf">Verkauf</span>: neuen Preis bei „Verkaufspreis brutto“ eintragen.</li>
+  <li><span class="knopf">💾 Speichern</span>.</li>
+  <li><span class="knopf">Artikel, Warengruppen und Darstellung an alle Kassen senden</span>.</li>
+</ol>
+</div>
+
+<div class="zusammen">
+<h3>Neuen Artikel anlegen</h3>
+<ol class="schritte">
+  <li>Stammdaten › Artikel › <span class="knopf">＋ Neu</span>.</li>
+  <li>Reiter „Grunddaten“: Artikel-Nr., Bezeichnung, Warengruppe. Reiter „Verkauf“: Preis.</li>
+  <li>Mit <span class="knopf">🖼 Bild auswählen</span> ein Foto wählen. Bei Getränken im Reiter „Pfand/Optionen“ das Pfand eintragen.</li>
+  <li>Im Reiter „Informationen“ die Allergene eintragen.</li>
+  <li>Speichern und an alle Kassen senden.</li>
+</ol>
+</div>
+
+<div class="zusammen">
+<h3>Artikel vorübergehend aus dem Verkauf nehmen</h3>
+<ol class="schritte">
+  <li><b>Schnell, für heute:</b> An der Kasse im Info-Fenster des Artikels „ausverkauft“ melden. Im PC-Manager siehst du die Meldung im Live-Monitor.</li>
+  <li><b>Auf Dauer:</b> Im PC-Manager beim Artikel (Reiter „Grunddaten“) das Häkchen <b>Aktiv</b> entfernen, speichern und an alle Kassen senden.</li>
+</ol>
+</div>
+
+<div class="zusammen">
+<h3>Tagesumsatz ansehen</h3>
+<ol class="schritte">
+  <li><span class="knopf">Dashboard</span> öffnen. Die Kachel „Gesamtumsatz“ zeigt alles ab dem Tag bei „Verkäufe zählen ab“.</li>
+  <li>Nur für heute: Auswertung &amp; Daten › <span class="knopf">Auswertungen</span>, bei „Datum von“ und „Datum bis“ den heutigen Tag wählen, <span class="knopf">Auswertung aktualisieren</span>.</li>
+  <li>Stückzahlen je Tag: Dashboard › Reiter <span class="knopf">📋 Verkaufstafel</span>.</li>
+</ol>
+</div>
+
+<div class="zusammen">
+<h3>Happy Hour einstellen</h3>
+<ol class="schritte">
+  <li>Bei jedem Artikel (Reiter „Verkauf“) Häkchen „Happy Hour · nimmt teil“ und Happy-Hour-Preis. Speichern.</li>
+  <li>Stammdaten › <span class="knopf">Happy Hour</span>: einschalten, Zeitraum und Uhrzeiten eintragen, <span class="knopf">Zeitplan speichern</span>.</li>
+  <li>Bei den Artikeln an alle Kassen senden.</li>
+</ol>
+</div>
+
+<div class="zusammen">
+<h3>Preisliste für den Stand drucken</h3>
+<ol class="schritte">
+  <li>Kassenbetrieb › <span class="knopf">Preisliste drucken</span>.</li>
+  <li>Warengruppen anhaken, <span class="knopf">Vorschau aktualisieren</span>.</li>
+  <li><span class="knopf">Drucken (A4 quer)</span>.</li>
+</ol>
+</div>
+
+<div class="zusammen">
+<h3>Ein Tablet mit einer Kasse koppeln</h3>
+<ol class="schritte">
+  <li>Kassenbetrieb › <span class="knopf">Verbindung prüfen</span> › <span class="knopf">🖨 QR-Zettel drucken / prüfen</span>.</li>
+  <li>Den Zettel der Kasse drucken und mit dem Tablet scannen. Das ist nur einmal nötig.</li>
+</ol>
+</div>
+
+<div class="zusammen">
+<h3>Tagesabschlüsse an den Kassenwart geben</h3>
+<ol class="schritte">
+  <li>Kassenbetrieb › <span class="knopf">Kassenabschluss</span>. Unter „Von den Kassen gemeldet“ stehen die fertigen Abschlüsse.</li>
+  <li>Fehlt einer: Kasse wählen, <span class="knopf">Abschluss anfordern</span>.</li>
+  <li><span class="knopf">✉ An Kassenwart senden (neue Abschlüsse)</span>.</li>
+</ol>
+</div>
+
+<div class="zusammen">
+<h3>Abends herunterfahren</h3>
+<ol class="schritte">
+  <li>Kassenbetrieb › <span class="knopf">Verbindung prüfen</span> › Karte „🌙 Feierabend – PC sauber herunterfahren“.</li>
+  <li>Warten, bis der Bildschirm am PC schwarz ist. Erst dann den Strom ausschalten.</li>
+</ol>
+</div>
+
+<div class="zusammen">
+<h3>Daten sichern</h3>
+<ol class="schritte">
+  <li>System &amp; Sicherheit › <span class="knopf">Sicherung</span> › <span class="knopf">Sicherung erstellen</span>.</li>
+  <li>Die Datei auf einen USB-Stick kopieren.</li>
+</ol>
+</div>
+</section>
+
+<!-- ======================= 9 Wenn etwas nicht klappt ======================= -->
+<section class="kapitel">
+<h1>9. Wenn etwas nicht klappt</h1>
+<p class="unter">Erst hier nachsehen, dann den Kassenwart fragen</p>
+
+<div class="kasten">
+  <p><b>Zuerst immer:</b> Kassenbetrieb › <span class="knopf">Verbindung prüfen</span> › <span class="knopf">Jetzt prüfen</span>. Dort steht in Klartext, was fehlt und was zu tun ist. Die Kassen kassieren in der Zwischenzeit weiter.</p>
+</div>
+
+<table>
+  <tr><th style="width:62mm">Was du siehst</th><th>Was du tun kannst</th></tr>
+  <tr><td class="frei">Alle Kassen-Lampen sind rot. Im Dashboard steht „Manager-Dienst nicht erreichbar … läuft das schwarze Fenster?“</td><td>Das schwarze Fenster läuft nicht. <span class="knopf">KC Kasse starten</span> doppelklicken und warten, bis „ALLES BEREIT“ erscheint. Danach den PC-Manager neu laden (Taste F5).</td></tr>
+  <tr><td class="frei">Eine einzelne Kasse ist rot.</td><td>Am Tablet prüfen: Ist es an, ist es im WLAN des Standes? In der Kopfzeile auf die Lampe der Kasse klicken – dort steht der Grund. Hilft das nicht: Tablet neu mit dem QR-Zettel koppeln.</td></tr>
+  <tr><td class="frei">Die Lampe „Supabase“ ist gelb.</td><td>Der PC ist nicht angemeldet. Auf die Lampe klicken und anmelden. Die Zugangsdaten hat der Kassenwart.</td></tr>
+  <tr><td class="frei">Die Lampe „Supabase“ ist rot.</td><td>Kein Internet. Am Stand geht der Verkauf trotzdem weiter. Die Daten werden nachgemeldet, sobald das Internet wieder da ist.</td></tr>
+  <tr><td class="frei">Ein neuer Preis kommt an der Kasse nicht an.</td><td>Wurde gespeichert <i>und</i> an alle Kassen gesendet? Ist die Kasse grün? Ein Artikel, der schon im Bon liegt, behält seinen alten Preis – erst der nächste bekommt den neuen.</td></tr>
+  <tr><td class="frei">Das Dashboard zeigt 0,00 €.</td><td>Bei „Verkäufe zählen ab“ das Datum prüfen. Dann <span class="knopf">⟳ Jetzt holen</span>. Bleibt es bei null: Verbindung prüfen.</td></tr>
+  <tr><td class="frei">Im Dashboard stehen Zahlen, die nicht stimmen können.</td><td>Prüfen, ob noch Vorführdaten oder Demodaten geladen sind (Kassenbetrieb › Vorführdaten; Dashboard ganz unten). Entfernen.</td></tr>
+  <tr><td class="frei">Über der Verkaufstafel steht „VERALTET“.</td><td>Der Stand-PC antwortet gerade nicht. Die Zahlen sind die letzten bekannten. Verbindung prüfen.</td></tr>
+  <tr><td class="frei">Irgendwo steht „unbekannt“ oder „Stand unbekannt“.</td><td>Der PC-Manager weiß es gerade nicht und zeigt deshalb nichts Altes. Meist fehlt die Verbindung zum Stand-PC.</td></tr>
+  <tr><td class="frei">In der Kopfzeile steht „⚠ Kasse …: anderer Stand“.</td><td>Diese Kasse läuft mit einer anderen Programmversion. Die Kasse neu laden.</td></tr>
+  <tr><td class="frei">Unten rechts erscheint „Update verfügbar“.</td><td>Es gibt eine neuere Fassung des PC-Managers. Während des Marktes nur nach Absprache laden.</td></tr>
+  <tr><td class="frei">Der PC-Manager fragt nach der Master-PIN, du kennst sie nicht.</td><td>Den Kassenwart fragen. Nicht raten.</td></tr>
+  <tr><td class="frei">Der Fernseher zeigt eine alte Präsentation.</td><td>Kassenbetrieb › TV-Bildschirm › <span class="knopf">📺 An den Fernseher senden</span>. Im Dashboard prüfen, ob „Fernseher“ grün ist.</td></tr>
+  <tr><td class="frei">Etwas wurde versehentlich geändert oder gelöscht.</td><td>Nichts weiter ändern. Den Kassenwart holen. Mit einer Sicherung lässt sich der alte Stand zurückholen (System &amp; Sicherheit › Sicherung).</td></tr>
+</table>
+
+<div class="kasten grau">
+  <p><b>Merke:</b> Die Kassen sind nicht auf den PC-Manager angewiesen. Wenn am PC etwas hakt, läuft der Verkauf weiter. In Ruhe prüfen, nichts überstürzen.</p>
+</div>
+<p class="klein">Köcheclub Werne · PC-Manager · Handbuch Version 1 · Stand 18.12.2026 · beschrieben ist der PC-Manager {{VERSION_LANG}}.</p>
+</section>
+
+</body>
+</html>
