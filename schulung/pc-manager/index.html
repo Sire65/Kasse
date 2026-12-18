@@ -327,6 +327,9 @@
   <div class="required-legend"><strong><span class="required-star">*</span> Pflichtfeld</strong> – diese Angaben werden für Kasse, Bon und Ausdruck benötigt.</div>
   <div class="settings-grid">
     <label>Vereins-/Firmenname <span class="required-star" aria-hidden="true">*</span><input id="sClub" required autocomplete="organization"></label><label>Veranstaltung <span class="required-star" aria-hidden="true">*</span><input id="sEvent" required></label>
+    <!-- 18.12.2026 KC-PCM-DSFINVK: Angaben fuer das Finanzamt (Export DSFinV-K). Die Steuernummer geht auch an die Kasse. -->
+    <label>Steuernummer<input id="sTaxNumber" maxlength="20" autocomplete="off" placeholder="z. B. 333/5812/3456" title="Steuernummer des Vereins/Unternehmens – steht im Export für das Finanzamt und in den verdeckten Stammdaten der Kasse"></label><label>USt-IdNr. (falls vorhanden)<input id="sVatId" maxlength="15" autocomplete="off" placeholder="DE…"></label>
+    <label>Straße und Hausnummer<input id="sClubStreet" maxlength="60" autocomplete="street-address"></label><label>PLZ<input id="sClubZip" maxlength="10" autocomplete="postal-code"></label><label>Ort<input id="sClubCity" maxlength="62" autocomplete="address-level2"></label>
     <label class="club-logo-setting-inline check">PIN-Sperre auf den Kassen aktiv<input type="checkbox" id="sPinLockEnabled" checked></label>
     <label class="club-logo-setting">Logo als Datei hinterlegen
       <img id="sClubLogoPreview" src="assets/kochmuetze.png" alt="Logo-Vorschau">
@@ -1216,7 +1219,7 @@
 <script src="kc-demo-daten.js?build=0.1.0"></script>
 <script src="../shared/kc-artikelnummern-core.js?build=1.0.2"></script>
 <script src="../pos/images-v3.js?build=3-pfand"></script>
-<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="app.js?build=20261217-verwaltung-schulung"></script>
+<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="app.js?build=20261218-dsfinvk-schulung"></script>
 <script src="kc-sonderbuchungen.js?build=1.0.0"></script>
 <!-- 15.12.2026 KC-PCM-VERZEHRAUFSTELLUNG: Verzehraufstellung je Kundenkonto als druckfertige A4-Seite -->
 <script src="kc-verzehraufstellung.js?build=1.0.0"></script>

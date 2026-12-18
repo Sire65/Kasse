@@ -1,0 +1,11 @@
+/* KC-PCM-DSFINVK 1.0.0: Ansicht „Finanzamt-Export (DSFinV-K)“ im PC-Manager */
+.kc-dsf-unternehmen{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 14px;padding:10px 12px;border:1px solid #d7dce3;border-radius:8px;background:#f7f8fa;font-size:14px}
+.kc-dsf-rot{color:#b3261e;font-weight:600}.kc-dsf-gelb{color:#8a5a00;font-weight:600}.kc-dsf-grau{color:#6b7280}
+.kc-dsf-status{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;padding:12px 14px;border-radius:8px;margin:12px 0;border:2px solid #9aa3af;background:#f3f4f6}
+.kc-dsf-status.fehler{border-color:#b3261e;background:#fdecea;color:#7f1d1d}
+.kc-dsf-status.warn{border-color:#b7791f;background:#fff7e0;color:#6b4300}
+.kc-dsf-status.ok{border-color:#1b7f3b;background:#e9f7ee;color:#14532d}
+.kc-dsf-quelle.warn{color:#8a5a00;font-weight:600}
+.kc-dsf-befunde{margin:4px 0 12px;padding-left:22px}.kc-dsf-befunde li{margin:4px 0;line-height:1.4}
+.kc-dsf-befunde.fehler li{color:#7f1d1d}.kc-dsf-befunde.warnung li{color:#6b4300}
+#kcDsfExport.kc-dsf-unvollstaendig{background:#b7791f;border-color:#8a5a00;color:#fff}
