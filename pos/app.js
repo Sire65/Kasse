@@ -2235,6 +2235,8 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
   document.body.classList.add("sale-in-progress");el("app")?.setAttribute("aria-busy","true");
   try{
     if(!await _txHydrated)throw new Error("Umsatzspeicher nicht bereit. Bitte den Betreiber informieren.");
+    // KC-KASSE-EIN-FENSTER: ist dieselbe Kasse in einem anderen Fenster offen, bucht dieses Fenster nichts (sonst doppelte Bonnummer).
+    if(window.KCKasseFenster?.gesperrt?.())throw new Error("Diese Kasse ist in einem anderen Fenster geöffnet. Bitte dort weiterarbeiten oder hier „Hier weiterarbeiten“ wählen.");
     const training=!!state.master.trainingMode,endTime=new Date().toISOString();
     const trainingCounter=Number(localStorage.getItem("kc_training_next_bon_v018")||1);
     const current=training?`T-${String(trainingCounter).padStart(6,"0")}`:bonText();
