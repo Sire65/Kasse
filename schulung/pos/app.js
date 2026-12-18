@@ -6196,7 +6196,11 @@ if("serviceWorker" in navigator&&location.protocol!=="file:"){
   // am Server nachfragen, ob es eine neue Programmversion gibt - am Browser-Zwischenspeicher vorbei
   // (updateViaCache:"none"; aeltere Browser ignorieren die Angabe, update() fragt trotzdem nach).
   // Haengt ein Geraet trotzdem fest: ../kasse-aktualisieren.html (bzw. ../../ in der Schulung).
-  window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js",{updateViaCache:"none"}).then(reg=>{try{reg.update()}catch(e){}}).catch(()=>{}));
+  // KC-KASSE-OFFLINE-ANMELDUNG (18.12.2026): app.js wird erst nach dem Stammdaten-Abgleich geladen. Dauert der laenger
+  // als das Laden der Seite, ist das "load"-Ereignis schon vorbei - die Anmeldung fand dann bei diesem Start gar
+  // nicht statt (kein Offline-Speicher, kein Update-Abruf). Deshalb: ist die Seite schon fertig, sofort anmelden.
+  const kcOfflineAnmelden=()=>navigator.serviceWorker.register("service-worker.js",{updateViaCache:"none"}).then(reg=>{try{reg.update()}catch(e){}}).catch(()=>{});
+  if(document.readyState==="complete")kcOfflineAnmelden();else window.addEventListener("load",kcOfflineAnmelden);
   // Betreiber: wiederholt Verwirrung nach einem Update ("alter Stand trotz Neuladen") - ein
   // neuer Service-Worker uebernimmt zwar sofort (skipWaiting/clients.claim), die bereits
   // GELADENE Seite fragt ihre Skripte/Styles deshalb aber trotzdem erst beim NAECHSTEN

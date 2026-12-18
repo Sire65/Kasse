@@ -1,6 +1,6 @@
 {
-  "versionszeile": "KC MarktKasse · V0.31.3.6 · Stand r117 · 18.12.2026 · Prüfhinweise",
-  "versionsHinweis": "Programmstand r117 vom 18.12.2026 (0.31.3.6-r117-verwaltung) – dieselbe Nummer steht an jeder Kasse unter „Version“.\n\nV0.31.3.6 Repair 63 · Symbol- und Aktivierungscode-Parität Candidate · TV-Präsentation im Manager · CONDITIONAL\n\nREL-006: Der TV-Präsentationsbereich benötigt vor der Freigabe einen Browser- und Bildschirm-Rundlauf.",
+  "versionszeile": "KC MarktKasse · V0.31.3.6 · Stand r118 · 18.12.2026 · Prüfhinweise",
+  "versionsHinweis": "Programmstand r118 vom 18.12.2026 (0.31.3.6-r118-verwaltung) – dieselbe Nummer steht an jeder Kasse unter „Version“.\n\nV0.31.3.6 Repair 63 · Symbol- und Aktivierungscode-Parität Candidate · TV-Präsentation im Manager · CONDITIONAL\n\nREL-006: Der TV-Präsentationsbereich benötigt vor der Freigabe einen Browser- und Bildschirm-Rundlauf.",
   "menue": [
     {
       "gruppe": "▣ Stammdaten",
@@ -100,5 +100,5 @@
     "https://raw.githubusercontent.com/Sire65/Kasse/main/latest-release-manifest.json"
   ],
   "seitenfehler": [],
-  "aufgenommen": "2026-12-18T03:27:00.699Z"
+  "aufgenommen": "2026-12-18T04:39:52.532Z"
 }
