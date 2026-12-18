@@ -3659,18 +3659,31 @@ el("backupImportFile").addEventListener("change",e=>{
     }catch(err){pendingBackupImport=null;showMessage("Backup ungültig","!",err.message)}
   };r.readAsText(f);
 });
+// Artikel aus einer Sicherung: das eingebettete Bild (embeddedImage) ist nur eine Kopie fuer den Transport. Hat der Artikel
+// seinen Bildverweis (Programmdatei assets/... oder eigenes Bild), bleibt dieser; die Kopie kommt nicht in den Speicher.
+function configOhneEingebetteteBilder(config){
+  if(!config||!Array.isArray(config.products))return config;
+  return {...config,products:config.products.map(p=>{const q={...p};if(!q.image&&q.embeddedImage)q.image=q.embeddedImage;delete q.embeddedImage;return q})};
+}
 el("applyBackupImport").onclick=()=>{
   if(!pendingBackupImport||state.role!=="superadmin")return showMessage("Nicht erlaubt","!","Backup-Wiederherstellung benötigt Hauptverwalter-Rechte.");
   askConfirm("Backup wiederherstellen","Alle aktuellen lokalen Daten werden ersetzt.",()=>{
-    applyConfig(pendingBackupImport.config);
-    saveTransactions(pendingBackupImport.transactions||[],false,{loeschen:true});
-    saveTransactions(pendingBackupImport.trainingTransactions||[],true,{loeschen:true});
-    localStorage.setItem("kc_voids_v040",JSON.stringify(pendingBackupImport.voids||[]));
-    localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(pendingBackupImport.withdrawals||[]));
-    localStorage.setItem("kc_discount_audit_v020",JSON.stringify(pendingBackupImport.discountAudit||[]));
-    localStorage.setItem(CLOSING_KEY,JSON.stringify(pendingBackupImport.closings||[]));
+    // KC-KASSE-SICHERUNG-RUNDLAUF (18.12.2026): Die Sicherung traegt alle Artikelbilder eingebettet (rund 40 MB). Beim
+    // Zurueckspielen liefen sie in den kleinen Browser-Speicher, der Vorgang brach OHNE Meldung ab - und zwar bevor die
+    // Verkaeufe geschrieben waren (0 Bons, 0 Abschluesse). Jetzt: 1. Verkaeufe und Geldbelege ZUERST, 2. Artikelbilder
+    // zeigen wieder auf die Programmdateien statt doppelt im Speicher zu liegen, 3. jeder Teil einzeln, Fehler sichtbar.
+    const b=pendingBackupImport,fehler=[];
+    const schritt=(name,fn)=>{try{fn()}catch(err){fehler.push(`${name} (${err&&err.message?err.message:err})`);console.error("Wiederherstellung",name,err)}};
+    schritt("Verkäufe",()=>saveTransactions(b.transactions||[],false,{loeschen:true}));
+    schritt("Trainingsverkäufe",()=>saveTransactions(b.trainingTransactions||[],true,{loeschen:true}));
+    schritt("Stornos",()=>localStorage.setItem("kc_voids_v040",JSON.stringify(b.voids||[])));
+    schritt("Entnahmen",()=>localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(b.withdrawals||[])));
+    schritt("Rabattprotokoll",()=>localStorage.setItem("kc_discount_audit_v020",JSON.stringify(b.discountAudit||[])));
+    schritt("Abschlüsse",()=>localStorage.setItem(CLOSING_KEY,JSON.stringify(b.closings||[])));
+    schritt("Einstellungen und Artikel",()=>applyConfig(configOhneEingebetteteBilder(b.config)));
     pendingBackupImport=null;el("applyBackupImport").disabled=true;
-    showMessage("Backup wiederhergestellt","✓","Die lokalen Daten wurden vollständig ersetzt.");
+    if(fehler.length)showMessage("Wiederherstellung unvollständig","!",`Nicht übernommen: ${fehler.join(" · ")}. Alles andere aus der Sicherung ist zurück. Bitte die Sicherungsdatei aufbewahren und den Verwalter informieren.`);
+    else showMessage("Backup wiederhergestellt","✓","Die lokalen Daten wurden vollständig ersetzt.");
   });
 };
 
