@@ -12,9 +12,12 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.2.2",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.3.0",TAXONOMIE="2.4",WAEHRUNG="EUR";
   const UST={1:[19,"Allgemeiner Steuersatz (§ 12 Abs. 1 UStG)"],2:[7,"Ermäßigter Steuersatz (§ 12 Abs. 2 UStG)"],5:[0,"Nicht Steuerbar"],6:[0,"Umsatzsteuerfrei"],7:[0,"UmsatzsteuerNichtErmittelbar"]};
   const r2=v=>Math.round((Number(v)||0)*100)/100,num=v=>Number(v)||0;
+  // 1.3.0 (KC-MWST-PAKET): gemeinsamer MwSt-Kern - Kombi mit verschiedenen Sätzen, gemischtes Pfand und Rabatte auf Ware mit
+  // verschiedenen Sätzen werden aufgeteilt wie auf dem Bon (statt „nicht ermittelbar“). Fehlt der Kern, bleibt alles wie in 1.2.
+  const MW=()=>global.KCMwstCore||(typeof require==="function"?(()=>{try{return require("../mwst-core/mwst-core.js")}catch(e){return null}})():null);
   const istZahl=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
   const zeit=v=>{const t=Date.parse(v);return Number.isFinite(t)?new Date(t).toISOString().replace(/\.\d{3}Z$/,"Z"):""};
   const ms=v=>{const t=Date.parse(v);return Number.isFinite(t)?t:NaN};
@@ -81,20 +84,32 @@
     const pfandSchluessel=()=>{const a=[...artikelMap.values()].find(x=>x.category==="Pfand"&&istZahl(x.taxRate));if(!a)return 7;hinweise.stammdaten++;return schluesselAusSatz(Number(a.taxRate))};
     const dazu=(o)=>{if(o.schluessel===7&&!o.ohneSteuerbezug)hinweise.unbekannt++;pos.push(o)};
     const waren=[];
-    for(const it of Array.isArray(bon.items)?bon.items:[]){
+    const M=MW(),bonItems=Array.isArray(bon.items)?bon.items:[];
+    for(let zeile=0;zeile<bonItems.length;zeile++){const it=bonItems[zeile];
       const qty=num(it.qty),voll=istZahl(it.lineTotal)?Number(it.lineTotal):istZahl(it.betrag)?Number(it.betrag):num(it.price)*qty;
       const basis={artNr:String(it.id||""),text:it.name||"",gruppe:it.category||"",menge:qty};
       if(it.voucherCredit||it.gutschein){dazu({...basis,gv:"MehrzweckgutscheinEinloesung",schluessel:5,brutto:r2(voll),gutscheinNr:it.voucherCredit?.code||"",menge:1});continue}
-      if(it.discountLine||it.category==="Rabatt"||it.category==="Positionsrabatt"){pos.push({...basis,gv:"Rabatt",brutto:r2(voll),menge:1,rabatt:true,quelle:it.sourceItemKey||null});continue}
+      if(it.discountLine||it.category==="Rabatt"||it.category==="Positionsrabatt"){pos.push({...basis,gv:"Rabatt",brutto:r2(voll),menge:1,rabatt:true,quelle:it.sourceItemKey||null,auf:Number.isInteger(it.rabattAuf)?it.rabattAuf:null});continue}
       const jeStueck=Array.isArray(it.deposits)?it.deposits.reduce((s,d)=>s+num(d?.price),0):num(it.pfand);
       const pfand=pfandImBetrag&&jeStueck&&(istZahl(it.lineTotal)||istZahl(it.betrag))?r2(jeStueck*qty):0,ware=r2(voll-pfand);
       if(istPfandName(it)&&!pfand){dazu({...basis,gv:ware<0?"PfandRueckzahlung":"Pfand",schluessel:schluesselFuer(it),brutto:ware});continue}
-      const w={...basis,gv:"Umsatz",schluessel:schluesselFuer(it),brutto:ware,key:it.key||null};dazu(w);waren.push(w);
-      if(pfand)dazu({artNr:"PFAND",text:`Pfand zu ${it.name||""}`.trim(),gruppe:"Pfand",menge:qty,gv:"Pfand",schluessel:pfandAmBon(it)??pfandSchluessel(),brutto:pfand});
+      const wt=M&&!istZahl(it.taxRate)?M.wareAnteile(it,Math.round(ware*100)):null;
+      if(wt&&wt.size>1&&!wt.has(null)){[...wt.entries()].sort((a,b)=>b[0]-a[0]).forEach(([satz,c])=>{const w={...basis,text:`${it.name||""} (Anteil ${String(satz).replace(".",",")} %)`.trim(),gv:"Umsatz",schluessel:schluesselAusSatz(satz),brutto:r2(c/100),key:it.key||null,zeile};dazu(w);waren.push(w)})}
+      else{const w={...basis,gv:"Umsatz",schluessel:schluesselFuer(it),brutto:ware,key:it.key||null,zeile};dazu(w);waren.push(w)}
+      if(pfand){
+        const pt=M?M.pfandAnteile(it,qty,Math.round(jeStueck*100)):null,pz={artNr:"PFAND",text:`Pfand zu ${it.name||""}`.trim(),gruppe:"Pfand",menge:qty,gv:"Pfand"};
+        if(pt&&pt.size>1&&!pt.has(null)&&[...pt.values()].reduce((a,b)=>a+b,0)===Math.round(pfand*100))[...pt.entries()].sort((a,b)=>b[0]-a[0]).forEach(([satz,c])=>dazu({...pz,text:`${pz.text} (${String(satz).replace(".",",")} %)`,schluessel:schluesselAusSatz(satz),brutto:r2(c/100)}));
+        else dazu({...pz,schluessel:pfandAmBon(it)??pfandSchluessel(),brutto:pfand});
+      }
     }
     // Rabatt: Steuerschlüssel der rabattierten Ware. Betrifft er Ware mit verschiedenen Sätzen, ist er nicht bestimmbar (7).
+    // 1.3.0: Betrifft er Ware mit verschiedenen (bekannten) Sätzen, wird er anteilig aufgeteilt - wie auf dem Bon.
     for(const p of pos.filter(x=>x.rabatt)){
-      const ziel=p.quelle?waren.filter(w=>w.key===p.quelle):waren,s=new Set(ziel.map(w=>w.schluessel));
+      let ziel=p.auf!==null&&p.auf!==undefined?waren.filter(w=>w.zeile===p.auf):p.quelle?waren.filter(w=>w.key===p.quelle):waren;if(!ziel.length)ziel=waren;
+      const s=new Set(ziel.map(w=>w.schluessel));
+      if(s.size>1&&!s.has(7)&&M){const g=new Map();ziel.forEach(w=>g.set(w.schluessel,(g.get(w.schluessel)||0)+Math.abs(Math.round(w.brutto*100))));
+        const m=M.verteilen(Math.round(p.brutto*100),[...g.entries()]);
+        if(m){const teile=[...m.entries()].filter(([,c])=>c).map(([k,c])=>({...p,text:`${p.text} (Anteil ${UST[k]?String(UST[k][0]).replace(".",","):""} %)`,schluessel:k,brutto:r2(c/100)}));pos.splice(pos.indexOf(p),1,...teile);continue}}
       p.schluessel=s.size===1?[...s][0]:7;if(p.schluessel===7)hinweise.unbekannt++;
     }
     const soll=istZahl(bon.due)?Number(bon.due):num(bon.total);
