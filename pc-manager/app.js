@@ -2255,10 +2255,10 @@ el("runBusinessYearAssistant")?.addEventListener("click",()=>requireAuth(()=>{
   archive.push({year:current.year,archivedAt:new Date().toISOString(),owner,reason,lastBon,salesCount:sales.length});
   localStorage.setItem(BUSINESS_YEAR_ARCHIVE_KEY,JSON.stringify(archive));
   localStorage.setItem(BUSINESS_YEAR_KEY,JSON.stringify({year,nextBon:start,changedAt:new Date().toISOString(),changedBy:owner,reason}));
-  localStorage.setItem("kc_bon_number_v040",String(start));
-  localStorage.setItem("kc_bon_counter",String(start));
+  // KC-GESCHAEFTSJAHR-EHRLICH (19.12.2026): Die beiden Schluessel "kc_bon_number_v040"/"kc_bon_counter" las kein Programm -
+  // der Assistent hat nie eine Bonnummer an den Kassen geaendert. Die Kassen zaehlen fortlaufend weiter; das wird jetzt gesagt.
   try{window.KCAuditCore?.record?.({action:"business-year.change",actor:owner,role:"manager",result:"success",reason,oldValue:current,newValue:{year,nextBon:start}})}catch{}
-  el("businessYearResult").textContent=`Geschäftsjahr ${year} wurde gestartet. Nächste Bonnummer: ${String(start).padStart(6,"0")}. Die Sicherungsdatei wurde erstellt.`;
+  el("businessYearResult").textContent=`Geschäftsjahr ${year} wurde gestartet, der bisherige Stand ist archiviert und die Sicherungsdatei wurde erstellt. Die Bonnummern der Kassen laufen fortlaufend weiter – sie werden hier nicht zurückgesetzt.`;
   el("yearChangeConfirm").checked=false; renderBusinessYear();
 }));
 el("launchTrainingVideo")?.addEventListener("click",()=>{window.open("../training-video/index.html","_blank");el("trainingLaunchResult").textContent="Schulungsvideo wurde in einem neuen Fenster geöffnet."});
