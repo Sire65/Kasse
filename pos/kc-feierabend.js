@@ -20,7 +20,9 @@
     if (!a.ok || !d.ok) throw new Error(d.reason === 'not_paired' ? 'Kasse ist nicht mit dem PC gekoppelt.' : d.reason === 'unreachable' ? 'Manager-Dienst auf dem PC nicht erreichbar.' : (d.text || d.reason || `Fehler ${a.status}`));
     return d.daten;
   }
-  function tabletOffen() { try { return JSON.parse(localStorage.getItem('kc_sync_offene_buchungen_v1') || '[]').length; } catch (e) { return 0; } }
+  // Auch die vom Kassen-PC abgelehnten Buchungen (KC-NACHREICHEN-OHNE-STAU) zählen als „noch nicht übertragen“.
+  const anzahl = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]').length; } catch (e) { return 0; } };
+  function tabletOffen() { return anzahl('kc_sync_offene_buchungen_v1') + anzahl('kc_sync_problem_buchungen_v1'); }
   async function pinStimmt(pin) {
     const soll = localStorage.getItem(PIN_HASH_KEY);
     if (!soll) return true;

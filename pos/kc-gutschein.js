@@ -149,13 +149,31 @@
     return `http://${host}:47392${pfad}`;
   }
   const MELDE_URL = () => managerUrl('/gutscheine/melden');
+  // KC-GUTSCHEIN-MELDEN-STUECKWEISE (19.12.2026, zweite Prüfung Paket 4): Früher ging jede Minute die GANZE Liste in einer
+  // Meldung raus. Über eine Saison wächst sie - ab etwa 64 KB nahm der Kassen-Companion sie nicht mehr an, und vom Tablet
+  // kam still gar nichts mehr an. Jetzt: nur Gutscheine, die sich seit der letzten angekommenen Meldung geändert haben,
+  // in Paketen zu höchstens 40; einmal am Tag zusätzlich alles (falls im PC-Manager etwas verloren ging).
+  const GEMELDET = 'kc_voucher_gemeldet_v1';
+  const fingerabdruck = (g) => [g.balance, (g.redemptions || []).length, g.cancelledAt || ''].join('|');
+  let meldetGerade = false;
   async function melden() {
-    // Übungsgutscheine sind kein Geld - sie gehören nicht in die Gutschein-Übersicht des PC-Managers.
-    const liste = lies().filter((g) => g.training !== true);
-    if (!liste.length) return;
-    // Gemeinsamer Meldeweg (kc-meldeweg.js): Companion zuerst, alter Weg als Rueckfall.
-    // Ohne diesen Umweg kam vom Tablet aus nie etwas an, siehe Erklaerung dort.
-    await global.KCMeldeweg?.melde?.('voucher', '/gutscheine/melden', {gutscheine: liste});
+    if (meldetGerade || !global.KCMeldeweg?.melde) return;
+    meldetGerade = true;
+    try {
+      let stand = {};
+      try { stand = JSON.parse(localStorage.getItem(GEMELDET) || '{}') || {}; } catch (e) { stand = {}; }
+      const alles = !stand._alles || Date.now() - Number(stand._alles) > 24 * 3600000;
+      // Übungsgutscheine sind kein Geld - sie gehören nicht in die Gutschein-Übersicht des PC-Managers.
+      const liste = lies().filter((g) => g.training !== true && (alles || stand[g.code] !== fingerabdruck(g)));
+      for (let i = 0; i < liste.length; i += 40) {
+        const paket = liste.slice(i, i + 40);
+        const r = await global.KCMeldeweg.melde('voucher', '/gutscheine/melden', {gutscheine: paket});
+        if (!r?.ok) return;   // später erneut - nichts als gemeldet vermerken
+        paket.forEach((g) => { stand[g.code] = fingerabdruck(g); });
+        try { localStorage.setItem(GEMELDET, JSON.stringify(stand)); } catch (e) { /* dann eben beim nächsten Mal noch einmal */ }
+      }
+      if (alles) { stand._alles = Date.now(); try { localStorage.setItem(GEMELDET, JSON.stringify(stand)); } catch (e) { /* egal */ } }
+    } finally { meldetGerade = false; }
   }
   setInterval(melden, 60000);
   setTimeout(melden, 8000);

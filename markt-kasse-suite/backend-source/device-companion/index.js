@@ -958,9 +958,17 @@ class DeviceCompanion {
         // Sequenzlücken-Erkennung). Anders als der Live-Monitor-Kanal wird das Ergebnis hier
         // EHRLICH zurückgemeldet - ein Fehlschlag beim Schreiben in die eigene lokale
         // Datenbank ist ein echtes, meldenswertes Problem, kein hinnehmbarer Anzeige-Ausfall.
-        let recordBody = '';
-        req.on('data', (c) => { recordBody += c; if (recordBody.length > 65536) req.destroy(); });
+        // KC-NACHREICHEN-OHNE-STAU (19.12.2026): Eine zu große Buchung wurde hier mit req.destroy() abgewürgt. Für die Kasse
+        // sah das aus wie „kein Netz“ - sie versuchte genau diese Buchung endlos zuerst, alle späteren stauten sich dahinter.
+        // Jetzt: Grenze 192 KB (bleibt unter den 256 KB, die der Manager je Sync-Paket annimmt) und eine EHRLICHE Ablehnung.
+        let recordBody = '', zuGross = false;
+        req.on('data', (c) => { if (zuGross) return; recordBody += c; if (recordBody.length > 192 * 1024) { zuGross = true; recordBody = ''; } });
         req.on('end', () => {
+          if (zuGross) {
+            res.writeHead(413, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ recorded: false, error: 'zu_gross' }));
+            return;
+          }
           try {
             const raw = JSON.parse(recordBody);
             const parsed = this._decryptIfNeeded(raw);

@@ -107,7 +107,7 @@ const holen = (pfad, methode = 'GET', inhalt = null) => new Promise((res) => { c
       const offEigen = await pruefenUeberOberflaeche(k1.p, eigen);
       pr('ohne Kassen-PC: eigener Gutschein geht weiter, mit Hinweis auf den Stand dieser Kasse', /Guthaben:\s*12,00/.test(offEigen) && /Kassen-PC nicht erreichbar/.test(offEigen), offEigen.slice(0, 160));
       pcErreichbar = true;
-      pr('Übungsgutscheine werden nicht gemeldet', fs.readFileSync(path.join(W, 'pos/kc-gutschein.js'), 'utf8').includes("const liste = lies().filter((g) => g.training !== true);"));
+      pr('Übungsgutscheine werden nicht gemeldet', fs.readFileSync(path.join(W, 'pos/kc-gutschein.js'), 'utf8').includes("const liste = lies().filter((g) => g.training !== true && (alles || stand[g.code] !== fingerabdruck(g)));"));
       pr('keine Skriptfehler', !k1.js.length && !k2.js.length, [...k1.js, ...k2.js].join(' | '));
     } finally { await b.close(); s.close(); }
 
