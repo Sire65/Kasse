@@ -73,10 +73,11 @@
   }
 
   const abgelaufen = (g) => new Date(g.expiresAt).getTime() < Date.now();
-  const zustand = (g) => g.balance <= 0.004 ? 'eingeloest'
+  const zustand = (g) => g.cancelledAt ? 'storniert'
+    : g.balance <= 0.004 ? 'eingeloest'
     : abgelaufen(g) ? 'abgelaufen'
     : g.balance < g.amount - 0.004 ? 'teilweise' : 'offen';
-  const ZUSTAND_TEXT = {offen: 'Offen', teilweise: 'Teilweise eingelöst', eingeloest: 'Vollständig eingelöst', abgelaufen: 'Abgelaufen'};
+  const ZUSTAND_TEXT = {offen: 'Offen', teilweise: 'Teilweise eingelöst', eingeloest: 'Vollständig eingelöst', abgelaufen: 'Abgelaufen', storniert: 'Storniert'};
 
   // KC-GUTSCHEIN-UEBUNG (19.12.2026): Ein im Trainingsmodus ausgestellter Gutschein ist kein Geld wert -
   // er darf im echten Verkauf nicht angenommen werden und zaehlt nicht zu den offenen Verpflichtungen.
@@ -118,6 +119,7 @@
     const liste = lies();
     const g = liste.find((x) => x.code.toUpperCase() === String(code || '').trim().toUpperCase());
     if (!g) return {ok: false, grund: 'Gutschein nicht gefunden.'};
+    if (g.cancelledAt) return {ok: false, grund: 'Dieser Gutschein wurde storniert.'};
     if (abgelaufen(g)) return {ok: false, grund: `Gutschein war bis ${datum(g.expiresAt)} gültig.`};
     if (uebungsSperre(g)) return {ok: false, grund: UEBUNG_TEXT};
     if (g.balance <= 0.004) return {ok: false, grund: 'Auf diesem Gutschein ist kein Guthaben mehr.'};
@@ -155,7 +157,7 @@
   function gutschreiben(code, betrag, angaben) {
     const liste = lies();
     const g = liste.find((x) => x.code.toUpperCase() === String(code || '').trim().toUpperCase());
-    if (!g || !(betrag > 0)) return {ok: false};
+    if (!g || g.cancelledAt || !(betrag > 0)) return {ok: false};
     const zurueck = Math.min(+Number(betrag).toFixed(2), +(g.amount - g.balance).toFixed(2));
     if (zurueck <= 0) return {ok: false};
     g.balance = +(g.balance + zurueck).toFixed(2);
@@ -172,7 +174,27 @@
       .forEach((r) => gutschreiben(g.code, r.amount, {bon: angaben?.bon || '', originalBon: bon})));
   }
 
+  // KC-GUTSCHEIN-STORNO (19.12.2026, zweite Prüfung Paket 3): ein falsch ausgestellter Gutschein ließ sich an der Kasse
+  // nicht zurücknehmen – das Kassen-Soll blieb zu hoch. Stornieren geht nur, solange nichts eingelöst wurde und nur an der
+  // Kasse, die ihn ausgestellt hat (dort liegt das Geld). Der Gutschein bleibt mit Nummer in der Liste, Guthaben 0.
+  function stornieren(code, grund) {
+    const liste = lies();
+    const g = liste.find((x) => x.code.toUpperCase() === String(code || '').trim().toUpperCase());
+    if (!g) return {ok: false, grund: 'Gutschein nicht gefunden.'};
+    if (g.cancelledAt) return {ok: false, grund: 'Dieser Gutschein ist schon storniert.'};
+    if (g.balance < g.amount - 0.004 || (g.redemptions || []).length) return {ok: false, grund: 'Von diesem Gutschein wurde schon etwas eingelöst – er kann nicht mehr storniert werden.'};
+    const hier = global.KCSyncConnection?.config?.registerId || '';
+    if (g.registerId && hier && g.registerId !== hier) return {ok: false, grund: 'Stornieren geht nur an der Kasse, die den Gutschein ausgestellt hat.'};
+    g.cancelledAt = new Date().toISOString(); g.cancelReason = String(grund || '').slice(0, 80); g.cancelledAmount = g.amount; g.balance = 0;
+    // Der Vermerk steht zusätzlich bei den Einlösungen: nur die werden an die Sammelstelle im PC-Manager übertragen.
+    g.redemptions = [{at: g.cancelledAt, amount: g.amount, stornoAusstellung: true, registerId: hier, bon: ''}];
+    schreib(liste);
+    setTimeout(() => global.KCGutschein?.melden?.(), 200);
+    return {ok: true, betrag: g.amount, gutschein: g};
+  }
+
   global.KCGutschein = {
+    stornieren,
     ausstellen, einloesen, gutschreiben, gutschreibenFuerBon, finde, alle: lies, zustand, ZUSTAND_TEXT, melden,
     BETRAEGE, GUELTIG_JAHRE, abgelaufen, uebungsSperre,
     // Offene Verpflichtungen: Summe aller Restwerte. Das ist KEIN Gewinn, sondern Ware, die
@@ -432,6 +454,7 @@
     if (!g) { melde('gsPruefErgebnis', 'warn', 'Kein Gutschein mit dieser Nummer gefunden.'); return; }
     const z = K.zustand(g);
     if (z === 'abgelaufen') { melde('gsPruefErgebnis', 'warn', `Dieser Gutschein war bis ${datum(g.expiresAt)} gültig.`); return; }
+    if (z === 'storniert') { melde('gsPruefErgebnis', 'warn', 'Dieser Gutschein wurde storniert und ist nichts mehr wert.'); return; }
     if (z === 'eingeloest') { melde('gsPruefErgebnis', 'warn', 'Auf diesem Gutschein ist kein Guthaben mehr.'); return; }
     if (K.uebungsSperre(g)) { melde('gsPruefErgebnis', 'warn', K.uebungsSperre(g)); return; }
     const offen = typeof global.total === 'function' ? +global.total().toFixed(2) : 0;
@@ -502,10 +525,20 @@
         <span>${geld(g.amount)}</span>
         <span class="kc-gs-rest">${geld(g.balance)}</span>
         <span class="kc-gs-zustand">${K.ZUSTAND_TEXT[z]}</span>
-        <span class="kc-gs-datum">bis ${datum(g.expiresAt)}${g.redemptions.length ? ` \u00b7 ${g.redemptions.length}\u00d7 eingelöst` : ''}</span>
+        <span class="kc-gs-datum">bis ${datum(g.expiresAt)}${z !== 'storniert' && g.redemptions.length ? ` \u00b7 ${g.redemptions.length}\u00d7 eingelöst` : ''}</span>
+        ${z === 'offen' && !g.redemptions.length ? `<button type="button" class="kc-gs-storno" data-gs-storno="${esc(g.code)}" style="grid-column:1/-1;justify-self:end;min-height:44px;padding:6px 14px;border:1px solid #b91c1c;border-radius:8px;background:#fff;color:#b91c1c;font-weight:800">Stornieren</button>` : ''}
       </div>`;
     }).join('') : '<p class="kc-gs-leer">Keine Gutscheine für diese Auswahl.</p>';
     el('gsSumme').textContent = `Offenes Guthaben insgesamt: ${geld(K.offeneVerpflichtung())}`;
+    ziel.querySelectorAll('[data-gs-storno]').forEach((b) => b.onclick = () => stornoFragen(b.dataset.gsStorno));
+  }
+  function stornoFragen(code) {
+    const g = K.finde(code); if (!g) return;
+    const tun = () => { const r = K.stornieren(code, 'An der Kasse storniert');
+      if (typeof global.notify === 'function') global.notify(r.ok ? 'success' : 'warning', r.ok ? `Gutschein ${g.code} storniert – ${geld(r.betrag)} bar zurückgeben.` : r.grund, 'gutschein-storno', 8000);
+      zeichneListe(); };
+    if (typeof global.askConfirm === 'function' && el('confirmDialog')) global.askConfirm('Gutschein stornieren', `Gutschein ${g.code} über ${geld(g.amount)} stornieren? Der Zettel ist danach nichts mehr wert – den Betrag bar zurückgeben.`, tun);
+    else tun();
   }
 
   function melde(id, art, html) {

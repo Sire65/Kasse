@@ -18,7 +18,7 @@ for(const d of ['pc-manager','schulung/pc-manager']){
   pruefe(d+': Karte „Kassenfunktionen-QR“ vorhanden',read(d+'/index.html').includes('id="kassenfunktionenCommandQr"')&&read(d+'/app.js').includes('const KASSENFUNKTIONEN_COMMAND="CMD-KASSENFUNKTIONEN";'));
   pruefe(d+': Bezahl-QR-Druck druckt die neue Karte nicht mit',read(d+'/styles.css').includes('body.print-checkout-qr .command-qr-card:not(#kassenfunktionenQrCard)'));
 }
-for(const d of ['pos','schulung/pos'])pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r126-pruefung-zwei-b')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r126-pruefung-zwei-b'));
+for(const d of ['pos','schulung/pos'])pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r127-pruefung-zwei-c')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r127-pruefung-zwei-c'));
 
 async function scanne(pg,code){await pg.evaluate(()=>document.activeElement&&document.activeElement.blur&&document.activeElement.blur());await pg.keyboard.type(code,{delay:5});await pg.keyboard.press('Enter');await pg.waitForTimeout(500);}
 const sichtbar=(pg,sel)=>pg.evaluate(s=>{const n=document.querySelector(s);return !!(n&&!n.hidden&&n.getClientRects().length)},sel);
@@ -40,7 +40,7 @@ async function pin(pg,z){for(const t of z)await pg.click(`#kcPinEbene button[dat
     // spaeter ueber den Kassenfunktionen. Bis zu 20 s warten, erscheint sie nicht (PIN-Sperre aus), geht es ohne weiter.
     // Erst tippen, wenn das Eingabefeld frei ist (readonly faellt 80 ms nach dem Oeffnen weg und leert das Feld dabei).
     await pg.waitForSelector('#kcPinLockOverlay #kcPinInput:not([readonly])',{state:'attached',timeout:20000}).catch(()=>{});
-    if(await pg.locator('#kcPinLockOverlay').count()){for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');await pg.waitForTimeout(1500);}
+    if(await pg.locator('#kcPinLockOverlay').count()){for(let i=0;i<2&&await pg.locator('#kcPinLockOverlay').count();i++){for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');await pg.waitForTimeout(i?1500:300);}}   /* r127: neue PIN wird zweimal eingegeben */
     await pg.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close()));
 
     await scanne(pg,'CMD-KASSENFUNKTIONEN');

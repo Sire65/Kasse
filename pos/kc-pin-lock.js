@@ -105,6 +105,7 @@
     // (Windows-Rechner, angeschlossene Tastatur) wird trotzdem der Fokus gesetzt, damit man
     // dort einfach lostippen kann.
 
+    let erstePin = null;
     async function pruefen() {
       const pin = input.value.trim();
       const errorEl = document.getElementById('kcPinError');
@@ -114,6 +115,18 @@
       if (bereitsEingerichtet && sperreRest() > 0) { errorEl.textContent = `Zu viele Fehlversuche. Bitte ${sperreRest()} Sekunden warten.`; input.value = ''; return; }
       const hash = await sha256(pin);
       if (!bereitsEingerichtet) {
+        // KC-PIN-WIEDERHOLEN (19.12.2026, zweite Prüfung Paket 3): die neue PIN wurde nur einmal getippt – ein Vertipper
+        // sperrte die Kasse dauerhaft aus. Jetzt zweimal eingeben; stimmen beide nicht überein, von vorn.
+        if (erstePin === null) {
+          erstePin = pin; input.value = ''; errorEl.textContent = '';
+          box.firstElementChild.textContent = 'PIN wiederholen'; document.getElementById('kcPinSubmit').textContent = 'PIN bestätigen';
+          return;
+        }
+        if (pin !== erstePin) {
+          erstePin = null; input.value = ''; errorEl.textContent = 'Die beiden Eingaben stimmen nicht überein. Bitte neu festlegen.';
+          box.firstElementChild.textContent = 'PIN für diese Kasse festlegen'; document.getElementById('kcPinSubmit').textContent = 'PIN festlegen';
+          return;
+        }
         localStorage.setItem(PIN_HASH_KEY, hash);
         encryptionKeyBytes = await sha256Bytes('kc-encryption-key:' + pin);
         unlocked = true; merkeFreigabe(hash); overlay.remove();
