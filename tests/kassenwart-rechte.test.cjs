@@ -26,14 +26,14 @@ const server = http.createServer((q, r) => { const p = path.join(W, decodeURICom
             const aktiv = () => document.querySelector('.view.active')?.dataset.viewPanel, nav = (v) => document.querySelector(`.nav[data-view="${v}"]`);
             const out = { knopf: !!el('kcHauptverwaltung') };
             nav('closing').click(); out.abschluss = aktiv();
-            nav('articles').click(); out.artikel = aktiv(); out.pinFenster = el('authDialog').open; out.entsperrt = managerUnlocked;
+            nav('articles').click(); out.artikel = aktiv(); out.pinFenster = el('authDialog').open; out.bildschirmGesperrt = document.body.classList.contains('manager-locked');
             if (out.pinFenster) { el('authDialog').close(); const fn = pendingAuth; pendingAuth = null; managerUnlocked = true; fn?.(); }
             out.nachPin = { ansicht: aktiv(), rolle: syncSettings.role, gespeichert: JSON.parse(localStorage.getItem('kcm_sync')).role, knopf: !!el('kcHauptverwaltung') };
             return out;
           });
           if (rolle === 'cashier') {
             pr(`${seite}: Kassenwart – Kassenabschluss geht`, r.abschluss === 'closing');
-            pr(`${seite}: Kassenwart – Artikel per Klick gesperrt, Master-PIN gefragt, Manager gesperrt`, r.artikel === 'closing' && r.pinFenster && r.entsperrt === false, JSON.stringify(r));
+            pr(`${seite}: Kassenwart – Artikel per Klick gesperrt, Master-PIN gefragt, Bildschirm gesperrt (r136: Anmeldung bleibt bis zur richtigen PIN, siehe sicherheit-rechte.test)`, r.artikel === 'closing' && r.pinFenster && r.bildschirmGesperrt, JSON.stringify(r));
             pr(`${seite}: Kassenwart – Knopf „Hauptverwaltung“ sichtbar`, r.knopf);
             pr(`${seite}: nach richtiger PIN → Hauptverwalter, gespeichert, Artikel offen, Knopf weg`, r.nachPin.rolle === 'superadmin' && r.nachPin.gespeichert === 'superadmin' && r.nachPin.ansicht === 'articles' && !r.nachPin.knopf, JSON.stringify(r.nachPin));
           } else {

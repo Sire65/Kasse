@@ -165,3 +165,12 @@ Umschlüsselung der gespeicherten Umsätze – das ist ein Eingriff mit Datenris
 
 Geprüft, schon erledigt: Script-Lücke in „Datei entschlüsseln“ (Befund 10) – dort wird kein HTML mehr aus Dateinamen gebaut.
 Hinweis (nicht geändert): Der Schulungs-Manager fragt für andere Anzeigen (Abschlüsse, Gutscheine, Bargeld) weiterhin den Manager-Dienst am Stand-PC.
+
+---
+
+# Paket r136 (19.12.2026) – dritte Prüfung, Teil A: Sicherheit und Rechte
+| Befund | Jetzt | Test |
+|---|---|---|
+| Kassenwart-Sperre (r135) stand nur auf den Menüknöpfen, die es beim Laden gab. Später eingefügte Knöpfe (Live-Monitor, Verwaltung, Datenbank, Happy Hour, Fernverkehr, Programm) und die Leiste unten (♫, ⚙, ▥, ▣) öffneten gesperrte Bereiche ohne PIN – z. B. „Live-Monitor ›“ im Dashboard (KC-KASSENWART-SPERRE-ZENTRAL) | ein zentraler Wächter fängt jeden Klick auf einen Menüknopf ab, bevor dessen eigener Handler läuft – auch per Programm ausgelöste | `sicherheit-rechte` |
+| PIN-Abfrage „Hauptverwaltung“ ließ sich nicht abbrechen, und vorher wurde „angemeldet bleiben“ schon verworfen: ein versehentlicher Klick sperrte den Kassenwart aus, auch für den Abschluss (KC-KASSENWART-ABBRECHEN) | Knopf „Abbrechen“ und Esc stellen den vorigen Zustand her; „angemeldet bleiben“ wird erst nach richtiger PIN verworfen. Die Sperre beim Start bleibt ohne Abbrechen | `sicherheit-rechte`, `kassenwart-rechte` (angepasst) |
+| Vollsicherung (Klartext) enthielt das Sync-Passwort/Zugriffstoken – gegen Regel 15 (KC-SICHERUNG-OHNE-TOKEN) | Token wird in der Sicherung geleert; beim Wiederherstellen bleibt das Token des PCs erhalten | `sicherheit-rechte` |
