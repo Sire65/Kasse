@@ -87,7 +87,7 @@ let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  O
       // Gutschein-Storno über die Oberfläche
       const ui = await p.evaluate(async () => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); const g = KCGutschein.ausstellen(15, 'gutschein'); KCGutscheinUI.oeffne(); KCGutscheinUI.zeichneListe();
         const knopf = document.querySelector(`[data-gs-storno="${g.code}"]`); if (!knopf) return { knopf: false };
-        knopf.click(); const frage = document.getElementById('confirmDialog').open, text = document.getElementById('confirmText').textContent; const davor = KCGutschein.zustand(KCGutschein.finde(g.code));
+        knopf.click(); for (let i = 0; i < 60 && !document.getElementById('confirmDialog').open; i++) await new Promise((x) => setTimeout(x, 100)); /* r128: vor der Rückfrage kurzer Abgleich mit dem Kassen-PC */ const frage = document.getElementById('confirmDialog').open, text = document.getElementById('confirmText').textContent; const davor = KCGutschein.zustand(KCGutschein.finde(g.code));
         document.getElementById('confirmAction').click(); await new Promise((x) => setTimeout(x, 100));
         return { knopf: true, frage, text, davor, danach: KCGutschein.zustand(KCGutschein.finde(g.code)), knopfWeg: !document.querySelector(`[data-gs-storno="${g.code}"]`) }; });
       pr(`${seite}: „Stornieren“ in der Gutscheinliste fragt nach und storniert dann`, ui.knopf && ui.frage && /15,00/.test(ui.text) && ui.davor === 'offen' && ui.danach === 'storniert' && ui.knopfWeg, JSON.stringify(ui));

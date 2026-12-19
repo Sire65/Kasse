@@ -65,7 +65,7 @@ pr('Schulungskasse hat denselben Baustein, Sender und dieselbe Einstellungszeile
 for (const d of ['pos', 'schulung/pos']) {
   const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
   pr(`${d}: Seite und Zwischenspeicher laden kc-akku-warnung.js 1.0.0, Sender 0.8.1, Einstellungen 0.1.7`,
-    ['kc-akku-warnung.js?build=1.0.0', 'kc-sync-live-event.js?build=0.9.3', 'kc-bedienung-farbig.js?build=0.1.9'].every((x) => h.includes(x) && sw.includes(`"./${x}"`)));
+    ['kc-akku-warnung.js?build=1.0.0', 'kc-sync-live-event.js?build=0.9.4', 'kc-bedienung-farbig.js?build=0.1.9'].every((x) => h.includes(x) && sw.includes(`"./${x}"`)));
 }
 pr('Alte Browser: Baustein ohne „inset“', !/inset\s*:/.test(lies('pos/kc-akku-warnung.js')));
 
