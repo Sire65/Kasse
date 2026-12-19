@@ -1,5 +1,6 @@
 
-const VERSION="V0.31.2.5";
+// KC-VERSION-AKTUELL (19.12.2026): vorher fest „V0.31.2.5“ (in Sicherungen als appVersion). Jetzt aus dem Release-Manifest.
+const VERSION=(()=>{const m=String(window.KC_CENTRAL_RELEASE_MANIFEST?.stand?.kasseBuild||"").match(/^(\d[\d.]*)-r(\d+)-/);return m?`V${m[1]} Stand r${m[2]}`:"V0.31.2.5"})();
 window.KCManagerAppVersion=VERSION;
 window.KCTVPresentationVersion="0.29.38";
 window.KCGetTVPresentation=()=>tvPresentation;
@@ -582,7 +583,23 @@ document.querySelectorAll(".nav-group-toggle").forEach(toggle=>toggle.addEventLi
   const group=toggle.closest(".nav-group");
   setNavGroup(group,toggle.getAttribute("aria-expanded")!=="true");
 }));
+// KC-KASSENWART-RECHTE (19.12.2026, zweite Prüfung Befund 14): Die Rolle „Kassenwart“ blendete die übrigen Bereiche nur per
+// CSS aus – über einen Klick per Skript oder einen Knopf, der eine Ansicht öffnet, waren sie weiter erreichbar. Jetzt prüft der
+// Seitenwechsel selbst. Zurück zur Hauptverwaltung nur mit frisch eingegebener Master-PIN.
+const KC_KASSENWART_ANSICHTEN=["closing","cashprep","dashboard"];
+function kcIstKassenwart(){return syncSettings?.role==="cashier"}
+function kcHauptverwaltungMitPin(ziel){
+  window.KCManagerMessages?.warning?.("Dieser Bereich ist nur für den Hauptverwalter. Bitte Master-PIN eingeben.");
+  managerUnlocked=false;try{managerRemember(false)}catch(e){}
+  pendingAuth=()=>{syncSettings={...syncSettings,role:"superadmin"};saveAll();loadSyncSettings();
+    try{addSyncLog("settings","ok","Kassenwart → Hauptverwalter (mit Master-PIN)")}catch(e){}
+    if(ziel)ziel.click()};
+  openManagerLock()}
+function kcKassenwartKnopf(){const meta=document.querySelector(".header-meta");if(!meta)return;let k=el("kcHauptverwaltung");
+  if(!kcIstKassenwart()){if(k)k.remove();return}
+  if(!k){k=document.createElement("button");k.type="button";k.id="kcHauptverwaltung";k.className="secondary";k.textContent="🔑 Hauptverwaltung";k.title="Zur Hauptverwaltung wechseln (Master-PIN)";k.onclick=()=>kcHauptverwaltungMitPin(null);meta.prepend(k)}}
 document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>{
+  if(kcIstKassenwart()&&!KC_KASSENWART_ANSICHTEN.includes(b.dataset.view)){kcHauptverwaltungMitPin(b);return}
   document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x===b));
   document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.dataset.viewPanel===b.dataset.view));
   // 11.09.2026 (Betreiber: "beim Seitenwechsel immer nach oben, nicht dort weitermachen wo die
@@ -1045,6 +1062,10 @@ el("importSales").onclick=()=>requireAuth(async()=>{
   const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()));
   progress?.start({files:files.length,file:`${files.length} Umsatzdatei${files.length===1?"":"en"} vorbereitet`,steps:stages});
   el("importSales").disabled=true;
+  // KC-IMPORT-GANZ-ODER-GAR-NICHT (19.12.2026, zweite Prüfung Befund 15): Schlug Datei 2 fehl, stand Datei 1 schon im
+  // Arbeitsspeicher – gemeldet wurde „Import abgebrochen“, beim nächsten Speichern landete trotzdem ein halber Stand.
+  // Jetzt: Stand vorher merken; bricht eine Datei ab, gilt keine Datei als importiert.
+  const vorher={sales:sales.slice(),managerTips:managerTips.slice(),cashWithdrawals:cashWithdrawals.slice(),managerDiscountAudit:managerDiscountAudit.slice(),cashMovementsLog:cashMovementsLog.slice(),cashAuditLog:cashAuditLog.slice()};
   try{
     for(let index=0;index<files.length;index++){
       const file=files[index],base=index/files.length*100,portion=100/files.length,fileLabel=`Datei ${index+1} von ${files.length}: ${file.name}`;
@@ -1073,7 +1094,9 @@ el("importSales").onclick=()=>requireAuth(async()=>{
     el("salesImportResult").innerHTML=`<strong>${summary}</strong><br>${results.join("<br>")}${totalWithdrawals?`<br>${totalWithdrawals} Entnahmen übernommen.`:""}`;
     progress?.finish(summary);window.KCManagerMessages?.[totalAdded?"success":"info"]?.(summary);
   }catch(err){
-    const message=`Import abgebrochen: ${germanImportError(err)}`;el("salesImportResult").textContent=message;progress?.fail(message);window.KCManagerMessages?.error?.(message);
+    ({sales,managerTips,cashWithdrawals,managerDiscountAudit,cashMovementsLog,cashAuditLog}=vorher);
+    try{saveAll();renderDashboard();renderReport();renderCashMovementsOverview()}catch(e){console.warn("Import zurückgesetzt, Anzeige",e)}
+    const message=`Import abgebrochen: ${germanImportError(err)} Es wurde keine der ${files.length} Datei${files.length===1?"":"en"} übernommen – der Stand ist wie vor dem Import.`;el("salesImportResult").textContent=message;progress?.fail(message);window.KCManagerMessages?.error?.(message);
   }finally{el("importSales").disabled=false}
 });
 
@@ -2105,6 +2128,7 @@ function loadSyncSettings(){
   el("syncInterval").value=String(syncSettings.interval||5);
   document.body.classList.toggle("role-cashier",syncSettings.role==="cashier");
   if(syncSettings.role==="cashier")setNavGroup(document.querySelector('[data-nav-group="operation"]'),true,false);
+  try{kcKassenwartKnopf()}catch(e){console.warn("Kassenwart-Knopf",e)}
   renderSyncState();
   configureAutoSync();
 }

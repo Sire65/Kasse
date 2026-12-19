@@ -31,7 +31,7 @@ const an = A.analyze([{ transactionId: 'x', bon: '1', time: '2026-12-11T12:00:00
 const artikel = an.byArticleRevenue.map(([k]) => k);
 pr('Analyse: Kakao-Becher in den Top-Artikeln, „Glas zurück“ nicht', artikel.includes('Rückgabe-Becher Kakao') && !artikel.includes('Glas zurück'), artikel.join(','));
 const K = require('../cores/dsfinvk-export-core/dsfinvk-export-core.js');
-pr('Export-Kern 1.3.2 mit gleicher Regel', K.VERSION === '1.3.2' && /istPfandName=it=>it\?\.category\?it\.category==="Pfand"/.test(lies('cores/dsfinvk-export-core/dsfinvk-export-core.js')));
+pr('Export-Kern 1.4.0 mit gleicher Regel', K.VERSION === '1.4.0' && /istPfandName=it=>it\?\.category\?it\.category==="Pfand"/.test(lies('cores/dsfinvk-export-core/dsfinvk-export-core.js')));
 for (const c of ['sales-import-core', 'sales-inventory-analysis-core']) pr(`Schulung: ${c} gleich`, lies(`cores/${c}/${c}.js`) === lies(`schulung/cores/${c}/${c}.js`));
 for (const d of ['pc-manager', 'schulung/pc-manager']) {
   const h = lies(d + '/index.html'), a = lies(d + '/app.js');

@@ -12,7 +12,9 @@ if (!crypto.randomUUID) {
     });
   };
 }
-const VERSION="V0.31.3.6 Repair 12";
+// KC-VERSION-AKTUELL (19.12.2026, zweite Prüfung): hier stand fest „V0.31.3.6 Repair 12“ – das landete in Berichten,
+// Sicherungen und der Selbstprüfung, obwohl die Kasse längst weiter war. Jetzt aus der geladenen Build-Kennung (eine Quelle).
+const VERSION=(()=>{const b=(document.querySelector('script[src*="app.js?build="]')?.src.match(/build=([^&"']+)/)||[])[1]||"",m=b.match(/^(\d[\d.]*)-r(\d+)-/);return m?`V${m[1]} Stand r${m[2]}`:"V0.31.3.6 Repair 12"})();
 window.__kcVersion=VERSION;
 // Betreiber (22.09.2026): wiederholt Verwirrung, ob ein Geraet den neuesten Stand geladen hat
 // (Service-Worker-Cache) - liest die tatsaechlich geladene Build-Kennung direkt aus dem
@@ -4789,7 +4791,7 @@ async function inspectLedger(rows,label){
 let latestTuvReport=null;
 async function runTuvSelfTest({show=false}={}){
   const tests=[],add=(id,name,status,message)=>tests.push({id,name,status,message});
-  add("version","Versionsstand",VERSION==="V0.31.3.6 Repair 12"?"pass":"fail",`Geladene Version: ${VERSION}`);
+  add("version","Versionsstand",/ Stand r\d+$/.test(VERSION)?"pass":"fail",`Geladene Version: ${VERSION}`);
   add("dev-admin-access","Entwicklerzugang deaktiviert",DEV_ADMIN_ACCESS?"warn":"pass",DEV_ADMIN_ACCESS?"Temporärer Candidate-Zugang ist aktiv. Keine Leading-/Release-Freigabe.":"Kein Entwicklerzugang aktiv.");
   try{const key="kc_tuv_storage_probe";localStorage.setItem(key,"ok");const ok=localStorage.getItem(key)==="ok";localStorage.removeItem(key);add("storage","Lokaler Datenspeicher",ok?"pass":"fail",ok?"Lesen und Schreiben erfolgreich.":"Schreib-/Lesetest fehlgeschlagen.")}catch(err){add("storage","Lokaler Datenspeicher","fail",err.message)}
   const activeGroups=GROUPS.filter(isActiveRecord),activeProducts=PRODUCTS.filter(isActiveRecord);

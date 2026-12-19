@@ -151,3 +151,17 @@ ungesalzenen Hash, und der Schlüssel für die verschlüsselten Umsätze wird au
 Betrieb geben die Fehlversuchssperre (übersteht das Neuladen) und die Gerätesperre. Wirksam wäre nur eine längere PIN mit
 Umschlüsselung der gespeicherten Umsätze – das ist ein Eingriff mit Datenrisiko und nur mit Freigabe des Betreibers.
 **Entscheidung Betreiber 19.12.2026: PIN bleibt vierstellig.** Kein Umbau; Punkt damit erledigt.
+
+---
+
+# Paket r135 (19.12.2026) – kleinere Verbesserungen im PC-Manager
+| Befund | Jetzt | Test |
+|---|---|---|
+| Import mehrerer Kassendateien: schlug Datei 2 fehl, stand Datei 1 schon im Arbeitsspeicher und wurde später mitgespeichert – gemeldet war „Import abgebrochen“ (KC-IMPORT-GANZ-ODER-GAR-NICHT) | ganz oder gar nicht: bricht eine Datei ab, ist keine übernommen; die Meldung sagt das | `import-ganz-oder-gar-nicht` |
+| Rolle „Kassenwart“ blendete Bereiche nur per CSS aus (KC-KASSENWART-RECHTE) | der Seitenwechsel selbst prüft: nur Dashboard, Kassenabschluss, Kassenvorbereitung. Zurück zur Hauptverwaltung (Knopf „🔑 Hauptverwaltung“) nur mit frisch eingegebener Master-PIN | `kassenwart-rechte` |
+| Finanzamt-Export fehlte im Schulungs-Manager (KC-DSFINVK-SCHULUNG) | jetzt da, zum Üben: fragt nie den Manager-Dienst (echte Verkäufe), nur den eigenen Speicher; Datei `SCHULUNG_DSFinV-K_…zip` mit `SCHULUNG_NICHT_FUER_DAS_FINANZAMT.txt`, Hinweis über der Prüfung | `dsfinvk-schulung` |
+| Finanzamt-Export: jeder Satz außer 19/7/0 % stand still als „nicht ermittelbar“ ohne Steuer (KC-DSFINVK-WEITERE-SAETZE) | Kern 1.4.0: 16 %/5 % (historisch, Schlüssel 11/12), 10,7 %/5,5 % (Durchschnittssätze, 3/4). Andere Sätze (z. B. 8 %) bleiben Schlüssel 7, stehen aber als Fehler in der Prüfung | `dsfinvk-weitere-saetze` |
+| Alte Versionsangaben: Kasse fest „V0.31.3.6 Repair 12“ (Berichte, Sicherung, Selbstprüfung, Live-Meldung), PC-Manager fest „V0.31.2.5“ (Sicherungen), Startseite „Schulung V0.29.3“ (KC-VERSION-AKTUELL) | aus der Build-Kennung bzw. dem Release-Manifest: „V0.31.3.6 Stand r135“; Startseite Schulung V0.29.6 | `version-aktuell` |
+
+Geprüft, schon erledigt: Script-Lücke in „Datei entschlüsseln“ (Befund 10) – dort wird kein HTML mehr aus Dateinamen gebaut.
+Hinweis (nicht geändert): Der Schulungs-Manager fragt für andere Anzeigen (Abschlüsse, Gutscheine, Bargeld) weiterhin den Manager-Dienst am Stand-PC.
