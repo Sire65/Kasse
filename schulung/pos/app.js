@@ -2665,7 +2665,7 @@ function openSettings(){
     el("digitalBonToggle").checked=state.master.digitalBonEnabled===true;
     el("showPrintToggle").checked=state.master.showPrint!==false;
   if(el("bonDruckModus"))el("bonDruckModus").value=kcBonDruckModus();
-  if(el("bonMwstModus"))el("bonMwstModus").value=kcBonMwstModus();
+  if(el("bonMwstModus"))el("bonMwstModus").value=kcBonMwstModus();if(el("bonDiversSatz"))el("bonDiversSatz").value=kcDiversSatz()===null?"":String(kcDiversSatz());
     el("buttonSizeSelect").value=state.master.buttonSize;
     el("articleColumnsSelect").value=["3","4","auto"].includes(String(state.master.articleColumns))?String(state.master.articleColumns):"3";
     if(el("showVariantPlusToggle"))el("showVariantPlusToggle").checked=state.master.showVariantPlus!==false;
@@ -2977,7 +2977,7 @@ el("saveTestSettings").onclick=e=>{
     neuesLayout:el("neuesLayoutToggle")?el("neuesLayoutToggle").checked:state.master.neuesLayout,
     // KC-MWST-PAKET (19.12.2026): Hier stand "...}===true" - ein Objekt ist nie gleich true, also wurde die GANZE Bonvorlage
     // beim Speichern der Kasseneinstellungen auf false gesetzt (Kopfzeilen, MwSt-Ausweis, "Bon drucken: immer/nie" gingen verloren).
-    receipt:{...(state.master.receipt||{}),printMode:el("bonDruckModus")?el("bonDruckModus").value:kcBonDruckModus(),vat:el("bonMwstModus")?el("bonMwstModus").value:kcBonMwstModus()},
+    receipt:{...(state.master.receipt||{}),printMode:el("bonDruckModus")?el("bonDruckModus").value:kcBonDruckModus(),vat:el("bonMwstModus")?el("bonMwstModus").value:kcBonMwstModus(),diversSatz:el("bonDiversSatz")?el("bonDiversSatz").value:((state.master.receipt||{}).diversSatz??"")},
     showTip:el("showTipToggle").checked,
     showDeposit:el("showDepositToggle").checked,
     digitalBonEnabled:el("digitalBonToggle").checked,
@@ -3937,7 +3937,11 @@ el("bonSearchBtn").onclick=()=>{const n=el("bonSearchInput").value.trim(),t=allT
 // damit der Finanzamt-Export ihn nicht nachtraeglich aus dem Artikelstamm nehmen muss. Ist am Artikel kein Steuersatz hinterlegt
 // (z. B. "Divers"), bleibt das Feld weg - es wird nichts geraten. Rabatt- und Gutscheinzeilen bekommen keinen Steuersatz.
 // Das automatische Pfand einer Zeile bekommt den Steuersatz der Ware (bei Paketen: des Bestandteils).
-function kcSteuersatz(id){const a=PRODUCTS.find(p=>p.id===String(id||"").replace(/^REFUND-/,""));if(!a||a.taxRate===undefined||a.taxRate===null||a.taxRate==="")return null;const n=Number(a.taxRate);return Number.isFinite(n)&&n>=0&&n<=100?n:null}
+// KC-RECHEN-TUEV (r131): "Divers" (Freie Zahlung) bekommt den Steuersatz, der am Artikel "Freie Zahlung" oder in den Bon-Einstellungen
+// ("Steuersatz für Divers", Kasse und PC-Manager) eingestellt ist. Ohne Einstellung bleibt es wie bisher: kein Satz, nichts geraten,
+// auf dem Bon sichtbar als "ohne Steuersatz-Angabe".
+function kcDiversSatz(){const v=(state.master.receipt||{}).diversSatz;if(v===undefined||v===null||v==="")return null;const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=100?n:null}
+function kcSteuersatz(id){const k=String(id||"").replace(/^REFUND-/,""),a=PRODUCTS.find(p=>p.id===(k==="divers"?"freie-zahlung":k));if(k==="divers"&&(!a||a.taxRate===undefined||a.taxRate===null||a.taxRate===""))return kcDiversSatz();if(!a||a.taxRate===undefined||a.taxRate===null||a.taxRate==="")return null;const n=Number(a.taxRate);return Number.isFinite(n)&&n>=0&&n<=100?n:null}
 function kcMitSteuersatz(item){try{if(!item||item.discountLine||item.voucherCredit)return item;
   if(Array.isArray(item.components)&&item.components.length){item.components=item.components.map(c=>{const t=kcSteuersatz(c.id);return t===null?c:{...c,taxRate:t}});const s=new Set(item.components.map(c=>Number.isFinite(c.taxRate)?c.taxRate:"?"));if(s.size===1&&!s.has("?"))item.taxRate=[...s][0];
     if(Array.isArray(item.deposits))item.deposits=item.deposits.map(d=>{const c=item.components.find(x=>x.id===d?.componentId);return c&&Number.isFinite(c.taxRate)?{...d,taxRate:c.taxRate}:d});return item}

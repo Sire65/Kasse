@@ -55,3 +55,32 @@ Test: `node tests/tagesgrenze-pfand.test.cjs`.
 | Top-Artikel zeigte Rabattzeilen als Artikel; Warengruppen-Kreis buchte gelöschte Artikel unter „Sonstiges“ | Rabatt nicht in den Top-Artikeln; Warengruppe der Bonzeile als Rückfall |
 
 Gesamtumsatz und Zusammensetzung (Ware + Pfand aus − Pfand zurück) waren schon richtig (KC-MANAGER-UMSATZ-WIE-KASSE) und bleiben unverändert.
+
+---
+
+# Paket 6 „Rechen-TÜV“ (r131, 19.12.2026) – KC-RECHEN-TUEV
+Test: `node tests/rechen-tuev.test.cjs` (Kasse und Schulungskasse, je 163 Prüfungen).
+
+Der Test spielt in der echten Kasse alle Buchungsfälle durch: Bar mit Rückgeld · Rabatt auf den Bon · Positionsrabatt · halbe Portion ·
+Kombi 19 %/7 % · Feuerzangenbowle mit zweifachem Pfand · Pfandrückgabe · Gutschein-Verkauf und Teilzahlung · Aufrunden (Trinkgeld) ·
+Storno · Reklamation mit Auszahlung · Pfand als Spende · Personal · Helfer · Übung · Divers ohne und mit Steuersatz.
+
+Geprüft wird auf den Cent:
+- je Bon: Betrag und MwSt je Satz wie von Hand gerechnet; Netto + MwSt = Brutto; Summe der Sätze = Umsatz des Bons; Rückgeld;
+  Bon-Ansicht (Summe, MwSt-Gesamt); schlanker Bon und PC-Manager-Speicher ergeben dieselbe MwSt; PC-Manager-Auswertung = Umsatz;
+  Finanzamt-Export: Umsatzzeilen je Steuersatz wie Bon, Bonsumme = Summe der Zeilen = bezahlter Betrag.
+- gesamt: Umsatz im X-Bericht und Tagesabschluss = Summe der Bons = Summe der Sätze = PC-Manager; MwSt je Satz im Abschluss;
+  erwarteter Kassenbestand = unabhängig mitgezähltes Bargeld (Verkäufe, Gutschein-Verkauf, Auszahlungen, Trinkgeld, Storno,
+  Reklamation); Personal, Helfer, Trinkgeld und Übung nicht im Umsatz.
+
+Ergebnis: alles stimmt. Gefunden und behoben:
+| Befund | Jetzt |
+|---|---|
+| „Divers“ (Freie Zahlung) hatte nie einen Steuersatz und ließ sich auch nicht einstellen | Einstellung „Steuersatz für Divers“ an der Kasse und in der Bonvorlage des PC-Managers (19/7/0 %). Ohne Einstellung wie bisher nichts geraten: Bon, X-Bericht und Export zeigen „ohne Steuersatz-Angabe“ |
+
+Offen für Verein/Steuerberatung:
+- **Außer-Haus-Becher** (1,00 €) hat keinen Steuersatz – bitte im PC-Manager eintragen (der Test meldet das als Hinweis).
+- **Pfand als Spende** steht im Finanzamt-Export als „Einzahlung“ mit Steuerschlüssel 7 („nicht ermittelbar“). Ob dort Schlüssel 5
+  („nicht steuerbar“) richtig ist, bitte mit der Steuerberatung klären; geändert wurde nichts.
+- Pfand-Rückgabeartikel 0 % gegenüber Pfand zum Satz der Ware (siehe oben, Paket MwSt).
+- EC-Kartenzahlung gibt es an der Kasse noch nicht; der Test deckt Bar, Gutschein und die internen Buchungsarten ab.
