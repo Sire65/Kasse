@@ -15,19 +15,24 @@
  */
 (function (global) {
   'use strict';
-  const VERSION = '1.0.0', KANAL = 'kc_kasse_fenster_v1', MASTER = 'kc_master_v040', WARTEN_MS = 450;
+  const VERSION = '1.1.0', KANAL = 'kc_kasse_fenster_v1', MASTER = 'kc_master_v040', WARTEN_MS = 450;
   const doc = global.document;
   const parameter = new URLSearchParams(global.location.search);
   const eingebettet = (() => { try { return global.top !== global; } catch (e) { return true; } })();
-  const ausgenommen = eingebettet || ['training', 'embeddedTraining', 'schulung', 'coach'].some((p) => parameter.has(p));
+  const ausgenommen = eingebettet || parameter.get('embeddedTraining') === '1' || parameter.get('schulung') === '1' || parameter.get('coach') === '1';
+  // 1.1.0 (19.12.2026, zweite Prüfung): Ausgenommen ist nur, was wirklich in den Übungsbetrieb führt (…=1). Vorher genügte
+  // schon das Wort "?training" in der Adresse - das ist aber eine echte Kasse und lief dann ohne Sperre.
+  // Außerdem gelten ".../pos/" und ".../pos/index.html" jetzt als dieselbe Adresse.
+  const gleicherPfad = (p) => String(p || '').replace(/index\.html$/, '');
+  const meinPfad = gleicherPfad(global.location.pathname);
   const ich = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`, start = Date.now();
   let inhaber = false, gesperrt = false, grund = '';
 
   const kasse = () => { try { return String(state.master.registerId || ''); } catch (e) { try { return String(JSON.parse(global.localStorage.getItem(MASTER) || '{}').registerId || ''); } catch (f) { return ''; } } };
   const naechsterBon = () => { try { return Number(state.master.nextBon || 0); } catch (e) { return 0; } };
-  const pfadVon = (adresse) => { try { return new URL(adresse, global.location.href).pathname; } catch (e) { return ''; } };
+  const pfadVon = (adresse) => { try { return gleicherPfad(new URL(adresse, global.location.href).pathname); } catch (e) { return ''; } };
   function sende(art, zusatz) {
-    try { global.localStorage.setItem(KANAL, JSON.stringify({ art, id: ich, start, pfad: global.location.pathname, kasse: kasse(), n: Math.random(), ...(zusatz || {}) })); } catch (e) { /* Speicher voll/gesperrt: dann ohne Abgleich */ }
+    try { global.localStorage.setItem(KANAL, JSON.stringify({ art, id: ich, start, pfad: meinPfad, kasse: kasse(), n: Math.random(), ...(zusatz || {}) })); } catch (e) { /* Speicher voll/gesperrt: dann ohne Abgleich */ }
   }
 
   function zeigeSperre() {
@@ -63,14 +68,14 @@
     if (gesperrt && ereignis.key !== KANAL) return;
     if (ereignis.key === KANAL && ereignis.newValue) {
       let m; try { m = JSON.parse(ereignis.newValue); } catch (e) { return; }
-      if (!m || m.id === ich || m.pfad !== global.location.pathname || m.kasse !== kasse()) return;
+      if (!m || m.id === ich || gleicherPfad(m.pfad) !== meinPfad || m.kasse !== kasse()) return;
       if (m.art === 'frage' && !gesperrt && (inhaber || start < m.start || (start === m.start && ich < m.id))) sende('besetzt', { an: m.id });
       else if (m.art === 'besetzt' && m.an === ich) sperren('offen');
       else if (m.art === 'uebernahme') sperren('offen');
       return;
     }
     // Sicherheitsnetz: ein anderes Fenster DIESER Adresse und DIESER Kasse hat die Bonnummer weitergezählt
-    if (ereignis.key === MASTER && ereignis.newValue && pfadVon(ereignis.url) === global.location.pathname) {
+    if (ereignis.key === MASTER && ereignis.newValue && pfadVon(ereignis.url) === meinPfad) {
       let neu; try { neu = JSON.parse(ereignis.newValue); } catch (e) { return; }
       const meiner = naechsterBon();
       if (neu && String(neu.registerId || '') === kasse() && meiner > 0 && Number(neu.nextBon || 0) > meiner) sperren('verkauf');

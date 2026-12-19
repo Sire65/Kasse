@@ -83,8 +83,8 @@ let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  O
       // --- 4: was NICHT gesperrt wird
       c = await browser();
       const haupt = await fenster(c, seite);
-      const training = await fenster(c, seite, '?training=1');
-      pr(`${seite}: Trainingsaufruf (?training=1) neben der Kasse wird nicht gesperrt und sperrt nicht`, !(await gesperrt(training)).sperre && !(await gesperrt(haupt)).sperre);
+      const training = await fenster(c, seite, '?embeddedTraining=1');
+      pr(`${seite}: Übungsaufruf (?embeddedTraining=1) neben der Kasse wird nicht gesperrt und sperrt nicht`, !(await gesperrt(training)).sperre && !(await gesperrt(haupt)).sperre);
       await training.close();
       const andere = await fenster(c, seite, '?kcRegisterId=KASSE-02');
       const kennung = await andere.evaluate(() => state.master.registerId);

@@ -12,7 +12,7 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.2.0",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.2.1",TAXONOMIE="2.4",WAEHRUNG="EUR";
   const UST={1:[19,"Allgemeiner Steuersatz (§ 12 Abs. 1 UStG)"],2:[7,"Ermäßigter Steuersatz (§ 12 Abs. 2 UStG)"],5:[0,"Nicht Steuerbar"],6:[0,"Umsatzsteuerfrei"],7:[0,"UmsatzsteuerNichtErmittelbar"]};
   const r2=v=>Math.round((Number(v)||0)*100)/100,num=v=>Number(v)||0;
   const istZahl=v=>v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));
@@ -159,7 +159,9 @@
     // Belege aufbereiten und zuordnen
     const gesehen=new Set(),belege=[];let training=0;
     for(const b of e.bons||[]){if(!b||typeof b.transactionId!=="string"||!b.transactionId||!Array.isArray(b.items))continue;if(b.training){training++;continue}if(gesehen.has(b.transactionId))continue;gesehen.add(b.transactionId);belege.push(bonAufbereiten(b,artikelMap))}
-    for(const t of e.trinkgeld||[]){if(!t||!t.id||t.training||gesehen.has(t.id)||!(num(t.amount)>0))continue;gesehen.add(t.id);belege.push(belegAusTrinkgeld(t))}
+    // 19.12.2026 (zweite Prüfung): Auch das zurückgebuchte Trinkgeld eines stornierten Bons (Minus-Betrag) gehört in den Export -
+    // vorher fehlte es, und die Barzahlungen des Abschlusses lagen um das Trinkgeld zu hoch.
+    for(const t of e.trinkgeld||[]){if(!t||!t.id||t.training||gesehen.has(t.id)||Math.abs(num(t.amount))<0.005)continue;gesehen.add(t.id);belege.push(belegAusTrinkgeld(t))}
     for(const w of e.entnahmen||[]){if(!w||!w.withdrawalId||w.training||gesehen.has(w.withdrawalId)||Math.abs(num(w.amount))<0.005)continue;gesehen.add(w.withdrawalId);belege.push(belegAusEntnahme(w))}
     const ort=new Map();const ohneAbschluss=[];
     for(const b of belege){

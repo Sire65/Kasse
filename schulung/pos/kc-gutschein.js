@@ -403,9 +403,18 @@
 
   function ausstellen() {
     const frei = Number(String(el('gsFreiBetrag').value || '').replace(',', '.'));
-    const betrag = frei > 0 ? frei : gewaehlt;
+    const betrag = Math.round(Number(frei > 0 ? frei : gewaehlt) * 100) / 100;
     if (!betrag || betrag <= 0) { melde('gsErgebnis', 'warn', 'Bitte zuerst einen Betrag wählen.'); return; }
     if (betrag > 500) { melde('gsErgebnis', 'warn', 'Höchstbetrag ist 500,00 €.'); return; }
+    // KC-GUTSCHEIN-RUECKFRAGE (19.12.2026, zweite Prüfung): Ein ausgestellter Gutschein erhöht sofort das Kassen-Soll und lässt
+    // sich an der Kasse nicht zurücknehmen. Deshalb vor dem Ausstellen den Betrag bestätigen lassen (fängt auch den Doppeltipp ab).
+    if (typeof global.askConfirm === 'function' && el('confirmDialog')) {
+      global.askConfirm('Gutschein ausstellen', `Gutschein über ${geld(betrag)} ausstellen? Den Betrag danach bar kassieren.`, () => ausstellenBestaetigt(betrag));
+      return;
+    }
+    ausstellenBestaetigt(betrag);
+  }
+  function ausstellenBestaetigt(betrag) {
     const g = K.ausstellen(betrag, 'gutschein');
     melde('gsErgebnis', 'gut',
       `<strong>${esc(g.code)}</strong> über ${geld(g.amount)} ausgestellt.<br>`
@@ -414,6 +423,7 @@
     druckeBon(g);
     gewaehlt = null; el('gsFreiBetrag').value = '';
     document.querySelectorAll('[data-gs-betrag]').forEach((x) => x.classList.remove('aktiv'));
+    global.KCBedienungFarbig?.gutscheinPruefen?.();   // Anzeige und Druckknopf nachziehen (seit der Rückfrage erst hier)
   }
 
   function pruefen() {
