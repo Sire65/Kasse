@@ -12,8 +12,10 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.3.2",TAXONOMIE="2.4",WAEHRUNG="EUR";
-  const UST={1:[19,"Allgemeiner Steuersatz (§ 12 Abs. 1 UStG)"],2:[7,"Ermäßigter Steuersatz (§ 12 Abs. 2 UStG)"],5:[0,"Nicht Steuerbar"],6:[0,"Umsatzsteuerfrei"],7:[0,"UmsatzsteuerNichtErmittelbar"]};
+  const VERSION="1.4.0",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  // 1.4.0 (KC-DSFINVK-WEITERE-SAETZE, 19.12.2026): weitere Sätze der DSFinV-K (Durchschnittssätze 10,7/5,5 %, historisch 16/5 %).
+  // Vorher wurde jeder Satz außer 19/7/0 still als „nicht ermittelbar“ (ohne Steuer) geführt.
+  const UST={1:[19,"Allgemeiner Steuersatz (§ 12 Abs. 1 UStG)"],2:[7,"Ermäßigter Steuersatz (§ 12 Abs. 2 UStG)"],3:[10.7,"Durchschnittsatz (§ 24 Abs. 1 Nr. 3 UStG)"],4:[5.5,"Durchschnittsatz (§ 24 Abs. 1 Nr. 1 UStG)"],5:[0,"Nicht Steuerbar"],6:[0,"Umsatzsteuerfrei"],7:[0,"UmsatzsteuerNichtErmittelbar"],11:[16,"Historischer allgemeiner Steuersatz (§ 12 Abs. 1 UStG)"],12:[5,"Historischer ermäßigter Steuersatz (§ 12 Abs. 2 UStG)"]};
   const r2=v=>Math.round((Number(v)||0)*100)/100,num=v=>Number(v)||0;
   // 1.3.0 (KC-MWST-PAKET): gemeinsamer MwSt-Kern - Kombi mit verschiedenen Sätzen, gemischtes Pfand und Rabatte auf Ware mit
   // verschiedenen Sätzen werden aufgeteilt wie auf dem Bon (statt „nicht ermittelbar“). Fehlt der Kern, bleibt alles wie in 1.2.
@@ -49,7 +51,11 @@
   }
 
   // ---- Steuerschlüssel ------------------------------------------------------------------------------------------------
-  const schluesselAusSatz=satz=>satz===19?1:satz===7?2:satz===0?5:7;
+  // Ein Satz, den die DSFinV-K nicht kennt (z. B. 8 %), bleibt „nicht ermittelbar“ – aber nicht mehr still: er wird gemerkt
+  // und erscheint als Fehler in der Prüfung.
+  let fremdeSaetze=new Map();
+  const SATZ_SCHLUESSEL=new Map([[19,1],[7,2],[10.7,3],[5.5,4],[0,5],[16,11],[5,12]]);
+  const schluesselAusSatz=satz=>{const s=Math.round(Number(satz)*100)/100;if(SATZ_SCHLUESSEL.has(s))return SATZ_SCHLUESSEL.get(s);fremdeSaetze.set(s,(fremdeSaetze.get(s)||0)+1);return 7};
   function steuer(brutto,schluessel){
     const satz=(UST[schluessel]||[0])[0],netto=satz?brutto/(1+satz/100):brutto;
     return {brutto,netto,ust:brutto-netto};
@@ -153,6 +159,7 @@
 
   // ---- Gesamter Export ------------------------------------------------------------------------------------------------
   function baue(e={}){
+    fremdeSaetze=new Map();
     const vorgabe=e.vorgabe||global.KCDsfinvkVorgabe;if(!vorgabe?.indexXml)throw new Error("Amtliche Vorgabe (index.xml) fehlt");
     const T=new Map(tabellen(vorgabe.indexXml).map(t=>[t.datei,t]));if(T.size!==20)throw new Error("Amtliche Vorgabe unvollständig: "+T.size+" Tabellen");
     const u=e.unternehmen||{},von=e.von||"",bis=e.bis||"",befunde=[];
@@ -257,6 +264,7 @@
     for(const [serie,fehlt] of stammLuecken)befund("fehler","TSE-STAMMDATEN-FEHLEN",`TSE ${serie}: in tse.csv fehlen ${fehlt.join(", ")}. Der TSE-Dienst am Mini-PC muss diese Angaben mitliefern.`);
     if(ohneAbschluss.length)befund("fehler","BELEG-OHNE-ABSCHLUSS",`Vorgänge im Zeitraum gehören zu keinem Tagesabschluss und fehlen deshalb im Export (Summe ${geld(ohneAbschluss.reduce((s,b)=>s+b.brutto,0))}). Erst den Tagesabschluss der Kasse machen, dann neu exportieren.`,ohneAbschluss.length);
     if(zaehler.unbekannt)befund("fehler","STEUERSATZ-UNBEKANNT","Positionen ohne bestimmbaren Steuersatz (Artikel nicht im Artikelstamm, Paket oder Rabatt über verschiedene Steuersätze, Trinkgeld, Bon ohne Einzelbeträge). Sie stehen mit Umsatzsteuerschlüssel 7 „UmsatzsteuerNichtErmittelbar“ im Export.",zaehler.unbekannt);
+    for(const [s,n] of fremdeSaetze)befund("fehler","STEUERSATZ-NICHT-IN-DSFINVK",`Steuersatz ${String(s).replace(".",",")} % gibt es in der DSFinV-K nicht. Diese Positionen stehen als „Umsatzsteuer nicht ermittelbar“ in der Datei – Satz im Artikelstamm prüfen.`,n);
     for(const [m,n] of unbekannteZahlarten)befund("fehler","ZAHLART-UNBEKANNT",`Zahlart „${m}“ ist dem Export nicht bekannt und steht als „Unbar“ in der Datei.`,n);
     const abweichend=abschlussInfo.filter(a=>a.stimmt===false);
     if(abweichend.length)befund("fehler","ABSCHLUSS-ANZAHL",`Die Zahl der Bons weicht vom Tagesabschluss ab: ${abweichend.map(a=>`${a.name} ${tagDe(a.tag)} (Abschluss ${a.gemeldet}, Export ${a.bons})`).join("; ")}. Dem PC-Manager fehlen Bons oder er hat zu viele.`,abweichend.length);

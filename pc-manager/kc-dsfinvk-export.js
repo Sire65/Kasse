@@ -11,8 +11,13 @@
 // „Unvollständig exportieren“ und der Prüfbericht liegt als KC_Pruefbericht.txt im ZIP.
 (function (global) {
   'use strict';
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const DIENST = 'http://127.0.0.1:47392';
+  // 1.2.0 KC-DSFINVK-SCHULUNG (19.12.2026, zweite Prüfung): auch im Schulungs-Manager – dort zum Üben. Die Schulung fragt den
+  // Manager-Dienst NIE (der liefert die echten Verkäufe), nimmt nur ihren eigenen Speicher, und jede Datei ist als SCHULUNG
+  // markiert (Dateiname, Hinweisdatei im ZIP, Hinweis über der Prüfung) – nicht für das Finanzamt.
+  const SCHULUNG = /\/schulung\//.test(global.location?.pathname || '');
+  const SCHULUNG_TEXT = 'SCHULUNG – Übungsdaten, NICHT für das Finanzamt bestimmt.';
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t == null ? '' : t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const lies = (f, ersatz) => { try { const v = f(); return v === undefined || v === null ? ersatz : v; } catch (e) { return ersatz; } };
@@ -34,6 +39,7 @@
 
   // Vollständige Bons vom Manager-Dienst; null = nicht erreichbar (dann gekürzter Speicher, sichtbar benannt)
   async function vomDienst() {
+    if (SCHULUNG) return null;
     try {
       const antwort = await fetch(DIENST + '/verkaeufe-abholen', { cache: 'no-store', signal: AbortSignal.timeout(15000) });
       if (!antwort.ok) return null;
@@ -69,13 +75,14 @@
   function dateiname(b) {
     const u = { 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'Ä': 'Ae', 'Ö': 'Oe', 'Ü': 'Ue', 'ß': 'ss' };
     const name = (b.unternehmen.name || 'Export').replace(/[äöüÄÖÜß]/g, (c) => u[c]).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'Export';
-    return `DSFinV-K_${name}_${b.von || 'Anfang'}_bis_${b.bis || 'Ende'}.zip`;
+    return `${SCHULUNG ? 'SCHULUNG_' : ''}DSFinV-K_${name}_${b.von || 'Anfang'}_bis_${b.bis || 'Ende'}.zip`;
   }
 
   function berichtHtml(b, vollQuelle) {
     const kopf = { leer: ['warn', 'Kein Export möglich'], unvollstaendig: ['fehler', 'Unvollständig – der Export erfüllt die DSFinV-K nicht vollständig'], 'mit-warnungen': ['warn', 'Export möglich – mit Warnungen'], vollstaendig: ['ok', 'Ohne Befund'] }[b.status];
     const titel = { fehler: '⛔ Fehlt / falsch', warnung: '⚠ Warnung', hinweis: 'ℹ Hinweis' };
     let h = `<div class="kc-dsf-status ${kopf[0]}"><strong>${esc(kopf[1])}</strong><span>${b.fehler} Fehler · ${b.warnungen} Warnung(en)</span></div>`;
+    if (SCHULUNG) h += `<div class="kc-dsf-status warn kc-dsf-schulung"><strong>${esc(SCHULUNG_TEXT)}</strong><span>Daten aus dem Speicher des Schulungs-Managers</span></div>`;
     h += `<p class="kc-dsf-quelle ${vollQuelle ? '' : 'warn'}">Datenquelle: ${esc(b.quelle)}</p>`;
     h += `<p>Zeitraum ${esc(tagDe(b.von))} bis ${esc(tagDe(b.bis))} · ${b.zahlen.abschluesse} Tagesabschlüsse · ${b.zahlen.belege} Vorgänge (${b.zahlen.signiert} mit TSE-Signatur) · ${b.zahlen.positionen} Positionen · Umsatz ${geld(b.zahlen.umsatz)} · Bar ${geld(b.zahlen.bar)}</p>`;
     for (const stufe of ['fehler', 'warnung', 'hinweis']) {
@@ -118,7 +125,8 @@
     if (!letztes || !letztes.dateien.length) return;
     const b = letztes.bericht;
     if (b.fehler && !global.confirm(`Der Export ist UNVOLLSTÄNDIG (${b.fehler} Fehler, siehe Prüfung).\n\nEr erfüllt die DSFinV-K so nicht vollständig. Der Prüfbericht liegt im ZIP (KC_Pruefbericht.txt).\n\nTrotzdem speichern?`)) return;
-    const blob = new Blob([kern().zip(letztes.dateien)], { type: 'application/zip' }), a = document.createElement('a');
+    const dateien = SCHULUNG ? [{ name: 'SCHULUNG_NICHT_FUER_DAS_FINANZAMT.txt', text: SCHULUNG_TEXT + '\r\nErstellt im Schulungs-Manager mit Übungsdaten.\r\n' }, ...letztes.dateien] : letztes.dateien;
+    const blob = new Blob([kern().zip(dateien)], { type: 'application/zip' }), a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = dateiname(b); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     global.KCManagerMessages?.[b.fehler ? 'warning' : 'success']?.(`DSFinV-K-Export gespeichert: ${a.download}${b.fehler ? ' (unvollständig – Prüfbericht liegt bei)' : ''}`);
   }
