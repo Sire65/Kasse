@@ -98,7 +98,7 @@ let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  O
     {
       const c = await kontext(true); const { p } = await seiteAuf(c, 'pos/index.html');
       await p.evaluate(() => { const g = document.getElementById('fullscreenGate'); if (g) g.hidden = true; });
-      await p.waitForSelector('#kcPinPad', { timeout: 15000 });
+      await p.waitForSelector('#kcPinLockOverlay #kcPinInput:not([readonly])', { state: 'attached', timeout: 20000 }); await p.waitForTimeout(400);   // das Feld wird beim Öffnen noch einmal geleert
       const tippe = async (pin) => { for (const z of pin) await p.evaluate((t) => document.querySelector(`[data-pin-taste="${t}"]`).click(), z); await p.evaluate(() => document.getElementById('kcPinSubmit').click()); await p.waitForTimeout(350); };
       const lage = () => p.evaluate(() => ({ titel: document.querySelector('#kcPinLockOverlay div div')?.textContent || '', hash: !!localStorage.getItem('kc_pin_lock_hash_v1'), fehler: document.getElementById('kcPinError')?.textContent || '', da: !!document.getElementById('kcPinLockOverlay') }));
       await tippe('1234'); const a = await lage();
