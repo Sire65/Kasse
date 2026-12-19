@@ -1208,7 +1208,19 @@ function renderPractice(){
 el("resetPractice").onclick=()=>{practiceState={};saveAll();renderPractice()};
 el("exportPracticeReport").onclick=()=>download("KC_Praxistest_Bericht.json",JSON.stringify({version:VERSION,time:new Date().toISOString(),steps:PRACTICE_STEPS.map(s=>({...s,passed:!!practiceState[s.id]}))},null,2));
 
+// KC-DASHBOARD-FILTER (19.12.2026, zweite Prüfung): Das Dashboard rechnet mit den Filtern aus „Berichte“. Die Überschrift
+// sagt „alle importierten Kassen“ – ein dort gesetzter Filter (Kasse, Tag, Bediener …) wirkte still. Jetzt steht er sichtbar
+// darüber, mit einem Knopf zum Zurücksetzen. Die Rechnung selbst bleibt unverändert.
+function kcBerichtsfilterText(){const t=[],w=id=>el(id)?.value||"",opt=id=>{const s=el(id);return s&&s.value?(s.options[s.selectedIndex]?.text||s.value):""};
+  if(w("rRegister"))t.push(`Kasse: ${opt("rRegister")}`);if(w("rGroup"))t.push(`Warengruppe: ${opt("rGroup")}`);
+  if(w("rFrom")||w("rTo"))t.push(`Datum: ${w("rFrom")||"…"} bis ${w("rTo")||"…"}`);if(w("rOperator").trim())t.push(`Bediener: ${w("rOperator").trim()}`);
+  if(w("rPayment"))t.push(`Zahlungsart: ${opt("rPayment")}`);return t}
+function kcBerichtsfilterZuruecksetzen(){for(const id of ["rRegister","rGroup","rFrom","rTo","rOperator","rPayment"]){const e=el(id);if(e)e.value=""}
+  renderDashboard();try{renderReport()}catch(e){console.warn("Berichte",e)}}
+function kcDashboardFilterHinweis(){const h=el("kpiFilterHinweis");if(!h)return;const t=kcBerichtsfilterText();h.hidden=!t.length;if(!t.length){h.textContent="";return}
+  h.textContent=`Gefiltert (Filter aus „Berichte“): ${t.join(" · ")} `;const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent="Filter zurücksetzen";b.style.marginLeft="8px";b.onclick=kcBerichtsfilterZuruecksetzen;h.appendChild(b)}
 function renderDashboard(){
+  try{kcDashboardFilterHinweis()}catch(e){console.warn("Dashboard-Filterhinweis",e)}
   const rows=filteredSales(),revenue=rows.reduce((s,r)=>s+zeilenBetrag(r),0),bons=new Set(rows.map(r=>`${r.registerId}-${r.bon}`));
   el("kpiRevenue").textContent=money(revenue);
   el("kpiSales").textContent=bons.size;

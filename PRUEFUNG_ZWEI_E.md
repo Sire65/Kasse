@@ -133,3 +133,21 @@ Test: `node tests/becher-pfand-steuersatz.test.cjs`. Entscheidung des Betreibers
   Trinkgeld- bzw. Spenden-Eintrag stehen mit Bonnummer nachvollziehbar zusammen; Storno bucht beides zurück.
 - **Mit der Steuerberatung abstimmen** (nicht geändert): Reicht diese Verrechnung bei der Pfandspende für die
   Umsatzsteuer-Korrektur, und Schlüssel 7 oder 5 für die Spenden-„Einzahlung“?
+
+---
+
+# Paket r134 (19.12.2026) – Nachladen nach der PIN, Dashboard-Filter
+| Befund | Jetzt |
+|---|---|
+| Nach der PIN lädt die Kasse den Umsatzspeicher asynchron nach (bei vielen Bons Sekunden). Ein in dieser Zeit abgeschlossener Bon wurde danach vom älteren Ergebnis überschrieben: er fehlte in der Anzeige und im X-Bericht, und ein späteres Speichern mit Löschen (z. B. Storno) hätte ihn auch aus der dauerhaften Speicherung entfernt (KC-NACH-PIN-KEIN-BON-WEG) | Was während des Nachladens dazukam, wird übernommen. Test `tests/nach-pin-kein-bon-weg.test.cjs` (ohne die Korrektur rot) |
+| PC-Manager-Dashboard („Gesamtüberblick über alle importierten Kassen“) rechnete still mit den Filtern aus „Berichte“ (KC-DASHBOARD-FILTER) | Gesetzte Filter stehen sichtbar über den Kennzahlen, Knopf „Filter zurücksetzen“. Rechnung unverändert. Test `tests/dashboard-filterhinweis.test.cjs` |
+
+Geprüft, kein Fehler: Der Test `bargeld-tagesstand` benutzt Port 47392 nur als abgefangene Adresse (kein echter Server) –
+dort kann nichts kollidieren.
+
+**PIN-Speicherung** (bewusst nicht geändert, Entscheidung nötig): Die Bildschirmsperre speichert die vierstellige PIN als
+ungesalzenen Hash, und der Schlüssel für die verschlüsselten Umsätze wird aus derselben PIN gebildet. Bei vier Ziffern
+(10 000 Möglichkeiten) schützt keine Speicherform wirklich gegen jemanden, der den Gerätespeicher ausliest; den Schutz im
+Betrieb geben die Fehlversuchssperre (übersteht das Neuladen) und die Gerätesperre. Wirksam wäre nur eine längere PIN mit
+Umschlüsselung der gespeicherten Umsätze – das ist ein Eingriff mit Datenrisiko und nur mit Freigabe des Betreibers.
+**Entscheidung Betreiber 19.12.2026: PIN bleibt vierstellig.** Kein Umbau; Punkt damit erledigt.

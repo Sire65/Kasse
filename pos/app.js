@@ -732,11 +732,17 @@ async function hydrateTransactionCache(){
   // mitgeben - Verkaeufe seit dem Start bleiben so erhalten.
   const legacySales=firstRun?safeArray(TRANSACTION_KEY):_txCache;
   const legacyTraining=firstRun?safeArray(TRAINING_TRANSACTION_KEY):_trainingTxCache;
+  // KC-NACH-PIN-KEIN-BON-WEG (19.12.2026, zweite Prüfung Befund 6): Das Nachladen läuft asynchron (z. B. direkt nach der PIN,
+  // bei tausenden Bons Sekunden lang). Ein in dieser Zeit abgeschlossener Bon stand nur im Arbeitsspeicher-Stand und wurde danach
+  // mit dem älteren Ergebnis überschrieben – er fehlte in der Anzeige, und ein späteres Speichern mit Löschen hätte ihn auch aus
+  // der dauerhaften Speicherung entfernt. Jetzt wird alles, was während des Nachladens dazukam, mit übernommen.
+  const startSales=_txCache,startTraining=_trainingTxCache;
   const [salesResult,trainingResult]=await Promise.all([
     window.KCTransactionStore.reconcile(window.KCTransactionStore.STORE_SALES,legacySales),
     window.KCTransactionStore.reconcile(window.KCTransactionStore.STORE_TRAINING,legacyTraining),
   ]);
-  _txCache=salesResult.rows;_trainingTxCache=trainingResult.rows;
+  const dazu=(ergebnis,jetzt,start)=>jetzt===start?ergebnis:window.KCTransactionStore.inBuchungsreihenfolge(window.KCTransactionStore.mergeRows(ergebnis,jetzt));
+  _txCache=dazu(salesResult.rows,_txCache,startSales);_trainingTxCache=dazu(trainingResult.rows,_trainingTxCache,startTraining);
   // Auch nach einem abgebrochenen Schreiben der Einstellungen keine Bonnummer doppelt vergeben.
   const letzteNummer=_txCache.reduce((max,row)=>{
     const nr=String(row.bonNumber??row.bon??"");
