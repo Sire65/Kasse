@@ -27,6 +27,8 @@ const server = http.createServer((q, r) => { const p = path.join(W, decodeURICom
       for (const d of ['pc-manager', 'schulung/pc-manager']) {
         ({ c, p, js } = await auf(d + '/index.html'));
         const m = await p.evaluate(() => VERSION);
+        const gate = await p.evaluate(() => ({ k: window.KCManagerAppVersion, rep: window.KCManagerReleaseGate?.report?.() }));
+        pr(`${d}: Komponentenkennung für das Release-Gate bleibt V0.31.2.5 (kein REL-005 für „manager“)`, gate.k === 'V0.31.2.5' && !(gate.rep?.issues || []).some((x) => x.code === 'REL-005' && x.component === 'manager'), `${gate.k} · ${(gate.rep?.issues || []).map((x) => x.code).join(',') || 'keine'}`);
         pr(`${d}: VERSION = „V0.31.3.6 Stand r${nr}“ (Sicherungen nennen den echten Stand)`, m === `V0.31.3.6 Stand r${nr}`, m);
         pr(`${d}: keine Skriptfehler`, !js.filter((x) => !/Failed to fetch|Load failed|access control|net::ERR/.test(x)).length, js.join(' | ').slice(0, 200)); await c.close();
       }

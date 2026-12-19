@@ -1,7 +1,9 @@
 
 // KC-VERSION-AKTUELL (19.12.2026): vorher fest „V0.31.2.5“ (in Sicherungen als appVersion). Jetzt aus dem Release-Manifest.
 const VERSION=(()=>{const m=String(window.KC_CENTRAL_RELEASE_MANIFEST?.stand?.kasseBuild||"").match(/^(\d[\d.]*)-r(\d+)-/);return m?`V${m[1]} Stand r${m[2]}`:"V0.31.2.5"})();
-window.KCManagerAppVersion=VERSION;
+// Komponentenkennung fuer Release-Gate (REL-005) und Supabase-Systemstand bleibt die freigegebene
+// Manager-Version laut Manifest (components.manager.requiredVersion). VERSION oben ist nur der angezeigte Stand.
+window.KCManagerAppVersion="V0.31.2.5";
 window.KCTVPresentationVersion="0.29.38";
 window.KCGetTVPresentation=()=>tvPresentation;
 const DEFAULT_GROUPS=[
