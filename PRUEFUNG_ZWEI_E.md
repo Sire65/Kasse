@@ -123,3 +123,13 @@ Test: `node tests/becher-pfand-steuersatz.test.cjs`. Entscheidung des Betreibers
 - Umsetzung: Standardwerte in Kasse, Schulung und PC-Manager (inkl. Artikelkatalog). **Bestehende Geräte** werden einmalig
   umgestellt (Becher auf 7 %, Pfand von 0 % auf 19 %); danach bleibt, was im PC-Manager gepflegt wird. Fehlt einem Artikel
   später der Satz ganz, rät die Kasse weiterhin nicht (Bon: „ohne Steuersatz-Angabe“).
+
+## Trinkgeld und Spenden (r133) – KC-TRINKGELD-AN
+- Betreiber: „Trinkgeld bekommen die Mitglieder“ (der Club ist kein eingetragener Verein). Finanzamt-Export daher
+  `TrinkgeldAN`, Schlüssel 5 „Nicht Steuerbar“ (Export-Kern 1.3.2; vorher `TrinkgeldAG`, Schlüssel 7).
+- Spenden und Trinkgeld sind getrennt: eigene Speicher an der Kasse, eigene Zeilen im X-Bericht, eigene Kachel/Liste im
+  PC-Manager („Ohne Umsatz gebucht“), im Export `Einzahlung` (Pfandspende) bzw. `TrinkgeldAN`.
+- Pfand als Trinkgeld / als Spende: Kassenbestand bleibt unverändert; die Rückgabe (19 %, Entgeltminderung) und der
+  Trinkgeld- bzw. Spenden-Eintrag stehen mit Bonnummer nachvollziehbar zusammen; Storno bucht beides zurück.
+- **Mit der Steuerberatung abstimmen** (nicht geändert): Reicht diese Verrechnung bei der Pfandspende für die
+  Umsatzsteuer-Korrektur, und Schlüssel 7 oder 5 für die Spenden-„Einzahlung“?

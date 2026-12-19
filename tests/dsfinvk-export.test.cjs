@@ -72,7 +72,7 @@ pr('Artikel nicht im Artikelstamm: Schlüssel 7 statt eines geratenen Satzes', p
 pr('Pfandspende: Rückgabe und Spende im selben Bon, keine Zahlung', p('b10', 1).GV_TYP === 'PfandRueckzahlung' && p('b10', 2).GV_TYP === 'Einzahlung' && k('b10').UMS_BRUTTO === '0,00' && z('b10').ZAHLART_TYP === 'Keine');
 pr('Schlanker Bon: fehlender Betrag als eigene Position (Schlüssel 7), Bonsumme bleibt', p('b11', 2).ART_NR === 'NICHT-AUFGESCHLUESSELT' && p('b11', 2).POS_BRUTTO === '4,00000' && p('b11', 2).UST_SCHLUESSEL === '7' && k('b11').UMS_BRUTTO === '11,00');
 pr('Unbekannte Zahlart: „Unbar“ mit Namen, als Fehler gemeldet', z('b12').ZAHLART_TYP === 'Unbar' && z('b12').ZAHLART_NAME === 'sumup' && code('ZAHLART-UNBEKANNT')?.stufe === 'fehler');
-pr('Trinkgeld: eigener Vorgang TrinkgeldAG (Schlüssel 7), bar', k('t1').BON_NAME === 'Trinkgeld' && p('t1', 1).GV_TYP === 'TrinkgeldAG' && p('t1', 1).UST_SCHLUESSEL === '7' && z('t1').BASISWAEH_BETRAG === '0,10');
+pr('Trinkgeld: eigener Vorgang TrinkgeldAN (gehört den Mitgliedern, Schlüssel 5 nicht steuerbar), bar', k('t1').BON_NAME === 'Trinkgeld' && p('t1', 1).GV_TYP === 'TrinkgeldAN' && p('t1', 1).UST_SCHLUESSEL === '5' && z('t1').BASISWAEH_BETRAG === '0,10');
 pr('Entnahme: eigener Vorgang Auszahlung, bar negativ', p('w1', 1).GV_TYP === 'Auszahlung' && p('w1', 1).ARTIKELTEXT === 'Entnahme: Einkauf Brötchen' && z('w1').BASISWAEH_BETRAG === '-20,00');
 
 console.log('— Kassenabschluss-Dateien —');
