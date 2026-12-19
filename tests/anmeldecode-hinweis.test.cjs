@@ -6,7 +6,7 @@ const W=path.join(__dirname,'..');
 let fehler=0;const pruefe=(n,b,z='')=>{console.log(`${b?'  OK  ':'FEHLER'}  ${n}${z?'  ['+z+']':''}`);if(!b)fehler++};
 const read=p=>fs.readFileSync(path.join(W,p),'utf8');
 for(const d of ['pos','schulung/pos']){
-  pruefe(d+': app.js r92 in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r126-pruefung-zwei-b')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r126-pruefung-zwei-b'));
+  pruefe(d+': app.js r92 in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r127-pruefung-zwei-c')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r127-pruefung-zwei-c'));
   pruefe(d+': Hinweis eingebaut',read(d+'/app.js').includes('KC-KASSE-ANMELDECODE-HINWEIS'));
 }
 let chromium;try{({chromium}=require('playwright'))}catch(e){console.log('  Browserteil uebersprungen');process.exit(fehler?1:0)}
@@ -27,7 +27,7 @@ const TOKEN='TestGeheim_ABC123xyz';
     await pg.goto(`http://127.0.0.1:8792/${seite}/index.html`);await pg.waitForTimeout(3500);
     const start=pg.getByText('KASSE STARTEN',{exact:true});if(await start.count())await start.first().click();
     for(let i=0;i<20&&!(await pg.locator('#kcPinLockOverlay').count());i++)await pg.waitForTimeout(300);
-    if(await pg.locator('#kcPinLockOverlay').count()){for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');await pg.waitForTimeout(1500);}
+    if(await pg.locator('#kcPinLockOverlay').count()){for(let i=0;i<2&&await pg.locator('#kcPinLockOverlay').count();i++){if(i)await pg.waitForTimeout(300);for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');}/* r127: neue PIN zweimal */await pg.waitForTimeout(1500);}
     await pg.evaluate(()=>{try{state.cart.length=0}catch(e){}});
     // 1. Anmeldecode, richtiges Layout
     await scanne(pg,`http://192.168.1.103:8090/pos/index.html?kcPort=47501&kcToken=${TOKEN}&kcRegisterId=KASSE-02`);

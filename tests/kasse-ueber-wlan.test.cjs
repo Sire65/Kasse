@@ -71,6 +71,8 @@ async function bisZurPinSperre(pg, sekunden=25){
    for(const z of ['1','2','3','4']) await pg.click(`[data-pin-taste="${z}"]`);
    p('die vier Ziffern stehen im Feld',
      await pg.evaluate(()=>document.getElementById('kcPinInput').value==='1234'));
+   await pg.click('#kcPinSubmit'); await pg.waitForTimeout(300);   /* r127: neue PIN wird zweimal eingegeben */
+   for(const z of ['1','2','3','4']) await pg.click(`[data-pin-taste="${z}"]`);
    await pg.click('#kcPinSubmit'); await pg.waitForTimeout(1500);
    const nachher=await pg.evaluate(()=>({
      offen:!!document.getElementById('kcPinLockOverlay'),

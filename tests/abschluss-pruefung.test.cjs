@@ -16,7 +16,7 @@ for(const d of ['pos','schulung/pos']){
     h.includes('<script src="kc-abschluss-pruefung.js?build=1.0.0"></script>')&&sw.includes('"./kc-abschluss-pruefung.js?build=1.0.0"')
     &&h.includes('kc-abschluss-fern.js?build=1.1.0')&&sw.includes('kc-abschluss-fern.js?build=1.1.0')
     &&h.includes('kc-sync-remote-command.js?build=1.7.0')&&sw.includes('kc-sync-remote-command.js?build=1.7.0')
-    &&h.includes("'app.js?build=0.31.3.6-r126-pruefung-zwei-b'")&&sw.includes('app.js?build=0.31.3.6-r126-pruefung-zwei-b')
+    &&h.includes("'app.js?build=0.31.3.6-r127-pruefung-zwei-c'")&&sw.includes('app.js?build=0.31.3.6-r127-pruefung-zwei-c')
     &&h.includes("'kc-abschluss-schnell.js?build=1.0.1'")&&sw.includes('kc-abschluss-schnell.js?build=1.0.1'));
   for(const f of ['kc-abschluss-pruefung.js','kc-abschluss-fern.js','kc-sync-remote-command.js','kc-abschluss-schnell.js'])
     pruefe(d+': '+f+' gleich wie Kasse',read(d+'/'+f)===read('pos/'+f));
@@ -85,7 +85,7 @@ const tag=(d)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${S
     await pg.goto(`http://127.0.0.1:${PORT}/${seite}/index.html`);await pg.waitForTimeout(3500);
     const start=pg.getByText('KASSE STARTEN',{exact:true});if(await start.count())await start.first().click();
     for(let i=0;i<20&&!(await pg.locator('#kcPinLockOverlay').count());i++)await pg.waitForTimeout(300);
-    if(await pg.locator('#kcPinLockOverlay').count()){for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');await pg.waitForTimeout(1500);}
+    if(await pg.locator('#kcPinLockOverlay').count()){for(let i=0;i<2&&await pg.locator('#kcPinLockOverlay').count();i++){if(i)await pg.waitForTimeout(300);for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');}/* r127: neue PIN zweimal */await pg.waitForTimeout(1500);}
     await zu(pg);
     await pg.evaluate(()=>{try{state.cart.length=0}catch(e){}
       window.__fern=[];const lev=window.KCSyncLiveEvent||(window.KCSyncLiveEvent={});const a=lev.send;

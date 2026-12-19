@@ -18,7 +18,7 @@ for(const d of ['pos','schulung/pos']){
   const app=read(d+'/app.js');
   pruefe(d+': Haken erst nach dem Speichern, gleich nach dem Kassenton',/sicher\(\(\)=>playCompletedSaleSound\(\),"Ton"\);\n\s*sicher\(\(\)=>kcGruenerHakenZeigen\(\),"Grüner Haken"\);/.test(app));
   pruefe(d+': Knopf im Mehr-Fenster',read(d+'/index.html').includes('data-action="haken"')&&app.includes('if(action==="haken")return leaveMore(kcGruenerHakenEinstellungenOeffnen);'));
-  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r126-pruefung-zwei-b')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r126-pruefung-zwei-b'));
+  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r127-pruefung-zwei-c')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r127-pruefung-zwei-c'));
 }
 for(const d of ['pos','schulung/pos']){
   const app=read(d+'/app.js'),rek=read(d+'/kc-reklamation.js');
@@ -56,7 +56,7 @@ const ton=(pg,an)=>pg.evaluate(a=>window.KCSoundCore.setEnabled(a),an);
     await pg.goto(`http://127.0.0.1:8798/${seite}/index.html`);await pg.waitForTimeout(3500);
     const start=pg.getByText('KASSE STARTEN',{exact:true});if(await start.count())await start.first().click();
     for(let i=0;i<20&&!(await pg.locator('#kcPinLockOverlay').count());i++)await pg.waitForTimeout(300);
-    if(await pg.locator('#kcPinLockOverlay').count()){for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');await pg.waitForTimeout(1500);}
+    if(await pg.locator('#kcPinLockOverlay').count()){for(let i=0;i<2&&await pg.locator('#kcPinLockOverlay').count();i++){if(i)await pg.waitForTimeout(300);for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');}/* r127: neue PIN zweimal */await pg.waitForTimeout(1500);}
     await zu(pg);await pg.evaluate(()=>{try{state.cart.length=0}catch(e){}});
     await zu(pg);
     await pg.evaluate(()=>localStorage.removeItem('kc_gruener_haken_v1'));

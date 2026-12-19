@@ -21,7 +21,7 @@ for(const d of ['pc-manager','schulung/pc-manager']){
 }
 for(const d of ['pos','schulung/pos']){
   pruefe(d+': neue Datei in Seite und Zwischenspeicher (atomar)',read(d+'/index.html').includes("'kc-abschluss-schnell.js?build=1.0.1'")&&read(d+'/service-worker.js').includes('"./kc-abschluss-schnell.js?build=1.0.1"')
-    &&read(d+'/index.html').includes('app.js?build=0.31.3.6-r126-pruefung-zwei-b')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r126-pruefung-zwei-b'));
+    &&read(d+'/index.html').includes('app.js?build=0.31.3.6-r127-pruefung-zwei-c')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r127-pruefung-zwei-c'));
   pruefe(d+': Schulung und echte Kasse nutzen dieselbe Datei',read(d+'/kc-abschluss-schnell.js')===read('pos/kc-abschluss-schnell.js'));
   pruefe(d+': Kassenfunktionen-QR mit PIN unverändert',/CMD\[\^A-Z0-9\]\?KASSENFUNKTIONEN\$/.test(read(d+'/app.js'))&&read(d+'/app.js').includes('window.KCAbschlussSchnell?.oeffnen?.()'));
 }
@@ -54,7 +54,7 @@ const aus=(pg)=>pg.evaluate(()=>document.querySelector('#createClosingCode').dis
     await pg.goto(`http://127.0.0.1:8795/${seite}/index.html`);await pg.waitForTimeout(3500);
     const start=pg.getByText('KASSE STARTEN',{exact:true});if(await start.count())await start.first().click();
     for(let i=0;i<20&&!(await pg.locator('#kcPinLockOverlay').count());i++)await pg.waitForTimeout(300);
-    if(await pg.locator('#kcPinLockOverlay').count()){for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');await pg.waitForTimeout(1500);}
+    if(await pg.locator('#kcPinLockOverlay').count()){for(let i=0;i<2&&await pg.locator('#kcPinLockOverlay').count();i++){if(i)await pg.waitForTimeout(300);for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');}/* r127: neue PIN zweimal */await pg.waitForTimeout(1500);}
     await pg.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());try{state.cart.length=0}catch(e){}});
 
     // 1. Karte scannen → direkt der Abschluss, schlichte Ansicht, keine PIN

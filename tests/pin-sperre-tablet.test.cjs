@@ -73,6 +73,8 @@ async function bisZurPinSperre(pg, sekunden=25){
    await pg.evaluate(()=>document.getElementById('kcPinInput').value));
  await pg.click('[data-pin-taste="9"]');
 
+ await pg.click('#kcPinSubmit'); await pg.waitForTimeout(300);   /* r127: neue PIN wird zweimal eingegeben */
+ for(const z of ['2','6','0','9']) await pg.click(`[data-pin-taste="${z}"]`);
  await pg.click('#kcPinSubmit'); await pg.waitForTimeout(1200);
  p('mit dem Knopf laesst sich die PIN festlegen - ganz ohne Tastatur',
    await pg.evaluate(()=>!document.getElementById('kcPinLockOverlay')));

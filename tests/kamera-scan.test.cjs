@@ -41,7 +41,7 @@ async function kamera(pg,bild){
     await pg.goto(`http://127.0.0.1:8793/${seite}/index.html`);await pg.waitForTimeout(3500);
     const start=pg.getByText('KASSE STARTEN',{exact:true});if(await start.count())await start.first().click();
     for(let i=0;i<20&&!(await pg.locator('#kcPinLockOverlay').count());i++)await pg.waitForTimeout(300);
-    if(await pg.locator('#kcPinLockOverlay').count()){for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');await pg.waitForTimeout(1500);}
+    if(await pg.locator('#kcPinLockOverlay').count()){for(let i=0;i<2&&await pg.locator('#kcPinLockOverlay').count();i++){if(i)await pg.waitForTimeout(300);for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');}/* r127: neue PIN zweimal */await pg.waitForTimeout(1500);}
     await pg.evaluate(()=>{try{state.cart.length=0}catch(e){}});
     const knopf=await pg.evaluate(()=>{const b=document.getElementById('kcKameraBtn');return b?{t:b.textContent.trim(),inMehr:!!b.closest('#moreDialog .more-grid')}:null});
     pruefe(seite+': Knopf „📷 Kamera“ unter MEHR, ohne Hinweis auf den Tagesabschluss',knopf&&knopf.t==='\u{1F4F7} Kamera'&&knopf.inMehr,JSON.stringify(knopf));
@@ -94,7 +94,7 @@ async function kamera(pg,bild){
     await pg.reload();await pg.waitForTimeout(3500);
     const st=pg.getByText('KASSE STARTEN',{exact:true});if(await st.count())await st.first().click();
     for(let i=0;i<20&&!(await pg.locator('#kcPinLockOverlay').count());i++)await pg.waitForTimeout(300);
-    if(await pg.locator('#kcPinLockOverlay').count()){for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');}
+    if(await pg.locator('#kcPinLockOverlay').count()){for(let i=0;i<2&&await pg.locator('#kcPinLockOverlay').count();i++){if(i)await pg.waitForTimeout(300);for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');}/* r127: neue PIN zweimal */}
     let mm=null;for(let i=0;i<15&&!(mm&&mm.t.startsWith('Kamera:'));i++){await pg.waitForTimeout(500);mm=await meldung(pg);}
     pruefe(seite+': nach Neustart mitten im Kamera-Versuch → Erklärung mit „Foto wählen“',mm?.t==='Kamera: Foto ist nicht angekommen'&&/Foto wählen/.test(mm.x),JSON.stringify(mm));
     pruefe(seite+': Erklärung nur einmal (Merker gelöscht)',await pg.evaluate(()=>localStorage.getItem('kc_kamera_versuch_v1')===null));
