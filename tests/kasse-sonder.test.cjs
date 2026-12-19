@@ -105,7 +105,7 @@ let f = 0; const pr = (n, b, z = '') => { console.log(`${b ? '  OK  ' : 'FEHLER'
       pr(`${n}: gespeicherte alte Beschriftung „PERSONAL“ wird zu SONDER`, /SONDER/.test(alt) && !/PERSONAL/.test(alt), alt);
       pr(`${n}: eigene Beschriftung bleibt erhalten`, eigen === '☕ TEAM-VERZEHR', eigen);
 
-      pr(`${n}: Buildkennung in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((d) => fs.readFileSync(path.join(W, seite, d), 'utf8').includes('app.js?build=0.31.3.6-r123-bon-zeile')));
+      pr(`${n}: Buildkennung in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((d) => fs.readFileSync(path.join(W, seite, d), 'utf8').includes('app.js?build=0.31.3.6-r124-bon-antippen')));
       pr(`${n}: keine Skriptfehler`, js.length === 0, js.join(' | ').slice(0, 200));
       await c.close();
     }

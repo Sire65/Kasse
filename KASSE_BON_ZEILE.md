@@ -1,13 +1,13 @@
 # KC-KASSE-BON-ZEILE
 
-**Feature-ID:** KC-KASSE-BON-ZEILE · **Stand:** 18.12.2026 · app.js `0.31.3.6-r123-bon-zeile`
+**Feature-ID:** KC-KASSE-BON-ZEILE · **Stand:** 19.12.2026 · app.js `0.31.3.6-r124-bon-antippen` (r123: Zeile, r124: Antippen)
 
 ## Anlass (Betreiber)
 „Baue die Bon-Zeile oben im Warenkorb der Kasse, Variante 1 aus dem Konzept. Mach aber eine etwas dickere Linie unter
 die Anzeige und mach unter Einstellungen, ob die Zeile eingeblendet werden soll. Wenn ja, dann auch oben im Warnfenster
 links neben den Mülleimer.“
 
-## 1. Bon-Zeile über dem Warenkorb (`kc-bon-zeile.js` 1.0.0, neu)
+## 1. Bon-Zeile über dem Warenkorb (`kc-bon-zeile.js` 1.1.0)
 - Eine schmale Zeile (32 px) fest als erste Zeile im Warenkorb – unter Einkaufswagen und Mengenleiste, direkt über den
   Positionen. Sie scrollt nicht mit:
   `Bon 0464 · Kasse 1 · Petra · 18.12. 19:30`
@@ -50,7 +50,11 @@ links neben den Mülleimer.“
   zurückgewiesen), bleibt die Uhr normal. Orange heißt „sicher falsch“; normal heißt nicht „geprüft“.
 
 ## Nicht enthalten
-Im Konzept als Zusatz genannt, nicht bestellt: **Antippen** der Zeile (Liste der letzten Bons).
+**Antippen** (r124, Wunsch Betreiber 19.12.2026): Ein Tipp auf die Zeile im Warenkorb öffnet das vorhandene Fenster
+„Bon drucken“ mit den letzten fünf Bons (ansehen, drucken, Bon suchen) – derselbe Weg wie MEHR → Letzter Bon. Es gibt
+kein zweites Fenster und keine eigene Liste; im Trainingsmodus zeigt die Kasse dort wie bisher die Übungsbons. Der Tipp
+bucht nichts und ändert den Warenkorb nicht. Ist schon ein Fenster offen oder steht das Warnfenster, passiert nichts.
+Die Angabe im Warnfenster bleibt reine Anzeige.
 
 ## Bilderrechner
 Der Bilderrechner vergibt keine Bons – er lädt die Bon-Zeile nicht (`tools/rechner-bauen.cjs`, Liste `NICHT_LADEN`).
@@ -69,7 +73,8 @@ Der Bilderrechner vergibt keine Bons – er lädt die Bon-Zeile nicht (`tools/re
 - [x] Warnfenster: Angabe links neben dem Mülleimer, überdeckt nichts, Tasten bleiben im Fenster
 - [x] Mengenfenster: Mengentasten bleiben ≥ 70 px (1024×768), Zeile bleibt auf 1280×800 sichtbar
 - [x] Orange Uhr ab 60 s Abweichung in Zeile und Warnfenster; unbekannt = normal
-- [x] Tipp auf die Zeile oder die Angabe im Fenster bucht und öffnet nichts
+- [x] Tipp auf die Zeile öffnet „Bon drucken“ mit den letzten Bons, bucht nichts; kein zweites Fenster über einem offenen
+- [x] Tipp auf die Angabe im Warnfenster bucht und öffnet nichts
 - [x] Kasse und Schulungskasse gleich; Bilderrechner ohne Bon-Zeile
 - [x] Test `tests/kasse-bon-zeile.test.cjs` (neu), im Prüfablauf „Kassen-Marktbetrieb“ (Abschnitt „pruefung“)
 - [ ] Sichtprüfung am echten Tablet am Stand

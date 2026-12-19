@@ -6,7 +6,8 @@
    A) Zeile steht fest als erste Zeile im Warenkorb (unter dem Warenkorb-Kopf, direkt über den Positionen, nicht in der
       scrollenden Liste), zeigt
       Bon · Kasse · Bediener · Datum Uhrzeit, kräftige Linie darunter; Bonnummer zählt nach dem Verkauf weiter;
-      Trainingsmodus/Schulungskasse: „ÜBUNG“; enge Zeile: Kurzform „Bon 0464 · 19:30“; Tipp auf die Zeile tut nichts.
+      Trainingsmodus/Schulungskasse: „ÜBUNG“; enge Zeile: Kurzform „Bon 0464 · 19:30“; Tipp auf die Zeile öffnet das vorhandene Fenster
+      „Bon drucken“ mit den letzten Bons (19.12.2026: „Antippen der Zeile für letzte Bons noch bauen“), bucht nichts.
    B) Einstellung MEHR → Einstellungen → Anzeige → „Bon-Zeile im Warenkorb: An / Aus“, wirkt sofort, bleibt nach Neuladen;
       „Aus“ gibt dem Warenkorb den Platz zurück.
    D) Mengenfenster: auf 1280×800 bleibt die Zeile sichtbar; auf 1024×768 überdeckt das Fenster sie, solange es offen
@@ -29,11 +30,11 @@ const DATEIEN = ['kc-bon-zeile.js', 'kc-sync-live-event.js', 'kc-kopfzeile.js', 
 pr('Schulungskasse hat denselben Baustein, dasselbe Warnfenster und dieselbe Einstellungszeile', DATEIEN.every((d) => lies('pos/' + d) === lies('schulung/pos/' + d)));
 for (const d of ['pos', 'schulung/pos']) {
   const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-  pr(`${d}: Seite und Zwischenspeicher laden Bon-Zeile 1.0.0, Warnfenster 1.5.0/1.4.0, Einstellungen 0.1.9, Mengenfenster 1.8.1`,
-    ['kc-bon-zeile.js?build=1.0.0', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-abschluss-erinnerung.css?build=1.4.0', 'kc-bedienung-farbig.js?build=0.1.9', 'kc-mengenfenster.js?build=1.8.1', 'kc-sync-live-event.js?build=0.9.3', 'kc-kopfzeile.js?build=0.3.1'].every((x) => h.includes(x) && sw.includes(`"./${x}"`)));
+  pr(`${d}: Seite und Zwischenspeicher laden Bon-Zeile 1.1.0, Warnfenster 1.5.0/1.4.0, Einstellungen 0.1.9, Mengenfenster 1.8.1`,
+    ['kc-bon-zeile.js?build=1.1.0', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-abschluss-erinnerung.css?build=1.4.0', 'kc-bedienung-farbig.js?build=0.1.9', 'kc-mengenfenster.js?build=1.8.1', 'kc-sync-live-event.js?build=0.9.3', 'kc-kopfzeile.js?build=0.3.1'].every((x) => h.includes(x) && sw.includes(`"./${x}"`)));
 }
 const quell = lies('pos/kc-bon-zeile.js');
-pr('Baustein liest nur: kein Schreiben in state, keine Klick-Funktion, kein eigener Zähler', !/state\.[\w.]+\s*(=[^=]|\+\+|--)/.test(quell) && !/saveMaster|addEventListener\('(click|pointerdown|touchstart)'/.test(quell) && !/nextBon\s*(=[^=]|\+\+)/.test(quell));
+pr('Baustein bucht nicht: kein Schreiben in state, kein eigener Zähler, keine eigene Bon-Liste – der Tipp löst nur den Knopf „Bon drucken“ der Kasse aus', !/state\.[\w.]+\s*(=[^=]|\+\+|--)/.test(quell) && !/saveMaster|readTransactions|allTransactions|showModal/.test(quell) && !/nextBon\s*(=[^=]|\+\+)/.test(quell) && /getElementById\('printBonBtn'\)/.test(quell) && quell === lies('schulung/pos/kc-bon-zeile.js'));
 pr('Alte Browser: Baustein ohne „inset“, Warnfenster ohne „safe center“', !/inset\s*:/.test(quell) && !/safe\s+center/.test(lies('pos/kc-abschluss-erinnerung.css').replace(/\/\*[\s\S]*?\*\//g, '')));
 pr('Bilderrechner (vergibt keine Bons) lädt die Bon-Zeile nicht', !lies('rechner/index.html').includes('kc-bon-zeile') && !lies('rechner/service-worker.js').includes('kc-bon-zeile') && require('../tools/rechner-bauen.cjs').NICHT_LADEN.includes('kc-bon-zeile.js'));
 pr('Persönliche Einstellungen unverändert: Bon-Zeile ist Sache des Geräts (PC-Manager bleibt, wie er ist)', !/bonzeile/.test(lies('pos/kc-persoenlich.js')));
@@ -102,11 +103,14 @@ pr('Persönliche Einstellungen unverändert: Bon-Zeile ist Sache des Geräts (PC
       pr(`${seite}: kräftige Linie unter der Anzeige (≥ 3 px, durchgezogen), Zeile schmal (≤ 36 px)`, z.linie >= 3 && z.linieArt === 'solid' && z.hoehe <= 36 && z.hoehe >= 26, `${z.linie}px / ${z.hoehe}px`);
       pr(`${seite}: Text für das Warnfenster ist dieselbe Angabe`, z.api === z.teile.slice(0, 3).concat(z.teile[3] + ' ' + z.teile[4]).join(' · '), z.api);
       if (BILD) await p.screenshot({ path: path.join(BILD, `bonzeile_${seite.replace('/', '_')}.png`) });
-      // Tipp auf die Zeile tut nichts
+      // Tipp auf die Zeile: vorhandenes Bon-Fenster, nichts gebucht
       await fuellen(p); const vorTipp = await menge(p);
       const m = await p.evaluate(() => { const r = document.getElementById('kcBonZeile').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
       await p.touchscreen.tap(m.x, m.y); await p.waitForTimeout(400);
-      pr(`${seite}: Tipp auf die Zeile bucht nichts und öffnet nichts`, (await menge(p)) === vorTipp && !(await p.evaluate(() => !!document.querySelector('dialog[open]'))));
+      const offen1 = await p.evaluate(() => ({ dialoge: [...document.querySelectorAll('dialog[open]')].map((d) => d.id), liste: !!document.querySelector('#bonPrintDialog[open] #recentBons'), nochmal: window.KCBonZeile.letzteBons() }));
+      pr(`${seite}: Tipp auf die Zeile öffnet das Fenster „Bon drucken“ mit den letzten Bons, bucht nichts, Warenkorb bleibt`, offen1.dialoge.join() === 'bonPrintDialog' && offen1.liste && (await menge(p)) === vorTipp, JSON.stringify(offen1));
+      pr(`${seite}: ist schon ein Fenster offen, öffnet die Zeile kein zweites`, offen1.nochmal === false);
+      await p.evaluate(() => document.getElementById('bonPrintDialog').close());
       // Bonnummer zählt nach dem Verkauf weiter (Schulungskasse: bleibt „ÜBUNG“)
       const vor = await bild(p);
       await p.evaluate(() => document.getElementById('payBtn').click()); await p.waitForTimeout(1500);
@@ -114,6 +118,13 @@ pr('Persönliche Einstellungen unverändert: Bon-Zeile ist Sache des Geräts (PC
       const nach = await bild(p);
       if (schulung) pr(`${seite}: nach dem Verkauf weiter „ÜBUNG“ – keine Bonnummer, die man für echt halten könnte`, nach.teile[0] === 'ÜBUNG' && nach.uebung && (await menge(p)) === 0, JSON.stringify(nach.teile));
       else pr(`${seite}: nach dem Verkauf zeigt die Zeile die nächste Bonnummer (${vor.teile[0]} → ${nach.teile[0]})`, nach.nextBon === vor.nextBon + 1 && nach.teile[0] === 'Bon ' + String(nach.nextBon).padStart(4, '0') && (await menge(p)) === 0, JSON.stringify(nach.teile));
+      // Der eben verkaufte Bon steht nach dem Tipp oben in der Liste und lässt sich ansehen
+      await p.touchscreen.tap(m.x, m.y); await p.waitForTimeout(400);
+      const offen2 = await p.evaluate(() => { const z = [...document.querySelectorAll('#bonPrintDialog[open] #recentBons .recent-bon')]; return { anzahl: z.length, erster: z[0] ? z[0].querySelector('[data-view-bon]').dataset.viewBon : '', letzter: String((allTransactions().slice(-1)[0] || {}).bon || ''), drucken: !!(z[0] && z[0].querySelector('[data-print-bon]')) }; });
+      pr(`${seite}: nach dem Verkauf zeigt der Tipp den eben verkauften Bon zuoberst (${offen2.erster}), mit „Drucken“`, offen2.anzahl >= 1 && offen2.anzahl <= 5 && offen2.erster !== '' && offen2.erster === offen2.letzter && offen2.drucken, JSON.stringify(offen2));
+      await p.evaluate(() => document.getElementById('bonPrintDialog').close());
+      const taste = await p.evaluate(() => { const z = document.getElementById('kcBonZeile'); z.focus(); const fokus = document.activeElement === z; z.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); return { fokus, auf: !!document.querySelector('dialog[open]'), tab: z.hasAttribute('tabindex') }; });
+      pr(`${seite}: Zeile nimmt keinen Tastatur-Fokus an – „Enter“ vom Handscanner öffnet das Bon-Fenster nicht`, !taste.fokus && !taste.auf && !taste.tab, JSON.stringify(taste));
       if (!schulung) {
         await p.evaluate(() => { state.master.trainingMode = true; window.KCBonZeile.pruefen(); });
         const tr = await bild(p);

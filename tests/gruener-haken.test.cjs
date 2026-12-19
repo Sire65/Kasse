@@ -18,7 +18,7 @@ for(const d of ['pos','schulung/pos']){
   const app=read(d+'/app.js');
   pruefe(d+': Haken erst nach dem Speichern, gleich nach dem Kassenton',/sicher\(\(\)=>playCompletedSaleSound\(\),"Ton"\);\n\s*sicher\(\(\)=>kcGruenerHakenZeigen\(\),"Grüner Haken"\);/.test(app));
   pruefe(d+': Knopf im Mehr-Fenster',read(d+'/index.html').includes('data-action="haken"')&&app.includes('if(action==="haken")return leaveMore(kcGruenerHakenEinstellungenOeffnen);'));
-  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r123-bon-zeile')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r123-bon-zeile'));
+  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r124-bon-antippen')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r124-bon-antippen'));
 }
 for(const d of ['pos','schulung/pos']){
   const app=read(d+'/app.js'),rek=read(d+'/kc-reklamation.js');

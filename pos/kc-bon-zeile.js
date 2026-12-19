@@ -4,7 +4,7 @@
 //  unter die Anzeige und mach unter Einstellungen, ob die Zeile eingeblendet werden soll. Wenn ja, dann auch oben im
 //  Warnfenster links neben den Mülleimer.“
 //
-// WAS DIESE DATEI TUT (nur Anzeige – keine Buchung, kein Eingriff in fremde Klick-Funktionen, kein eigener Zähler):
+// WAS DIESE DATEI TUT (Anzeige und ein Tipp zum vorhandenen Bon-Fenster – keine Buchung, kein eigener Zähler):
 // - Eine schmale Zeile fest als erste Zeile im Warenkorb – direkt über den Positionen, unter Einkaufswagen/Mengenleiste;
 //   sie scrollt nicht mit:
 //       Bon 0464 · Kasse 1 · Petra · 18.12. 19:30
@@ -22,12 +22,16 @@
 //   selbst gemessen, sondern nur gelesen: KCKopfzeile.uhrenAbstandMs() (laufender Vergleich, wenn der PC-Manager
 //   direkt erreichbar ist) und KCSyncLiveEvent.uhrVersatzMs() (vom Kassen-PC gemeldet, wenn er eine Buchung wegen der
 //   Uhr zurückweist). Ist nichts bekannt, bleibt die Uhr normal – orange heißt „sicher falsch“, normal heißt nicht „geprüft“.
-// NICHT enthalten (im Konzept als Zusatz genannt, nicht bestellt): Antippen der Zeile.
+// - Antippen (Wunsch Betreiber 19.12.2026: „Antippen der Zeile für letzte Bons noch bauen“): Ein Tipp auf die Zeile im
+//   Warenkorb öffnet das vorhandene Fenster „Bon drucken“ mit den letzten Bons (ansehen, drucken, suchen) – derselbe
+//   Weg wie MEHR → Letzter Bon, kein zweites Fenster, keine eigene Liste. Der Tipp bucht nichts und ändert den Warenkorb
+//   nicht. Ist schon ein Fenster offen oder steht das Warnfenster, passiert nichts. Die Angabe im Warnfenster bleibt
+//   reine Anzeige.
 (function (global) {
   'use strict';
   if (global.KCBonZeile) return;
   const doc = global.document;
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const LAGER = 'kc-bon-zeile';
   const LINIE_PX = 4;
   const LINIE_FARBE = '#1d4ed8';   // trennt die Angabe deutlich von den Positionen darunter
@@ -37,7 +41,8 @@
   const STIL = `
 #kcBonZeile { flex: 0 0 auto; display: flex; align-items: center; gap: 0; box-sizing: border-box; width: 100%; min-width: 0; height: 32px; margin: 0; padding: 0 8px;
   overflow: hidden; white-space: nowrap; background: #fff; color: #172338; border-bottom: ${LINIE_PX}px solid ${LINIE_FARBE};
-  font: 800 15px/1 Arial, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .01em; user-select: none; cursor: default; }
+  font: 800 15px/1 Arial, sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .01em; user-select: none; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+#kcBonZeile:active { background: #e2e8f0; }
 #kcBonZeile[hidden] { display: none !important; }
 #kcBonZeile > span { flex: 0 0 auto; }
 #kcBonZeile > span + span::before { content: '·'; margin: 0 7px; color: #64748b; font-weight: 900; }
@@ -95,11 +100,26 @@
     return [a.bon, a.kasse, a.wer, a.datum + ' ' + zeit].filter(Boolean).join(' · ');
   }
 
+  // Antippen: das vorhandene Fenster „Bon drucken“ der Kasse öffnen (letzte Bons ansehen/drucken/suchen). Es wird der
+  // Knopf der Kasse ausgelöst – so bleibt es genau ein Weg, auch im Trainingsmodus (dort zeigt die Kasse die Übungsbons).
+  function letzteBons() {
+    try {
+      if (doc.querySelector('dialog[open]') || doc.body.classList.contains('kc-abschluss-alarm')) return false;
+      const knopf = doc.getElementById('printBonBtn');
+      if (!knopf || knopf.disabled) return false;
+      knopf.click();
+      return true;
+    } catch (e) { console.warn('Bon-Zeile: letzte Bons', e); return false; }
+  }
+
   function bauen() {
     if (zeile) return zeile;
     zeile = doc.createElement('div');
     zeile.id = 'kcBonZeile'; zeile.hidden = true;
-    zeile.setAttribute('role', 'status'); zeile.setAttribute('aria-label', 'Offener Bon');
+    zeile.setAttribute('role', 'button'); zeile.setAttribute('aria-label', 'Offener Bon – antippen zeigt die letzten Bons');
+    zeile.addEventListener('click', letzteBons);
+    // Bewusst nicht mit der Tastatur erreichbar (kein tabindex, keine Enter-Taste): Der Handscanner schickt nach jedem
+    // Code „Enter“ – läge der Fokus auf der Zeile, ginge bei jedem Scan das Bon-Fenster auf.
     zeile.innerHTML = '<span class="kc-bz-bon"></span><span class="kc-bz-kasse"></span><span class="kc-bz-wer"></span>'
       + '<span class="kc-bz-zeit"><span class="kc-bz-datum"></span><b class="kc-bz-uhr"></b></span>';
     return zeile;
@@ -123,6 +143,7 @@
     zeile.classList.toggle('kc-bz-uhr-falsch', a.uhrFalsch);
     const minuten = a.uhrFalsch ? Math.max(1, Math.round(Math.abs(a.uhrAbweichungMs) / 60000)) : 0;
     zeile.title = [a.bon, a.kasse, a.wer, a.datum + ' ' + a.zeit].filter(Boolean).join(' · ')
+      + ' – antippen: letzte Bons'
       + (a.uhrFalsch ? ` – Uhr dieses Geräts geht etwa ${minuten} Minute(n) ${a.uhrAbweichungMs < 0 ? 'vor' : 'nach'} (verglichen mit dem Kassen-PC)` : '');
     if (zeile.hidden) zeile.hidden = false;
     doc.body.classList.add('kc-bon-zeile-an');
@@ -148,6 +169,6 @@
     global.addEventListener('resize', sicherTakt);
   }
 
-  global.KCBonZeile = { an, setze: setzeAn, text, daten, pruefen: sicherTakt, uhrGrenzeMs: UHR_GRENZE_MS, liniePx: LINIE_PX, linieFarbe: LINIE_FARBE, version: VERSION };
+  global.KCBonZeile = { an, setze: setzeAn, text, daten, letzteBons, pruefen: sicherTakt, uhrGrenzeMs: UHR_GRENZE_MS, liniePx: LINIE_PX, linieFarbe: LINIE_FARBE, version: VERSION };
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start); else start();
 })(window);
