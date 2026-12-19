@@ -16,10 +16,11 @@
   const abgelaufen = (g) => new Date(g.expiresAt).getTime() < Date.now();
   // KC-GUTSCHEIN-STORNO (19.12.2026): an der Kasse stornierte Gutscheine sind weder ausgegeben noch eingelöst.
   const storniert = (g) => !!g.cancelledAt || (Array.isArray(g.redemptions) ? g.redemptions : []).some((r) => r && r.stornoAusstellung);
-  const zustand = (g) => storniert(g) ? 'storniert' : g.balance <= 0.004 ? 'eingeloest'
+  // Überzogen: an zwei Kassen ohne Verbindung zusammen mehr eingelöst als drauf war (KC-GUTSCHEIN-ALLE-KASSEN).
+  const zustand = (g) => storniert(g) ? 'storniert' : g.balance < -0.004 ? 'ueberzogen' : g.balance <= 0.004 ? 'eingeloest'
     : abgelaufen(g) ? 'abgelaufen'
     : g.balance < g.amount - 0.004 ? 'teilweise' : 'offen';
-  const TEXT = {offen: 'Offen', teilweise: 'Teilweise eingelöst', eingeloest: 'Vollständig eingelöst', abgelaufen: 'Abgelaufen', storniert: 'Storniert'};
+  const TEXT = {offen: 'Offen', teilweise: 'Teilweise eingelöst', eingeloest: 'Vollständig eingelöst', abgelaufen: 'Abgelaufen', storniert: 'Storniert', ueberzogen: 'Überzogen – mehr eingelöst als drauf war'};
 
   let daten = [];
 
@@ -46,12 +47,14 @@
     const gueltige = daten.filter((g) => !storniert(g)), stornierte = daten.filter(storniert);
     const summeAusgegeben = gueltige.reduce((s, g) => s + g.amount, 0);
     const summeEingeloest = gueltige.reduce((s, g) => s + (g.amount - g.balance), 0);
+    const ueberzogen = gueltige.filter((g) => g.balance < -0.004);
     const verfallen = daten.filter((g) => abgelaufen(g) && g.balance > 0.004);
 
     el('gsmZahlen').innerHTML = `
       <div class="gsm-zahl"><span>Ausgegeben insgesamt</span><strong>${geld(summeAusgegeben)}</strong><small>${gueltige.length} Gutschein(e)${stornierte.length ? ` \u00b7 ${stornierte.length} storniert` : ''}</small></div>
       <div class="gsm-zahl"><span>Davon eingelöst</span><strong>${geld(summeEingeloest)}</strong><small>bereits als Umsatz gebucht</small></div>
       <div class="gsm-zahl gsm-schuld"><span>Offenes Guthaben</span><strong>${geld(summeOffen)}</strong><small>${offen.length} Gutschein(e) \u2013 noch geschuldete Ware</small></div>
+      ${ueberzogen.length ? `<div class="gsm-zahl gsm-verfallen"><span>Überzogen</span><strong>${geld(-ueberzogen.reduce((s, g) => s + g.balance, 0))}</strong><small>${ueberzogen.length} Gutschein(e): an mehreren Kassen ohne Verbindung zu viel eingelöst – bitte prüfen</small></div>` : ''}
       ${verfallen.length ? `<div class="gsm-zahl gsm-verfallen"><span>Verfallen mit Restwert</span><strong>${geld(verfallen.reduce((s, g) => s + g.balance, 0))}</strong><small>${verfallen.length} Gutschein(e) über die Gültigkeit hinaus</small></div>` : ''}`;
 
     el('gsmListe').innerHTML = liste.length ? `

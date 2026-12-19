@@ -228,16 +228,59 @@
   // Regelmaessig nachreichen. Bewusst leise: am Stand soll niemand ein Fenster wegklicken
   // muessen, waehrend die Schlange wartet - sichtbar wird es nur ueber die Statuszeile und
   // die Startklar-Pruefung, die die offenen Buchungen ausweist.
+  // KC-NACHREICHEN-OHNE-STAU (19.12.2026, zweite Prüfung Paket 4): Früher brach das Nachreichen beim ERSTEN Fehlschlag ab.
+  // Lehnte der Companion eine einzelne Buchung dauerhaft ab, kam sie bei jedem Durchgang wieder zuerst dran - und keine
+  // spätere Buchung erreichte je den Manager. Jetzt wird unterschieden:
+  //  - keine Antwort (Netz weg, Zeitüberschreitung): aufhören und später weiter, wie bisher;
+  //  - ausdrücklich abgelehnt: Buchung ans Ende, mit den übrigen weitermachen. Nach 5 Ablehnungen wandert sie in die
+  //    Problemliste. Gelöscht wird nichts: die Problemliste bleibt auf dem Gerät, wird alle 30 Minuten erneut versucht
+  //    und ist in der Statuszeile sichtbar (Bons bleiben ohnehin auf der Kasse).
+  const PROBLEM_KEY = 'kc_sync_problem_buchungen_v1';
+  const MAX_ABLEHNUNGEN = 5;
+  const liesProbleme = () => { try { return JSON.parse(localStorage.getItem(PROBLEM_KEY) || '[]'); } catch (e) { return []; } };
+  const schreibProbleme = (liste) => { try { localStorage.setItem(PROBLEM_KEY, JSON.stringify(liste)); } catch (e) { meldeLuecke('Speicher voll – Problemfälle der Nachmeldung können nicht gemerkt werden'); } };
+  let letzterProblemVersuch = 0;
+  function abgelehnt(eintrag, grund) {
+    const liste = liesWarteschlange().filter((x) => !istDerselbe(x, eintrag.type, kennungVon(eintrag.payload)));
+    const neu = { ...eintrag, ablehnungen: Number(eintrag.ablehnungen || 0) + 1, letzterGrund: String(grund || 'abgelehnt').slice(0, 120) };
+    if (neu.ablehnungen >= MAX_ABLEHNUNGEN) {
+      const probleme = liesProbleme();
+      if (!probleme.some((x) => istDerselbe(x, neu.type, kennungVon(neu.payload)))) probleme.push({ ...neu, problemSeit: new Date().toISOString() });
+      schreibProbleme(probleme);
+      schreibWarteschlange(liste);
+      zeigeProbleme();
+      return;
+    }
+    liste.push(neu);   // ans Ende: die anderen kommen zuerst dran
+    schreibWarteschlange(liste);
+  }
+  function zeigeProbleme() {
+    const n = liesProbleme().length;
+    if (n) try { global.setSystemHint?.(`${n} Buchung(en) werden vom Kassen-PC abgelehnt – sie bleiben auf dieser Kasse. Bitte X-Bericht/Abschluss nutzen und Bescheid geben.`, 'warn'); } catch (e) { /* egal */ }
+  }
+  async function problemeErneut() {
+    const probleme = liesProbleme();
+    if (!probleme.length || Date.now() - letzterProblemVersuch < 30 * 60000) return 0;
+    letzterProblemVersuch = Date.now();
+    let geschafft = 0;
+    for (const eintrag of probleme) {
+      const r = await sendeErgebnis(eintrag.type, eintrag.payload);
+      if (r.status === 'offline') break;
+      if (r.status === 'ok') { geschafft++; schreibProbleme(liesProbleme().filter((x) => !istDerselbe(x, eintrag.type, kennungVon(eintrag.payload)))); }
+    }
+    return geschafft;
+  }
   async function reicheNach() {
     const liste = liesWarteschlange();
-    if (!liste.length) return 0;
     let erfolgreich = 0;
     for (const eintrag of liste.slice(0, 20)) {
-      const ok = await sendeEinmal(eintrag.type, eintrag.payload);
-      if (!ok) break;                       // Verbindung weiterhin weg - spaeter erneut
+      const r = await sendeErgebnis(eintrag.type, eintrag.payload);
+      if (r.status === 'offline') break;    // Verbindung weiterhin weg - spaeter erneut
+      if (r.status === 'abgelehnt') { abgelehnt(eintrag, r.grund); continue; }
       hakeAb(eintrag.type, eintrag.payload);
       erfolgreich += 1;
     }
+    erfolgreich += await problemeErneut();
     if (erfolgreich && typeof window.setSystemHint === 'function') {
       window.setSystemHint(`${erfolgreich} nachgereichte Buchung(en) gesichert`);
     }
@@ -245,11 +288,14 @@
   }
   setInterval(reicheNach, 30000);
   setTimeout(reicheNach, 8000);
-  global.KCSyncNachreichen = { reicheNach, offene: () => liesWarteschlange().length };
+  setTimeout(zeigeProbleme, 9000);
+  global.KCSyncNachreichen = { reicheNach, offene: () => liesWarteschlange().length, probleme: () => liesProbleme().length };
 
   // Ein einzelner Sendeversuch. Gibt true zurueck, wenn der Companion die Uebernahme
   // ausdruecklich bestaetigt hat - alles andere gilt als nicht angekommen.
-  async function sendeEinmal(type, payload, nachUhrAbgleich = false) {
+  async function sendeEinmal(type, payload) { return (await sendeErgebnis(type, payload)).status === 'ok'; }
+  // Ergebnis: {status: 'ok'} | {status: 'offline'} (keine Antwort) | {status: 'abgelehnt', grund} (Companion hat geantwortet, aber nicht übernommen)
+  async function sendeErgebnis(type, payload, nachUhrAbgleich = false) {
     const token = global.KCSyncConnection?.config?.token;
     let body;
     try {
@@ -263,11 +309,13 @@
         signal: AbortSignal.timeout(5000),
       });
       const ergebnis = await antwort.json().catch(() => null);
-      if (ergebnis?.recorded === true) return true;
+      if (ergebnis?.recorded === true) return { status: 'ok' };
       // Abgelehnt wegen der Uhrzeit: Abstand uebernehmen und genau EINMAL sofort neu senden.
-      if (token && !nachUhrAbgleich && ergebnis?.uhr && await uebernimmUhr(ergebnis.uhr, token)) return sendeEinmal(type, payload, true);
-      return false;
-    } catch (e) { return false; }
+      if (token && !nachUhrAbgleich && ergebnis?.uhr && await uebernimmUhr(ergebnis.uhr, token)) return sendeErgebnis(type, payload, true);
+      // Keine verwertbare Antwort (z. B. Proxy-Fehlerseite) gilt als „nicht erreichbar“, nicht als Ablehnung.
+      if (!ergebnis || typeof ergebnis !== 'object' || !('recorded' in ergebnis)) return { status: 'offline' };
+      return { status: 'abgelehnt', grund: ergebnis.error || `HTTP ${antwort.status}` };
+    } catch (e) { return { status: 'offline' }; }
   }
 
   async function recordReliableEvent(type, payload, attempt = 1) {

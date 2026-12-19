@@ -1,6 +1,6 @@
 (function(global){
   "use strict";
-  const VERSION="0.5.1",text=(value,max=120)=>String(value??"").slice(0,max),num=value=>Number(value)||0;
+  const VERSION="0.5.2",text=(value,max=120)=>String(value??"").slice(0,max),num=value=>Number(value)||0;
   // 0.3.0 (23.09.2026): Warengruppe und Leihglaeser (bei Personal/Helfer weggelassenes Pfand) und die
   // Helfer-Gruppe bleiben erhalten - vorher warf der Import alles ausser id/name/qty/price weg, eine
   // Helfer-Auswertung im PC-Manager haette keine einzige Gruppe gesehen. Altes Format bleibt lesbar.
@@ -22,6 +22,19 @@
     // KC-MANAGER-HALBE-PORTION (19.12.2026, zweite Prüfung): Die Kennzeichnung der halben Portion fiel hier weg - die Kachel
     // "½ Portionen" im Dashboard stand deshalb immer auf 0. Sie bleibt jetzt erhalten (kompakter Speicher: Merker 4).
     if(num(row?.portionFactor)===0.5)out.portionFactor=0.5;
+    // KC-STEUERSATZ-PFAND-KOMBI (19.12.2026, zweite Prüfung Paket 4): Der Steuersatz, den die Kasse an die Bonzeile schreibt,
+    // fiel hier weg - der Finanzamt-Export musste dann den HEUTIGEN Artikelstamm fragen (falsch, wenn sich der Satz seither
+    // geändert hat). Jetzt bleiben erhalten: taxRate der Ware, pfandSatz (Satz des Pfands der Zeile) und die Kennzeichen
+    // "gemischt", wenn ein Kombi-Artikel oder sein Pfand Bestandteile mit verschiedenen Sätzen hat (dann nicht bestimmbar).
+    const satz=v=>{if(v===undefined||v===null||v==="")return null;const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=100?n:null};
+    const ts=satz(row?.taxRate);
+    if(ts!==null)out.taxRate=ts;
+    else if(row?.mischsatz===true)out.mischsatz=true;
+    else if(Array.isArray(row?.components)&&row.components.length&&row.components.every(c=>satz(c?.taxRate)!==null)&&new Set(row.components.map(c=>satz(c.taxRate))).size>1)out.mischsatz=true;
+    const ps=satz(row?.pfandSatz);
+    if(ps!==null)out.pfandSatz=ps;
+    else if(row?.pfandMisch===true)out.pfandMisch=true;
+    else if(Array.isArray(row?.deposits)){const t=row.deposits.filter(d=>num(d?.price));if(t.length&&t.every(d=>satz(d?.taxRate)!==null)){const m=new Set(t.map(d=>satz(d.taxRate)));if(m.size===1)out.pfandSatz=[...m][0];else out.pfandMisch=true}}
     return out}
   function transaction(row,source={}){
     return{transactionId:text(row?.transactionId||row?.id||`${source.registerId||row?.registerId||"UNKNOWN"}-${row?.bon||row?.bonNumber||row?.time}`,100),bon:text(row?.bon||row?.bonNumber,40),time:row?.time||row?.endTime||row?.startTime,registerId:text(source.registerId||row?.registerId||"UNKNOWN",80),registerName:text(source.registerName||row?.registerName,80),operator:text(row?.operator,80),type:text(row?.type||"sale",30),training:!!row?.training,method:text(row?.method||row?.payment,40),total:num(row?.total??row?.due),items:Array.isArray(row?.items)?row.items.map(item):[],...(row?.helperGroup?{helperGroup:text(row.helperGroup,60)}:{}),...(row?.originalType?{originalType:text(row.originalType,30)}:{}),...(row?.betraege===true||zahlOderNull(row?.due)!==null&&row?.betraege!==false?{betraege:true}:{})}
@@ -72,14 +85,14 @@
     const dict=(map,list,value)=>{const key=String(value??"");if(!map.has(key)){map.set(key,list.length);list.push(key)}return map.get(key)};
     const articleIndex=row=>{const id=text(row?.id,80),name=text(row?.name,100),key=`${id}\u0000${name}`;if(!articleMap.has(key)){articleMap.set(key,articles.length);articles.push([id,name])}return articleMap.get(key)};
     const packed=(rows||[]).map(raw=>{const row=transaction(raw),registerKey=`${row.registerId}\u0000${row.registerName}`;if(!registerMap.has(registerKey)){registerMap.set(registerKey,registers.length);registers.push([row.registerId,row.registerName])}
-      return[row.transactionId,row.bon,row.time,registerMap.get(registerKey),dict(operatorMap,operators,row.operator),dict(typeMap,types,row.type),row.training?1:0,dict(methodMap,methods,row.method),row.total,row.items.map(entry=>{const halb=entry.portionFactor===0.5,extra=entry.betrag!==undefined||entry.pfand||entry.gutschein||entry.discountLine||halb;const out=entry.category||entry.leih||extra?[articleIndex(entry),entry.qty,entry.price,entry.category||"",entry.leih||0]:[articleIndex(entry),entry.qty,entry.price];if(extra)out.push(entry.betrag??null,entry.pfand||0,(entry.gutschein?1:0)|(entry.discountLine?2:0)|(halb?4:0));return out}),...(row.helperGroup||row.betraege||row.originalType?[row.helperGroup||""]:[]),...(row.betraege||row.originalType?[row.betraege?1:0]:[]),...(row.originalType?[row.originalType]:[])];
+      return[row.transactionId,row.bon,row.time,registerMap.get(registerKey),dict(operatorMap,operators,row.operator),dict(typeMap,types,row.type),row.training?1:0,dict(methodMap,methods,row.method),row.total,row.items.map(entry=>{const halb=entry.portionFactor===0.5,steuer=entry.taxRate!==undefined||entry.pfandSatz!==undefined||entry.mischsatz||entry.pfandMisch,extra=entry.betrag!==undefined||entry.pfand||entry.gutschein||entry.discountLine||halb||steuer;const out=entry.category||entry.leih||extra?[articleIndex(entry),entry.qty,entry.price,entry.category||"",entry.leih||0]:[articleIndex(entry),entry.qty,entry.price];if(extra)out.push(entry.betrag??null,entry.pfand||0,(entry.gutschein?1:0)|(entry.discountLine?2:0)|(halb?4:0)|(entry.mischsatz?8:0)|(entry.pfandMisch?16:0));if(steuer)out.push(entry.taxRate??null,entry.pfandSatz??null);return out}),...(row.helperGroup||row.betraege||row.originalType?[row.helperGroup||""]:[]),...(row.betraege||row.originalType?[row.betraege?1:0]:[]),...(row.originalType?[row.originalType]:[])];
     });
     return{format:"KC_SALES_COMPACT_V1",a:articles,r:registers,o:operators,m:methods,y:types,d:packed};
   }
   function unpack(value){
     if(Array.isArray(value))return value.map(row=>transaction(row));
     if(!value||value.format!=="KC_SALES_COMPACT_V1"||!Array.isArray(value.d))return[];
-    return value.d.map(row=>{const register=value.r?.[row[3]]||["",""],items=(row[9]||[]).map(entry=>{const article=value.a?.[entry[0]]||["",""];const out={id:article[0],name:article[1],qty:num(entry[1]),price:num(entry[2])};if(entry[3])out.category=text(entry[3],40);if(entry[4])out.leih=num(entry[4]);if(entry[5]!==undefined&&entry[5]!==null)out.betrag=num(entry[5]);if(entry[6])out.pfand=num(entry[6]);if(entry[7]&1)out.gutschein=true;if(entry[7]&2)out.discountLine=true;if(entry[7]&4)out.portionFactor=0.5;return out});
+    return value.d.map(row=>{const register=value.r?.[row[3]]||["",""],items=(row[9]||[]).map(entry=>{const article=value.a?.[entry[0]]||["",""];const out={id:article[0],name:article[1],qty:num(entry[1]),price:num(entry[2])};if(entry[3])out.category=text(entry[3],40);if(entry[4])out.leih=num(entry[4]);if(entry[5]!==undefined&&entry[5]!==null)out.betrag=num(entry[5]);if(entry[6])out.pfand=num(entry[6]);if(entry[7]&1)out.gutschein=true;if(entry[7]&2)out.discountLine=true;if(entry[7]&4)out.portionFactor=0.5;if(entry[7]&8)out.mischsatz=true;if(entry[7]&16)out.pfandMisch=true;if(entry[8]!==undefined&&entry[8]!==null)out.taxRate=num(entry[8]);if(entry[9]!==undefined&&entry[9]!==null)out.pfandSatz=num(entry[9]);return out});
       return{transactionId:text(row[0],100),bon:text(row[1],40),time:row[2],registerId:register[0],registerName:register[1],operator:value.o?.[row[4]]||"",type:value.y?.[row[5]]||"sale",training:!!row[6],method:value.m?.[row[7]]||"",total:num(row[8]),items,...(row[10]?{helperGroup:text(row[10],60)}:{}),...(row[12]?{originalType:text(row[12],30)}:{}),...(row[11]?{betraege:true}:{})};
     });
   }

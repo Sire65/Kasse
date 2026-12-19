@@ -156,7 +156,7 @@
     const abschlussGemeldet = new Set(lies('kc_closings_gemeldet_v1', []) || []);
     const abschlussOffen = abschluesse.filter((c) => c && c.closingId && !abschlussGemeldet.has(c.closingId)).length;
     // Auch die Verkäufe, die noch nicht gesichert werden konnten (siehe kc-sync-live-event.js).
-    const verkaufOffen = (lies('kc_sync_offene_buchungen_v1', []) || []).length;
+    const verkaufOffen = (lies('kc_sync_offene_buchungen_v1', []) || []).length + (lies('kc_sync_problem_buchungen_v1', []) || []).length;
     const offenGesamt = zeitOffen + abschlussOffen + verkaufOffen;
     punkte.push(offenGesamt === 0
       ? {stufe: 'gut', titel: 'Offene Meldungen', text: 'Alles vom letzten Mal ist übertragen.'}

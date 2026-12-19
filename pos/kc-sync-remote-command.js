@@ -44,6 +44,8 @@
       'kc_cash_movements', 'kc_cash_import_audit', 'kc_cash_used_transfers', 'kc_closings',
       'kc_discount_audit_v020', 'kc_voids_v040', 'kc_cash_withdrawals_v018', 'kc_tip_records',
       'kc_sync_offene_buchungen_v1',      // noch nicht gemeldete Verkäufe - lagen im Klartext
+      'kc_sync_problem_buchungen_v1',     // vom Kassen-PC abgelehnte Buchungen (KC-NACHREICHEN-OHNE-STAU), ebenfalls Klartext
+      'kc_voucher_gemeldet_v1',
       'kc_closings_gemeldet_v1',
       'kc_time_clock_events_v1', 'kc_time_clock_gemeldet_v1', 'kc_time_clock_people_v1',
       'kc_vouchers_v1', 'kc_ausverkauft_v1', 'kc_bargeld_uebergaben_v1',

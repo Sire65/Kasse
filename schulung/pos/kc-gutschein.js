@@ -38,10 +38,16 @@
   // (Marktstart), beginnt die Zaehlung NICHT wieder bei 0001 - sonst gaebe es dieselbe Nummer zweimal im Umlauf.
   const ZAEHLER = 'kc_voucher_zaehler_v1';
   const GERAET = 'kc_voucher_geraet_v1';
+  // KC-GUTSCHEIN-ALLE-KASSEN: Kennung dieser Kasse für Gutschein, Einlösung und Storno. Früher nur aus den
+  // Verbindungsdaten gelesen - dort steht sie oft nicht, dann blieb das Feld leer und niemand wusste, wo eingelöst wurde.
+  function kasseKennung() {
+    try { const k = JSON.parse(localStorage.getItem('kc_master_v040') || '{}').registerId; if (k) return String(k); } catch (e) { /* weiter */ }
+    return String(global.KCSyncConnection?.config?.registerId || '');
+  }
   function kassenNummer() {
     let kennung = '';
     try { kennung = String(JSON.parse(localStorage.getItem('kc_master_v040') || '{}').registerId || ''); } catch (e) { kennung = ''; }
-    if (!kennung) kennung = String(global.KCSyncConnection?.config?.registerId || '');
+    if (!kennung) kennung = String(kasseKennung());
     const nr = Number((kennung.match(/\d+/) || [''])[0]);
     if (nr > 0) return String(nr);
     // Kasse ohne Nummer in der Kennung: feste Zufallsnummer 900-999 je Geraet, damit auch dann nichts doppelt wird.
@@ -100,7 +106,7 @@
       balance: +Number(betrag).toFixed(2),
       issuedAt: jetzt.toISOString(),
       expiresAt: ablauf.toISOString(),
-      registerId: global.KCSyncConnection?.config?.registerId || '',
+      registerId: kasseKennung(),
       training,   // Uebungs-Gutscheine zaehlen nicht zum Kassenbestand
       redemptions: [],
     };
@@ -125,8 +131,8 @@
     if (g.balance <= 0.004) return {ok: false, grund: 'Auf diesem Gutschein ist kein Guthaben mehr.'};
     const genutzt = Math.min(+Number(betrag).toFixed(2), g.balance);
     g.balance = +(g.balance - genutzt).toFixed(2);
-    g.redemptions.push({at: new Date().toISOString(), amount: genutzt,
-      registerId: global.KCSyncConnection?.config?.registerId || '', bon: angaben?.bon || ''});
+    g.redemptions.push({id: (global.crypto?.randomUUID ? global.crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)), at: new Date().toISOString(), amount: genutzt,
+      registerId: kasseKennung(), bon: angaben?.bon || ''});
     schreib(liste);
     setTimeout(() => global.KCGutschein?.melden?.(), 200);
     return {ok: true, genutzt, rest: g.balance, gutschein: g};
@@ -143,12 +149,31 @@
     return `http://${host}:47392${pfad}`;
   }
   const MELDE_URL = () => managerUrl('/gutscheine/melden');
+  // KC-GUTSCHEIN-MELDEN-STUECKWEISE (19.12.2026, zweite Prüfung Paket 4): Früher ging jede Minute die GANZE Liste in einer
+  // Meldung raus. Über eine Saison wächst sie - ab etwa 64 KB nahm der Kassen-Companion sie nicht mehr an, und vom Tablet
+  // kam still gar nichts mehr an. Jetzt: nur Gutscheine, die sich seit der letzten angekommenen Meldung geändert haben,
+  // in Paketen zu höchstens 40; einmal am Tag zusätzlich alles (falls im PC-Manager etwas verloren ging).
+  const GEMELDET = 'kc_voucher_gemeldet_v1';
+  const fingerabdruck = (g) => [g.balance, (g.redemptions || []).length, g.cancelledAt || ''].join('|');
+  let meldetGerade = false;
   async function melden() {
-    const liste = lies();
-    if (!liste.length) return;
-    // Gemeinsamer Meldeweg (kc-meldeweg.js): Companion zuerst, alter Weg als Rueckfall.
-    // Ohne diesen Umweg kam vom Tablet aus nie etwas an, siehe Erklaerung dort.
-    await global.KCMeldeweg?.melde?.('voucher', '/gutscheine/melden', {gutscheine: liste});
+    if (meldetGerade || !global.KCMeldeweg?.melde) return;
+    meldetGerade = true;
+    try {
+      let stand = {};
+      try { stand = JSON.parse(localStorage.getItem(GEMELDET) || '{}') || {}; } catch (e) { stand = {}; }
+      const alles = !stand._alles || Date.now() - Number(stand._alles) > 24 * 3600000;
+      // Übungsgutscheine sind kein Geld - sie gehören nicht in die Gutschein-Übersicht des PC-Managers.
+      const liste = lies().filter((g) => g.training !== true && (alles || stand[g.code] !== fingerabdruck(g)));
+      for (let i = 0; i < liste.length; i += 40) {
+        const paket = liste.slice(i, i + 40);
+        const r = await global.KCMeldeweg.melde('voucher', '/gutscheine/melden', {gutscheine: paket});
+        if (!r?.ok) return;   // später erneut - nichts als gemeldet vermerken
+        paket.forEach((g) => { stand[g.code] = fingerabdruck(g); });
+        try { localStorage.setItem(GEMELDET, JSON.stringify(stand)); } catch (e) { /* dann eben beim nächsten Mal noch einmal */ }
+      }
+      if (alles) { stand._alles = Date.now(); try { localStorage.setItem(GEMELDET, JSON.stringify(stand)); } catch (e) { /* egal */ } }
+    } finally { meldetGerade = false; }
   }
   setInterval(melden, 60000);
   setTimeout(melden, 8000);
@@ -161,8 +186,8 @@
     const zurueck = Math.min(+Number(betrag).toFixed(2), +(g.amount - g.balance).toFixed(2));
     if (zurueck <= 0) return {ok: false};
     g.balance = +(g.balance + zurueck).toFixed(2);
-    g.redemptions.push({at: new Date().toISOString(), amount: -zurueck, storno: true,
-      registerId: global.KCSyncConnection?.config?.registerId || '', bon: angaben?.bon || '', originalBon: angaben?.originalBon || ''});
+    g.redemptions.push({id: (global.crypto?.randomUUID ? global.crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)), at: new Date().toISOString(), amount: -zurueck, storno: true,
+      registerId: kasseKennung(), bon: angaben?.bon || '', originalBon: angaben?.originalBon || ''});
     schreib(liste);
     setTimeout(() => global.KCGutschein?.melden?.(), 200);
     return {ok: true, zurueck, rest: g.balance};
@@ -183,23 +208,74 @@
     if (!g) return {ok: false, grund: 'Gutschein nicht gefunden.'};
     if (g.cancelledAt) return {ok: false, grund: 'Dieser Gutschein ist schon storniert.'};
     if (g.balance < g.amount - 0.004 || (g.redemptions || []).length) return {ok: false, grund: 'Von diesem Gutschein wurde schon etwas eingelöst – er kann nicht mehr storniert werden.'};
-    const hier = global.KCSyncConnection?.config?.registerId || '';
+    const hier = kasseKennung();
     if (g.registerId && hier && g.registerId !== hier) return {ok: false, grund: 'Stornieren geht nur an der Kasse, die den Gutschein ausgestellt hat.'};
     g.cancelledAt = new Date().toISOString(); g.cancelReason = String(grund || '').slice(0, 80); g.cancelledAmount = g.amount; g.balance = 0;
     // Der Vermerk steht zusätzlich bei den Einlösungen: nur die werden an die Sammelstelle im PC-Manager übertragen.
-    g.redemptions = [{at: g.cancelledAt, amount: g.amount, stornoAusstellung: true, registerId: hier, bon: ''}];
+    g.redemptions = [{id: (global.crypto?.randomUUID ? global.crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)), at: g.cancelledAt, amount: g.amount, stornoAusstellung: true, registerId: hier, bon: ''}];
     schreib(liste);
     setTimeout(() => global.KCGutschein?.melden?.(), 200);
     return {ok: true, betrag: g.amount, gutschein: g};
   }
 
+  // KC-GUTSCHEIN-ALLE-KASSEN (19.12.2026, zweite Prüfung Paket 4): Ein Gutschein war nur auf dem Tablet bekannt, das ihn
+  // ausgestellt hat - an jeder anderen Kasse hieß es „nicht gefunden“. Und die ausstellende Kasse erfuhr nie, dass
+  // anderswo schon etwas eingelöst wurde. Jetzt fragt die Kasse vor dem Einlösen (und vor dem Stornieren) beim Kassen-PC
+  // nach und führt dessen Stand mit dem eigenen zusammen: jede Einlösung zählt genau einmal, das Guthaben wird daraus
+  // neu berechnet. Ohne Verbindung arbeitet die Kasse wie bisher mit dem eigenen Stand und sagt das dazu.
+  const schluessel = (r) => r && r.id ? 'id:' + r.id
+    : [r?.at, r?.registerId || '', r?.bon || '', Number(r?.amount || 0).toFixed(2), r?.storno ? 's' : '', r?.stornoAusstellung ? 'a' : ''].join('|');
+  function vereinigen(alt, neu) {
+    const karte = new Map();
+    for (const r of [...(alt || []), ...(neu || [])]) if (r && typeof r === 'object' && !karte.has(schluessel(r))) karte.set(schluessel(r), r);
+    return [...karte.values()].sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+  }
+  function uebernehmen(fern) {
+    if (!fern || !fern.code) return null;
+    const liste = lies();
+    let g = liste.find((x) => x.code.toUpperCase() === String(fern.code).toUpperCase());
+    if (!g) {
+      g = {code: String(fern.code), kind: fern.kind || 'gutschein', amount: +Number(fern.amount || 0).toFixed(2), balance: 0,
+        issuedAt: fern.issuedAt, expiresAt: fern.expiresAt, registerId: fern.registerId || '', training: false, redemptions: [], fremd: true};
+      liste.push(g);
+    }
+    g.redemptions = vereinigen(g.redemptions, fern.redemptions);
+    const rest = +(g.amount - g.redemptions.reduce((s, r) => s + Number(r.amount || 0), 0)).toFixed(2);
+    g.balance = Math.max(0, rest);
+    const storno = g.redemptions.find((r) => r.stornoAusstellung);
+    if (storno && !g.cancelledAt) { g.cancelledAt = storno.at; g.cancelledAmount = g.amount; g.balance = 0; }
+    g.abgeglichenAm = new Date().toISOString();
+    schreib(liste);
+    return g;
+  }
+  async function holen(url) {
+    try {
+      const antwort = await fetch(url, {cache: 'no-store', signal: AbortSignal.timeout(3500)});
+      if (antwort.status === 404) return {status: 'unbekannt'};
+      if (!antwort.ok) return {status: 'offline'};
+      const daten = await antwort.json();
+      return daten?.gutschein ? {status: 'gefunden', gutschein: daten.gutschein} : {status: 'offline'};
+    } catch (e) { return {status: 'offline'}; }
+  }
+  // Ergebnis: {verbunden: true|false, gutschein: lokaler Stand nach dem Abgleich oder null}
+  async function abgleichen(code) {
+    const c = String(code || '').trim();
+    if (!/^[A-Za-z0-9-]{4,40}$/.test(c) || uebungJetzt()) return {verbunden: false, gutschein: finde(c) || null};
+    const q = '?code=' + encodeURIComponent(c);
+    let r = {status: 'offline'};
+    if (typeof global.KCSyncConnection?.buildUrl === 'function') r = await holen(global.KCSyncConnection.buildUrl('/kc-sync-voucher-lookup' + q));
+    if (r.status === 'offline') r = await holen(managerUrl('/gutscheine/abfrage' + q));
+    if (r.status === 'gefunden') return {verbunden: true, gutschein: uebernehmen(r.gutschein)};
+    return {verbunden: r.status === 'unbekannt', gutschein: finde(c) || null};
+  }
+
   global.KCGutschein = {
-    stornieren,
+    stornieren, abgleichen, vereinigen,
     ausstellen, einloesen, gutschreiben, gutschreibenFuerBon, finde, alle: lies, zustand, ZUSTAND_TEXT, melden,
     BETRAEGE, GUELTIG_JAHRE, abgelaufen, uebungsSperre,
     // Offene Verpflichtungen: Summe aller Restwerte. Das ist KEIN Gewinn, sondern Ware, die
     // der Verein noch schuldet - fuer die Jahresauswertung der entscheidende Wert.
-    offeneVerpflichtung: () => +lies().filter((g) => !abgelaufen(g) && g.training !== true)
+    offeneVerpflichtung: () => +lies().filter((g) => !abgelaufen(g) && g.training !== true && g.fremd !== true)
       .reduce((s, g) => s + g.balance, 0).toFixed(2),
   };
 })(window);
@@ -448,10 +524,20 @@
     global.KCBedienungFarbig?.gutscheinPruefen?.();   // Anzeige und Druckknopf nachziehen (seit der Rückfrage erst hier)
   }
 
-  function pruefen() {
+  let pruefLauf = 0;
+  async function pruefen() {
     const code = el('gsCode').value.trim();
-    const g = K.finde(code);
-    if (!g) { melde('gsPruefErgebnis', 'warn', 'Kein Gutschein mit dieser Nummer gefunden.'); return; }
+    if (!code) { melde('gsPruefErgebnis', 'warn', 'Bitte die Gutscheinnummer eingeben oder scannen.'); return; }
+    const lauf = ++pruefLauf;
+    melde('gsPruefErgebnis', 'info', 'Gutschein wird geprüft …');
+    const ab = await K.abgleichen(code);
+    if (lauf !== pruefLauf) return;   // inzwischen eine andere Nummer geprüft
+    const g = ab.gutschein;
+    if (!g) {
+      melde('gsPruefErgebnis', 'warn', ab.verbunden ? 'Kein Gutschein mit dieser Nummer gefunden.'
+        : 'Diesen Gutschein kennt diese Kasse nicht, und der Kassen-PC ist gerade nicht erreichbar. Bitte an der Kasse einlösen, an der er gekauft wurde, oder gleich noch einmal versuchen.');
+      return;
+    }
     const z = K.zustand(g);
     if (z === 'abgelaufen') { melde('gsPruefErgebnis', 'warn', `Dieser Gutschein war bis ${datum(g.expiresAt)} gültig.`); return; }
     if (z === 'storniert') { melde('gsPruefErgebnis', 'warn', 'Dieser Gutschein wurde storniert und ist nichts mehr wert.'); return; }
@@ -466,6 +552,7 @@
     const teil = offen > g.balance + 0.004;
     melde('gsPruefErgebnis', 'gut',
       `<strong>${esc(g.code)}</strong><br>Guthaben: <strong>${geld(g.balance)}</strong> · gültig bis ${datum(g.expiresAt)}<br>`
+      + (ab.verbunden ? '' : '<small>Kassen-PC nicht erreichbar – Stand dieser Kasse. Einlösungen an anderen Kassen sind darin vielleicht noch nicht enthalten.</small><br>')
       + (offen > 0
         ? `Offener Bon: ${geld(offen)} \u2013 davon werden ${geld(nutzbar)} angerechnet.`
           + (teil ? `<br><em>Rest von ${geld(offen - g.balance)} danach ganz normal kassieren (z. B. BAR).</em>` : '')
@@ -526,18 +613,24 @@
         <span class="kc-gs-rest">${geld(g.balance)}</span>
         <span class="kc-gs-zustand">${K.ZUSTAND_TEXT[z]}</span>
         <span class="kc-gs-datum">bis ${datum(g.expiresAt)}${z !== 'storniert' && g.redemptions.length ? ` \u00b7 ${g.redemptions.length}\u00d7 eingelöst` : ''}</span>
-        ${z === 'offen' && !g.redemptions.length ? `<button type="button" class="kc-gs-storno" data-gs-storno="${esc(g.code)}" style="grid-column:1/-1;justify-self:end;min-height:44px;padding:6px 14px;border:1px solid #b91c1c;border-radius:8px;background:#fff;color:#b91c1c;font-weight:800">Stornieren</button>` : ''}
+        ${g.fremd ? '<small class="kc-gs-fremd" style="grid-column:1/-1">an einer anderen Kasse ausgestellt</small>' : ''}
+        ${z === 'offen' && !g.redemptions.length && !g.fremd ? `<button type="button" class="kc-gs-storno" data-gs-storno="${esc(g.code)}" style="grid-column:1/-1;justify-self:end;min-height:44px;padding:6px 14px;border:1px solid #b91c1c;border-radius:8px;background:#fff;color:#b91c1c;font-weight:800">Stornieren</button>` : ''}
       </div>`;
     }).join('') : '<p class="kc-gs-leer">Keine Gutscheine für diese Auswahl.</p>';
     el('gsSumme').textContent = `Offenes Guthaben insgesamt: ${geld(K.offeneVerpflichtung())}`;
     ziel.querySelectorAll('[data-gs-storno]').forEach((b) => b.onclick = () => stornoFragen(b.dataset.gsStorno));
   }
-  function stornoFragen(code) {
-    const g = K.finde(code); if (!g) return;
+  async function stornoFragen(code) {
+    const ab = await K.abgleichen(code);
+    const g = ab.gutschein; if (!g) return;
+    if (K.zustand(g) !== 'offen' || g.redemptions.length) {
+      if (typeof global.notify === 'function') global.notify('warning', 'Von diesem Gutschein wurde inzwischen an einer Kasse etwas eingelöst – er kann nicht mehr storniert werden.', 'gutschein-storno', 8000);
+      zeichneListe(); return;
+    }
     const tun = () => { const r = K.stornieren(code, 'An der Kasse storniert');
       if (typeof global.notify === 'function') global.notify(r.ok ? 'success' : 'warning', r.ok ? `Gutschein ${g.code} storniert – ${geld(r.betrag)} bar zurückgeben.` : r.grund, 'gutschein-storno', 8000);
       zeichneListe(); };
-    if (typeof global.askConfirm === 'function' && el('confirmDialog')) global.askConfirm('Gutschein stornieren', `Gutschein ${g.code} über ${geld(g.amount)} stornieren? Der Zettel ist danach nichts mehr wert – den Betrag bar zurückgeben.`, tun);
+    if (typeof global.askConfirm === 'function' && el('confirmDialog')) global.askConfirm('Gutschein stornieren', `Gutschein ${g.code} über ${geld(g.amount)} stornieren? Der Zettel ist danach nichts mehr wert – den Betrag bar zurückgeben.${ab.verbunden ? '' : ' Achtung: Der Kassen-PC ist nicht erreichbar. Ob der Gutschein schon an einer anderen Kasse eingelöst wurde, kann nicht geprüft werden.'}`, tun);
     else tun();
   }
 
