@@ -390,6 +390,13 @@ class ManagerCompanion {
     // Kanal wie die Stammdaten - das Geheimnis selbst verlaesst den Manager dabei NICHT, es
     // gehen nur fertig signierte Nummern raus.
     if (req.method === 'GET' && url.pathname === '/api/v1/voucher-numbers') return this._voucherNumbersGet(req, res, url);
+    // KC-GUTSCHEIN-ALLE-KASSEN: eine Kasse fragt einen Gutschein nach, der an einer anderen Kasse ausgestellt wurde.
+    if (req.method === 'GET' && url.pathname === '/api/v1/voucher-lookup') {
+      const auth = this._authenticate(req);
+      if (!auth.ok) return this._json(res, 401, { error: auth.error });
+      const g = this._gutscheinLesen(url.searchParams.get('code'));
+      return this._json(res, g ? 200 : 404, g ? { gutschein: g } : { error: 'not_found' });
+    }
     if (req.method === 'GET' && url.pathname === '/api/v1/sync/status') return this._status(req, res, url);
     if (req.method === 'POST' && url.pathname === '/api/v1/credential/revoke') return this._revoke(req, res, body);
     if (req.method === 'POST' && url.pathname === '/api/v1/credential/rotate') return this._rotateCredential(req, res, body);
@@ -1125,13 +1132,6 @@ class ManagerCompanion {
             const daten = JSON.parse(koerper);
             const liste = Array.isArray(daten.gutscheine) ? daten.gutscheine : [];
             const jetzt = new Date().toISOString();
-            const einfuegen = this.db.prepare(`
-              INSERT INTO vouchers (code, kind, amount, balance, issued_at, expires_at, issued_by_register, redemptions, updated_at, signature_ok)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-              ON CONFLICT(code) DO UPDATE SET
-                balance=excluded.balance, redemptions=excluded.redemptions, updated_at=excluded.updated_at,
-                signature_ok=COALESCE(excluded.signature_ok, vouchers.signature_ok)
-            `);
             const nummerVerbraucht = this.db.prepare(
               "UPDATE voucher_numbers SET used = 1, used_at = ? WHERE code = ? AND used = 0");
             // Signatur pruefen, aber NIEMALS deswegen eine Meldung verwerfen: hinter jedem
@@ -1147,9 +1147,8 @@ class ManagerCompanion {
             try {
               for (const g of liste) {
                 if (!g || !g.code || typeof g.amount !== 'number') continue;
-                einfuegen.run(String(g.code), g.kind || 'gutschein', Number(g.amount), Number(g.balance ?? g.amount),
-                  String(g.issuedAt || jetzt), String(g.expiresAt || jetzt), g.registerId || null,
-                  JSON.stringify(g.redemptions || []), jetzt, signaturBewerten(g));
+                if (g.training === true) continue;   // Übungsgutscheine sind kein Geld (KC-GUTSCHEIN-ALLE-KASSEN)
+                this._gutscheinZusammenfuehren(g, jetzt, signaturBewerten(g));
                 nummerVerbraucht.run(jetzt, String(g.code));
                 angekommen.push(String(g.code));
               }
@@ -1162,6 +1161,13 @@ class ManagerCompanion {
             res.end(JSON.stringify({ error: 'payload_invalid' }));
           }
         });
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/gutscheine/abfrage') {
+        if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+        const g = this._gutscheinLesen(url.searchParams.get('code'));
+        res.writeHead(g ? 200 : 404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(g ? { gutschein: g } : { error: 'not_found' }));
         return;
       }
       if (req.method === 'GET' && url.pathname === '/gutscheine/liste') {
@@ -1727,16 +1733,9 @@ class ManagerCompanion {
     }
 
     if (ev.type === 'voucher') {
-      const einfuegen = this.db.prepare(`
-        INSERT INTO vouchers (code, kind, amount, balance, issued_at, expires_at, issued_by_register, redemptions, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(code) DO UPDATE SET balance=excluded.balance, redemptions=excluded.redemptions, updated_at=excluded.updated_at
-      `);
       for (const g of (Array.isArray(p.gutscheine) ? p.gutscheine : [p])) {
-        if (!g || !g.code) continue;
-        einfuegen.run(String(g.code), g.kind || 'gutschein', Number(g.amount || 0), Number(g.balance || 0),
-          String(g.issuedAt || jetzt), String(g.expiresAt || jetzt), g.registerId || g.issuedByRegister || null,
-          JSON.stringify(g.redemptions || []), jetzt);
+        if (!g || !g.code || g.training === true) continue;
+        this._gutscheinZusammenfuehren(g, jetzt, null);
       }
       return;
     }
@@ -2067,6 +2066,54 @@ class ManagerCompanion {
   // Kasse holt sich ueber ihren Companion im Voraus einen Stapel Nummern und zieht am
   // Markttag offline daraus. Faellt das WLAN aus, koennen weiter Gutscheine verkauft werden,
   // solange der Vorrat reicht - und das Geheimnis liegt trotzdem nur hier.
+  // KC-GUTSCHEIN-ALLE-KASSEN (19.12.2026): Mehrere Kassen melden denselben Gutschein, jede mit ihren Einlösungen.
+  // Früher überschrieb die letzte Meldung alles - eine Einlösung an Kasse 2 verschwand, sobald Kasse 1 ihren Stand
+  // meldete. Jetzt werden die Einlösungen vereinigt (jede nur einmal) und das Guthaben daraus neu berechnet.
+  // Ausgabebetrag, Ausgabetag und ausstellende Kasse bleiben, wie sie zuerst angekommen sind.
+  static gutscheinEinloesungSchluessel(r) {
+    if (r && r.id) return 'id:' + r.id;
+    return [r?.at, r?.registerId || '', r?.bon || '', Number(r?.amount || 0).toFixed(2), r?.storno ? 's' : '', r?.stornoAusstellung ? 'a' : ''].join('|');
+  }
+  static gutscheinVereinigen(alt, neu) {
+    const karte = new Map();
+    for (const r of [...(alt || []), ...(neu || [])]) {
+      if (!r || typeof r !== 'object') continue;
+      const k = ManagerCompanion.gutscheinEinloesungSchluessel(r);
+      if (!karte.has(k)) karte.set(k, r);
+    }
+    return [...karte.values()].sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+  }
+  _gutscheinZusammenfuehren(g, jetzt, signaturOk) {
+    const code = String(g.code);
+    const alt = this.db.prepare('SELECT amount, issued_at, expires_at, issued_by_register, redemptions FROM vouchers WHERE code = ?').get(code);
+    let altListe = [];
+    try { altListe = JSON.parse(alt?.redemptions || '[]'); } catch (e) { altListe = []; }
+    const einloesungen = ManagerCompanion.gutscheinVereinigen(altListe, Array.isArray(g.redemptions) ? g.redemptions : []);
+    const betrag = alt ? Number(alt.amount) : Number(g.amount || 0);
+    // Negativ = an zwei Kassen ohne Verbindung zusammen mehr eingelöst als drauf war. Bleibt sichtbar, wird nicht geglättet.
+    const rest = +(betrag - einloesungen.reduce((s, r) => s + Number(r.amount || 0), 0)).toFixed(2);
+    if (alt) {
+      this.db.prepare('UPDATE vouchers SET balance = ?, redemptions = ?, updated_at = ?, signature_ok = COALESCE(?, signature_ok) WHERE code = ?')
+        .run(rest, JSON.stringify(einloesungen), jetzt, signaturOk ?? null, code);
+    } else {
+      this.db.prepare(`INSERT INTO vouchers (code, kind, amount, balance, issued_at, expires_at, issued_by_register, redemptions, updated_at, signature_ok)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(code, g.kind || 'gutschein', betrag, rest, String(g.issuedAt || jetzt), String(g.expiresAt || jetzt),
+          g.registerId || g.issuedByRegister || null, JSON.stringify(einloesungen), jetzt, signaturOk ?? null);
+    }
+  }
+  _gutscheinLesen(code) {
+    const c = String(code || '').trim().toUpperCase();
+    if (!c || c.length > 40) return null;
+    const z = this.db.prepare(`SELECT code, kind, amount, balance, issued_at, expires_at, issued_by_register, redemptions, updated_at
+      FROM vouchers WHERE UPPER(code) = ?`).get(c);
+    if (!z) return null;
+    let einloesungen = [];
+    try { einloesungen = JSON.parse(z.redemptions || '[]'); } catch (e) { einloesungen = []; }
+    return { code: z.code, kind: z.kind, amount: z.amount, balance: z.balance, issuedAt: z.issued_at, expiresAt: z.expires_at,
+      registerId: z.issued_by_register, redemptions: einloesungen, updatedAt: z.updated_at };
+  }
+
   _voucherNumbersGet(req, res, url) {
     const auth = this._authenticate(req);
     if (!auth.ok) return this._json(res, 401, { error: auth.error });

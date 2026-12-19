@@ -759,6 +759,15 @@ class DeviceCompanion {
       // Eine Nummer aus dem Vorrat an die Kasse geben. Sie wird dabei sofort aus dem Vorrat
       // entfernt - lieber eine Nummer verlieren, wenn die Kasse danach abstuerzt, als
       // dieselbe Nummer zweimal fuer zwei verschiedene Gutscheine zu vergeben.
+      // KC-GUTSCHEIN-ALLE-KASSEN: Gutschein beim Manager nachschlagen (angemeldet, kurze Zeitgrenze).
+      // Nicht erreichbar = 503, nicht gefunden = 404 - die Kasse unterscheidet beides.
+      if (req.method === 'GET' && req.url.split('?')[0] === '/kc-sync-voucher-lookup') {
+        const code = new URL(req.url, 'http://x').searchParams.get('code') || '';
+        const antwort = /^[A-Za-z0-9-]{4,40}$/.test(code) ? await this._gutscheinNachschlagen(code) : { status: 400 };
+        res.writeHead(antwort.status, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(antwort.gutschein ? { gutschein: antwort.gutschein } : { error: antwort.status === 404 ? 'not_found' : 'manager_nicht_erreichbar' }));
+        return;
+      }
       if (req.method === 'GET' && req.url.split('?')[0] === '/kc-sync-voucher-number') {
         const naechste = this.db.prepare('SELECT code, qr FROM voucher_number_stock ORDER BY code LIMIT 1').get();
         if (naechste) this.db.prepare('DELETE FROM voucher_number_stock WHERE code = ?').run(naechste.code);
@@ -1008,6 +1017,22 @@ class DeviceCompanion {
   }
 
   // KC-KASSE-AUSGABE-TABLET: eine Anfrage an die Ausgabe-Sammelstelle des Managers. null = nicht erreichbar/abgelehnt.
+  async _gutscheinNachschlagen(code, zeitgrenzeMs = 3000) {
+    const pinned = this.pinned;
+    const target = this.knownManagerHost;
+    if (!pinned.credentialId || !target) return { status: 503 };
+    let uhr;
+    try {
+      const antwort = await Promise.race([
+        this._request(target, 'GET', `/api/v1/voucher-lookup?code=${encodeURIComponent(code)}`, undefined, { 'X-KC-Credential': pinned.credentialId }, pinned.fingerprint),
+        new Promise((_, nein) => { uhr = setTimeout(() => nein(new Error('zeitueberschreitung')), zeitgrenzeMs); }),
+      ]);
+      if (antwort?.gutschein) return { status: 200, gutschein: antwort.gutschein };
+      if (antwort?.error === 'not_found') return { status: 404 };
+      return { status: 503 };
+    } catch (e) { return { status: 503 }; } finally { clearTimeout(uhr); }
+  }
+
   async _ausgabeAnManager(daten, zeitgrenzeMs = 4000) {
     const pinned = this.pinned;
     if (!pinned.credentialId) return null;
