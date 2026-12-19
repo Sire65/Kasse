@@ -54,7 +54,8 @@ pr(`${n}: Gutschein – Anderer Betrag 35 €`,/35,00/.test(await p.evaluate(()=
 if(process.env.BILDER)await p.screenshot({path:`${tag}_3c_gutschein.png`});
 const vorG=await p.evaluate(()=>(window.KCGutschein?.alle?.()||JSON.parse(localStorage.getItem('kc_gutscheine_v1')||'[]')).length).catch(()=>-1);
 await p.evaluate(()=>{window.open=()=>({document:{write(){},close(){}},print(){},close(){}})});
-await k('#gsAusstellen');await p.waitForTimeout(500);
+await k('#gsAusstellen');await p.waitForTimeout(200);await p.evaluate(()=>document.getElementById('confirmAction').click());   /* r126: Rückfrage zum Betrag bestätigen */
+await p.waitForTimeout(500);
 const erg=await p.evaluate(()=>document.getElementById('gsErgebnis').textContent);
 pr(`${n}: Gutschein über 35,00 € ausgestellt`,/35,00/.test(erg)&&/ausgestellt/.test(erg),erg.slice(0,80));
 pr(`${n}: danach Anzeige zurück, Drucken grau`,await p.evaluate(()=>document.getElementById('gsAusstellen').disabled));

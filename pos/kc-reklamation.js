@@ -146,7 +146,7 @@
       if (mitAufpreis && !opt) continue;
       const k = `${p.id}|${opt ? opt.id : ''}`;
       auswahl.set(k, Math.min(99, (auswahl.get(k) || 0) + menge));
-      uebernommen.push({ key: x.key, qty: menge });
+      uebernommen.push({ key: x.key, qty: menge, wahl: k });
       if (!ersteGruppe) ersteGruppe = p.category || null;
     }
     return ersteGruppe;
@@ -154,9 +154,14 @@
   function uebernommeneAusBonNehmen() {
     if (!uebernommen.length) return;
     let st; try { st = state; } catch (e) { return; }
+    // KC-REKLAMATION-NUR-GEWAEHLTES (19.12.2026, zweite Prüfung): Aus dem Bon geht nur, was am Ende wirklich reklamiert wird.
+    // Vorher verschwanden auch Artikel, die im Fenster auf 0 gesetzt wurden (z. B. die Getränke des wartenden Kunden).
+    const rest = new Map(auswahl);
     for (const u of uebernommen) {
       const i = st.cart.findIndex((x) => x.key === u.key); if (i < 0) continue;
-      st.cart[i].qty = Number(st.cart[i].qty) - u.qty;
+      const nimm = Math.min(u.qty, rest.get(u.wahl) || 0); if (!(nimm > 0)) continue;
+      rest.set(u.wahl, (rest.get(u.wahl) || 0) - nimm);
+      st.cart[i].qty = Number(st.cart[i].qty) - nimm;
       if (!(st.cart[i].qty > 0)) st.cart.splice(i, 1);
     }
     if (st.selectedCartKey && !st.cart.some((x) => x.key === st.selectedCartKey)) st.selectedCartKey = st.cart.length ? st.cart[st.cart.length - 1].key : null;

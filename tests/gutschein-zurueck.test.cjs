@@ -22,7 +22,8 @@ for(const [seite,vb,vh] of [['pos',1280,800],['schulung/pos',1180,820]]){
  const zu=await p.evaluate(()=>{const k=document.querySelector('#gutscheinDialog [data-gs-schliessen]'),r=k&&k.getBoundingClientRect();return !!r&&r.height>0&&r.bottom<=innerHeight});
  pr(`${n}: Gutscheinfenster hat sichtbar „Schließen“`,zu);
  await p.click('#gutscheinDialog [data-gs-betrag="10"]');
- const [fenster]=await Promise.all([ctx.waitForEvent('page'),p.click('#gsAusstellen')]);
+ await p.click('#gsAusstellen');   /* r126: erst die Rückfrage zum Betrag, dann das Druckfenster */
+ const [fenster]=await Promise.all([ctx.waitForEvent('page'),p.click('#confirmAction')]);
  await fenster.waitForLoadState();await fenster.waitForTimeout(300);
  const a=await fenster.evaluate(()=>{const z=document.querySelector('.kc-bon-zurueck'),zr=z&&z.getBoundingClientRect(),kopf=document.querySelector('.kopf')?.getBoundingClientRect();
   return {zurueck:z&&z.textContent,links:!!zr&&zr.left<20&&zr.top<20,frei:!!zr&&!!kopf&&zr.bottom<=kopf.top,gutschein:/GUTSCHEIN/.test(document.body.textContent)&&/GS-\d{4}-(\d+-)?\d{4}-\d{2}/.test(document.body.textContent)}});
