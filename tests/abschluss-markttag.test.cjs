@@ -42,7 +42,7 @@ const verkauf=(pg,zeit,id)=>pg.evaluate(([zeit,id])=>{saveTransactions([...readT
     await pg.goto(`http://127.0.0.1:8796/${seite}/index.html`);await pg.waitForTimeout(3500);
     const start=pg.getByText('KASSE STARTEN',{exact:true});if(await start.count())await start.first().click();
     for(let i=0;i<20&&!(await pg.locator('#kcPinLockOverlay').count());i++)await pg.waitForTimeout(300);
-    if(await pg.locator('#kcPinLockOverlay').count()){for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');await pg.waitForTimeout(1500);}
+    if(await pg.locator('#kcPinLockOverlay').count()){for(let i=0;i<2&&await pg.locator('#kcPinLockOverlay').count();i++){if(i)await pg.waitForTimeout(300);for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');}/* r127: neue PIN zweimal */await pg.waitForTimeout(1500);}
     await zu(pg);await pg.evaluate(()=>{try{state.cart.length=0}catch(e){}});
 
     // 1. Verkäufe von gestern, Abschluss heute → Frage erscheint, Tag der Verkäufe vorgewählt

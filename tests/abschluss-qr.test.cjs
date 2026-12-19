@@ -54,7 +54,7 @@ const aus=(pg)=>pg.evaluate(()=>document.querySelector('#createClosingCode').dis
     await pg.goto(`http://127.0.0.1:8795/${seite}/index.html`);await pg.waitForTimeout(3500);
     const start=pg.getByText('KASSE STARTEN',{exact:true});if(await start.count())await start.first().click();
     for(let i=0;i<20&&!(await pg.locator('#kcPinLockOverlay').count());i++)await pg.waitForTimeout(300);
-    if(await pg.locator('#kcPinLockOverlay').count()){for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');await pg.waitForTimeout(1500);}
+    if(await pg.locator('#kcPinLockOverlay').count()){for(let i=0;i<2&&await pg.locator('#kcPinLockOverlay').count();i++){if(i)await pg.waitForTimeout(300);for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');}/* r127: neue PIN zweimal */await pg.waitForTimeout(1500);}
     await pg.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());try{state.cart.length=0}catch(e){}});
 
     // 1. Karte scannen → direkt der Abschluss, schlichte Ansicht, keine PIN

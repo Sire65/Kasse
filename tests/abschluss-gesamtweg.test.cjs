@@ -75,7 +75,7 @@ async function abschirmen(pg){
   await kasse.goto('http://127.0.0.1:8797/pos/index.html');await kasse.waitForTimeout(3500);
   const start=kasse.getByText('KASSE STARTEN',{exact:true});if(await start.count())await start.first().click();
   for(let i=0;i<20&&!(await kasse.locator('#kcPinLockOverlay').count());i++)await kasse.waitForTimeout(300);
-  if(await kasse.locator('#kcPinLockOverlay').count()){for(const z of '1234')await kasse.click(`[data-pin-taste="${z}"]`);await kasse.click('#kcPinSubmit');await kasse.waitForTimeout(1500);}
+  if(await kasse.locator('#kcPinLockOverlay').count()){for(let i=0;i<2&&await kasse.locator('#kcPinLockOverlay').count();i++){if(i)await kasse.waitForTimeout(300);for(const z of '1234')await kasse.click(`[data-pin-taste="${z}"]`);await kasse.click('#kcPinSubmit');}/* r127: neue PIN zweimal */await kasse.waitForTimeout(1500);}
   await kasse.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());
     window.KCSyncConnection=Object.assign(window.KCSyncConnection||{},{buildUrl:(p)=>'http://127.0.0.1:8797/companion'+p});});
   async function tagLaeuft(kasseId,anfang,bar){

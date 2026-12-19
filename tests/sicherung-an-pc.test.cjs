@@ -81,7 +81,7 @@ for (const d of ['pos', 'schulung/pos']) {
       await pg.goto(`${basis}/pos/index.html?kcHost=127.0.0.1&kcPort=${STATUS}&kcRegisterId=KASSE-02`); await pg.waitForTimeout(3500);
       const start = pg.getByText('KASSE STARTEN', { exact: true }); if (await start.count()) await start.first().click();
       for (let i = 0; i < 20 && !(await pg.locator('#kcPinLockOverlay').count()); i++) await pg.waitForTimeout(300);
-      if (await pg.locator('#kcPinLockOverlay').count()) { for (const z of '1234') await pg.click(`[data-pin-taste="${z}"]`); await pg.click('#kcPinSubmit'); await pg.waitForTimeout(1500); }
+      if (await pg.locator('#kcPinLockOverlay').count()) {for(let i=0;i<2&&await pg.locator('#kcPinLockOverlay').count();i++){if(i)await pg.waitForTimeout(300);for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');}/* r127: neue PIN zweimal */ await pg.waitForTimeout(1500); }
       const zu = async () => { await pg.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close())); await pg.waitForTimeout(400); };
       const meldung = () => pg.evaluate(() => { const d = document.querySelector('#messageDialog'); return d && d.open ? d.textContent.replace(/\s+/g, ' ').trim() : ''; });
       await zu();
