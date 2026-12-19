@@ -28,18 +28,18 @@ const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', 
 const server = http.createServer((q, r) => { const p = path.join(W, decodeURIComponent(q.url.split('?')[0])); fs.readFile(p, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(p)] || 'application/octet-stream' }); r.end(d); }); });
 
 // Erwartete Werte, von Hand gerechnet aus den Standardpreisen (Glühwein 3,50 + 2,00 Glaspfand, 19 % · Grünkohl 5,50, 7 % ·
-// Feuerzangenbowle 5,00 + 2,00 + 2,00 Pfand, 19 % · Kombi Grünkohl + Glühwein 9,00 + 2,00 Pfand · Glasrückgabe −2,00, 0 %).
+// Feuerzangenbowle 5,00 + 2,00 + 2,00 Pfand, 19 % · Kombi Grünkohl + Glühwein 9,00 + 2,00 Pfand · Glasrückgabe −2,00, 19 % – Entgeltminderung § 17 UStG, r133).
 const SOLL = {
   bar: { due: 11.00, saetze: { 19: 5.50, 7: 5.50 }, rueckgeld: 9.00 },
   kombi: { due: 11.00, saetze: { 19: 5.50, 7: 5.50 } },                 // 9,00 nach Einzelpreisen 3,50 : 5,50 geteilt, Pfand 19 %
   feuer: { due: 18.00, saetze: { 19: 18.00 } },
   halb: { due: 3.75, saetze: { 19: 3.75 } },                            // halber Glühwein 1,75 + volles Glaspfand 2,00
-  rueckgabe: { due: -4.00, saetze: { 0: -4.00 } },
+  rueckgabe: { due: -4.00, saetze: { 19: -4.00 } },
   teilzahlung: { due: 7.50, umsatz: 11.00, saetze: { 19: 5.50, 7: 5.50 } },
   aufrunden: { due: 5.50, saetze: { 7: 5.50 }, trinkgeld: 0.50 },
   storno: { due: -11.00, saetze: { 19: -5.50, 7: -5.50 } },
   reklamation: { due: -3.50, saetze: { 19: -3.50 } },
-  spende: { due: -2.00, saetze: { 0: -2.00 } },
+  spende: { due: -2.00, saetze: { 19: -2.00 } },
   diversOhne: { due: 4.00, ohne: 4.00 },
   diversMit: { due: 3.00, saetze: { 7: 3.00 } },
 };
