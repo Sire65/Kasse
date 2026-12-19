@@ -21,7 +21,7 @@ const BONS = [
 for (const ordner of ['', 'schulung/']) {
   const core = require(path.join(W, ordner, 'cores/sales-import-core/sales-import-core.js'));
   const na = ordner || 'haupt/';
-  pr(`${na} Core 0.5.3`, core.VERSION === '0.5.3', core.VERSION);
+  pr(`${na} Core 0.5.4`, core.VERSION === '0.5.4', core.VERSION);
   const t = core.transaction(BONS[2]);
   pr(`${na} originalType bleibt beim Import erhalten`, t.originalType === 'personal' && t.type === 'reversal');
   pr(`${na} normaler Verkauf bekommt kein originalType`, !('originalType' in core.transaction(BONS[0])));
@@ -62,7 +62,7 @@ const s = http.createServer((q, r) => { const p = path.join(W, decodeURIComponen
         const tb = document.createElement('tbody'); window.KCSonderbuchungen.tabelle('personal', tb);
         return { core: window.KCSalesImportCore.VERSION, umsatz, bons: [...new Set(zeilen.map((x) => x.bon))].sort(), personal: d.personalWert, helfer: d.helferWert, konto: d.kontoWert, personalVorg: d.personal.length, liste: tb.textContent };
       }, BONS);
-      pr(`${seite}: lädt Core 0.5.3`, r.core === '0.5.3', r.core);
+      pr(`${seite}: lädt Core 0.5.4`, r.core === '0.5.4', r.core);
       pr(`${seite}: Umsatz 8,00 EUR wie an der Kasse (vorher −4,00)`, r.umsatz === 8, String(r.umsatz));
       pr(`${seite}: Personal-/Helferbon und ihre Stornos stehen nicht im Umsatz`, r.bons.join() === 'K1,K1S,V1', r.bons.join());
       pr(`${seite}: Sonderbuchungen – Personal 0, Helfer 0, Auf Konto 0 (vorher 12 / 5 / 40)`, r.personal === 0 && r.helfer === 0 && r.konto === 0, JSON.stringify([r.personal, r.helfer, r.konto]));

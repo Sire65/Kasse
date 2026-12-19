@@ -1,6 +1,6 @@
 (function(global){
   "use strict";
-  const VERSION="0.5.3",text=(value,max=120)=>String(value??"").slice(0,max),num=value=>Number(value)||0;
+  const VERSION="0.5.4",text=(value,max=120)=>String(value??"").slice(0,max),num=value=>Number(value)||0;
   // 0.3.0 (23.09.2026): Warengruppe und Leihglaeser (bei Personal/Helfer weggelassenes Pfand) und die
   // Helfer-Gruppe bleiben erhalten - vorher warf der Import alles ausser id/name/qty/price weg, eine
   // Helfer-Auswertung im PC-Manager haette keine einzige Gruppe gesehen. Altes Format bleibt lesbar.
@@ -66,7 +66,25 @@
   // Zahlungsmittel (wie im Tagesabschluss der Kasse: Umsatz = Bonbetrag + Gutschein). Weicht die Summe der Zeilen vom
   // Bonbetrag ab (z. B. schlanker Bon ohne Einzelbetraege), steht der Rest offen als "nicht aufgeschluesselt" da -
   // nie stillschweigend. Vorgaenge ohne Kassenbetraege (alter Speicher) rechnen wie bisher Preis x Menge.
-  const istPfandZeile=row=>row?.category==="Pfand"||/pfand|r[üu]ckgabe/i.test(String(row?.name||""));
+  // 0.5.4 (KC-PFAND-KENNZEICHEN): Pfand erkennt man an der Warengruppe "Pfand", die jede Bonzeile von der Kasse mitbringt.
+  // Bisher reichte schon "pfand" oder "Rückgabe" im Namen - ein Artikel "Rückgabe-Becher Kakao" oder ein umbenannter
+  // Pfandartikel zählte dann falsch. Der Name gilt nur noch bei sehr alten Zeilen ohne Warengruppe.
+  function istPfand(row){
+    if(!row)return false;if(row.anteil==="pfandAus"||row.anteil==="pfandZurueck")return true;
+    const gruppe=row.category||row.article?.category;
+    return gruppe?gruppe==="Pfand":/pfand|r[üu]ckgabe/i.test(String(row.name||""));
+  }
+  const istPfandZeile=istPfand;
+  // 0.5.4 (KC-TAGESGRENZE): Kalendertag eines Vorgangs in deutscher Zeit. Die Kasse speichert die Zeit in UTC
+  // ("…T23:30:00.000Z" ist schon 00:30 Uhr am Folgetag). Mit slice(0,10) landeten Verkäufe zwischen 0 und 1 Uhr
+  // (Sommer: 2 Uhr) im Vortag.
+  let tagFormat=null;
+  function tag(value){
+    const s=String(value??"");if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;
+    const d=new Date(s);if(!s||Number.isNaN(d.getTime()))return s.slice(0,10);
+    try{tagFormat=tagFormat||new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit"});const t=tagFormat.format(d);if(/^\d{4}-\d{2}-\d{2}$/.test(t))return t}catch{}
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  }
   function bonZeilen(tx){
     const out=[];let gutschein=0;
     for(const it of Array.isArray(tx?.items)?tx.items:[]){
@@ -109,6 +127,6 @@
   }
   function parseStorage(serialized){if(!serialized)return[];try{return unpack(JSON.parse(serialized))}catch{return[]}}
   function stringifyStorage(rows){return JSON.stringify(pack(rows))}
-  const api={VERSION,item,transaction,merge,bonZeilen,zusammensetzung,pack,unpack,parseStorage,stringifyStorage};global.KCSalesImportCore=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
+  const api={VERSION,item,transaction,merge,bonZeilen,zusammensetzung,istPfand,tag,pack,unpack,parseStorage,stringifyStorage};global.KCSalesImportCore=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
   global.KCReleaseManifest?.register?.("salesImportCore",VERSION);
 })(typeof window!=="undefined"?window:globalThis);

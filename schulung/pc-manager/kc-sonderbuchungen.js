@@ -24,8 +24,10 @@
       bediener: (($('rOperator') || {}).value || '').trim().toLowerCase()
     };
   }
+  // 1.0.2 (KC-TAGESGRENZE): deutscher Kalendertag statt UTC-Tag (Sales-Import-Core 0.5.4).
+  const tagVon = (t) => (window.KCSalesImportCore && window.KCSalesImportCore.tag) ? window.KCSalesImportCore.tag(t) : String(t || '').slice(0, 10);
   function passt(f, x) {
-    const tag = String(x.time || '').slice(0, 10);
+    const tag = tagVon(x.time);
     return !x.training && (!f.rid || x.registerId === f.rid) && (!f.von || tag >= f.von) && (!f.bis || tag <= f.bis)
       && (!f.bediener || String(x.operator || '').toLowerCase().includes(f.bediener));
   }
@@ -124,7 +126,7 @@
     const zeilen = [];
     rows.forEach((t) => (t.items || []).forEach((i) => {
       const wer = typ === 'helfer' ? (t.helperGroup || 'ohne Gruppe') : (t.operator || 'Team');
-      zeilen.push(`<tr><td>${esc(t.registerName || t.registerId)}</td><td>${esc(String(t.time || '').slice(0, 10))}</td><td>${esc(t.bon || '')}</td><td>${istStorno(t) ? 'Storno · ' : ''}${esc(wer)} · ${esc(i.name)}${i.leih ? ' · Leihglas' : ''}</td><td>${Number(i.qty || 0)}</td><td>${geld(Number(i.price || 0) * Number(i.qty || 0))}</td></tr>`);
+      zeilen.push(`<tr><td>${esc(t.registerName || t.registerId)}</td><td>${esc(tagVon(t.time))}</td><td>${esc(t.bon || '')}</td><td>${istStorno(t) ? 'Storno · ' : ''}${esc(wer)} · ${esc(i.name)}${i.leih ? ' · Leihglas' : ''}</td><td>${Number(i.qty || 0)}</td><td>${geld(Number(i.price || 0) * Number(i.qty || 0))}</td></tr>`);
     }));
     body.innerHTML = zeilen.join('') || `<tr><td colspan="6">Keine ${typ === 'helfer' ? 'Helfer' : 'Personal'}-Buchungen im gewählten Zeitraum.</td></tr>`;
     return true;

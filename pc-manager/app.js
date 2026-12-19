@@ -1118,6 +1118,11 @@ el("importSales").onclick=()=>requireAuth(async()=>{
     a.click();URL.revokeObjectURL(a.href);
   };
 })();
+/* KC-TAGESGRENZE (r130): Kalendertag in deutscher Zeit (Sales-Import-Core 0.5.4). Vorher wurden die ersten 10 Zeichen der Zeit genommen -
+   das ist der UTC-Tag, Verkäufe zwischen 0 und 1 Uhr (Sommer 2 Uhr) zählten zum Vortag. */
+function kcTag(t){const c=window.KCSalesImportCore;return c?.tag?c.tag(t):String(t||"").slice(0,10)}
+/* KC-PFAND-KENNZEICHEN (r130): Pfand an der Warengruppe erkennen, nicht am Namen. */
+function kcIstPfand(r){const c=window.KCSalesImportCore;return c?.istPfand?c.istPfand(r):(r?.category?r.category==="Pfand":/pfand|r[üu]ckgabe/i.test(String(r?.name||"")))}
 function filteredSales(){
   const rid=el("rRegister").value,g=el("rGroup").value,from=el("rFrom").value,to=el("rTo").value;
   const operator=(el("rOperator")?.value||"").trim().toLowerCase();
@@ -1126,13 +1131,13 @@ function filteredSales(){
   sales.filter(t=>
     !t.training&&t.type!=="personal"&&t.type!=="helfer"&&t.originalType!=="personal"&&t.originalType!=="helfer"&&
     (!rid||t.registerId===rid)&&
-    (!from||String(t.time).slice(0,10)>=from)&&
-    (!to||String(t.time).slice(0,10)<=to)&&
+    (!from||kcTag(t.time)>=from)&&
+    (!to||kcTag(t.time)<=to)&&
     (!operator||String(t.operator||"").toLowerCase().includes(operator))&&
     (!payment||String(t.method||t.payment||"").startsWith(payment))
   ).forEach(t=>bonZeilenFuerAuswertung(t).forEach(i=>{
     const a=i.virtuell?null:articles.find(a=>a.id===i.id||a.name===i.name);
-    if(!g||(i.virtuell?i.category:a?.category)===g)rows.push({...i,bon:t.bon||t.bonNumber,date:String(t.time).slice(0,10),time:t.time,registerId:t.registerId,registerName:t.registerName,operator:t.operator||"",payment:t.method||t.payment||"",mitKassenbetrag:!!t.betraege})
+    if(!g||(i.virtuell?i.category:a?.category)===g)rows.push({...i,bon:t.bon||t.bonNumber,date:kcTag(t.time),time:t.time,registerId:t.registerId,registerName:t.registerName,operator:t.operator||"",payment:t.method||t.payment||"",mitKassenbetrag:!!t.betraege})
   }));
   return rows
 }
@@ -1165,14 +1170,14 @@ function renderReport(){
   if(window.KCSonderbuchungen?.tabelle?.(el("rDataType").value,el("reportBody")))return;
   if(el("rDataType").value==="withdrawals"){
     const rid=el("rRegister").value,from=el("rFrom").value,to=el("rTo").value,operator=(el("rOperator").value||"").trim().toLowerCase();
-    const rows=cashWithdrawals.filter(item=>!item.training&&(!rid||item.registerId===rid)&&(!from||String(item.time).slice(0,10)>=from)&&(!to||String(item.time).slice(0,10)<=to)&&(!operator||String(item.operator||"").toLowerCase().includes(operator)));
-    el("reportBody").innerHTML=rows.map(item=>{const articles=(item.complaint?.articles||[]).map(article=>`${article.qty}× ${cleanText(article.name,80)}`).join(", "),detail=item.reason==="Reklamation"?`Reklamation · ${cleanText(item.complaint?.reason,120)}${articles?` · ${articles}`:""}`:`${cleanText(item.reason,120)}${item.aushilfe?.name?` · ${cleanText(item.aushilfe.name,40)}`:""}`;return `<tr><td>${cleanText(item.registerName||item.registerId,80)}</td><td>${String(item.time).slice(0,10)}</td><td>${cleanText(item.complaint?.refundBon||item.complaint?.reference||"",40)}</td><td>${detail}</td><td>${item.complaint?.articles?.reduce((sum,article)=>sum+Number(article.qty||0),0)||1}</td><td>${money(-Math.abs(Number(item.amount||0)))}</td></tr>`}).join("");
+    const rows=cashWithdrawals.filter(item=>!item.training&&(!rid||item.registerId===rid)&&(!from||kcTag(item.time)>=from)&&(!to||kcTag(item.time)<=to)&&(!operator||String(item.operator||"").toLowerCase().includes(operator)));
+    el("reportBody").innerHTML=rows.map(item=>{const articles=(item.complaint?.articles||[]).map(article=>`${article.qty}× ${cleanText(article.name,80)}`).join(", "),detail=item.reason==="Reklamation"?`Reklamation · ${cleanText(item.complaint?.reason,120)}${articles?` · ${articles}`:""}`:`${cleanText(item.reason,120)}${item.aushilfe?.name?` · ${cleanText(item.aushilfe.name,40)}`:""}`;return `<tr><td>${cleanText(item.registerName||item.registerId,80)}</td><td>${kcTag(item.time)}</td><td>${cleanText(item.complaint?.refundBon||item.complaint?.reference||"",40)}</td><td>${detail}</td><td>${item.complaint?.articles?.reduce((sum,article)=>sum+Number(article.qty||0),0)||1}</td><td>${money(-Math.abs(Number(item.amount||0)))}</td></tr>`}).join("");
     return;
   }
   if(el("rDataType").value==="tips"){
     const rid=el("rRegister").value,from=el("rFrom").value,to=el("rTo").value,operator=(el("rOperator").value||"").trim().toLowerCase();
-    const tips=managerTips.filter(t=>!t.training&&(!rid||t.registerId===rid)&&(!from||String(t.time).slice(0,10)>=from)&&(!to||String(t.time).slice(0,10)<=to)&&(!operator||String(t.operator||"").toLowerCase().includes(operator)));
-    el("reportBody").innerHTML=tips.map(t=>`<tr><td>${escAttr(t.registerName||t.registerId)}</td><td>${String(t.time).slice(0,10)}</td><td>${t.bonNumber||""}</td><td>Trinkgeld · ${escAttr(t.source)}</td><td>1</td><td>${money(t.amount)}</td></tr>`).join("");
+    const tips=managerTips.filter(t=>!t.training&&(!rid||t.registerId===rid)&&(!from||kcTag(t.time)>=from)&&(!to||kcTag(t.time)<=to)&&(!operator||String(t.operator||"").toLowerCase().includes(operator)));
+    el("reportBody").innerHTML=tips.map(t=>`<tr><td>${escAttr(t.registerName||t.registerId)}</td><td>${kcTag(t.time)}</td><td>${t.bonNumber||""}</td><td>Trinkgeld · ${escAttr(t.source)}</td><td>1</td><td>${money(t.amount)}</td></tr>`).join("");
     return;
   }
   const rows=filteredSales();
@@ -1210,7 +1215,9 @@ function renderDashboard(){
      zurückgenommenen. Mit den vollständigen Vorführdaten wären das 6.708 gewesen, obwohl
      kein einziges Glas zurückgegeben wurde.
      Eine Rückgabe erkennt man am negativen Betrag - das Geld geht an den Kunden zurück. */
-  el("kpiDeposit").textContent=rows.filter(r=>!r.virtuell&&(Number(r.price)<0||/r[üu]ckgabe/i.test(r.name||""))).reduce((s,r)=>s+Math.abs(Number(r.qty)||0),0);
+  /* r130 KC-PFAND-KENNZEICHEN: "negativer Preis" traf auch Rabattzeilen (Rabatt ist ein negativer Preis) und zählte sie
+     als zurückgegebene Gläser. Jetzt nur Pfandzeilen (Warengruppe Pfand) mit Rückzahlung. */
+  el("kpiDeposit").textContent=rows.filter(r=>!r.virtuell&&(r.anteil?r.anteil==="pfandZurueck":kcIstPfand(r)&&zeilenBetrag(r)<0)).reduce((s,r)=>s+Math.abs(Number(r.qty)||0),0);
   renderUmsatzZusammensetzung(rows);
   /* Halbe Portionen: die Bonzeile bringt portionFactor 0.5 mit. Gezaehlt wird die Menge,
      nicht der Umsatz - die Frage im Verein ist "wie oft wurde geteilt", nicht "wie viel Geld". */
@@ -1224,11 +1231,11 @@ function renderDashboard(){
   el("kpiActiveRegisters").textContent=new Set(rows.map(r=>r.registerId)).size;
   el("kpiTraining").textContent=sales.filter(t=>t.training).length;el("kpiTips").textContent=money(managerTips.filter(t=>!t.training).reduce((s,t)=>s+Number(t.amount||0),0));
   drawBar(el("registerChart"),aggregate(rows,r=>r.registerName||r.registerId));
-  drawPie(el("groupChart"),aggregate(rows,r=>r.virtuell?r.category:articles.find(a=>a.id===r.id||a.name===r.name)?.category||"Sonstiges"));
+  drawPie(el("groupChart"),aggregate(rows,r=>r.virtuell?r.category:articles.find(a=>a.id===r.id||a.name===r.name)?.category||r.category||(kcIstPfand(r)?"Pfand":"Sonstiges")));
   /* Pfand ist kein Verkauf. Ohne diese Trennung stand "Glaspfand" mit 19.996 EUR als
      Top-Artikel Nummer eins über allen Speisen und Getränken - richtig gerechnet, aber
      als Aussage falsch: verkauft wurde Glühwein, das Glas ist nur geliehen. */
-  drawBar(el("articleChart"),aggregate(rows.filter(r=>r.category!=="Pfand"&&!r.virtuell&&!/pfand/i.test(r.name||"")),r=>r.name),true);
+  drawBar(el("articleChart"),aggregate(rows.filter(r=>!r.virtuell&&!kcIstPfand(r)&&r.anteil!=="rabatt"&&!r.discountLine),r=>r.name),true);
   drawBar(el("hourChart"),aggregate(rows,r=>String(new Date(r.time).getHours()).padStart(2,"0")+":00"));
   drawBar(el("operatorChart"),aggregate(rows,r=>r.operator||"Ohne Zuordnung"));
   const combos={};

@@ -12,7 +12,7 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.3.0",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.3.1",TAXONOMIE="2.4",WAEHRUNG="EUR";
   const UST={1:[19,"Allgemeiner Steuersatz (§ 12 Abs. 1 UStG)"],2:[7,"Ermäßigter Steuersatz (§ 12 Abs. 2 UStG)"],5:[0,"Nicht Steuerbar"],6:[0,"Umsatzsteuerfrei"],7:[0,"UmsatzsteuerNichtErmittelbar"]};
   const r2=v=>Math.round((Number(v)||0)*100)/100,num=v=>Number(v)||0;
   // 1.3.0 (KC-MWST-PAKET): gemeinsamer MwSt-Kern - Kombi mit verschiedenen Sätzen, gemischtes Pfand und Rabatte auf Ware mit
@@ -54,7 +54,9 @@
     const satz=(UST[schluessel]||[0])[0],netto=satz?brutto/(1+satz/100):brutto;
     return {brutto,netto,ust:brutto-netto};
   }
-  const istPfandName=it=>it?.category==="Pfand"||/pfand|r[üu]ckgabe/i.test(String(it?.name||""));
+  // 1.3.1 (KC-PFAND-KENNZEICHEN): Warengruppe "Pfand" entscheidet; der Name nur bei alten Zeilen ohne Warengruppe
+  // (gleiche Regel wie Sales-Import-Core 0.5.4).
+  const istPfandName=it=>it?.category?it.category==="Pfand":/pfand|r[üu]ckgabe/i.test(String(it?.name||""));
 
   // ---- Ein Bon -> Kopf, Positionen, Zahlung ---------------------------------------------------------------------------
   function bonAufbereiten(bon,artikelMap){

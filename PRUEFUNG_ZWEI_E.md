@@ -41,3 +41,17 @@ klappt MwSt-Block und Bediener auf. Beim Drucken ist immer alles sichtbar. Perso
 Paket 5: Tagesgrenze (UTC) in der Auswertung, Auswertung mit/ohne Pfand, Pfand-Erkennung per Kennzeichen statt Name ·
 Rechen-TÜV über alle Fälle · Alkohol-Hinweis · eigene Steuersätze außer 19/7/0 im Finanzamt-Export ·
 übrige Punkte aus `PRUEFUNG_ZWEI_D.md`.
+
+---
+
+# Paket 5 „Richtig zählen in der Auswertung“ (r130, 19.12.2026)
+Test: `node tests/tagesgrenze-pfand.test.cjs`.
+
+| Befund | Jetzt |
+|---|---|
+| Tagesgrenze (KC-TAGESGRENZE): Der PC-Manager nahm den UTC-Tag. Verkäufe, Entnahmen und Trinkgeld zwischen 0 und 1 Uhr (Sommer 2 Uhr) zählten zum Vortag | deutscher Kalendertag (Europe/Berlin) in Verkaufsbericht, Entnahmen, Trinkgeld und „Ohne Umsatz“; eine Quelle: Import-Kern 0.5.4 `tag()` |
+| Pfand am Namen (KC-PFAND-KENNZEICHEN): „pfand“ oder „Rückgabe“ im Namen machte eine Zeile zu Pfand – ein Artikel „Rückgabe-Becher Kakao“ fehlte in den Top-Artikeln, ein umbenannter Pfandartikel konnte falsch zählen | Warengruppe „Pfand“ entscheidet (bringt jede Bonzeile von der Kasse mit). Nur sehr alte Zeilen ohne Warengruppe werden weiter am Namen erkannt. Gleiche Regel in Import-Kern 0.5.4, Analyse-Kern 0.1.4 und Finanzamt-Export 1.3.1 |
+| Kachel „Pfandrückgaben“ zählte jede Zeile mit negativem Preis – auch Rabattzeilen | zählt nur Pfandzeilen mit Rückzahlung |
+| Top-Artikel zeigte Rabattzeilen als Artikel; Warengruppen-Kreis buchte gelöschte Artikel unter „Sonstiges“ | Rabatt nicht in den Top-Artikeln; Warengruppe der Bonzeile als Rückfall |
+
+Gesamtumsatz und Zusammensetzung (Ware + Pfand aus − Pfand zurück) waren schon richtig (KC-MANAGER-UMSATZ-WIE-KASSE) und bleiben unverändert.
