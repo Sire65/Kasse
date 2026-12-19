@@ -79,10 +79,10 @@ Ergebnis: alles stimmt. Gefunden und behoben:
 | „Divers“ (Freie Zahlung) hatte nie einen Steuersatz und ließ sich auch nicht einstellen | Einstellung „Steuersatz für Divers“ an der Kasse und in der Bonvorlage des PC-Managers (19/7/0 %). Ohne Einstellung wie bisher nichts geraten: Bon, X-Bericht und Export zeigen „ohne Steuersatz-Angabe“ |
 
 Offen für Verein/Steuerberatung:
-- **Außer-Haus-Becher** (1,00 €) hat keinen Steuersatz – bitte im PC-Manager eintragen (der Test meldet das als Hinweis).
+- ~~Außer-Haus-Becher ohne Steuersatz~~ → geklärt in r133: 7 % (siehe unten).
 - **Pfand als Spende** steht im Finanzamt-Export als „Einzahlung“ mit Steuerschlüssel 7 („nicht ermittelbar“). Ob dort Schlüssel 5
   („nicht steuerbar“) richtig ist, bitte mit der Steuerberatung klären; geändert wurde nichts.
-- Pfand-Rückgabeartikel 0 % gegenüber Pfand zum Satz der Ware (siehe oben, Paket MwSt).
+- ~~Pfand-Rückgabeartikel 0 %~~ → geklärt in r133: alle Glas-/Feuerzangenpfand-Artikel 19 % (siehe unten).
 - EC-Kartenzahlung gibt es an der Kasse noch nicht; der Test deckt Bar, Gutschein und die internen Buchungsarten ab.
 
 ---
@@ -99,3 +99,37 @@ gewählt: „16+ ruhig, 18+ pulsiert“.
   Schuss oder Kombi), pulsiert „18+ Ausweis?“ dreimal kurz und bleibt dann ruhig stehen; weitere 18er im selben Bon pulsieren
   nicht erneut. Bei der Geräteeinstellung „weniger Bewegung“ pulsiert nichts.
 - **Kacheln:** kleine Marke 16 bzw. 18 neben dem Preis.
+
+---
+
+# Steuersätze Becher und Pfand (r133, 19.12.2026) – KC-BECHER-MWST, KC-PFAND-MWST
+Test: `node tests/becher-pfand-steuersatz.test.cjs`. Entscheidung des Betreibers nach Klärung:
+
+| Artikel | Bruttopreis | MwSt. |
+|---|---|---|
+| Außer-Haus-Becher (Thermobecher als Speisenverpackung) | 1,00 € | 7 % |
+| Glaspfand Ausgabe | +2,00 € | 19 % |
+| Glaspfand Rückgabe | −2,00 € | 19 % |
+| Feuerzangenpfand Ausgabe | +2,00 € | 19 % |
+| Feuerzangenpfand Rückgabe | −2,00 € | 19 % |
+| Glas + Zange zurück | −4,00 € | 19 % |
+
+- Der **Einkauf** der Becher (19 %) läuft über die Buchhaltung, nicht über die Kasse.
+- Die **Pfandrückgabe** ist eine Entgeltminderung nach § 17 UStG: sie korrigiert die beim Verkauf vereinnahmte Umsatzsteuer.
+  Mit dem früheren Standard 0 % ging das nicht; jetzt mindert die Rückgabe die 19-%-Umsatzsteuer
+  (Beispiel: Glühwein 3,50 € + Glasrückgabe −2,00 € → 1,50 € mit 0,24 € MwSt).
+- Pfand, das direkt an einem verkauften Artikel hängt (z. B. Glühwein mit Glas), folgt wie bisher dem Satz der Ware – bei
+  Getränken also ebenfalls 19 %.
+- Umsetzung: Standardwerte in Kasse, Schulung und PC-Manager (inkl. Artikelkatalog). **Bestehende Geräte** werden einmalig
+  umgestellt (Becher auf 7 %, Pfand von 0 % auf 19 %); danach bleibt, was im PC-Manager gepflegt wird. Fehlt einem Artikel
+  später der Satz ganz, rät die Kasse weiterhin nicht (Bon: „ohne Steuersatz-Angabe“).
+
+## Trinkgeld und Spenden (r133) – KC-TRINKGELD-AN
+- Betreiber: „Trinkgeld bekommen die Mitglieder“ (der Club ist kein eingetragener Verein). Finanzamt-Export daher
+  `TrinkgeldAN`, Schlüssel 5 „Nicht Steuerbar“ (Export-Kern 1.3.2; vorher `TrinkgeldAG`, Schlüssel 7).
+- Spenden und Trinkgeld sind getrennt: eigene Speicher an der Kasse, eigene Zeilen im X-Bericht, eigene Kachel/Liste im
+  PC-Manager („Ohne Umsatz gebucht“), im Export `Einzahlung` (Pfandspende) bzw. `TrinkgeldAN`.
+- Pfand als Trinkgeld / als Spende: Kassenbestand bleibt unverändert; die Rückgabe (19 %, Entgeltminderung) und der
+  Trinkgeld- bzw. Spenden-Eintrag stehen mit Bonnummer nachvollziehbar zusammen; Storno bucht beides zurück.
+- **Mit der Steuerberatung abstimmen** (nicht geändert): Reicht diese Verrechnung bei der Pfandspende für die
+  Umsatzsteuer-Korrektur, und Schlüssel 7 oder 5 für die Spenden-„Einzahlung“?

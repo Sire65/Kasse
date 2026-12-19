@@ -90,12 +90,12 @@ const DEFAULT_PRODUCTS=[
  // Kasse und ist zaehlbar. Das Einloesen ist etwas anderes - dafuer gibt es den
  // Zahlungsknopf unter MEHR, der noch nicht freigeschaltet ist.
  {id:"wertmarke",taxRate:0,name:"Wertmarke",price:5.00,category:"Sonstiges",image:"assets/wertmarke.svg",color:"#7c3aed",info:{important:"Vorab verkaufte Wertmarke. Das Einl\u00f6sen erfolgt sp\u00e4ter \u00fcber die Bezahlfunktion Wertmarke."}},
- {id:"glasplus",taxRate:0,name:"Glaspfand",price:2.00,category:"Pfand",image:"assets/pfand_aufschlag_version_3.png",manualDeposit:true,displayCategories:["Sonstiges"],hideInOwnCategory:true},
- {id:"zangeplus",taxRate:0,name:"Feuerzangenpfand",price:2.00,category:"Pfand",image:"assets/feuerzangenpfand_version_3.webp",manualDeposit:true,displayCategories:["Sonstiges"],hideInOwnCategory:true},
- {id:"glasminus",taxRate:0,name:"Glasrückgabe",price:-2.00,category:"Pfand",image:"assets/pfandrueckgabe_version_3.png"},
- {id:"zangeminus",taxRate:0,name:"Feuerzange Rückgabe",price:-2.00,category:"Pfand",image:"assets/feuerzangerueckgabe_version_3.webp"},
- {id:"glaszangebundleminus",taxRate:0,name:"Glas + Feuerzange Rückgabe",price:-4.00,category:"Pfand",image:"assets/glas_feuerzangerueckgabe_version_3.webp",color:"#9f1239",info:{shortDescription:"Komplettrückgabe von Pfandglas und Feuerzange"}},
- {id:"becher",name:"Außer-Haus-Becher",price:1.00,category:"Sonstiges",image:"assets/becher_auth.jpg"}
+ {id:"glasplus",taxRate:19,name:"Glaspfand",price:2.00,category:"Pfand",image:"assets/pfand_aufschlag_version_3.png",manualDeposit:true,displayCategories:["Sonstiges"],hideInOwnCategory:true},
+ {id:"zangeplus",taxRate:19,name:"Feuerzangenpfand",price:2.00,category:"Pfand",image:"assets/feuerzangenpfand_version_3.webp",manualDeposit:true,displayCategories:["Sonstiges"],hideInOwnCategory:true},
+ {id:"glasminus",taxRate:19,name:"Glasrückgabe",price:-2.00,category:"Pfand",image:"assets/pfandrueckgabe_version_3.png"},
+ {id:"zangeminus",taxRate:19,name:"Feuerzange Rückgabe",price:-2.00,category:"Pfand",image:"assets/feuerzangerueckgabe_version_3.webp"},
+ {id:"glaszangebundleminus",taxRate:19,name:"Glas + Feuerzange Rückgabe",price:-4.00,category:"Pfand",image:"assets/glas_feuerzangerueckgabe_version_3.webp",color:"#9f1239",info:{shortDescription:"Komplettrückgabe von Pfandglas und Feuerzange"}},
+ {id:"becher",taxRate:7,name:"Außer-Haus-Becher",price:1.00,category:"Sonstiges",image:"assets/becher_auth.jpg"}
 ];
 let PRODUCTS=JSON.parse(localStorage.getItem("kc_products_v050")||"null")||DEFAULT_PRODUCTS;
 // KC-MWST-PAKET (19.12.2026): Bei den eingebauten Standardartikeln der Kasse fehlte der Steuersatz (u. a. bei allen Speisen) -
@@ -126,8 +126,22 @@ if(PRODUCTS!==DEFAULT_PRODUCTS)PRODUCTS.forEach(p=>{if(produktInfoHatInhalt(p.in
     // bereits laufende Geraete haben den alten Bildpfad noch in ihrem localStorage gespeichert
     // und wuerden ihn sonst dauerhaft behalten, obwohl DEFAULT_PRODUCTS laengst geaendert ist.
     if(becher.image!=="assets/becher_auth.jpg"){becher.image="assets/becher_auth.jpg";geaendert=true}
+    // 19.12.2026 (Betreiber/Steuer: Thermobecher als Speisenverpackung, KC-BECHER-MWST): Verkauf mit 7 %.
+    // Einmalig je Gerät auch einen alten 19-%-Wert aus dem früheren Katalog umstellen; danach bleibt ein im PC-Manager gepflegter Satz.
+    if(becher.taxRate===undefined||becher.taxRate===null||becher.taxRate===""||(!localStorage.getItem("kc_becher_mwst7_v1")&&Number(becher.taxRate)!==7)){becher.taxRate=7;geaendert=true}
+    localStorage.setItem("kc_becher_mwst7_v1","1");
     if(geaendert)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
   }
+}
+// 19.12.2026 (Betreiber/Steuer, KC-PFAND-MWST): Glas- und Feuerzangenpfand samt Rückgaben mit 19 %. Die Rückgabe ist eine
+// Entgeltminderung (§ 17 UStG) und korrigiert die beim Verkauf vereinnahmte Umsatzsteuer – mit 0 % ging das nicht.
+// Einmalig je Gerät: der frühere Standard 0 % (oder kein Satz) wird 19 %; danach bleibt, was im PC-Manager gepflegt wird.
+if(!localStorage.getItem("kc_pfand_mwst19_v1")){
+  let geaendert=false;
+  for(const p of PRODUCTS){if(!["glasplus","zangeplus","glasminus","zangeminus","glaszangebundleminus"].includes(p.id))continue;
+    if(p.taxRate===undefined||p.taxRate===null||p.taxRate===""||Number(p.taxRate)===0){p.taxRate=19;geaendert=true}}
+  if(geaendert)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
+  localStorage.setItem("kc_pfand_mwst19_v1","1");
 }
 // 30.09.2026 (Betreiber: "Pack die beiden Plus-Positionen in der Pfandgruppe unter Sonstiges, sonst
 // vertut man sich zu schnell"): Glaspfand und Feuerzangenpfand (+2 EUR) stehen nicht mehr neben den
@@ -203,9 +217,9 @@ if(!PRODUCTS.find(p=>p.id==="freie-zahlung")){
   if(geaendert)localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
 }
 const REQUIRED_DEPOSIT_RETURNS=[
- {id:"glasminus",taxRate:0,name:"Glasrückgabe",price:-2.00,category:"Pfand",image:"assets/pfandrueckgabe_version_3.png",color:"#9f1239"},
- {id:"zangeminus",taxRate:0,name:"Feuerzange Rückgabe",price:-2.00,category:"Pfand",image:"assets/feuerzangerueckgabe_version_3.webp",color:"#9f1239",info:{shortDescription:"Einzelrückgabe Feuerzange"}},
- {id:"glaszangebundleminus",taxRate:0,name:"Glas + Feuerzange Rückgabe",price:-4.00,category:"Pfand",image:"assets/glas_feuerzangerueckgabe_version_3.webp",color:"#9f1239",info:{shortDescription:"Komplettrückgabe von Pfandglas und Feuerzange"}}
+ {id:"glasminus",taxRate:19,name:"Glasrückgabe",price:-2.00,category:"Pfand",image:"assets/pfandrueckgabe_version_3.png",color:"#9f1239"},
+ {id:"zangeminus",taxRate:19,name:"Feuerzange Rückgabe",price:-2.00,category:"Pfand",image:"assets/feuerzangerueckgabe_version_3.webp",color:"#9f1239",info:{shortDescription:"Einzelrückgabe Feuerzange"}},
+ {id:"glaszangebundleminus",taxRate:19,name:"Glas + Feuerzange Rückgabe",price:-4.00,category:"Pfand",image:"assets/glas_feuerzangerueckgabe_version_3.webp",color:"#9f1239",info:{shortDescription:"Komplettrückgabe von Pfandglas und Feuerzange"}}
 ];
 let depositReturnMigration=false;
 for(const required of REQUIRED_DEPOSIT_RETURNS){const existing=PRODUCTS.find(p=>p.id===required.id);if(!existing){PRODUCTS.push(required);depositReturnMigration=true}else if(required.id!=="glasminus"&&String(existing.image||"").includes("amaretto_auth")){existing.image=required.image;existing.info=required.info;depositReturnMigration=true}}

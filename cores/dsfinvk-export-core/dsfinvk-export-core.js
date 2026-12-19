@@ -12,7 +12,7 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.3.1",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.3.2",TAXONOMIE="2.4",WAEHRUNG="EUR";
   const UST={1:[19,"Allgemeiner Steuersatz (§ 12 Abs. 1 UStG)"],2:[7,"Ermäßigter Steuersatz (§ 12 Abs. 2 UStG)"],5:[0,"Nicht Steuerbar"],6:[0,"Umsatzsteuerfrei"],7:[0,"UmsatzsteuerNichtErmittelbar"]};
   const r2=v=>Math.round((Number(v)||0)*100)/100,num=v=>Number(v)||0;
   // 1.3.0 (KC-MWST-PAKET): gemeinsamer MwSt-Kern - Kombi mit verschiedenen Sätzen, gemischtes Pfand und Rabatte auf Ware mit
@@ -136,10 +136,12 @@
       referenz:bon.originalTransactionId||null,notiz:bon.reason||""
     };
   }
+  // 1.3.2 (19.12.2026, Betreiber: „Trinkgeld bekommen die Mitglieder“, KC-TRINKGELD-AN): Trinkgeld gehört den Mitgliedern,
+  // nicht dem Club – also TrinkgeldAN, Schlüssel 5 „Nicht Steuerbar“ (vorher TrinkgeldAG, Schlüssel 7).
   function belegAusTrinkgeld(t){
     const b=r2(t.amount);
     return {id:String(t.id),nr:null,bonText:"",bonTyp:"Beleg",name:"Trinkgeld",start:zeit(t.time),ende:zeit(t.time),t:ms(t.time),registerId:String(t.registerId||""),bediener:t.operator||"",kunde:"",kundeId:"",
-      pos:[{artNr:"",text:"Trinkgeld",gruppe:"",menge:1,gv:"TrinkgeldAG",schluessel:7,brutto:b}],brutto:b,zahlTyp:"Bar",zahlName:"Bargeld",zahlBetrag:b,unbekannteZahlart:null,
+      pos:[{artNr:"",text:"Trinkgeld",gruppe:"",menge:1,gv:"TrinkgeldAN",schluessel:5,brutto:b}],brutto:b,zahlTyp:"Bar",zahlName:"Bargeld",zahlBetrag:b,unbekannteZahlart:null,
       hinweise:{stammdaten:0,unbekannt:1,rest:false,gekuerzt:false},referenz:null,notiz:t.bonNumber?`zu Bon ${t.bonNumber}`:""};
   }
   function belegAusEntnahme(w){
@@ -267,7 +269,7 @@
     if(zaehler.ohneNr)befund("warnung","BON-NR","Bons ohne Zahl in der Bon-Nummer (BON_NR bleibt leer).",zaehler.ohneNr);
     if(gewaehlt.length){
       befund("hinweis","Z-NR","Die Nummer des Kassenabschlusses (Z_NR) vergibt der Export: fortlaufend je Kasse in der Reihenfolge der Abschlüsse, die der PC-Manager kennt. Die Kasse selbst führt keine solche Nummer.");
-      befund("hinweis","ANNAHMEN","Zuordnung: Personal/Helfer = AVSachbezug · Trinkgeld = TrinkgeldAG (Schlüssel 7) · Entnahme = Auszahlung · Verkauf auf Kundenkonto = Forderungsentstehung · Gutschein-Einlösung = MehrzweckgutscheinEinloesung · Steuersatz 0 % = Schlüssel 5 „Nicht Steuerbar“. Bitte steuerlich prüfen lassen.");
+      befund("hinweis","ANNAHMEN","Zuordnung: Personal/Helfer = AVSachbezug · Trinkgeld = TrinkgeldAN (an die Mitglieder, Schlüssel 5) · Entnahme = Auszahlung · Verkauf auf Kundenkonto = Forderungsentstehung · Gutschein-Einlösung = MehrzweckgutscheinEinloesung · Steuersatz 0 % = Schlüssel 5 „Nicht Steuerbar“. Bitte steuerlich prüfen lassen.");
       befund("hinweis","TRAINING",training?`${training} Übungsbon(s) lagen vor und wurden nicht exportiert.`:"Übungsbons bleiben auf der Kasse und sind nicht im Export (die DSFinV-K sieht dafür AVTraining vor).");
     }
     const fehler=befunde.filter(b=>b.stufe==="fehler").length,warnungen=befunde.filter(b=>b.stufe==="warnung").length;

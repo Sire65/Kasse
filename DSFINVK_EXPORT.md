@@ -115,7 +115,7 @@ Was dafür noch außerhalb des Exports fehlt (jeweils als Befund sichtbar, solan
 | Auf Kundenkonto | Gegenposition `Forderungsentstehung`, Zahlart `Keine` |
 | Personal / Helfer | `AVSachbezug`, Zahlart `Keine`, nicht im Kassenabschluss |
 | Storno | negative Gegenbuchung mit Verweis in `references.csv` (`BON_STORNO` bleibt 0, wie für Gegenbuchungen vorgesehen) |
-| Trinkgeld | eigener Vorgang `TrinkgeldAG`, Schlüssel 7 |
+| Trinkgeld | eigener Vorgang `TrinkgeldAN` (Trinkgeld gehört den Mitgliedern, nicht dem Club), Schlüssel 5 „Nicht Steuerbar“ – seit 1.3.2 (r133); vorher `TrinkgeldAG`, Schlüssel 7 |
 | Entnahme | eigener Vorgang `Auszahlung` |
 | Pfandspende | Rückgabe und `Einzahlung` im selben Bon, keine Zahlung |
 | Steuersatz 19 % / 7 % / 0 % | Schlüssel 1 / 2 / 5 („Nicht Steuerbar“) |
