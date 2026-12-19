@@ -74,7 +74,7 @@ for (const datei of ['pos/app.js', 'schulung/pos/app.js']) {
   const q = fs.readFileSync(path.join(WURZEL, datei), 'utf8');
   p(`${datei}: Storno meldet sicher`, q.includes('renderHeader();if(!original.training)kcSicherMelden(rec);return rec;'));
   p(`${datei}: Reklamation meldet sicher`, q.includes('if(!training){state.master.nextBon++;saveMaster();kcSicherMelden(rec)}return rec;'));
-  p(`${datei}: Trinkgeld, Entnahme, Reklamations-Protokoll und Storno-Gegenbuchungen melden sicher (6 Stellen)`, (q.match(/kcSicherMeldenBeleg\("(trinkgeld|entnahme)",/g) || []).length === 6);
+  p(`${datei}: Trinkgeld, Entnahme, Reklamations-Protokoll und Storno-Gegenbuchungen melden sicher (7 Stellen; r127: Reklamationsprotokoll mit dem Bon)`, (q.match(/kcSicherMeldenBeleg\("(trinkgeld|entnahme)",/g) || []).length === 7);
   p(`${datei}: Meldung kann die Buchung nicht stören (try/catch, Training ausgeschlossen)`, /function kcSicherMelden\(rec\)\{try\{if\(rec&&!rec\.training&&/.test(q));
 }
 (async () => {
