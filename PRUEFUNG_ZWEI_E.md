@@ -84,3 +84,18 @@ Offen für Verein/Steuerberatung:
   („nicht steuerbar“) richtig ist, bitte mit der Steuerberatung klären; geändert wurde nichts.
 - Pfand-Rückgabeartikel 0 % gegenüber Pfand zum Satz der Ware (siehe oben, Paket MwSt).
 - EC-Kartenzahlung gibt es an der Kasse noch nicht; der Test deckt Bar, Gutschein und die internen Buchungsarten ab.
+
+---
+
+# Alkohol-Hinweis (r132, 19.12.2026) – KC-ALTERSHINWEIS
+Test: `node tests/altershinweis.test.cjs`. Wunsch des Betreibers: „dezent, aber nicht nervig – fast jeder Verkauf ist mit Alkohol“;
+gewählt: „16+ ruhig, 18+ pulsiert“.
+
+- **Altersfreigabe je Artikel** (ohne / ab 16 / ab 18) im Artikelstamm des PC-Managers. Standard nach Jugendschutzgesetz:
+  Glühwein rot/weiß ab 16 (Wein); Feuerzangenbowle, Eierlikörpunsch, Schuss Rum, Schuss Amaretto ab 18 (Spirituose).
+  Apfelpunsch und Roter Feger sind laut Artikelbeschreibung alkoholfrei. Fehlt das Feld (ältere Daten), gilt der Standard
+  derselben Artikelkennung; ein im PC-Manager gesetzter Wert (auch „ohne“) gilt immer.
+- **Kasse:** neben GESAMT ruhig grau „16+“, sobald Wein/Glühwein im Bon ist. Kommt der erste 18er in den Bon (auch über
+  Schuss oder Kombi), pulsiert „18+ Ausweis?“ dreimal kurz und bleibt dann ruhig stehen; weitere 18er im selben Bon pulsieren
+  nicht erneut. Bei der Geräteeinstellung „weniger Bewegung“ pulsiert nichts.
+- **Kacheln:** kleine Marke 16 bzw. 18 neben dem Preis.
