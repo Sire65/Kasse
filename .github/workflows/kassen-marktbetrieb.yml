@@ -11,7 +11,7 @@ permissions:
 jobs:
   betrieb:
     runs-on: ubuntu-24.04  # fest: ubuntu-latest (26.04) hat die Schriftpakete fuer "playwright install --with-deps" nicht
-    timeout-minutes: 45 # 13.12.2026: Stufe 1 der LED-Details lief schon 29:18 Min., + Neustart-Knöpfe-Test (~2 Min.) → bei 30 abgebrochen · 01.12.2026: 9–11,5 Min., bei 12 knapp abgebrochen · 06.12.2026: inzwischen ~18 Min. (Scroll- und Fertigmachen-Tests), bei 20 abgebrochen · 07.12.2026: + ~1,5 Min. Ausgabe-Tablet
+    timeout-minutes: 60 # 19.12.2026: Lauf auf main schon 43 Min., PR #232 bei 45:02 abgebrochen (alle Schritte grün) → 60 · 13.12.2026: Stufe 1 der LED-Details lief schon 29:18 Min., + Neustart-Knöpfe-Test (~2 Min.) → bei 30 abgebrochen · 01.12.2026: 9–11,5 Min., bei 12 knapp abgebrochen · 06.12.2026: inzwischen ~18 Min. (Scroll- und Fertigmachen-Tests), bei 20 abgebrochen · 07.12.2026: + ~1,5 Min. Ausgabe-Tablet
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
