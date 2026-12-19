@@ -992,13 +992,13 @@
 
 
 <section class="view" data-view-panel="businessyear">
-  <div class="page-head"><div><h1>Geschäftsjahr verwalten</h1><p>Geführter, gesicherter Neustart mit neuer Bonnummer.</p></div></div>
-  <div class="simple-guidance"><strong>Einfach und sicher:</strong> Der Assistent erstellt zuerst eine Sicherung, archiviert den bisherigen Stand und ändert erst danach Geschäftsjahr und nächste Bonnummer.</div>
+  <div class="page-head"><div><h1>Geschäftsjahr verwalten</h1><p>Geführter, gesicherter Jahreswechsel: Sicherung, Archiv, neues Geschäftsjahr.</p></div></div>
+  <div class="simple-guidance"><strong>Einfach und sicher:</strong> Der Assistent erstellt zuerst eine Sicherung, archiviert den bisherigen Stand und stellt erst danach das Geschäftsjahr um. <strong>Die Bonnummern der Kassen laufen fortlaufend weiter</strong> – sie werden hier nicht zurückgesetzt.</div>
   <div class="year-grid">
-    <article class="panel"><h3>Aktueller Stand</h3><dl class="status-list"><div><dt>Geschäftsjahr</dt><dd id="currentBusinessYear">—</dd></div><div><dt>Nächste Bonnummer</dt><dd id="currentNextBon">—</dd></div><div><dt>Verkäufe im Jahr</dt><dd id="currentYearSales">—</dd></div></dl></article>
+    <article class="panel"><h3>Aktueller Stand</h3><dl class="status-list"><div><dt>Geschäftsjahr</dt><dd id="currentBusinessYear">—</dd></div><div style="display:none"><dt>Nächste Bonnummer</dt><dd id="currentNextBon">—</dd></div><div><dt>Verkäufe im Jahr</dt><dd id="currentYearSales">—</dd></div></dl></article>
     <article class="secure-card"><h3>Assistent „Neues Geschäftsjahr“</h3>
       <label>Neues Geschäftsjahr<input id="newBusinessYear" type="number" min="2020" max="2099" value="2026"></label>
-      <label>Erste Bonnummer<input id="newBonStart" type="number" min="1" step="1" value="1"></label>
+      <label style="display:none">Erste Bonnummer<input id="newBonStart" type="number" min="1" step="1" value="1"></label>
       <label>Verantwortliche Person<input id="yearChangeOwner" maxlength="80" placeholder="Name"></label>
       <label>Begründung<textarea id="yearChangeReason" rows="3" maxlength="300" placeholder="z. B. Neustart Weihnachtsmarkt 2026"></textarea></label>
       <label class="check"><input id="yearChangeConfirm" type="checkbox"> Ich habe die Angaben geprüft.</label>
@@ -1243,7 +1243,7 @@
 <script src="kc-demo-daten.js?build=0.1.0"></script>
 <script src="../shared/kc-artikelnummern-core.js?build=1.0.2"></script>
 <script src="../pos/images-v3.js?build=3-pfand"></script>
-<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="app.js?build=20261218-dsfinvk-tse"></script>
+<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="app.js?build=20261219-pruefung-zwei"></script>
 <script src="kc-sonderbuchungen.js?build=1.0.1"></script>
 <!-- 15.12.2026 KC-PCM-VERZEHRAUFSTELLUNG: Verzehraufstellung je Kundenkonto als druckfertige A4-Seite -->
 <script src="kc-verzehraufstellung.js?build=1.0.0"></script>
@@ -1278,7 +1278,7 @@
 <script src="../cores/time-clock-core/time-clock-core.js?build=0.2.0"></script><script src="../shared/time-clock-duty-roster-adapter-v010.js"></script><script src="time-clock-manager.js?build=0.5.1"></script><script src="time-clock-supabase-sync.js?build=stempel-v3"></script>
 <script src="../cores/recipe-calculation-core/recipe-calculation-core.js?build=2026-11-18-notizen"></script><script src="recipe-manager.js?build=2026-11-18-speichern"></script>
 <script src="../cores/table-core/table-core.js"></script><script src="manager-table-core.js"></script>
-<script src="../cores/sales-inventory-analysis-core/sales-inventory-analysis-core.js?build=0.1.2"></script><script src="manager-sales-inventory-dashboard.js"></script><script src="kc-verkaufstafel.js?build=1.0.0"></script><script src="manager-event-simulation-adapter.js"></script>
+<script src="../cores/sales-inventory-analysis-core/sales-inventory-analysis-core.js?build=0.1.3"></script><script src="manager-sales-inventory-dashboard.js"></script><script src="kc-verkaufstafel.js?build=1.0.0"></script><script src="manager-event-simulation-adapter.js"></script>
 
 <script src="kc-communication-client.js?build=0.2.0"></script>
 <script src="kc-finance-bridge.js?build=1.1.0"></script>

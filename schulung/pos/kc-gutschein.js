@@ -78,13 +78,20 @@
     : g.balance < g.amount - 0.004 ? 'teilweise' : 'offen';
   const ZUSTAND_TEXT = {offen: 'Offen', teilweise: 'Teilweise eingelöst', eingeloest: 'Vollständig eingelöst', abgelaufen: 'Abgelaufen'};
 
+  // KC-GUTSCHEIN-UEBUNG (19.12.2026): Ein im Trainingsmodus ausgestellter Gutschein ist kein Geld wert -
+  // er darf im echten Verkauf nicht angenommen werden und zaehlt nicht zu den offenen Verpflichtungen.
+  function uebungJetzt() {
+    try { return JSON.parse(localStorage.getItem('kc_master_v040') || '{}').trainingMode === true; } catch (e) { return false; }
+  }
+  const UEBUNG_TEXT = 'Das ist ein Übungs-Gutschein aus dem Trainingsmodus. Er gilt nicht im echten Verkauf.';
+  function uebungsSperre(g) { return g && g.training === true && !uebungJetzt() ? UEBUNG_TEXT : ''; }
+
   function ausstellen(betrag, art) {
     const jetzt = new Date();
     // 08.10.2026: gueltig bis zum 31.12. des dritten Folgejahres (Verjaehrung nach §§ 195, 199 BGB
     // laeuft bis Jahresende) - vorher genau drei Jahre ab Ausstellungstag.
     const ablauf = new Date(jetzt.getFullYear() + GUELTIG_JAHRE, 11, 31, 23, 59, 59);
-    let training = false;
-    try { training = JSON.parse(localStorage.getItem('kc_master_v040') || '{}').trainingMode === true; } catch (e) { training = false; }
+    const training = uebungJetzt();
     const gutschein = {
       code: neueNummer(),
       kind: art || 'gutschein',           // 'gutschein' oder 'wertmarke'
@@ -112,6 +119,7 @@
     const g = liste.find((x) => x.code.toUpperCase() === String(code || '').trim().toUpperCase());
     if (!g) return {ok: false, grund: 'Gutschein nicht gefunden.'};
     if (abgelaufen(g)) return {ok: false, grund: `Gutschein war bis ${datum(g.expiresAt)} gültig.`};
+    if (uebungsSperre(g)) return {ok: false, grund: UEBUNG_TEXT};
     if (g.balance <= 0.004) return {ok: false, grund: 'Auf diesem Gutschein ist kein Guthaben mehr.'};
     const genutzt = Math.min(+Number(betrag).toFixed(2), g.balance);
     g.balance = +(g.balance - genutzt).toFixed(2);
@@ -166,10 +174,10 @@
 
   global.KCGutschein = {
     ausstellen, einloesen, gutschreiben, gutschreibenFuerBon, finde, alle: lies, zustand, ZUSTAND_TEXT, melden,
-    BETRAEGE, GUELTIG_JAHRE, abgelaufen,
+    BETRAEGE, GUELTIG_JAHRE, abgelaufen, uebungsSperre,
     // Offene Verpflichtungen: Summe aller Restwerte. Das ist KEIN Gewinn, sondern Ware, die
     // der Verein noch schuldet - fuer die Jahresauswertung der entscheidende Wert.
-    offeneVerpflichtung: () => +lies().filter((g) => !abgelaufen(g))
+    offeneVerpflichtung: () => +lies().filter((g) => !abgelaufen(g) && g.training !== true)
       .reduce((s, g) => s + g.balance, 0).toFixed(2),
   };
 })(window);
@@ -415,6 +423,7 @@
     const z = K.zustand(g);
     if (z === 'abgelaufen') { melde('gsPruefErgebnis', 'warn', `Dieser Gutschein war bis ${datum(g.expiresAt)} gültig.`); return; }
     if (z === 'eingeloest') { melde('gsPruefErgebnis', 'warn', 'Auf diesem Gutschein ist kein Guthaben mehr.'); return; }
+    if (K.uebungsSperre(g)) { melde('gsPruefErgebnis', 'warn', K.uebungsSperre(g)); return; }
     const offen = typeof global.total === 'function' ? +global.total().toFixed(2) : 0;
     // Schon als Teilzahlung auf diesem Bon angerechnet? Dann nicht ein zweites Mal verwenden.
     if (typeof global.kcGutscheinImBon === 'function' && global.kcGutscheinImBon(g.code) > 0) {

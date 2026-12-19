@@ -1437,6 +1437,7 @@ function kcGutscheinZeilenPruefen(type){
   for(const code of [...new Set(zeilen.map(x=>String(x.voucherCredit.code).toUpperCase()))]){
     const g=K.finde(code);if(!g)return `Gutschein ${code} wurde nicht gefunden.`;
     if(K.abgelaufen(g))return `Gutschein ${code} ist abgelaufen.`;
+    const uebung=K.uebungsSperre?.(g);if(uebung)return uebung;
     if(kcGutscheinImBon(code)>Number(g.balance)+0.004)return `Auf Gutschein ${code} sind nur noch ${money(g.balance)}. Bitte die Gutschein-Zeile löschen und neu einlösen.`;
   }
   return "";
@@ -3745,7 +3746,7 @@ function kcMitSteuersatz(item){try{if(!item||item.discountLine||item.voucherCred
   const t=kcSteuersatz(item.id);if(t!==null){item.taxRate=t;
     // Pfand folgt dem Steuersatz der Ware, zu der es gehoert (Glühwein 19 % -> Glaspfand 19 %, Speise 7 % -> Geschirrpfand 7 %).
     if(Array.isArray(item.deposits))item.deposits=item.deposits.map(d=>({...d,taxRate:t}))}}catch(e){console.warn("Steuersatz am Bon",e)}return item}
-function kcSchlankerBon(rec){const o={kcSchlank:true};for(const k of ["transactionId","bon","bonNumber","time","endTime","startTime","registerId","registerName","operator","type","training","method","payment","helperGroup","due","total","grossDue","originalTransactionId","originalBon"])if(rec[k]!==undefined&&rec[k]!==null)o[k]=rec[k];
+function kcSchlankerBon(rec){const o={kcSchlank:true};for(const k of ["transactionId","bon","bonNumber","time","endTime","startTime","registerId","registerName","operator","type","training","method","payment","helperGroup","due","total","grossDue","originalTransactionId","originalBon","originalType"])if(rec[k]!==undefined&&rec[k]!==null)o[k]=rec[k];
   o.items=(Array.isArray(rec.items)?rec.items:[]).map(i=>{const x={id:i.id,name:i.name,qty:i.qty,price:i.price};if(i.category)x.category=i.category;const leih=Array.isArray(i.leihPfand)?i.leihPfand.length:Number(i.leih||0);if(leih)x.leih=leih;if(i.discountLine)x.discountLine=true;if(Number.isFinite(i.taxRate))x.taxRate=i.taxRate;return x});return o}
 function kcSicherMelden(rec){try{if(rec&&!rec.training&&window.KCSyncLiveEvent?.recordReliable){const p=!rec.kcArt&&JSON.stringify(rec).length>7500?kcSchlankerBon(rec):rec;Promise.resolve(window.KCSyncLiveEvent.recordReliable("sale",p)).catch(err=>console.error("Nachreichen",err))}}catch(err){console.error("Nachreichen",err)}}
 // 26.11.2026 KC-MANAGER-TRINKGELD-ENTNAHME (Betreiber: „Ja aber vorsichtig“): Trinkgeld und Entnahmen ebenfalls über den sicheren Weg.
@@ -5027,6 +5028,7 @@ updateRushWakeLock();
 
 el("rushModeBtn").onclick=()=>{
   const activating=!state.master.rushMode;
+  if(activating&&state.master.trainingMode&&state.cart.length){setSystemHint(TRAINING_BON_OFFEN,"warn");notify("warning",TRAINING_BON_OFFEN,"training-bon-offen",6000);return}
   state.master.rushMode=activating;
   if(activating&&state.master.trainingMode){state.master.trainingMode=false;notify("warning","Trainingsmodus wurde beendet, weil Stoßzeiten aktiviert wurden","training-rush-exclusive",5000)}
   if(state.master.rushMode){clearTimeout(screenSaverTimer);if(screenSaverActive)hideScreenSaver()}else resetScreenSaverTimer();
@@ -5040,7 +5042,10 @@ el("compactWorkspaceBtn")?.addEventListener("click",()=>workspacePreset("compact
 el("touchWorkspaceBtn")?.addEventListener("click",()=>workspacePreset("touch"));
 el("professionalWorkspaceBtn")?.addEventListener("click",()=>workspacePreset("professional"));
 
-function setTrainingMode(active){if(active&&state.master.rushMode){setSystemHint("Trainingsmodus ist während Stoßzeiten nicht verfügbar","warn");return false}if(!!active!==!!state.master.trainingMode){resetDiscount();renderCart();}state.master.trainingMode=!!active;saveMaster();applyModes();setSystemHint(state.master.trainingMode?"Testmodus aktiv – keine echten Umsätze":"Testmodus beendet – Produktivmodus aktiv",state.master.trainingMode?"warn":"ok");return true}
+// KC-KASSE-TRAINING-LEERER-BON (19.12.2026): Mit offenem Bon wird nicht zwischen Übung und echtem Verkauf gewechselt -
+// sonst würde ein echter Bon als Übungsbon gebucht (Geld in der Kasse, kein Umsatz) oder umgekehrt.
+const TRAINING_BON_OFFEN="Erst den offenen Bon abschließen oder verwerfen – dann lässt sich der Trainingsmodus umschalten.";
+function setTrainingMode(active){if(active&&state.master.rushMode){setSystemHint("Trainingsmodus ist während Stoßzeiten nicht verfügbar","warn");return false}if(!!active!==!!state.master.trainingMode&&state.cart.length){setSystemHint(TRAINING_BON_OFFEN,"warn");notify("warning",TRAINING_BON_OFFEN,"training-bon-offen",6000);return false}if(!!active!==!!state.master.trainingMode){resetDiscount();renderCart();}state.master.trainingMode=!!active;saveMaster();applyModes();setSystemHint(state.master.trainingMode?"Testmodus aktiv – keine echten Umsätze":"Testmodus beendet – Produktivmodus aktiv",state.master.trainingMode?"warn":"ok");return true}
 el("trainingModeBtn").onclick=()=>setTrainingMode(!state.master.trainingMode);
 el("trainingModeTopBtn").onclick=()=>setTrainingMode(!state.master.trainingMode);
 el("exitTrainingModeBtn")?.addEventListener("click",()=>setTrainingMode(false));

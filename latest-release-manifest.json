@@ -9,8 +9,8 @@
   "releaseDate": "2026-07-24",
   "status": "Candidate",
   "stand": {
-    "nummer": 124,
-    "kasseBuild": "0.31.3.6-r124-bon-antippen",
+    "nummer": 125,
+    "kasseBuild": "0.31.3.6-r125-pruefung-zwei",
     "datum": "2026-12-19"
   },
   "releaseName": "Frei positionierte Symbole auf Bau- und TV-Bildschirm sowie eindeutige Auftragscodes",
@@ -107,7 +107,7 @@
       "label": "Zentrales sichtbares Manager-Meldungswesen"
     },
     "salesInventoryAnalysisCore": {
-      "requiredVersion": "0.1.2",
+      "requiredVersion": "0.1.3",
       "label": "Studio Umsatz-, Kunden- und BestandsanalyseCore mit deutschen Folientypen"
     },
     "managerSalesInventoryDashboard": {
@@ -155,7 +155,7 @@
   "abgeglichenAm": "2026-09-02",
   "update": {
     "schema": "KC_UPDATE_V1",
-    "buildId": 2026121901,
+    "buildId": 2026121902,
     "channel": "candidate",
     "source": "github-main",
     "checkUrl": "https://raw.githubusercontent.com/Sire65/Kasse/main/latest-release-manifest.json"
