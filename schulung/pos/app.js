@@ -57,7 +57,7 @@ const KC_BEDIENERSTAMM=[
 // Klarname - an der Kasse gibt es nur Pseudonyme). Ohne angemeldeten Bediener bleibt es "Team".
 function belegBediener(t){return String((t&&t.operator)||state.master.operatorName||"Team").trim()||"Team"}
 Object.defineProperty(window,"KCBelegBediener",{get:()=>belegBediener(null),configurable:true}); // fuer den Gutscheinbon
-const DEFAULTS = {workspaceButtons:null,clubName:"Köcheclub Werne",clubLogo:"",eventName:"Weihnachtsmarkt 2026",registerName:"Kasse 1",operatorName:"Team",operators:KC_BEDIENERSTAMM.map(p=>p.name),operatorProfiles:KC_BEDIENERSTAMM.map(p=>({...p})),requireOperatorConfirmation:false,pinLockEnabled:true,nextBon:123,depositRule:"automatic",showProductInfo:true,highlightAllergens:true,notificationProfile:"standard",buttonSize:"standard",articleColumns:"3",buttonMode:"image",showPrice:true,registerId:"KASSE-01",showStaff:true,showTip:true,showDeposit:true,showPrint:true,showMore:true,digitalBonEnabled:false,showChange:true,showCard:true,showAccount:true,showDiscount:true,showHappyHour:true,showRushMode:true,allowTraining:true,requireChangeFlow:false,abschlussErinnerungSek:30,rushMode:false,trainingMode:false,autoFavorites:true,groupColorMode:true,taxNumber:"",fiscalMode:"off",tseProvider:"",tseSerial:"",tseEntwicklungAktiv:false,tseRelayAdresse:"",superAdminAccess:null,healthMonitor:{enabled:true,level:"normal",autoRushProtection:true},receipt:{header:true,head1:"Köcheclub Werne",head2:"Weihnachtsmarkt",vat:"summary",foot1:"Vielen Dank!",autoPrint:true}};
+const DEFAULTS = {workspaceButtons:null,clubName:"Köcheclub Werne",clubLogo:"",eventName:"Weihnachtsmarkt 2026",registerName:"Kasse 1",operatorName:"Team",operators:KC_BEDIENERSTAMM.map(p=>p.name),operatorProfiles:KC_BEDIENERSTAMM.map(p=>({...p})),requireOperatorConfirmation:false,pinLockEnabled:true,nextBon:123,depositRule:"automatic",showProductInfo:true,highlightAllergens:true,notificationProfile:"standard",buttonSize:"standard",articleColumns:"3",buttonMode:"image",showPrice:true,registerId:"KASSE-01",showStaff:true,showTip:true,showDeposit:true,showPrint:true,showMore:true,digitalBonEnabled:false,showChange:true,showCard:true,showAccount:true,showDiscount:true,showHappyHour:true,showRushMode:true,allowTraining:true,requireChangeFlow:false,abschlussErinnerungSek:30,rushMode:false,trainingMode:false,autoFavorites:true,groupColorMode:true,taxNumber:"",fiscalMode:"off",tseProvider:"",tseSerial:"",tseEntwicklungAktiv:false,tseRelayAdresse:"",superAdminAccess:null,healthMonitor:{enabled:true,level:"normal",autoRushProtection:true},receipt:{header:true,head1:"Köcheclub Werne",head2:"Weihnachtsmarkt",vat:"peritem",foot1:"Vielen Dank!",autoPrint:true}};
 // 09.09.2026 (Betreiber-Anforderung, feste Reihenfolge nach Verkaufshaeufigkeit, nicht aus
 // echten Zahlen berechnet): Getraenke, Speisen, Pfand, Favoriten, Happy Hour. WG01/02/03 sind
 // die festen IDs der Grundgruppen (siehe DEFAULT_GROUPS); "Favoriten" und "Happy Hour" haben
@@ -76,12 +76,12 @@ const OPTIONS={
   ]}
 };
 const DEFAULT_PRODUCTS=[
- {id:"grot",sortOrder:2,name:"Glühwein rot",price:3.50,category:"Getränke",image:"assets/gluehwein_version_3.png",color:"#8b1e24",info:{status:"approved",shortDescription:"Heißer roter Glühwein",ingredients:"Rotwein, Zucker, natürliche Gewürze",additives:"Keine Angaben",allergens:{sulphites:"contained"},important:"Alkoholhaltig. Optional mit Rum oder Amaretto.",manufacturer:"Weinkellerei Emil Kaub & Co KG",supplier:"Kaub 7104 „Luana Glühwein“",nutrition:{energyKj:355,energyKcal:85,fat:0,saturates:0,carbohydrate:9.5,sugars:9.5,protein:0.1,salt:0.01},source:"Lieferantenangabe",approvedAt:"2026-07-17"},optionGroup:"shot",depositComponents:[{id:"glass",name:"Glaspfand",price:2}]},
- {id:"gweiss",sortOrder:3,name:"Glühwein weiß",price:3.50,category:"Getränke",image:"assets/gluehwein_weiss_version_3.png",color:"#a36a20",info:{status:"approved",shortDescription:"Heißer weißer Glühwein",ingredients:"Weißwein, Zucker, natürliche Gewürze",additives:"Keine Angaben",allergens:{sulphites:"contained"},important:"Alkoholhaltig. Optional mit Rum oder Amaretto.",manufacturer:"Weinkellerei Emil Kaub & Co KG",supplier:"Kaub 7301 „Weihnachtsmarkt Glühwein“ aus Weißwein",nutrition:{energyKj:350,energyKcal:84,fat:0,saturates:0,carbohydrate:9.2,sugars:9.2,protein:0.1,salt:0.01},source:"Lieferantenangabe",approvedAt:"2026-07-17"},optionGroup:"shot",depositComponents:[{id:"glass",name:"Glaspfand",price:2}]},
- {id:"feuer",sortOrder:4,name:"Feuerzangenbowle",price:5.00,category:"Getränke",image:"assets/feuerzangenbowle_version_3.png",color:"#a43f18",info:{ingredients:"Rotwein, Gewürze, Zuckerhut, Rum",allergens:"Enthält Sulfite",important:"Alkoholhaltig. Zusätzlich Glaspfand und Feuerzangenpfand beachten."},depositComponents:[{id:"glass",name:"Glaspfand",price:2},{id:"tong",name:"Feuerzangenpfand",price:2}]},
- {id:"apfel",sortOrder:6,name:"Apfelpunsch",price:2.50,category:"Getränke",image:"assets/apfelpunsch_version_3.png",info:{status:"incomplete",shortDescription:"Alkoholfreier Apfelpunsch mit Gewürzen",ingredients:"Naturtrüber Apfelsaft, Gewürze",additives:"Keine Angaben",allergens:{sulphites:"contained"},important:"Alkoholfrei (0 % vol).",manufacturer:"Weinkellerei Emil Kaub & Co KG",supplier:"Kaub 7602 „Kaub’s Weihnachtsapfel“",source:"Kaub-Preisliste 2026/27; Allergene: Händlerangabe Getränke Volz"},depositComponents:[{id:"glass",name:"Glaspfand",price:2}]},
- {id:"roterfeger",sortOrder:5,name:"Roter Feger",price:2.50,category:"Getränke",image:"assets/roter_feger_version_3.png",color:"#b3202a",info:{status:"approved",shortDescription:"Alkoholfreier Früchtepunsch mit Glühweingewürz",ingredients:"Fruchtsäfte, Glühweingewürz",additives:"Keine Angaben",allergens:{sulphites:"contained"},important:"Alkoholfrei (0 % vol) - auch für Kinder geeignet.",manufacturer:"Weinkellerei Emil Kaub & Co KG",supplier:"Kaub 7601 „Roter Feger“",source:"Kaub-Preisliste 2026/27; Allergene: Händlerangabe Getränke Volz"},optionGroup:"shot",depositComponents:[{id:"glass",name:"Glaspfand",price:2}]},
- {id:"eier",sortOrder:1,name:"Eierlikörpunsch",price:4.50,category:"Getränke",image:"assets/eierpunsch_version_3.png",info:{status:"incomplete",shortDescription:"Heißer Punsch aus Wein und Eierlikör mit Sahnehaube",ingredients:"Wein „Rebenschoppen“ halbtrocken (ALDI), Eierlikör „Advocaat“ 14 % vol (ALDI), Vanillezucker; Sahnehaube mit Backkakao",additives:"Keine Angaben",allergens:{eggs:"contained",sulphites:"contained",milk:"contained"},important:"Alkoholhaltig.",supplier:"ALDI",source:"Rezeptur des Vereins; Allergene: Eierlikör (Eigelb), Wein (Sulfite), Sahne (Milch)"},depositComponents:[{id:"glass",name:"Glaspfand",price:2}]},
+ {id:"grot",taxRate:19,ageLimit:16,sortOrder:2,name:"Glühwein rot",price:3.50,category:"Getränke",image:"assets/gluehwein_version_3.png",color:"#8b1e24",info:{status:"approved",shortDescription:"Heißer roter Glühwein",ingredients:"Rotwein, Zucker, natürliche Gewürze",additives:"Keine Angaben",allergens:{sulphites:"contained"},important:"Alkoholhaltig. Optional mit Rum oder Amaretto.",manufacturer:"Weinkellerei Emil Kaub & Co KG",supplier:"Kaub 7104 „Luana Glühwein“",nutrition:{energyKj:355,energyKcal:85,fat:0,saturates:0,carbohydrate:9.5,sugars:9.5,protein:0.1,salt:0.01},source:"Lieferantenangabe",approvedAt:"2026-07-17"},optionGroup:"shot",depositComponents:[{id:"glass",name:"Glaspfand",price:2}]},
+ {id:"gweiss",taxRate:19,ageLimit:16,sortOrder:3,name:"Glühwein weiß",price:3.50,category:"Getränke",image:"assets/gluehwein_weiss_version_3.png",color:"#a36a20",info:{status:"approved",shortDescription:"Heißer weißer Glühwein",ingredients:"Weißwein, Zucker, natürliche Gewürze",additives:"Keine Angaben",allergens:{sulphites:"contained"},important:"Alkoholhaltig. Optional mit Rum oder Amaretto.",manufacturer:"Weinkellerei Emil Kaub & Co KG",supplier:"Kaub 7301 „Weihnachtsmarkt Glühwein“ aus Weißwein",nutrition:{energyKj:350,energyKcal:84,fat:0,saturates:0,carbohydrate:9.2,sugars:9.2,protein:0.1,salt:0.01},source:"Lieferantenangabe",approvedAt:"2026-07-17"},optionGroup:"shot",depositComponents:[{id:"glass",name:"Glaspfand",price:2}]},
+ {id:"feuer",taxRate:19,ageLimit:18,sortOrder:4,name:"Feuerzangenbowle",price:5.00,category:"Getränke",image:"assets/feuerzangenbowle_version_3.png",color:"#a43f18",info:{ingredients:"Rotwein, Gewürze, Zuckerhut, Rum",allergens:"Enthält Sulfite",important:"Alkoholhaltig. Zusätzlich Glaspfand und Feuerzangenpfand beachten."},depositComponents:[{id:"glass",name:"Glaspfand",price:2},{id:"tong",name:"Feuerzangenpfand",price:2}]},
+ {id:"apfel",taxRate:19,sortOrder:6,name:"Apfelpunsch",price:2.50,category:"Getränke",image:"assets/apfelpunsch_version_3.png",info:{status:"incomplete",shortDescription:"Alkoholfreier Apfelpunsch mit Gewürzen",ingredients:"Naturtrüber Apfelsaft, Gewürze",additives:"Keine Angaben",allergens:{sulphites:"contained"},important:"Alkoholfrei (0 % vol).",manufacturer:"Weinkellerei Emil Kaub & Co KG",supplier:"Kaub 7602 „Kaub’s Weihnachtsapfel“",source:"Kaub-Preisliste 2026/27; Allergene: Händlerangabe Getränke Volz"},depositComponents:[{id:"glass",name:"Glaspfand",price:2}]},
+ {id:"roterfeger",taxRate:19,sortOrder:5,name:"Roter Feger",price:2.50,category:"Getränke",image:"assets/roter_feger_version_3.png",color:"#b3202a",info:{status:"approved",shortDescription:"Alkoholfreier Früchtepunsch mit Glühweingewürz",ingredients:"Fruchtsäfte, Glühweingewürz",additives:"Keine Angaben",allergens:{sulphites:"contained"},important:"Alkoholfrei (0 % vol) - auch für Kinder geeignet.",manufacturer:"Weinkellerei Emil Kaub & Co KG",supplier:"Kaub 7601 „Roter Feger“",source:"Kaub-Preisliste 2026/27; Allergene: Händlerangabe Getränke Volz"},optionGroup:"shot",depositComponents:[{id:"glass",name:"Glaspfand",price:2}]},
+ {id:"eier",taxRate:19,ageLimit:18,sortOrder:1,name:"Eierlikörpunsch",price:4.50,category:"Getränke",image:"assets/eierpunsch_version_3.png",info:{status:"incomplete",shortDescription:"Heißer Punsch aus Wein und Eierlikör mit Sahnehaube",ingredients:"Wein „Rebenschoppen“ halbtrocken (ALDI), Eierlikör „Advocaat“ 14 % vol (ALDI), Vanillezucker; Sahnehaube mit Backkakao",additives:"Keine Angaben",allergens:{eggs:"contained",sulphites:"contained",milk:"contained"},important:"Alkoholhaltig.",supplier:"ALDI",source:"Rezeptur des Vereins; Allergene: Eierlikör (Eigelb), Wein (Sulfite), Sahne (Milch)"},depositComponents:[{id:"glass",name:"Glaspfand",price:2}]},
  // 09.09.2026 (Betreiber): "Schuss Rum" und "Schuss Amaretto" gab es bisher NUR als
  // Zusatzwahl (optionGroup:"shot") zu Glühwein/Rotem Feger, nicht als eigenen, einzeln
  // verkaufbaren Artikel. Beides jetzt zusätzlich als eigene Kachel bei Getränke - die
@@ -89,29 +89,33 @@ const DEFAULT_PRODUCTS=[
  // damit beide IMMER ganz am Ende der Gruppe stehen, auch nach allen unsortierten Artikeln.
  // Kein Glaspfand angenommen (Schuss wird nicht im Pfandglas ausgegeben) - bei Bedarf einfach
  // im Manager ergänzen.
- {id:"schussrum",sortOrder:9000,name:"Schuss Rum",price:1.00,category:"Getränke",image:"assets/rum_version_3.png"},
- {id:"schussamaretto",sortOrder:9001,name:"Schuss Amaretto",price:1.00,category:"Getränke",image:"assets/amaretto_version_3.png"},
- {id:"sauerkraut",name:"Sauerkrauteintopf",price:5.50,category:"Speisen",sortOrder:4,image:"assets/sauerkraut_version_3.png",color:"#77643d",info:{ingredients:"Sauerkraut, Kartoffeln, Speck, Gewürze",allergens:"Kann Sellerie und Senf enthalten",important:"Heiß ausgegeben."}},
- {id:"sauerkrautmett",name:"Sauerkrauteintopf + Mettwurst",price:7.00,halfAllowed:true,halfPrice:4.00,sortOrder:3,/* 08.09.2026 (Betreiber): ein Artikel als halbe Portion freigegeben */category:"Speisen",image:"assets/sauerkraut_wurst_version_3.png",color:"#785332",info:{ingredients:"Sauerkrauteintopf mit Mettwurst",allergens:"Kann Sellerie, Senf und Spuren von Gluten enthalten",important:"Mettwurst separat im Bestand geführt."}},
- {id:"gruenkohl",name:"Grünkohl",price:5.50,category:"Speisen",sortOrder:2,image:"assets/gruenkohl_version_3.png",color:"#315e35",info:{ingredients:"Grünkohl, Kartoffeln, Zwiebeln, Gewürze",allergens:"Kann Senf und Sellerie enthalten",important:"Heiß ausgegeben."}},
- {id:"gruenkohlmett",name:"Grünkohl + Mettwurst",price:7.00,category:"Speisen",sortOrder:1,image:"assets/gruenkohl_wurst_version_3.png",color:"#365d36",info:{ingredients:"Grünkohlgericht mit Mettwurst",allergens:"Kann Senf, Sellerie und Spuren von Gluten enthalten",important:"Mettwurst separat im Bestand geführt."}},
- {id:"mettwurst",name:"Mettwurst",price:1.50,category:"Speisen",sortOrder:7,image:"assets/mettwurst_version_3.png"},
- {id:"hering",name:"Kartoffel mit Hering",price:4.50,category:"Speisen",sortOrder:5,image:"assets/hering_kartoffeln_version_3.png"},
+ {id:"schussrum",taxRate:19,ageLimit:18,sortOrder:9000,name:"Schuss Rum",price:1.00,category:"Getränke",image:"assets/rum_version_3.png"},
+ {id:"schussamaretto",taxRate:19,ageLimit:18,sortOrder:9001,name:"Schuss Amaretto",price:1.00,category:"Getränke",image:"assets/amaretto_version_3.png"},
+ {id:"sauerkraut",taxRate:7,name:"Sauerkrauteintopf",price:5.50,category:"Speisen",sortOrder:4,image:"assets/sauerkraut_version_3.png",color:"#77643d",info:{ingredients:"Sauerkraut, Kartoffeln, Speck, Gewürze",allergens:"Kann Sellerie und Senf enthalten",important:"Heiß ausgegeben."}},
+ {id:"sauerkrautmett",taxRate:7,name:"Sauerkrauteintopf + Mettwurst",price:7.00,halfAllowed:true,halfPrice:4.00,sortOrder:3,/* 08.09.2026 (Betreiber): ein Artikel als halbe Portion freigegeben */category:"Speisen",image:"assets/sauerkraut_wurst_version_3.png",color:"#785332",info:{ingredients:"Sauerkrauteintopf mit Mettwurst",allergens:"Kann Sellerie, Senf und Spuren von Gluten enthalten",important:"Mettwurst separat im Bestand geführt."}},
+ {id:"gruenkohl",taxRate:7,name:"Grünkohl",price:5.50,category:"Speisen",sortOrder:2,image:"assets/gruenkohl_version_3.png",color:"#315e35",info:{ingredients:"Grünkohl, Kartoffeln, Zwiebeln, Gewürze",allergens:"Kann Senf und Sellerie enthalten",important:"Heiß ausgegeben."}},
+ {id:"gruenkohlmett",taxRate:7,name:"Grünkohl + Mettwurst",price:7.00,category:"Speisen",sortOrder:1,image:"assets/gruenkohl_wurst_version_3.png",color:"#365d36",info:{ingredients:"Grünkohlgericht mit Mettwurst",allergens:"Kann Senf, Sellerie und Spuren von Gluten enthalten",important:"Mettwurst separat im Bestand geführt."}},
+ {id:"mettwurst",taxRate:7,name:"Mettwurst",price:1.50,category:"Speisen",sortOrder:7,image:"assets/mettwurst_version_3.png"},
+ {id:"hering",taxRate:7,name:"Kartoffel mit Hering",price:4.50,category:"Speisen",sortOrder:5,image:"assets/hering_kartoffeln_version_3.png"},
 
 
- {id:"knirpsecreme",name:"Kartoffel mit Kartoffelcreme",price:3.50,category:"Speisen",sortOrder:6,image:"assets/creme_kartoffeln_version_3.png",color:"#a66e24",info:{ingredients:"Kartoffeln, \u00d6l, Gew\u00fcrze, Kartoffelcreme",allergens:"Creme kann Milch und Milchprodukte enthalten"}},
+ {id:"knirpsecreme",taxRate:7,name:"Kartoffel mit Kartoffelcreme",price:3.50,category:"Speisen",sortOrder:6,image:"assets/creme_kartoffeln_version_3.png",color:"#a66e24",info:{ingredients:"Kartoffeln, \u00d6l, Gew\u00fcrze, Kartoffelcreme",allergens:"Creme kann Milch und Milchprodukte enthalten"}},
  // Wertmarke als eigener Artikel: der VERKAUF einer Wertmarke laeuft damit ueber die
  // Kasse und ist zaehlbar. Das Einloesen ist etwas anderes - dafuer gibt es den
  // Zahlungsknopf unter MEHR, der noch nicht freigeschaltet ist.
- {id:"wertmarke",name:"Wertmarke",price:5.00,category:"Sonstiges",image:"assets/wertmarke.svg",color:"#7c3aed",info:{important:"Vorab verkaufte Wertmarke. Das Einl\u00f6sen erfolgt sp\u00e4ter \u00fcber die Bezahlfunktion Wertmarke."}},
- {id:"glasplus",name:"Glaspfand",price:2.00,category:"Pfand",image:"assets/pfand_aufschlag_version_3.png",manualDeposit:true,displayCategories:["Sonstiges"],hideInOwnCategory:true},
- {id:"zangeplus",name:"Feuerzangenpfand",price:2.00,category:"Pfand",image:"assets/feuerzangenpfand_version_3.webp",manualDeposit:true,displayCategories:["Sonstiges"],hideInOwnCategory:true},
- {id:"glasminus",name:"Glasrückgabe",price:-2.00,category:"Pfand",image:"assets/pfandrueckgabe_version_3.png"},
- {id:"zangeminus",name:"Feuerzange Rückgabe",price:-2.00,category:"Pfand",image:"assets/feuerzangerueckgabe_version_3.webp"},
- {id:"glaszangebundleminus",name:"Glas + Feuerzange Rückgabe",price:-4.00,category:"Pfand",image:"assets/glas_feuerzangerueckgabe_version_3.webp",color:"#9f1239",info:{shortDescription:"Komplettrückgabe von Pfandglas und Feuerzange"}},
+ {id:"wertmarke",taxRate:0,name:"Wertmarke",price:5.00,category:"Sonstiges",image:"assets/wertmarke.svg",color:"#7c3aed",info:{important:"Vorab verkaufte Wertmarke. Das Einl\u00f6sen erfolgt sp\u00e4ter \u00fcber die Bezahlfunktion Wertmarke."}},
+ {id:"glasplus",taxRate:0,name:"Glaspfand",price:2.00,category:"Pfand",image:"assets/pfand_aufschlag_version_3.png",manualDeposit:true,displayCategories:["Sonstiges"],hideInOwnCategory:true},
+ {id:"zangeplus",taxRate:0,name:"Feuerzangenpfand",price:2.00,category:"Pfand",image:"assets/feuerzangenpfand_version_3.webp",manualDeposit:true,displayCategories:["Sonstiges"],hideInOwnCategory:true},
+ {id:"glasminus",taxRate:0,name:"Glasrückgabe",price:-2.00,category:"Pfand",image:"assets/pfandrueckgabe_version_3.png"},
+ {id:"zangeminus",taxRate:0,name:"Feuerzange Rückgabe",price:-2.00,category:"Pfand",image:"assets/feuerzangerueckgabe_version_3.webp"},
+ {id:"glaszangebundleminus",taxRate:0,name:"Glas + Feuerzange Rückgabe",price:-4.00,category:"Pfand",image:"assets/glas_feuerzangerueckgabe_version_3.webp",color:"#9f1239",info:{shortDescription:"Komplettrückgabe von Pfandglas und Feuerzange"}},
  {id:"becher",name:"Außer-Haus-Becher",price:1.00,category:"Speisen",sortOrder:8,image:"assets/becher_bv2.jpg"}
 ];
 let PRODUCTS=JSON.parse(localStorage.getItem("kc_products_v050")||"null")||DEFAULT_PRODUCTS;
+// KC-MWST-PAKET (19.12.2026): Bei den eingebauten Standardartikeln der Kasse fehlte der Steuersatz (u. a. bei allen Speisen) -
+// ohne Artikelpaket vom PC-Manager stand auf keinem Bon ein Satz. Gespeicherte Artikel ohne Satz bekommen ihn hier aus dem
+// Standardstamm DERSELBEN Artikelkennung. Ein vorhandener Satz (z. B. aus dem PC-Manager) wird nie verändert; nichts wird geraten.
+try{let ergaenzt=0;PRODUCTS.forEach(p=>{if(p&&(p.taxRate===undefined||p.taxRate===null||p.taxRate==="")){const d=DEFAULT_PRODUCTS.find(x=>x.id===p.id);if(d&&Number.isFinite(Number(d.taxRate))){p.taxRate=Number(d.taxRate);ergaenzt++}}});if(ergaenzt&&localStorage.getItem("kc_products_v050"))localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS))}catch(e){console.warn("Steuersatz-Nachpflege",e)}
 // 14.10.2026 (Betreiber: "Sind jetzt alle Daten drin und werden bei der naechsten Kassenanmeldung uebernommen?") -
 // BEFUND bei der Pruefung: der Stammdaten-Abgleich ersetzt die Artikel der Kasse komplett durch die des PC-Managers. Fuehrte
 // der Manager zu einem Artikel GAR KEINE Produktinformation, verschwanden die Angaben, die die Kasse selbst kannte
@@ -248,9 +252,9 @@ function rollenLesen(wert,rolle){
   return{rolls,coinsPerRoll};
 }
 const REQUIRED_DEPOSIT_RETURNS=[
- {id:"glasminus",name:"Glasrückgabe",price:-2.00,category:"Pfand",image:"assets/pfandrueckgabe_version_3.png",color:"#9f1239"},
- {id:"zangeminus",name:"Feuerzange Rückgabe",price:-2.00,category:"Pfand",image:"assets/feuerzangerueckgabe_version_3.webp",color:"#9f1239",info:{shortDescription:"Einzelrückgabe Feuerzange"}},
- {id:"glaszangebundleminus",name:"Glas + Feuerzange Rückgabe",price:-4.00,category:"Pfand",image:"assets/glas_feuerzangerueckgabe_version_3.webp",color:"#9f1239",info:{shortDescription:"Komplettrückgabe von Pfandglas und Feuerzange"}}
+ {id:"glasminus",taxRate:0,name:"Glasrückgabe",price:-2.00,category:"Pfand",image:"assets/pfandrueckgabe_version_3.png",color:"#9f1239"},
+ {id:"zangeminus",taxRate:0,name:"Feuerzange Rückgabe",price:-2.00,category:"Pfand",image:"assets/feuerzangerueckgabe_version_3.webp",color:"#9f1239",info:{shortDescription:"Einzelrückgabe Feuerzange"}},
+ {id:"glaszangebundleminus",taxRate:0,name:"Glas + Feuerzange Rückgabe",price:-4.00,category:"Pfand",image:"assets/glas_feuerzangerueckgabe_version_3.webp",color:"#9f1239",info:{shortDescription:"Komplettrückgabe von Pfandglas und Feuerzange"}}
 ];
 let depositReturnMigration=false;
 for(const required of REQUIRED_DEPOSIT_RETURNS){const existing=PRODUCTS.find(p=>p.id===required.id);if(!existing){PRODUCTS.push(required);depositReturnMigration=true}else if(required.id!=="glasminus"&&String(existing.image||"").includes("amaretto_auth")){existing.image=required.image;existing.info=required.info;depositReturnMigration=true}}
@@ -1350,7 +1354,7 @@ function renderProducts(){
           <img class="kombi-unten" src="${escapeHtml(p.kombiBilder.unten)}" alt="">
           <svg class="kombi-linie" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="100" x2="100" y2="0" vector-effect="non-scaling-stroke"/></svg>${p.kombiBilder.vorne?`<span class="kombi-vorne"><img src="${escapeHtml(p.kombiBilder.vorne)}" alt=""></span>`:""}
         </span>`:`<img src="${escapeHtml(p.image)}" alt="">`}
-        <span class="product-price-tag ${p.isOffer?"offer-price-line":""}">${p.isOffer?`<small class="offer-old-price">${money(state.master.depositRule==="manual"?p.originalPrice:+(Number(p.originalPrice||0)+pfandSumme(p)).toFixed(2))}</small>`:""}${p.isFreieZahlung?"Betrag frei":money(kachelPreis(p)).replace(/\s?€/,"")}</span>
+        <span class="product-price-tag ${p.isOffer?"offer-price-line":""}">${p.isOffer?`<small class="offer-old-price">${money(state.master.depositRule==="manual"?p.originalPrice:+(Number(p.originalPrice||0)+pfandSumme(p)).toFixed(2))}</small>`:""}${p.isFreieZahlung?"Betrag frei":money(kachelPreis(p)).replace(/\s?€/,"")}${(()=>{const al=kcAlterArtikel(p);return al?`<span class="kc-alter-ecke kc-alter-ecke-${al}" title="Abgabe ab ${al} Jahren" aria-label="ab ${al}">${al}</span>`:""})()}</span>
         <span class="product-label"><strong>${escapeHtml(p.name)}</strong></span>
       </button>
       ${p.optionGroup&&state.master.showVariantPlus!==false?`<button class="product-variant-button" data-variant-id="${escapeHtml(p.id)}" title="Varianten zu ${escapeHtml(p.name)}" aria-label="Varianten zu ${escapeHtml(p.name)} öffnen">+</button>`:""}
@@ -1738,7 +1742,20 @@ function rabattAlleNachziehen(){const d=state.discount;if(!d||!d.alle||!(Number(
 // KC-KASSE-GEGEBEN-LEER (19.12.2026): Ist der Bon zeilenweise geleert, gilt auch das schon getippte "Gegeben" nicht mehr -
 // sonst sah der nächste Kunde sofort Rückgeld und der Bon trug ein falsches "Gegeben".
 function gegebenBeiLeeremBon(){if(!state.cart.length&&(state.given||(state.cashSelections&&state.cashSelections.length))){state.given=0;state.cashSelections=[]}}
-function renderCart(){gegebenBeiLeeremBon();rabattAlleNachziehen();if(state.cart.length)kcRueckgeldAus();if(state.discount.haendlerausweis){if(state.cart.length)state.discount.haendlerausweis.hatArtikel=true;else if(state.discount.haendlerausweis.hatArtikel)resetDiscount();}const list=el("cartList");if(state.cart.length)setCartNotice("Einkaufswagen geöffnet","info");if(!state.cart.length){state.selectedCartKey=null;if(!state.discount.haendlerausweis)resetDiscount();list.innerHTML='<div class="cart-empty">Artikel antippen oder Barcode scannen.</div>'}else{if(!selectedCartItem())state.selectedCartKey=state.cart[state.cart.length-1].key;list.innerHTML=state.cart.map((x,i)=>`<div class="cart-row ${x.key===state.selectedCartKey?"selected":""}" data-cart-index="${i}" tabindex="0" aria-label="${escapeHtml(x.name)}, Menge ${x.qty}"><img class="cart-thumb" src="${escapeHtml(x.image)}" alt=""><div class="cart-name"><strong>${Number(x.portionFactor||1)===0.5?"½ ":""}${escapeHtml(x.name)}</strong>${Number(x.portionFactor||1)===0.5?`<small class="cart-option">½ Portion</small>`:""}${x.option&&x.option.id!=="none"&&x.option.id!=="ohne"?`<small class="cart-option">+ ${escapeHtml(x.option.name)} (${money(x.option.price)})</small>`:""}${x.option&&(x.option.id==="kartoffeldip")?`<small class="cart-option">mit ${x.option.name}</small>`:""}${x.deposits.length?`<small class="cart-deposit">${x.deposits.map(d=>`${escapeHtml(d.name)} ${money(d.price)}`).join(" · ")} <span class="rule-chip">${state.master.depositRule==="automatic"?"extra":"inkl."}</span></small>`:""}<small>${money(lineUnit(x))} / Stk.</small>${x.positionDiscount?.percent?`<small class="cart-position-discount">Pos.-Rabatt ${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % · − ${money(positionDiscountAmount(x))}</small>`:""}</div><div class="half-portion-cell">${halbePortionMoeglich(x)?`<button type="button" class="half-portion-button ${Number(x.portionFactor||1)===0.5?"active":""}" data-a="half" data-i="${i}" title="${Number(x.portionFactor||1)===0.5?`Zurück auf ganze Portion`:`½ Portion für ${escapeHtml(x.name)}`}" aria-label="Halbe Portion">½</button>`:""}</div><button class="position-discount-button ${x.positionDiscount?.percent?"active":""}" data-pos-discount="${i}" title="Positionsrabatt für ${escapeHtml(x.name)}">${x.positionDiscount?.percent?`${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % Pos.`:"POS. RABATT"}</button><div class="qty-box"><button data-a="minus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>−</button><span>${mengeAnzeige(x)}</span><button data-a="plus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>+</button></div><div class="row-total ${lineUnit(x)<0?"negative":""} cart-line-price ${x.positionDiscount?.percent?"has-discount":"no-discount"}">${x.positionDiscount?.percent?`<small class="original-price">${money((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</small><strong class="net-price">${signedMoney(fromCents(toCents((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)-toCents(positionDiscountAmount(x))))}</strong>`:`<strong class="net-price">${signedMoney((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</strong>`}</div><button class="delete-row" data-a="delete" data-i="${i}" title="Artikel stornieren">🗑</button></div>`).join("");list.querySelectorAll(".cart-row").forEach(row=>{row.onclick=()=>selectCartRow(+row.dataset.cartIndex);row.onkeydown=event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectCartRow(+row.dataset.cartIndex)}}});list.querySelectorAll("button").forEach(button=>button.onclick=event=>{
+// KC-ALTERSHINWEIS (r132, Betreiber: "dezent, aber nicht nervig - fast jeder Verkauf ist mit Alkohol"): Altersfreigabe je Artikel
+// (ageLimit 0/16/18, im PC-Manager einstellbar; fehlt das Feld, gilt der Standard derselben Artikelkennung). Neben GESAMT steht
+// ruhig grau "16+", sobald Wein/Glühwein im Bon ist. Kommt der erste 18er (Spirituose, Schuss, Feuerzangenbowle) in den Bon,
+// pulsiert "18+ Ausweis?" kurz (dreimal) und bleibt dann ruhig stehen. Kacheln tragen eine kleine Ecke 16 bzw. 18.
+function kcAlterVon(id){const p=PRODUCTS.find(x=>x.id===id),d=DEFAULT_PRODUCTS.find(x=>x.id===id),v=p&&p.ageLimit!==undefined&&p.ageLimit!==null&&p.ageLimit!==""?p.ageLimit:d?.ageLimit;const n=Number(v||0);return n>=18?18:n>=16?16:0}
+function kcAlterArtikel(p){if(!p)return 0;let a=kcAlterVon(p.id);(Array.isArray(p.componentIds)?p.componentIds:[]).forEach(id=>{a=Math.max(a,kcAlterVon(id))});return a}
+function kcAlterZeile(item){if(!item||item.voucherCredit||item.discountLine)return 0;let a=kcAlterVon(item.id);(Array.isArray(item.components)?item.components:[]).forEach(c=>{a=Math.max(a,kcAlterVon(c?.id))});(Array.isArray(item.componentIds)?item.componentIds:[]).forEach(id=>{a=Math.max(a,kcAlterVon(id))});const o=item.option?.id;if(o&&o!=="none")a=Math.max(a,kcAlterVon("schuss"+o));return a}
+let kcAlterPulsBon=null;
+function kcAlterHinweis(){const h=el("kcAlterHinweis");if(!h)return;const alter=state.cart.reduce((m,i)=>Math.max(m,kcAlterZeile(i)),0);
+  if(!state.cart.length)kcAlterPulsBon=null;
+  h.hidden=!alter;h.className="kc-alter"+(alter?` kc-alter-${alter}`:"");h.textContent=alter===18?"18+ Ausweis?":alter===16?"16+":"";
+  h.title=alter===18?"Im Bon ist ein Getränk ab 18 (Spirituose). Im Zweifel nach dem Ausweis fragen.":alter===16?"Im Bon ist ein Getränk ab 16 (Wein, Glühwein).":"";
+  if(alter===18){const bon=state.cartStartedAt||"bon";if(kcAlterPulsBon!==bon){kcAlterPulsBon=bon;void h.offsetWidth;h.classList.add("puls")}}}
+function renderCart(){try{kcAlterHinweis()}catch(e){console.warn("Altershinweis",e)}gegebenBeiLeeremBon();rabattAlleNachziehen();if(state.cart.length)kcRueckgeldAus();if(state.discount.haendlerausweis){if(state.cart.length)state.discount.haendlerausweis.hatArtikel=true;else if(state.discount.haendlerausweis.hatArtikel)resetDiscount();}const list=el("cartList");if(state.cart.length)setCartNotice("Einkaufswagen geöffnet","info");if(!state.cart.length){state.selectedCartKey=null;if(!state.discount.haendlerausweis)resetDiscount();list.innerHTML='<div class="cart-empty">Artikel antippen oder Barcode scannen.</div>'}else{if(!selectedCartItem())state.selectedCartKey=state.cart[state.cart.length-1].key;list.innerHTML=state.cart.map((x,i)=>`<div class="cart-row ${x.key===state.selectedCartKey?"selected":""}" data-cart-index="${i}" tabindex="0" aria-label="${escapeHtml(x.name)}, Menge ${x.qty}"><img class="cart-thumb" src="${escapeHtml(x.image)}" alt=""><div class="cart-name"><strong>${Number(x.portionFactor||1)===0.5?"½ ":""}${escapeHtml(x.name)}</strong>${Number(x.portionFactor||1)===0.5?`<small class="cart-option">½ Portion</small>`:""}${x.option&&x.option.id!=="none"&&x.option.id!=="ohne"?`<small class="cart-option">+ ${escapeHtml(x.option.name)} (${money(x.option.price)})</small>`:""}${x.option&&(x.option.id==="kartoffeldip")?`<small class="cart-option">mit ${x.option.name}</small>`:""}${x.deposits.length?`<small class="cart-deposit">${x.deposits.map(d=>`${escapeHtml(d.name)} ${money(d.price)}`).join(" · ")} <span class="rule-chip">${state.master.depositRule==="automatic"?"extra":"inkl."}</span></small>`:""}<small>${money(lineUnit(x))} / Stk.</small>${x.positionDiscount?.percent?`<small class="cart-position-discount">Pos.-Rabatt ${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % · − ${money(positionDiscountAmount(x))}</small>`:""}</div><div class="half-portion-cell">${halbePortionMoeglich(x)?`<button type="button" class="half-portion-button ${Number(x.portionFactor||1)===0.5?"active":""}" data-a="half" data-i="${i}" title="${Number(x.portionFactor||1)===0.5?`Zurück auf ganze Portion`:`½ Portion für ${escapeHtml(x.name)}`}" aria-label="Halbe Portion">½</button>`:""}</div><button class="position-discount-button ${x.positionDiscount?.percent?"active":""}" data-pos-discount="${i}" title="Positionsrabatt für ${escapeHtml(x.name)}">${x.positionDiscount?.percent?`${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % Pos.`:"POS. RABATT"}</button><div class="qty-box"><button data-a="minus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>−</button><span>${mengeAnzeige(x)}</span><button data-a="plus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>+</button></div><div class="row-total ${lineUnit(x)<0?"negative":""} cart-line-price ${x.positionDiscount?.percent?"has-discount":"no-discount"}">${x.positionDiscount?.percent?`<small class="original-price">${money((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</small><strong class="net-price">${signedMoney(fromCents(toCents((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)-toCents(positionDiscountAmount(x))))}</strong>`:`<strong class="net-price">${signedMoney((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</strong>`}</div><button class="delete-row" data-a="delete" data-i="${i}" title="Artikel stornieren">🗑</button></div>`).join("");list.querySelectorAll(".cart-row").forEach(row=>{row.onclick=()=>selectCartRow(+row.dataset.cartIndex);row.onkeydown=event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectCartRow(+row.dataset.cartIndex)}}});list.querySelectorAll("button").forEach(button=>button.onclick=event=>{
   event.stopPropagation();
   if(button.dataset.posDiscount!==undefined){
     const index=Number(button.dataset.posDiscount);
@@ -2477,6 +2494,9 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
 
 // Fragt oder druckt, je nach Einstellung. Bewusst NACH der Abschlussmeldung, damit der
 // Bediener zuerst das Rückgeld sieht - das ist im Verkauf das Wichtigere.
+// KC-MWST-PAKET: MwSt auf dem Bon - "peritem" (Kennbuchstabe an jeder Zeile + MwSt-Block, Standard), "block" (nur MwSt-Block)
+// oder "none" (ohne). Einstellbar an der Kasse und in der Bonvorlage des PC-Managers.
+function kcBonMwstModus(){const v=(state.master.receipt||{}).vat;return v==="none"||v==="block"?v:"peritem"}   // "summary" (alter Wert, bewirkte bis r129 nichts) = Standard
 function kcBonDruckModus(){
   const r=state.master.receipt||{};
   if(r.printMode)return r.printMode;                 // neue Einstellung
@@ -2658,6 +2678,7 @@ function openSettings(){
     el("digitalBonToggle").checked=state.master.digitalBonEnabled===true;
     el("showPrintToggle").checked=state.master.showPrint!==false;
   if(el("bonDruckModus"))el("bonDruckModus").value=kcBonDruckModus();
+  if(el("bonMwstModus"))el("bonMwstModus").value=kcBonMwstModus();if(el("bonDiversSatz"))el("bonDiversSatz").value=kcDiversSatz()===null?"":String(kcDiversSatz());
     el("buttonSizeSelect").value=state.master.buttonSize;
     el("articleColumnsSelect").value=["3","4","auto"].includes(String(state.master.articleColumns))?String(state.master.articleColumns):"3";
     if(el("showVariantPlusToggle"))el("showVariantPlusToggle").checked=state.master.showVariantPlus!==false;
@@ -2967,7 +2988,9 @@ el("saveTestSettings").onclick=e=>{
     requireOperatorConfirmation:el("requireOperatorToggle").checked,
     showStaff:el("showStaffToggle").checked,
     neuesLayout:el("neuesLayoutToggle")?el("neuesLayoutToggle").checked:state.master.neuesLayout,
-    receipt:{...(state.master.receipt||{}),printMode:el("bonDruckModus")?el("bonDruckModus").value:kcBonDruckModus()}===true,
+    // KC-MWST-PAKET (19.12.2026): Hier stand "...}===true" - ein Objekt ist nie gleich true, also wurde die GANZE Bonvorlage
+    // beim Speichern der Kasseneinstellungen auf false gesetzt (Kopfzeilen, MwSt-Ausweis, "Bon drucken: immer/nie" gingen verloren).
+    receipt:{...(state.master.receipt||{}),printMode:el("bonDruckModus")?el("bonDruckModus").value:kcBonDruckModus(),vat:el("bonMwstModus")?el("bonMwstModus").value:kcBonMwstModus(),diversSatz:el("bonDiversSatz")?el("bonDiversSatz").value:((state.master.receipt||{}).diversSatz??"")},
     showTip:el("showTipToggle").checked,
     showDeposit:el("showDepositToggle").checked,
     digitalBonEnabled:el("digitalBonToggle").checked,
@@ -3794,28 +3817,43 @@ function bonSeite(t,autoPrint){
   const r=state.master.receipt||{};
   const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const items=(t.items||[]).filter(item=>!item.discountLine&&item.id!=="DISCOUNT");
+  // KC-MWST-PAKET (19.12.2026): MwSt-Ausweis nach Einstellung. Gerechnet vom gemeinsamen MwSt-Kern (cores/mwst-core) -
+  // dieselbe Rechnung wie X-/Z-Bericht, PC-Manager und Finanzamt-Export. Personal/Helfer (kein Entgelt) ohne Ausweis.
+  const mwstModus=kcBonMwstModus(),mwstKern=window.KCMwstCore,mwstAn=mwstModus!=="none"&&!!mwstKern&&t.type!=="personal"&&t.type!=="helfer";
+  const mwst=mwstAn?mwstKern.bon(t):null;
+  // Bon-Umbau (Betreiber 19.12.2026: „kurz wie bei Penny“): an jeder Zeile nur ein Kennbuchstabe (A = 19 %, B = 7 %, C = 0 %) in einer
+  // schmalen Spalte hinter dem Betrag; unten ein kurzer Block „Steuer % / Netto / Steuer / Brutto“. Der Buchstabe einer Zeile kommt
+  // aus derselben Rechnung wie der Block (Kombi mit zwei Sätzen: „A/B“, Rabatt über zwei Sätze ebenso).
+  const jeZeile=mwstAn&&mwstModus==="peritem";
+  const alleSaetze=mwst?mwst.saetze.map(x=>x.satz):[];
+  const bst=satz=>mwstKern.buchstabe(satz,alleSaetze);
+  // Buchstaben der WARE einer Zeile (ohne ihr Pfand - das hat eine eigene Zeile mit eigenem Buchstaben)
+  const zeileBst=item=>{const z=mwst?.zeilen?.find(x=>x.index===(t.items||[]).indexOf(item));if(!z)return"?";
+    const k=[...z.anteile.entries()].filter(([x,v])=>x!==null&&v-(z.pfand?.get(x)||0)!==0).map(([x])=>x);return k.length?[...new Set(k)].sort((a,b)=>b-a).map(bst).join("/"):"?"};
+  const satzText=item=>jeZeile?`<td class="ust">${esc(zeileBst(item))}</td>`:"";
+  const pfandSatzText=d=>jeZeile?`<td class="ust">${Number.isFinite(d?.taxRate)?esc(bst(d.taxRate)):"?"}</td>`:"";
   const normalRows=items.map(item=>{
     const qty=Number(item.qty||0);
     const line=Number(item.lineTotal??Number(item.price||0)*qty);
-    return `<tr><td class="qty">${esc(qty)}×</td><td class="name">${esc(item.name||"Artikel")}</td><td class="sum">${money(line)}</td></tr>`;
+    return `<tr><td class="qty">${esc(qty)}×</td><td class="name">${esc(item.name||"Artikel")}</td><td class="sum">${money(line)}</td>${satzText(item)}</tr>`;
   }).join("");
   // 26.11.2026 (Betreiber: „auf dem Kundenbon Artikelpreis und Pfandpreis extra ausweisen … mit Zwischensummen“, KC-KASSE-BON-PFAND):
   // Jede Zeile zeigt den reinen Artikelpreis, darunter eingerückt das Pfand (aus item.deposits, so wie gebucht). Unten „Waren“, „Pfand“
   // (inkl. Pfand-Artikel und Rückgaben) und die SUMME. Gerechnet wird NUR aus den gespeicherten Beträgen; geht die Aufteilung nicht
   // genau auf (alter Bon, unbekannte Daten), druckt der Bon wie bisher – die SUMME ist immer der gebuchte Betrag.
   const cent=v=>Math.round(Number(v||0)*100);
-  const pfandTeile=item=>{const m=new Map();for(const d of (Array.isArray(item.deposits)?item.deposits:[])){const p=cent(d?.price);if(!p)continue;const k=`${d?.name||"Pfand"}|${p}`;m.set(k,{name:d?.name||"Pfand",cent:p,anzahl:(m.get(k)?.anzahl||0)+1});}return [...m.values()];};
+  const pfandTeile=item=>{const m=new Map();for(const d of (Array.isArray(item.deposits)?item.deposits:[])){const p=cent(d?.price);if(!p)continue;const k=`${d?.name||"Pfand"}|${p}|${d?.taxRate??""}`;m.set(k,{name:d?.name||"Pfand",cent:p,satz:pfandSatzText(d),anzahl:(m.get(k)?.anzahl||0)+1});}return [...m.values()];};
   let warenCent=0,pfandCent=0;
   const geteilteRows=items.map(item=>{
     const qty=Number(item.qty||0),lineCent=cent(item.lineTotal??Number(item.price||0)*qty);
     const teile=pfandTeile(item),pfandJe=teile.reduce((s,t)=>s+t.cent*t.anzahl,0),pfandZeile=pfandJe*qty;
-    if(String(item.category||"")==="Pfand"&&!teile.length){pfandCent+=lineCent;return `<tr><td class="qty">${esc(qty)}×</td><td class="name">${esc(item.name||"Pfand")}</td><td class="sum">${money(lineCent/100)}</td></tr>`;}
+    if(String(item.category||"")==="Pfand"&&!teile.length){pfandCent+=lineCent;return `<tr><td class="qty">${esc(qty)}×</td><td class="name">${esc(item.name||"Pfand")}</td><td class="sum">${money(lineCent/100)}</td>${satzText(item)}</tr>`;}
     warenCent+=lineCent-pfandZeile;pfandCent+=pfandZeile;
-    return `<tr><td class="qty">${esc(qty)}×</td><td class="name">${esc(item.name||"Artikel")}</td><td class="sum">${money((lineCent-pfandZeile)/100)}</td></tr>`
-      +teile.map(t=>{const n=t.anzahl*qty;return `<tr class="pfand"><td></td><td class="name">+ ${esc(t.name)}${n>1?` <small>${esc(n)} × ${money(t.cent/100)}</small>`:""}</td><td class="sum">${money(t.cent*n/100)}</td></tr>`;}).join("");
+    return `<tr><td class="qty">${esc(qty)}×</td><td class="name">${esc(item.name||"Artikel")}</td><td class="sum">${money((lineCent-pfandZeile)/100)}</td>${satzText(item)}</tr>`
+      +teile.map(t=>{const n=t.anzahl*qty;return `<tr class="pfand"><td></td><td class="name">+ ${esc(t.name)}${n>1?` <small>${esc(n)} × ${money(t.cent/100)}</small>`:""}</td><td class="sum">${money(t.cent*n/100)}</td>${t.satz}</tr>`;}).join("");
   }).join("");
   const discountRows=(t.items||[]).filter(item=>item.discountLine).map(item=>
-    `<tr class="discount"><td></td><td>${esc(item.name||"Rabatt")}</td><td class="sum">${money(Number(item.lineTotal??item.price??0))}</td></tr>`
+    `<tr class="discount"><td></td><td>${esc(item.name||"Rabatt")}</td><td class="sum">${money(Number(item.lineTotal??item.price??0))}</td>${satzText(item)}</tr>`
   ).join("");
 
   const gross=Number(t.grossDue??t.total??t.due??0);
@@ -3850,9 +3888,13 @@ function bonSeite(t,autoPrint){
     .pfand td{font-size:8.8pt;padding-top:0}.pfand .name{padding-left:3mm}.pfand small{display:block;white-space:nowrap;font-size:8pt;margin-left:1.6em}
     .line{display:flex;justify-content:space-between;gap:3mm;margin:.7mm 0}
     .total strong{font-size:13pt}
+    td.ust{width:6mm;text-align:right;font-size:8.4pt;padding-left:1mm}
+    table.mwst{font-size:8.4pt;margin-top:1mm}table.mwst th{font-weight:400;text-align:right;padding:.3mm 0}table.mwst th:first-child,table.mwst td:first-child{text-align:left}table.mwst td{text-align:right;padding:.2mm 0}table.mwst tr.gesamt td{border-top:1px solid #000}
+    .kc-bon-details{display:block;width:100%;margin:2mm 0;padding:8px;border:1px solid #334155;border-radius:8px;background:#f1f5f9;font:700 13px Arial,sans-serif;cursor:pointer}
+    .details.zu{display:none}
     footer{text-align:center;margin-top:4mm;font-size:9pt}
     @media screen{body{margin:64px auto 8px;border:1px solid #ccc;padding:4mm;box-shadow:0 2px 12px #0002}}
-    @media print{html,body{width:72mm!important;max-width:72mm!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important}.bon{width:72mm!important}.kc-bon-druckknopf,.kc-bon-zurueck,.kc-bon-hinweis{display:none!important}}
+    @media print{html,body{width:72mm!important;max-width:72mm!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important}.bon{width:72mm!important}.kc-bon-druckknopf,.kc-bon-zurueck,.kc-bon-hinweis,.kc-bon-details{display:none!important}.details.zu{display:block!important}}
     /* Betreiber (02.10.2026): "oben rechts ist ein Druckbutton, aber dort muss es auch einen Zurueck-Button
        geben, sonst komme ich aus dem Bild nicht mehr raus" - auf dem Tablet (Vollbild) hat das Bon-Fenster
        keine Browserleiste. Zurueck schliesst das Fenster; klappt das nicht, Hinweis statt Sackgasse. */
@@ -3864,7 +3906,6 @@ function bonSeite(t,autoPrint){
     <section class="meta">
       <div>${esc(state.master.registerName)} · Bon ${esc(t.bon||t.bonNumber)}</div>
       <div>${date.toLocaleDateString("de-DE")} · ${date.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</div>
-      <div>Bediener: ${esc(belegBediener(t))}</div>
     </section>
     <div class="rule"></div>
     <table><tbody>${geteilt?geteilteRows:normalRows}${discountRows}</tbody></table>
@@ -3875,6 +3916,11 @@ function bonSeite(t,autoPrint){
     <div class="line"><span>Zahlart</span><span>${esc(zahlartLabel(t.method||t.payment))}</span></div>
     ${given>0?`<div class="line"><span>Gegeben</span><span>${money(given)}</span></div>`:""}
     ${change>0?`<div class="line"><span>Rückgeld</span><span>${money(change)}</span></div>`:""}
+    ${!autoPrint?`<button type="button" class="kc-bon-details" onclick="var d=document.getElementById('kcBonDetails');d.classList.toggle('zu');this.textContent=d.classList.contains('zu')?'Details ▾ (MwSt, Bediener)':'Details ▴ ausblenden'">Details ▾ (MwSt, Bediener)</button>`:""}
+    <section class="details${autoPrint?"":" zu"}" id="kcBonDetails">
+    ${mwst&&(mwst.saetze.length||mwst.ohneSteuersatz)?`<div class="rule"></div><table class="mwst"><thead><tr><th>Steuer %</th><th>Netto</th><th>Steuer</th><th>Brutto</th></tr></thead><tbody>${mwst.saetze.map(x=>`<tr><td>${esc(bst(x.satz))}= ${esc(mwstKern.prozent(x.satz))}</td><td>${money(x.netto)}</td><td>${money(x.steuer)}</td><td>${money(x.brutto)}</td></tr>`).join("")}${mwst.ohneSteuersatz?`<tr><td colspan="3">ohne Steuersatz-Angabe</td><td>${money(mwst.ohneSteuersatz)}</td></tr>`:""}${mwst.saetze.length>1||mwst.ohneSteuersatz?`<tr class="gesamt"><td>Gesamt</td><td>${money(mwst.netto)}</td><td>${money(mwst.steuer)}</td><td>${money(mwst.brutto)}</td></tr>`:""}</tbody></table>`:""}
+    <div class="rule"></div><div class="meta">${esc(state.master.registerName)} · Bon ${esc(t.bon||t.bonNumber)} · Bediener: ${esc(belegBediener(t))}</div>
+    </section>
     ${t.type==="refund"?`<div class="rule"></div><strong>REKLAMATION: ${esc(t.complaint?.reason||t.reason||"")}</strong>`:""}
     <footer>${esc(r.foot1||"Vielen Dank!")}</footer>
   </main>${autoPrint?'<script>window.onload=()=>setTimeout(()=>window.print(),120)<\/script>':""}</body></html>`;
@@ -3904,7 +3950,11 @@ el("bonSearchBtn").onclick=()=>{const n=el("bonSearchInput").value.trim(),t=allT
 // damit der Finanzamt-Export ihn nicht nachtraeglich aus dem Artikelstamm nehmen muss. Ist am Artikel kein Steuersatz hinterlegt
 // (z. B. "Divers"), bleibt das Feld weg - es wird nichts geraten. Rabatt- und Gutscheinzeilen bekommen keinen Steuersatz.
 // Das automatische Pfand einer Zeile bekommt den Steuersatz der Ware (bei Paketen: des Bestandteils).
-function kcSteuersatz(id){const a=PRODUCTS.find(p=>p.id===String(id||"").replace(/^REFUND-/,""));if(!a||a.taxRate===undefined||a.taxRate===null||a.taxRate==="")return null;const n=Number(a.taxRate);return Number.isFinite(n)&&n>=0&&n<=100?n:null}
+// KC-RECHEN-TUEV (r131): "Divers" (Freie Zahlung) bekommt den Steuersatz, der am Artikel "Freie Zahlung" oder in den Bon-Einstellungen
+// ("Steuersatz für Divers", Kasse und PC-Manager) eingestellt ist. Ohne Einstellung bleibt es wie bisher: kein Satz, nichts geraten,
+// auf dem Bon sichtbar als "ohne Steuersatz-Angabe".
+function kcDiversSatz(){const v=(state.master.receipt||{}).diversSatz;if(v===undefined||v===null||v==="")return null;const n=Number(v);return Number.isFinite(n)&&n>=0&&n<=100?n:null}
+function kcSteuersatz(id){const k=String(id||"").replace(/^REFUND-/,""),a=PRODUCTS.find(p=>p.id===(k==="divers"?"freie-zahlung":k));if(k==="divers"&&(!a||a.taxRate===undefined||a.taxRate===null||a.taxRate===""))return kcDiversSatz();if(!a||a.taxRate===undefined||a.taxRate===null||a.taxRate==="")return null;const n=Number(a.taxRate);return Number.isFinite(n)&&n>=0&&n<=100?n:null}
 function kcMitSteuersatz(item){try{if(!item||item.discountLine||item.voucherCredit)return item;
   if(Array.isArray(item.components)&&item.components.length){item.components=item.components.map(c=>{const t=kcSteuersatz(c.id);return t===null?c:{...c,taxRate:t}});const s=new Set(item.components.map(c=>Number.isFinite(c.taxRate)?c.taxRate:"?"));if(s.size===1&&!s.has("?"))item.taxRate=[...s][0];
     if(Array.isArray(item.deposits))item.deposits=item.deposits.map(d=>{const c=item.components.find(x=>x.id===d?.componentId);return c&&Number.isFinite(c.taxRate)?{...d,taxRate:c.taxRate}:d});return item}
@@ -3918,7 +3968,11 @@ function kcSchlankerBon(rec){const o={kcSchlank:true};for(const k of ["transacti
     if(Number.isFinite(Number(i.lineTotal))&&i.lineTotal!==null&&i.lineTotal!=="")x.lineTotal=Number(i.lineTotal);
     if(Array.isArray(i.deposits)){const d=i.deposits.filter(e=>Number(e?.price)).map(e=>{const y={price:Number(e.price)};if(Number.isFinite(e.taxRate))y.taxRate=e.taxRate;return y});if(d.length)x.deposits=d}
     if(!Number.isFinite(i.taxRate)&&Array.isArray(i.components)&&i.components.length&&i.components.every(c=>Number.isFinite(c?.taxRate))&&new Set(i.components.map(c=>c.taxRate)).size>1)x.mischsatz=true;
-    if(i.portionFactor===0.5)x.portionFactor=0.5;return x});return o}
+    if(i.portionFactor===0.5)x.portionFactor=0.5;
+    // KC-MWST-PAKET: Kombi mit verschiedenen Sätzen wird nach den Einzelpreisen aufgeteilt - die Gewichte reisen mit;
+    // Rabatt-Bezug (key/sourceItemKey), damit ein Positionsrabatt die richtige Ware mindert.
+    const gw=globalThis.KCMwstCore?.satzGewichte?.(i);if(!Number.isFinite(i.taxRate)&&gw&&gw.length>1)x.satzGewichte=gw;
+    if(i.key)x.key=String(i.key).slice(0,60);if(i.sourceItemKey)x.sourceItemKey=String(i.sourceItemKey).slice(0,60);return x});return o}
 function kcSicherMelden(rec){try{if(rec&&!rec.training&&window.KCSyncLiveEvent?.recordReliable){const p=!rec.kcArt&&JSON.stringify(rec).length>7500?kcSchlankerBon(rec):rec;Promise.resolve(window.KCSyncLiveEvent.recordReliable("sale",p)).catch(err=>console.error("Nachreichen",err))}}catch(err){console.error("Nachreichen",err)}}
 // 26.11.2026 KC-MANAGER-TRINKGELD-ENTNAHME (Betreiber: „Ja aber vorsichtig“): Trinkgeld und Entnahmen ebenfalls über den sicheren Weg.
 // Bewusst als bekannte Meldungsart "sale" mit Kennzeichen kcArt - jeder Manager-Dienst nimmt sie an (unbekannte Arten lehnt er
@@ -4423,7 +4477,14 @@ function xBerichtAbschnitte(s){
       ["Umsatz gesamt (ohne Personal und Helfer)",money(s.totalSales),"summe"],
       ["Rabatte gewährt",money(rabatt)],
       ["Reklamationen",`${money(reklamationSumme)} (${anz(reklamation.length)})`],
-      ["Bonanzahl im Zeitraum",String(s.tx.length)]]}
+      ["Bonanzahl im Zeitraum",String(s.tx.length)]]},
+    // KC-MWST-PAKET (19.12.2026): Umsatz je Steuersatz, gerechnet vom gemeinsamen MwSt-Kern (wie Bon, PC-Manager, Finanzamt-Export).
+    // Ohne Personal/Helfer (kein Entgelt) und ohne Übung; Stornos mindern. Nicht zuordenbares wird offen benannt, nie als 0 % gezählt.
+    ...(()=>{const k=window.KCMwstCore;if(!k)return [{titel:"🧮 Umsatz nach Steuersatz",zeilen:[["MwSt-Rechenkern nicht geladen – bitte Kasse neu laden","?","warn"]]}];
+      const m=k.bons(s.tx);return [{titel:"🧮 Umsatz nach Steuersatz",zeilen:[
+        ...m.saetze.flatMap(x=>[[`${k.prozent(x.satz)} – Brutto`,money(x.brutto)],[`· Netto`,money(x.netto),"klein"],[`· MwSt`,money(x.steuer),"klein"]]),
+        ...(m.ohneSteuersatz?[["Ohne Steuersatz-Angabe (alte Bons/Artikel ohne Satz)",money(m.ohneSteuersatz),"warn"]]:[]),
+        ["MwSt gesamt",money(m.steuer),"summe"]]}]})()
   ];
 }
 function xBerichtHtml(abschnitte){
@@ -4487,7 +4548,7 @@ function createClosing(opts={}){
   try{cashCount=window.KCClosingCountUI?.buildPayload?.({registerId:state.master.registerId,businessDate,closingId})||null}
   catch(err){letzterAbschlussFehler=err.message||String(err);setSystemHint(letzterAbschlussFehler,"warn");return null}
   if(cashCount)cashCount.checksum=checksumObject(cashCount);
-  const payload={format:"KC_CASH_CLOSING",version:4,closingId,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,businessDate,createdAt,periodStart:s.startAt,periodEnd:bisZeit||createdAt,cashIn:s.cashIn,cashSales:s.cashSales,cashTips:s.cashTips,cashOut:s.cashOut,expectedCash:s.expectedCash,voucherSalesCash:s.voucherSalesCash,voucherRedeemed:s.voucherRedeemed,staffTotal:s.staffTotal,staffCount:s.staffCount,helperTotal:s.helperTotal,helperCount:s.helperCount,helperBreakdown:s.helperBreakdown,accountSales:s.accountSales,accountBreakdown:s.accountBreakdown,totalSales:s.totalSales,transactionCount:s.tx.length,receiptExpected:s.receiptExpected,firstTransactionId:s.tx[0]?.transactionId||null,lastTransactionId:s.tx[s.tx.length-1]?.transactionId||null,note:el("closingNote").value.trim(),cashCount};
+  const payload={format:"KC_CASH_CLOSING",version:4,closingId,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,businessDate,createdAt,periodStart:s.startAt,periodEnd:bisZeit||createdAt,cashIn:s.cashIn,cashSales:s.cashSales,cashTips:s.cashTips,cashOut:s.cashOut,expectedCash:s.expectedCash,voucherSalesCash:s.voucherSalesCash,voucherRedeemed:s.voucherRedeemed,...(window.KCMwstCore?{mwst:(({saetze,ohneSteuersatz,brutto,netto,steuer})=>({saetze,ohneSteuersatz,brutto,netto,steuer}))(window.KCMwstCore.bons(s.tx))}:{}),staffTotal:s.staffTotal,staffCount:s.staffCount,helperTotal:s.helperTotal,helperCount:s.helperCount,helperBreakdown:s.helperBreakdown,accountSales:s.accountSales,accountBreakdown:s.accountBreakdown,totalSales:s.totalSales,transactionCount:s.tx.length,receiptExpected:s.receiptExpected,firstTransactionId:s.tx[0]?.transactionId||null,lastTransactionId:s.tx[s.tx.length-1]?.transactionId||null,note:el("closingNote").value.trim(),cashCount};
   if(businessDate!==heute){payload.closedOn=heute;payload.businessDateSource="markttag-wahl"}
   // KC-KASSE-ABSCHLUSS-PRUEFUNG: nur bei Auffälligkeiten zusätzlich vermerkt (sonst Feld für Feld wie bisher)
   if(bisZeit)payload.bisMarkttagwechsel=true;

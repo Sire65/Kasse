@@ -243,7 +243,7 @@
             <span class="hh-zeile"><input id="aHalfPrice" type="number" step="0.01" min="0" placeholder="Halbpreis"><button type="button" id="aHalfPrice50" title="50 % des aktuellen Verkaufspreises übernehmen">50 %</button></span>
           </label>
           <label>Einkaufspreis netto<input id="aPurchase" type="number" step="0.01"></label>
-          <label>Steuersatz<select id="aTax"><option value="0">0 %</option><option value="7">7 %</option><option value="19">19 %</option></select></label>
+          <label>Steuersatz<select id="aTax"><option value="0">0 %</option><option value="7">7 %</option><option value="19">19 %</option></select></label><label title="Die Kasse zeigt neben GESAMT „16+“ (ruhig) bzw. „18+ Ausweis?“ (kurz pulsierend) und eine Ecke an der Kachel.">Altersfreigabe<select id="aAge"><option value="0">ohne</option><option value="16">ab 16 (Bier, Wein, Glühwein)</option><option value="18">ab 18 (Spirituosen, Schuss, Feuerzangenbowle)</option></select></label>
           <label>Bestand<input id="aStock" type="number" step="0.01"></label>
           <label>Mindestbestand<input id="aMinStock" type="number" step="0.01"></label>
           <label class="check">Personalverbrauch<input id="aStaff" type="checkbox" checked></label>
@@ -463,7 +463,7 @@
       <label class="check">Kassen-ID anzeigen<input id="rRegisterId" type="checkbox" checked></label>
       <label class="check">Bediener anzeigen<input id="rReceiptOperator" type="checkbox" checked></label>
       <label class="check">Bonnummer anzeigen<input id="rBonNo" type="checkbox" checked></label>
-      <label>MwSt-Darstellung<select id="rVat"><option value="none">Ohne MwSt-Ausweis</option><option value="summary">MwSt-Zusammenfassung</option><option value="peritem">MwSt je Position</option></select></label>
+      <label>MwSt-Darstellung<select id="rVat"><option value="peritem">MwSt-Block und Buchstabe (A/B) an jeder Zeile – empfohlen</option><option value="block">Nur MwSt-Block</option><option value="none">Ohne MwSt-Ausweis</option></select></label><label>Steuersatz für „Divers“ (Freie Zahlung)<select id="rDivers"><option value="">kein Satz – auf dem Bon „ohne Steuersatz-Angabe“</option><option value="19">19 %</option><option value="7">7 %</option><option value="0">0 %</option></select></label>
       <label class="check">Pfand getrennt anzeigen<input id="rDeposit" type="checkbox" checked></label>
       <label class="check">Zahlungsart anzeigen<input id="rReceiptPayment" type="checkbox" checked></label>
       <label class="check">Gegeben/Rückgeld anzeigen<input id="rChange" type="checkbox" checked></label>
@@ -1240,19 +1240,19 @@
 <script src="kc-sichtpruefung.js?build=0.1.0"></script>
 <script src="../shared/release-manifest-core.js"></script><script src="manager-message-integration-v010.js"></script>
 <script src="../cores/security-core/crypto-secure-sync.js"></script>
-<script src="../cores/design-core/design-core-presentation.js"></script><script src="../cores/weather-core/weather-core.js"></script><script src="../cores/audio-presentation-core/audio-presentation-core.js"></script><script src="../cores/mobile-presentation-exchange-core/mobile-presentation-exchange-core.js"></script><script src="../cores/pos-ui-profile-core/pos-ui-profile-core.js"></script><script src="../cores/sales-import-core/sales-import-core.js?build=0.5.2"></script><script src="manager-import-progress-core.js"></script><script src="../shared/pos-catalog-registry-v02946.js"></script><script src="../tv-content/weihnachtsmarkt-2026/presentation.js"></script>
+<script src="../cores/design-core/design-core-presentation.js"></script><script src="../cores/weather-core/weather-core.js"></script><script src="../cores/audio-presentation-core/audio-presentation-core.js"></script><script src="../cores/mobile-presentation-exchange-core/mobile-presentation-exchange-core.js"></script><script src="../cores/pos-ui-profile-core/pos-ui-profile-core.js"></script><script src="../cores/sales-import-core/sales-import-core.js?build=0.5.4"></script><script src="manager-import-progress-core.js"></script><script src="../shared/pos-catalog-registry-v02946.js"></script><script src="../tv-content/weihnachtsmarkt-2026/presentation.js"></script>
 <script src="../shared/kc-geldkassette.js?build=0.2.0"></script>
 <script src="kc-demo-daten.js?build=0.1.0"></script>
 <script src="../shared/kc-artikelnummern-core.js?build=1.0.2"></script>
 <script src="../pos/images-v3.js?build=3-pfand"></script>
-<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="app.js?build=20261219-pruefung-zwei-b"></script>
-<script src="kc-sonderbuchungen.js?build=1.0.1"></script>
+<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="app.js?build=20261219-alter"></script>
+<script src="kc-sonderbuchungen.js?build=1.0.2"></script>
 <!-- 15.12.2026 KC-PCM-VERZEHRAUFSTELLUNG: Verzehraufstellung je Kundenkonto als druckfertige A4-Seite -->
 <script src="kc-verzehraufstellung.js?build=1.0.0"></script>
 <script src="kc-preisliste.js?build=0.2.0"></script>
 <script src="kc-verbindung-pruefen.js?build=0.2.0"></script>
 <script src="../shared/kc-bargeld-statistik.js?build=0.1.0"></script>
-<script src="kc-gutscheine-manager.js?build=0.1.2"></script>
+<script src="kc-gutscheine-manager.js?build=0.1.2"></script><script src="kc-mwst-manager.js?build=1.0.0"></script>
 <script src="kc-bargeld-statistik-manager.js?build=0.1.0"></script>
 <script src="../shared/kc-uebergabeprotokoll.js?build=0.1.0"></script>
 <script src="kc-uebergabeprotokoll-manager.js?build=0.1.0"></script>
@@ -1262,7 +1262,7 @@
 <script src="kc-persoenlich-manager.js?build=1.0.0"></script>
 <script src="kc-kassenprotokoll-manager.js?build=1.0.0"></script>
 <!-- 18.12.2026 KC-PCM-DSFINVK: Finanzamt-Export (amtliche Vorgabe, Rechen-Kern, Ansicht) -->
-<script src="../cores/dsfinvk-export-core/dsfinvk-vorgabe-2-4.js?build=2.4"></script><script src="../cores/dsfinvk-export-core/dsfinvk-export-core.js?build=1.2.2"></script><script src="kc-dsfinvk-export.js?build=1.1.0"></script>
+<script src="../cores/mwst-core/mwst-core.js?build=1.0.0"></script><script src="../cores/dsfinvk-export-core/dsfinvk-vorgabe-2-4.js?build=2.4"></script><script src="../cores/dsfinvk-export-core/dsfinvk-export-core.js?build=1.3.1"></script><script src="kc-dsfinvk-export.js?build=1.1.0"></script>
 <script src="kc-person-change-intake.js?build=1.1.0"></script>
 <!-- 26.11.2026 KC-MANAGER-VERKAEUFE-ABHOLEN: Verkäufe vom Manager-Dienst automatisch in die Auswertungen (Dashboard/Analyse) -->
 <script src="kc-verkaeufe-abholen.js?build=0.3.0"></script>
@@ -1280,7 +1280,7 @@
 <script src="../cores/time-clock-core/time-clock-core.js?build=0.2.0"></script><script src="../shared/time-clock-duty-roster-adapter-v010.js"></script><script src="time-clock-manager.js?build=0.5.1"></script><script src="time-clock-supabase-sync.js?build=stempel-v3"></script>
 <script src="../cores/recipe-calculation-core/recipe-calculation-core.js?build=2026-11-18-notizen"></script><script src="recipe-manager.js?build=2026-11-18-speichern"></script>
 <script src="../cores/table-core/table-core.js"></script><script src="manager-table-core.js"></script>
-<script src="../cores/sales-inventory-analysis-core/sales-inventory-analysis-core.js?build=0.1.3"></script><script src="manager-sales-inventory-dashboard.js"></script><script src="kc-verkaufstafel.js?build=1.0.0"></script><script src="manager-event-simulation-adapter.js"></script>
+<script src="../cores/sales-inventory-analysis-core/sales-inventory-analysis-core.js?build=0.1.4"></script><script src="manager-sales-inventory-dashboard.js"></script><script src="kc-verkaufstafel.js?build=1.0.0"></script><script src="manager-event-simulation-adapter.js"></script>
 
 <script src="kc-communication-client.js?build=0.2.0"></script>
 <script src="kc-finance-bridge.js?build=1.1.0"></script>

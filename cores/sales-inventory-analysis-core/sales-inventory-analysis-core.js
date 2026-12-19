@@ -1,6 +1,6 @@
 (function(global){
   "use strict";
-  const VERSION="0.1.3";
+  const VERSION="0.1.4";
   const DAY_NAMES=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
   const SLIDE_TYPES={welcome:"Begrüßung",price:"Preisliste",pricelist:"Preisliste",menu:"Speisekarte",weather:"Wetter",countdown:"Countdown",member:"Mitglied",members:"Mitglieder",project:"Projekt",recipe:"Rezept",sponsor:"Sponsor",qr:"QR-Code",lcd:"LED-/LCD-Laufschrift",ticker:"Laufschrift",notice:"Hinweis",thanks:"Danke",gallery:"Bildergalerie",image:"Bild",video:"Video",table:"Tabelle",program:"Bühnenprogramm",schedule:"Bühnenprogramm"};
   const DEFAULT_STOCK=[
@@ -72,7 +72,9 @@
        auf dem einen Reiter "Pfand 23 % / Sonstiges 3 %", auf dem anderen "Sonstiges 26 %" -
        zwei Diagramme mit demselben Titel und verschiedenen Zahlen. Die Bonzeile bringt ihre
        Warengruppe selbst mit; die gilt jetzt als Rueckfall. */
-    const istPfand=row=>row?.article?.category==="Pfand"||/pfand|r[üu]ckgabe/i.test(String(row?.name||""));
+    /* 0.1.4 (KC-PFAND-KENNZEICHEN): gleiche Regel wie Sales-Import-Core 0.5.4 - Warengruppe "Pfand" (Bonzeile, sonst
+       Artikelstamm); der Name zählt nur bei alten Zeilen ohne jede Warengruppe. */
+    const istPfand=row=>global.KCSalesImportCore?.istPfand?global.KCSalesImportCore.istPfand(row):((row?.category||row?.article?.category)?(row?.category||row?.article?.category)==="Pfand":/pfand|r[üu]ckgabe/i.test(String(row?.name||"")));
     const gruppeVon=row=>row?.article?.category||row?.category||(istPfand(row)?"Pfand":"Sonstiges");
     rows.forEach(row=>{if(!istPfand(row)&&!row.virtuell){add(byArticleRevenue,row.name||row.id,row.revenue);add(byArticleQuantity,row.name||row.id,number(row.qty))}add(byGroup,gruppeVon(row),row.revenue)});
     const sorted=map=>Object.entries(map).sort((a,b)=>b[1]-a[1]);

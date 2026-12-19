@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icons/kasse-192.png">
   <link rel="apple-touch-icon" href="icons/kasse-192.png">
-  <link rel="stylesheet" href="styles.css?build=0.31.3.6-r111-rabatt-puls">
+  <link rel="stylesheet" href="styles.css?build=0.31.3.6-r132-alter">
   <link rel="stylesheet" href="../shared/kc-closing-count-ui.css?build=1.1.0">
   <link rel="stylesheet" href="pos-ui-profile-consumer.css">
   <link rel="stylesheet" href="event-program-display.css?build=0.4.0">
@@ -132,7 +132,7 @@
             <span id="discountDisplay" class="discount-summary-value">0,00 € Rabatt</span>
           </span>
         </div>
-        <div class="grand-total"><span id="grandTotalLabel" class="grand-total-label">GESAMT <em id="grandTotalTrainingFlag" class="grand-total-training-flag" hidden>TRAININGSMODUS</em></span><strong id="grandTotal">0,00 €</strong></div>
+        <div class="grand-total"><span id="grandTotalLabel" class="grand-total-label">GESAMT <em id="grandTotalTrainingFlag" class="grand-total-training-flag" hidden>TRAININGSMODUS</em></span><em id="kcAlterHinweis" class="kc-alter" hidden></em><strong id="grandTotal">0,00 €</strong></div>
       </div>
     </aside>
   </main>
@@ -445,6 +445,16 @@
           <option value="fragen">Nach jedem Verkauf fragen</option>
           <option value="nie">Nie drucken</option>
         </select></label>
+      <!-- KC-MWST-PAKET (19.12.2026): MwSt-Ausweis auf dem Bon, einstellbar (auch in der Bonvorlage des PC-Managers). -->
+      <label class="toggle-setting"><span><strong>MwSt auf dem Bon</strong><small>Kurzer Block wie auf Supermarkt-Bons: A = 19 %, B = 7 %, C = 0 %. Am Tablet zuerst kurz, MwSt unter „Details“.</small></span>
+        <select id="bonMwstModus">
+          <option value="peritem">MwSt-Block und Buchstabe (A/B) an jeder Zeile – empfohlen</option>
+          <option value="block">Nur MwSt-Block</option>
+          <option value="none">Ohne MwSt-Ausweis</option>
+        </select></label>
+      <!-- KC-RECHEN-TUEV (r131): Steuersatz für „Divers“ (Freie Zahlung) - vorher immer ohne Satz. -->
+      <label class="toggle-setting"><span><strong>Steuersatz für „Divers“</strong><small>Gilt für Beträge über „Freie Zahlung“. Ohne Auswahl steht der Betrag auf dem Bon als „ohne Steuersatz-Angabe“.</small></span>
+        <select id="bonDiversSatz"><option value="">kein Satz – auf dem Bon „ohne Steuersatz-Angabe“</option><option value="19">19 %</option><option value="7">7 %</option><option value="0">0 %</option></select></label>
       <!-- 26.09.2026 (Betreiber: "wäre schon mal hilfreich wenn wir es könnten, und die Funktion
            sich abschalten lässt" - Vorbereitung auf die ab 2028 geplante Pflicht zum digitalen
            Bon): rein optional, Standard AUS. Zeigt nach dem Verkauf zusätzlich einen QR-Code
@@ -1586,7 +1596,7 @@
 </div>
 <script src="../cores/sound-core/sound-core.js"></script>
 <script src="../cores/health-core/health-core.js"></script>
-<script src="../cores/message-core/message-core.js"></script>
+<script src="../cores/message-core/message-core.js"></script><script src="../cores/mwst-core/mwst-core.js?build=1.0.0"></script>
 <script src="../cores/time-clock-core/time-clock-core.js?build=0.2.0"></script>
 <script src="../shared/time-clock-duty-roster-adapter-v010.js"></script>
 <script src="../exchange-core-v31/exchange-filter.js"></script>
@@ -1624,7 +1634,7 @@
     document.body.appendChild(s);
   }
   window.KCMasterDataSync.bereit.finally(() => {
-    ladeNacheinander(['images-v3.js?build=4-alt', 'app.js?build=0.31.3.6-r128-pruefung-zwei-d', 'kc-kasse-fenster.js?build=1.1.0', 'kc-abschluss-schnell.js?build=1.0.1', 'kc-abschluss-markttag.js?build=1.0.0', '../shared/kc-happyhour.js?build=0.1.0', 'kc-happyhour-pos.js?build=0.1.0', 'kc-meldeweg.js?build=0.1.0', '../shared/kc-security-card.js?build=0.1.0', 'kc-security-card-pos.js?build=0.1.1', 'kc-zahl-zoom.js?build=0.2.0', 'kc-ansicht-umschalter.js?build=0.1.2', 'kc-startup-check.js?build=0.2.0', 'kc-pin-lock.js?build=0.2.2', 'kc-layout-neu.js?build=0.1.3', 'kc-erfassung-getrennt.js?build=0.5.0', 'kc-gutschein.js?build=0.2.8', 'kc-bedienung-farbig.js?build=0.1.9', 'kc-persoenlich.js?build=1.0.0', 'kc-kassenprotokoll.js?build=1.0.0', 'kc-vorfuehrdaten.js?build=0.1.1', '../shared/kc-oberflaechen-format.js?build=0.1.0', 'kc-oberflaechen-pos.js?build=0.1.0', 'kc-oberflaechen-anwenden.js?build=0.9.24', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-kopfzeile.js?build=0.3.1', 'kc-schulung.js?build=0.1.1', 'kc-schulungsvideos.js?build=0.3.1', 'kc-schulungsvideos-inhalt.js?build=0.4.1', 'kc-reklamation.js?build=0.3.2', 'kc-tse-relay.js?build=0.2.0', 'kc-fertigmachen.js?build=1.3.0']);
+    ladeNacheinander(['images-v3.js?build=4-alt', 'app.js?build=0.31.3.6-r132-alter', 'kc-kasse-fenster.js?build=1.1.0', 'kc-abschluss-schnell.js?build=1.0.1', 'kc-abschluss-markttag.js?build=1.0.0', '../shared/kc-happyhour.js?build=0.1.0', 'kc-happyhour-pos.js?build=0.1.0', 'kc-meldeweg.js?build=0.1.0', '../shared/kc-security-card.js?build=0.1.0', 'kc-security-card-pos.js?build=0.1.1', 'kc-zahl-zoom.js?build=0.2.0', 'kc-ansicht-umschalter.js?build=0.1.2', 'kc-startup-check.js?build=0.2.0', 'kc-pin-lock.js?build=0.2.2', 'kc-layout-neu.js?build=0.1.3', 'kc-erfassung-getrennt.js?build=0.5.0', 'kc-gutschein.js?build=0.2.8', 'kc-bedienung-farbig.js?build=0.1.9', 'kc-persoenlich.js?build=1.0.0', 'kc-kassenprotokoll.js?build=1.0.0', 'kc-vorfuehrdaten.js?build=0.1.1', '../shared/kc-oberflaechen-format.js?build=0.1.0', 'kc-oberflaechen-pos.js?build=0.1.0', 'kc-oberflaechen-anwenden.js?build=0.9.24', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-kopfzeile.js?build=0.3.1', 'kc-schulung.js?build=0.1.1', 'kc-schulungsvideos.js?build=0.3.1', 'kc-schulungsvideos-inhalt.js?build=0.4.1', 'kc-reklamation.js?build=0.3.2', 'kc-tse-relay.js?build=0.2.0', 'kc-fertigmachen.js?build=1.3.0']);
   });
 </script>
 <script src="pos-ui-profile-consumer.js?build=0.1.0"></script>

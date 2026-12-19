@@ -59,7 +59,8 @@ const p = (bon, zeile) => ({ ...pos.find((z) => z.BON_ID === bon && z.POS_ZEILE 
 const z = (bon) => zahlung.find((x) => x.BON_ID === bon), k = (bon) => kopf.find((x) => x.BON_ID === bon);
 pr('Verkauf: Getränk 19 % (Schlüssel 1), Pfand eigene Position, Speise 7 % (Schlüssel 2)', p('b01', 1).GV_TYP === 'Umsatz' && p('b01', 1).UST_SCHLUESSEL === '1' && p('b01', 1).POS_BRUTTO === '7,00000' && p('b01', 1).POS_NETTO === '5,88235' && p('b01', 2).GV_TYP === 'Pfand' && p('b01', 2).POS_BRUTTO === '4,00000' && p('b01', 3).UST_SCHLUESSEL === '2' && p('b01', 3).POS_UST === '0,35981');
 pr('Barzahlung = Bonbetrag (nicht „gegeben“)', z('b01').ZAHLART_TYP === 'Bar' && z('b01').BASISWAEH_BETRAG === '16,50' && k('b01').UMS_BRUTTO === '16,50' && k('b01').BON_NR === '1' && k('b01').BON_TYP === 'Beleg' && k('b01').BON_STORNO === '0');
-pr('Rabatt über 19 % und 7 %: Steuersatz nicht bestimmbar -> Schlüssel 7', p('b02', 4).GV_TYP === 'Rabatt' && p('b02', 4).UST_SCHLUESSEL === '7' && p('b02', 4).POS_BRUTTO === '-1,10000');
+// 1.3.0 (KC-MWST-PAKET): Rabatt über Ware mit 19 % und 7 % wird anteilig aufgeteilt (wie auf dem Bon), nicht mehr „nicht ermittelbar“.
+pr('Rabatt über 19 % und 7 %: anteilig aufgeteilt (19 % / 7 %), Summe unverändert', p('b02', 4).GV_TYP === 'Rabatt' && p('b02', 5).GV_TYP === 'Rabatt' && p('b02', 4).UST_SCHLUESSEL === '1' && p('b02', 5).UST_SCHLUESSEL === '2' && p('b02', 4).POS_BRUTTO === '-0,43000' && p('b02', 5).POS_BRUTTO === '-0,67000');
 pr('Positionsrabatt: Schlüssel des rabattierten Artikels', p('b03', 3).GV_TYP === 'Rabatt' && p('b03', 3).UST_SCHLUESSEL === '1' && p('b03', 3).POS_UST === '-0,25546');
 pr('Pfandrückgabe: PfandRueckzahlung, Auszahlung bar negativ', p('b04', 1).GV_TYP === 'PfandRueckzahlung' && z('b04').ZAHLART_TYP === 'Bar' && z('b04').BASISWAEH_BETRAG === '-4,00');
 pr('Auf Kundenkonto: Forderungsentstehung, Umsatz 0, Zahlart Keine, Kunde genannt', p('b05', 2).GV_TYP === 'Forderungsentstehung' && p('b05', 2).POS_BRUTTO === '-11,00000' && k('b05').UMS_BRUTTO === '0,00' && z('b05').ZAHLART_TYP === 'Keine' && k('b05').KUNDE_NAME === 'Stadtmarketing');
@@ -92,7 +93,7 @@ pr('Ohne TSE: tse.csv leer, jede Transaktion nennt den Grund – keine erfundene
 console.log('— Prüfbericht —');
 pr('Status „unvollständig“, nie „in Ordnung“ bei Fehlern', b.status === 'unvollstaendig' && b.fehler === 5 && b.warnungen === 4, `${b.status} ${b.fehler}/${b.warnungen}`);
 pr('TSE fehlt: Fehler mit Anzahl der Vorgänge', code('TSE-FEHLT')?.stufe === 'fehler' && code('TSE-FEHLT').anzahl === 16);
-pr('Steuersatz aus heutigem Artikelstamm: Warnung · nicht bestimmbar: Fehler', code('STEUERSATZ-AUS-STAMMDATEN')?.stufe === 'warnung' && code('STEUERSATZ-UNBEKANNT')?.stufe === 'fehler' && code('STEUERSATZ-UNBEKANNT').anzahl === 4);
+pr('Steuersatz aus heutigem Artikelstamm: Warnung · nicht bestimmbar: Fehler', code('STEUERSATZ-AUS-STAMMDATEN')?.stufe === 'warnung' && code('STEUERSATZ-UNBEKANNT')?.stufe === 'fehler' && code('STEUERSATZ-UNBEKANNT').anzahl === 3);   // 1.3.0: der Rabatt über zwei Sätze ist jetzt bestimmbar
 pr('Bon-Anzahl gegen Tagesabschluss: Kasse 2 weicht ab (2 gemeldet, 1 vorhanden)', code('ABSCHLUSS-ANZAHL')?.stufe === 'fehler' && /Kasse 2 05\.12\.2026 \(Abschluss 2, Export 1\)/.test(code('ABSCHLUSS-ANZAHL').text) && b.abschluesse[0].stimmt === true);
 pr('Abschluss ohne Bon-Anzahl: „nicht prüfbar“, nie „stimmt“', (() => { const x = K.baue({ ...basis(), abschluesse: F.ABSCHLUESSE.map((c) => { const y = { ...c }; delete y.transactionCount; return y; }) }); return x.bericht.abschluesse.every((a) => a.stimmt === null) && x.bericht.befunde.some((q) => q.code === 'ABSCHLUSS-UNGEPRUEFT' && q.anzahl === 3) && !x.bericht.befunde.some((q) => q.code === 'ABSCHLUSS-ANZAHL'); })());
 pr('Gekürzte Bons, Bon ohne Einzelbetrag, Einlagen nur als Summe: Warnungen', code('BON-GEKUERZT')?.anzahl === 1 && code('BON-OHNE-EINZELBETRAG')?.anzahl === 1 && code('NUR-ALS-SUMME')?.anzahl === 1);
@@ -139,7 +140,7 @@ console.log('— Steuersatz am Bon (Kasse ab r122) —');
   const x = K.baue({ ...basis(), bons: F.BONS.map(mitSatz) }), L = csv(x.dateien.find((d) => d.name === 'lines.csv').text).zeilen, L0 = csv(D['lines.csv']).zeilen;
   const vat = csv(x.dateien.find((d) => d.name === 'lines_vat.csv').text).zeilen, vat0 = csv(D['lines_vat.csv']).zeilen;
   const zaehl = (z, s) => z.filter((v) => v.UST_SCHLUESSEL === s).length, w = (y) => y.bericht.befunde.find((q) => q.code === 'STEUERSATZ-AUS-STAMMDATEN')?.anzahl || 0;
-  pr('Steuersatz am Bon schlägt den Artikelstamm (mehr Schlüssel 2, weniger Schlüssel 1)', L.length === L0.length && zaehl(vat, '2') > zaehl(vat0, '2') && zaehl(vat, '1') < zaehl(vat0, '1'), `7 %: ${zaehl(vat0, '2')} -> ${zaehl(vat, '2')}, 19 %: ${zaehl(vat0, '1')} -> ${zaehl(vat, '1')}`);
+  pr('Steuersatz am Bon schlägt den Artikelstamm (mehr Schlüssel 2, weniger Schlüssel 1)', L.filter((z) => z.GV_TYP !== 'Rabatt').length === L0.filter((z) => z.GV_TYP !== 'Rabatt').length && zaehl(vat, '2') > zaehl(vat0, '2') && zaehl(vat, '1') < zaehl(vat0, '1'), `7 %: ${zaehl(vat0, '2')} -> ${zaehl(vat, '2')}, 19 %: ${zaehl(vat0, '1')} -> ${zaehl(vat, '1')}`);
   pr('Warnung „Steuersatz aus heutigem Artikelstamm“ zählt diese Zeilen nicht mehr', w(x) < w({ bericht: b }), `${w({ bericht: b })} -> ${w(x)}`);
   const u = (y) => y.bericht.befunde.find((q) => q.code === 'STEUERSATZ-UNBEKANNT')?.anzahl || 0;
   pr('Artikel, der im Stamm fehlt, ist mit Satz am Bon nicht mehr „unbekannt“', u(x) <= u({ bericht: b }), `${u({ bericht: b })} -> ${u(x)}`);

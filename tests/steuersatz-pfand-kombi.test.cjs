@@ -21,7 +21,7 @@ const BON = { ...F.BONS[0], transactionId: 'T-PK-1', bon: 'K1-900', depositRule:
   items: [
     { id: 'x19', name: 'Glühwein', qty: 1, price: 3.5, lineTotal: 5.5, taxRate: 19, deposits: [{ id: 'glass', price: 2, taxRate: 19 }], leihPfand: [] },
     { id: 'x7', name: 'Eintopf', qty: 1, price: 5, lineTotal: 7, taxRate: 7, deposits: [{ id: 'teller', price: 2, taxRate: 7 }] },
-    { id: 'kombi', name: 'Kombi', qty: 1, price: 6, lineTotal: 8, components: [{ id: 'x19', taxRate: 19 }, { id: 'x7', taxRate: 7 }], deposits: [{ id: 'glass', componentId: 'x19', price: 1, taxRate: 19 }, { id: 'teller', componentId: 'x7', price: 1, taxRate: 7 }] },
+    { id: 'kombi', name: 'Kombi', qty: 1, price: 6, lineTotal: 8, components: [{ id: 'x19', price: 3.5, taxRate: 19 }, { id: 'x7', price: 5, taxRate: 7 }], deposits: [{ id: 'glass', componentId: 'x19', price: 1, taxRate: 19 }, { id: 'teller', componentId: 'x7', price: 1, taxRate: 7 }] },
     { id: 'kombi7', name: 'Kombi 7', qty: 1, price: 5, lineTotal: 7, taxRate: 7, components: [{ id: 'a', taxRate: 7 }, { id: 'b', taxRate: 7 }], deposits: [{ id: 'teller', componentId: 'a', price: 2, taxRate: 7 }] },
   ] };
 const schluessel = (bon) => {
@@ -35,7 +35,8 @@ const schluessel = (bon) => {
 const voll = schluessel(BON);
 console.log('Vollständiger Bon: ' + voll.text);
 pr('vollständiger Bon: Glühwein 19 % mit Glaspfand 19 %, Eintopf 7 % mit Tellerpfand 7 %', /Glühwein\|Umsatz\|1\|/.test(voll.text) && /Pfand zu Glühwein\|Pfand\|1\|/.test(voll.text) && /Eintopf\|Umsatz\|2\|/.test(voll.text) && /Pfand zu Eintopf\|Pfand\|2\|/.test(voll.text));
-pr('vollständiger Bon: Kombi mit verschiedenen Sätzen und gemischtem Pfand „nicht ermittelbar“ (7)', /Kombi\|Umsatz\|7\|/.test(voll.text) && /Pfand zu Kombi\|Pfand\|7\|/.test(voll.text));
+// r129 (KC-MWST-PAKET): Kombi mit verschiedenen Sätzen wird nach den Einzelpreisen der Bestandteile aufgeteilt, gemischtes Pfand je Satz.
+pr('vollständiger Bon: Kombi mit verschiedenen Sätzen nach Einzelpreisen aufgeteilt, Pfand je Satz', /Kombi \(Anteil 19 %\)\|Umsatz\|1\|2,47000/.test(voll.text) && /Kombi \(Anteil 7 %\)\|Umsatz\|2\|3,53000/.test(voll.text) && /Pfand zu Kombi \(19 %\)\|Pfand\|1\|1,00000/.test(voll.text) && /Pfand zu Kombi \(7 %\)\|Pfand\|2\|1,00000/.test(voll.text), voll.text);
 pr('vollständiger Bon: Kombi mit gleichem Satz 7 % → Schlüssel 2, Pfand ebenso', /Kombi 7\|Umsatz\|2\|/.test(voll.text) && /Pfand zu Kombi 7\|Pfand\|2\|/.test(voll.text));
 pr('vollständiger Bon: Artikelstamm nicht gefragt', voll.stamm === 0, String(voll.stamm));
 
@@ -52,7 +53,7 @@ for (const datei of ['pos/app.js', 'schulung/pos/app.js']) {
 // Speicher des PC-Managers: übernehmen, kompakt speichern, wieder lesen
 const gespeichert = S.unpack(JSON.parse(S.stringifyStorage([S.transaction(BON)])))[0];
 const z = gespeichert.items;
-pr('PC-Manager-Speicher: Steuersatz, Pfandsatz und „gemischt“ bleiben erhalten', z[0].taxRate === 19 && z[0].pfandSatz === 19 && z[1].taxRate === 7 && z[1].pfandSatz === 7 && z[2].mischsatz === true && z[2].pfandMisch === true && z[2].taxRate === undefined && z[3].taxRate === 7 && z[3].pfandSatz === 7, JSON.stringify(z));
+pr('PC-Manager-Speicher: Steuersatz, Pfandsatz und „gemischt“ bleiben erhalten', z[0].taxRate === 19 && z[0].pfandSatz === 19 && z[1].taxRate === 7 && z[1].pfandSatz === 7 && z[2].mischsatz === true && z[2].pfandMisch === true && z[2].taxRate === undefined && JSON.stringify(z[2].satzGewichte) === '[[19,350],[7,500]]' && JSON.stringify(z[2].pfandTeile) === '[[19,100],[7,100]]' && z[3].taxRate === 7 && z[3].pfandSatz === 7, JSON.stringify(z));
 pr('PC-Manager-Speicher: zweimal speichern ändert nichts', JSON.stringify(S.unpack(JSON.parse(S.stringifyStorage([gespeichert])))[0]) === JSON.stringify(gespeichert));
 const ausSpeicher = schluessel({ ...gespeichert, depositRule: 'automatic', due: BON.due });
 pr('PC-Manager-Speicher → dieselben Steuerschlüssel und Beträge wie der vollständige Bon', ausSpeicher.text === voll.text, ausSpeicher.text);
@@ -62,6 +63,6 @@ const alt = { format: 'KC_SALES_COMPACT_V1', a: [['x19', 'Glühwein']], r: [['K1
 const altGelesen = S.unpack(alt)[0];
 pr('alter Speicher ohne Sätze bleibt lesbar', altGelesen.items[0].betrag === 5.5 && altGelesen.items[0].pfand === 2 && altGelesen.items[0].taxRate === undefined);
 pr('Bon ohne Steuersatz (alte Kasse) bekommt nichts geraten', S.item({ id: 'a', name: 'A', qty: 1, price: 2 }).taxRate === undefined && S.item({ id: 'a', qty: 1, price: 2, taxRate: '' }).taxRate === undefined && S.item({ id: 'a', qty: 1, price: 2, taxRate: 0 }).taxRate === 0);
-pr('Versionen: Import-Kern 0.5.2, Export-Kern 1.2.2, im PC-Manager eingebunden', S.VERSION === '0.5.2' && K.VERSION === '1.2.2' && lies('pc-manager/index.html').includes('sales-import-core.js?build=0.5.2') && lies('pc-manager/index.html').includes('dsfinvk-export-core.js?build=1.2.2') && lies('schulung/pc-manager/index.html').includes('sales-import-core.js?build=0.5.2'));
+pr('Versionen: Import-Kern 0.5.4, Export-Kern 1.3.1, im PC-Manager eingebunden', S.VERSION === '0.5.4' && K.VERSION === '1.3.1' && lies('pc-manager/index.html').includes('sales-import-core.js?build=0.5.4') && lies('pc-manager/index.html').includes('dsfinvk-export-core.js?build=1.3.1') && lies('schulung/pc-manager/index.html').includes('sales-import-core.js?build=0.5.4'));
 pr('Schulung: Import-Kern gleich', lies('schulung/cores/sales-import-core/sales-import-core.js') === lies('cores/sales-import-core/sales-import-core.js'));
 console.log(`\n${n - f}/${n} Prüfungen bestanden`); process.exit(f ? 1 : 0);
