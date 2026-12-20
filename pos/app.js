@@ -1598,7 +1598,25 @@ function renderDiscountSummary(){
 const quantityUndoStack=[];
 function rememberQuantityChange(item){if(!item)return;quantityUndoStack.push({key:item.key,qty:item.qty});if(quantityUndoStack.length>5)quantityUndoStack.shift();updateQuantityUndoButton()}
 function updateQuantityUndoButton(){const button=el("undoQuantityBtn");if(!button)return;button.disabled=quantityUndoStack.length===0;button.title=quantityUndoStack.length?`Letzte Mengenänderung zurücknehmen (${quantityUndoStack.length} gespeichert)`:"Keine Mengenänderung zum Zurücknehmen"}
-function undoQuantityChange(){const entry=quantityUndoStack.pop();if(!entry)return setSystemHint("Keine Mengenänderung zum Zurücknehmen","warn");const item=state.cart.find(row=>row.key===entry.key);if(!item){updateQuantityUndoButton();return setSystemHint("Der betreffende Artikel ist nicht mehr im Einkaufswagen","warn")}item.qty=entry.qty;state.selectedCartKey=item.key;renderCart();updateQuantityUndoButton();notify("info",`${item.name} – Menge auf ${item.qty} zurückgesetzt`,`undoqty:${item.key}`,1800)}
+function undoQuantityChange(){const entry=quantityUndoStack.pop();if(!entry)return setSystemHint("Keine Mengenänderung zum Zurücknehmen","warn");if(entry.halb)return halbeWiederherstellen(entry);const item=state.cart.find(row=>row.key===entry.key);if(!item){updateQuantityUndoButton();return setSystemHint("Der betreffende Artikel ist nicht mehr im Einkaufswagen","warn")}item.qty=entry.qty;state.selectedCartKey=item.key;renderCart();updateQuantityUndoButton();notify("info",`${item.name} – Menge auf ${item.qty} zurückgesetzt`,`undoqty:${item.key}`,1800)}
+// KC-KASSE-HALB-RUECKGAENGIG (r139, D2): aufgelöste ½-Portion wiederherstellen.
+function halbeWiederherstellen(entry){
+  const halb=cloneData(entry.halb);
+  if(entry.ganzKey){
+    const ganz=state.cart.find(row=>row.key===entry.ganzKey);
+    if(!ganz||Number(ganz.qty||0)<1){updateQuantityUndoButton();return setSystemHint("Der betreffende Artikel ist nicht mehr im Einkaufswagen","warn")}
+    ganz.qty=Math.max(1,Number(ganz.qty||0)-1);
+    state.cart.splice(Math.min(state.cart.indexOf(ganz)+1,state.cart.length),0,halb);
+  }else{
+    const idx=state.cart.findIndex(row=>row.key===entry.ganzKeyNachher);
+    if(idx<0){updateQuantityUndoButton();return setSystemHint("Der betreffende Artikel ist nicht mehr im Einkaufswagen","warn")}
+    if(Array.isArray(state.discount?.keys))state.discount.keys=state.discount.keys.filter(k=>k!==entry.ganzKeyNachher);
+    state.cart.splice(idx,1,halb);
+  }
+  if(entry.rabatt&&Array.isArray(state.discount?.keys)&&!state.discount.keys.includes(halb.key))state.discount.keys.push(halb.key);
+  state.selectedCartKey=halb.key;renderCart();updateQuantityUndoButton();
+  return setSystemHint(`${halb.name}: ½ Portion wiederhergestellt`,"ok");
+}
 function selectedCartItem(){return state.cart.find(x=>x.key===state.selectedCartKey)||null}
 
 /* Darf diese Bonzeile halbiert werden? Freigabe und Preis kommen aus dem Artikelstamm des
@@ -1685,11 +1703,14 @@ function halbeAufloesen(i){
   const item=state.cart[i];if(!item||!istHalbeZeile(item))return;
   const alterKey=item.key,teil=x=>`${x.id}|${x.option?.id||"base"}|${x.offerId||"normal"}`;
   const ganz=state.cart.find(x=>x!==item&&teil(x)===teil(item)&&!istHalbeZeile(x)&&!x.positionDiscount&&!x.lockedQuantity);
-  rememberQuantityChange(ganz||item);
+  // KC-KASSE-HALB-RUECKGAENGIG (r139, D2): bisher merkte sich „Rückgängig“ nur eine Menge. Danach war die ½-Zeile weg
+  // (bei vorhandener ganzer Zeile) bzw. nicht mehr auffindbar (neue Kennung). Jetzt wird genau dieser Schritt zurückgenommen.
+  quantityUndoStack.push({halb:cloneData(item),index:i,ganzKey:ganz&&!item.positionDiscount?ganz.key:null,ganzQty:ganz?Number(ganz.qty||0):null,
+    rabatt:Array.isArray(state.discount?.keys)&&state.discount.keys.includes(alterKey)});if(quantityUndoStack.length>5)quantityUndoStack.shift();updateQuantityUndoButton();
   if(ganz&&!item.positionDiscount){ganz.qty=Number(ganz.qty||0)+1;state.cart.splice(i,1);state.selectedCartKey=ganz.key;
     if(Array.isArray(state.discount?.keys))state.discount.keys=state.discount.keys.filter(k=>k!==alterKey)}
   else{item.portionFactor=1;item.price=Number(item.normalPrice||item.price);item.qty=1;
-    item.key=`${item.id}:${item.option?.id||"base"}:${item.offerId||"normal"}:full:${crypto.randomUUID()}`;state.selectedCartKey=item.key;
+    item.key=`${item.id}:${item.option?.id||"base"}:${item.offerId||"normal"}:full:${crypto.randomUUID()}`;state.selectedCartKey=item.key;quantityUndoStack.at(-1).ganzKeyNachher=item.key;
     if(Array.isArray(state.discount?.keys))state.discount.keys=state.discount.keys.map(k=>k===alterKey?item.key:k)}
   renderCart();notify("info",`${item.name}: wieder ganze Portion${ganz&&!item.positionDiscount?` – jetzt ${ganz.qty}×`:""}`,`halb:${alterKey}`);
 }
@@ -3784,7 +3805,8 @@ function renderRecentBons(){
 // einfach den internen technischen Code in Grossbuchstaben (z.B. "COMPLAINT-REFUND",
 // "CASH-BUTTON-DIRECT", "ACCOUNT-CHARGE") - nie fuer Kunden gedacht. Feste deutsche
 // Bezeichnungen dafuer; unbekannte/neue Codes fallen auf "BAR" zurueck statt roh durchzureichen.
-const ZAHLART_LABELS={"complaint-refund":"ERSTATTUNG","ersatz-reklamation":"ERSATZ (REKLAMATION)","account-charge":"KONTO","pfand-trinkgeld":"TRINKGELD","pfand-spende":"SPENDE","internal-personal":"PERSONAL","internal-helfer":"HELFER"};
+// KC-KASSE-GUTSCHEIN-BON (r139, D1): ganz mit Gutschein bezahlt stand „Zahlart VOUCHER“ auf dem Bon.
+const ZAHLART_LABELS={"voucher":"GUTSCHEIN","complaint-refund":"ERSTATTUNG","ersatz-reklamation":"ERSATZ (REKLAMATION)","account-charge":"KONTO","pfand-trinkgeld":"TRINKGELD","pfand-spende":"SPENDE","internal-personal":"PERSONAL","internal-helfer":"HELFER"};
 function zahlartLabel(method){
   const m=String(method||"").toLowerCase();
   if(ZAHLART_LABELS[m])return ZAHLART_LABELS[m];
@@ -3815,7 +3837,7 @@ function bonSeite(t,autoPrint){
   // Buchstaben der WARE einer Zeile (ohne ihr Pfand - das hat eine eigene Zeile mit eigenem Buchstaben)
   const zeileBst=item=>{const z=mwst?.zeilen?.find(x=>x.index===(t.items||[]).indexOf(item));if(!z)return"?";
     const k=[...z.anteile.entries()].filter(([x,v])=>x!==null&&v-(z.pfand?.get(x)||0)!==0).map(([x])=>x);return k.length?[...new Set(k)].sort((a,b)=>b-a).map(bst).join("/"):"?"};
-  const satzText=item=>jeZeile?`<td class="ust">${esc(zeileBst(item))}</td>`:"";
+  const satzText=item=>jeZeile?`<td class="ust">${item?.voucherCredit?"":esc(zeileBst(item))}</td>`:"";   // KC-KASSE-GUTSCHEIN-BON: eine Gutscheinzeile ist Bezahlung, kein Umsatz - kein Steuerbuchstabe (vorher „?“)
   const pfandSatzText=d=>jeZeile?`<td class="ust">${Number.isFinite(d?.taxRate)?esc(bst(d.taxRate)):"?"}</td>`:"";
   const normalRows=items.map(item=>{
     const qty=Number(item.qty||0);
@@ -4333,7 +4355,7 @@ function closingSnapshot(endAt=null){
   const voucherRedeemed=tx.filter(t=>t.type!=="personal"&&t.type!=="helfer").reduce((sum,t)=>sum+(String(t.method||t.payment)==="voucher"?Number(t.due??t.total??0):0)+(t.voucherPayments||[]).reduce((s2,v)=>s2+Number(v.amount||0),0),0);
   const totalSales=tx.filter(t=>t.type!=="personal"&&t.type!=="helfer"&&t.originalType!=="personal"&&t.originalType!=="helfer").reduce((sum,t)=>sum+Number(t.due??t.total??0)+(t.voucherPayments||[]).reduce((s,v)=>s+Number(v.amount||0),0),0);
   const receiptExpected=withdrawals.filter(w=>w.receiptAvailable===true).length;
-  return {startAt,tx,movements,withdrawals,tips,staffCount:staffTx.length,staffTotal:+staffTotal.toFixed(2),helperCount:helperTx.length,helperTotal:+helperTotal.toFixed(2),helperBreakdown,cashIn:+cashIn.toFixed(2),cashSales:+cashSales.toFixed(2),accountSales:+accountSales.toFixed(2),accountBreakdown,totalSales:+totalSales.toFixed(2),cashTips:+cashTipsDrawer.toFixed(2),tipTotal:+cashTips.toFixed(2),cashOut:+cashOut.toFixed(2),expectedCash:+(cashIn+cashSales+cashTipsDrawer-cashOut+voucherSalesCash).toFixed(2),voucherSalesCash:+voucherSalesCash.toFixed(2),voucherRedeemed:+voucherRedeemed.toFixed(2),receiptExpected};
+  return {startAt,endAt,tx,movements,withdrawals,tips,staffCount:staffTx.length,staffTotal:+staffTotal.toFixed(2),helperCount:helperTx.length,helperTotal:+helperTotal.toFixed(2),helperBreakdown,cashIn:+cashIn.toFixed(2),cashSales:+cashSales.toFixed(2),accountSales:+accountSales.toFixed(2),accountBreakdown,totalSales:+totalSales.toFixed(2),cashTips:+cashTipsDrawer.toFixed(2),tipTotal:+cashTips.toFixed(2),cashOut:+cashOut.toFixed(2),expectedCash:+(cashIn+cashSales+cashTipsDrawer-cashOut+voucherSalesCash).toFixed(2),voucherSalesCash:+voucherSalesCash.toFixed(2),voucherRedeemed:+voucherRedeemed.toFixed(2),receiptExpected};
 }
 // Ruhiger Hinweis im Abschluss, wenn fuer heute kein Anfangsbestand eingelesen wurde. Der
 // Uebergabecode gilt den ganzen Tag - er kann an dieser Stelle also noch nachgeholt werden,
@@ -4372,7 +4394,7 @@ function xBerichtAbschnitte(s){
   const tipSumme=f=>s.tips.filter(f).reduce((sum,t)=>sum+Number(t.amount||0),0);
   const tipAusPfand=tipSumme(t=>String(t.source||"").startsWith("pfand-behalten"));
   const tipBar=tipSumme(t=>!String(t.source||"").startsWith("pfand-behalten"));
-  const spenden=(()=>{try{return donationRecords().filter(d=>d.registerId===state.master.registerId&&!d.training&&(!s.startAt||String(d.time||"")>=s.startAt))}catch(e){return []}})();
+  const spenden=(()=>{try{return donationRecords().filter(d=>d.registerId===state.master.registerId&&!d.training&&(!s.startAt||String(d.time||"")>s.startAt)&&(!s.endAt||String(d.time||"")<=s.endAt))}catch(e){return []}})();   // KC-XBERICHT-SPENDEN-ZEITRAUM (r139, D4): Grenzen wie Trinkgeld/Verkäufe
   const spendenSumme=spenden.reduce((sum,d)=>sum+Number(d.amount||0),0);
   // Pfand: ausgegeben = Pfand an Artikeln + eigene Pfand-Artikel mit Plus-Preis;
   // zurueck = Pfand-Artikel mit Minus-Preis; Leihglaeser = bei Personal/Helfer weggelassenes Pfand
@@ -5410,7 +5432,7 @@ el("tipBtn").onclick=()=>{
   // Betrag sofort als Trinkgeld buchen. Kein Dialog und keine Interpretation als Zahlbetrag.
   if(toCents(state.given)>0){
     const betrag=+state.given.toFixed(2);
-    const bon=state.cart.length?bonText():null;
+    const bon=null;   // KC-KASSE-TRINKGELD-OHNE-OFFENEN-BON (r139, D3): der offene Bon ist noch nicht gebucht - seine Nummer kann verworfen und neu vergeben werden (Storno buchte dann das Trinkgeld ab)
     const record=saveTipRecord(betrag,"manual-direct",bon,state.cart.length?"Direkt erfasster Trinkgeldbetrag bei offenem Bon":"Trinkgeld ohne offenen Verkaufsbon");
     if(!record)return setSystemHint("Trinkgeld konnte nicht gespeichert werden","warn");
     setGiven(0);state.keypadBuffer="";renderKeypadDisplay();
@@ -5421,7 +5443,7 @@ el("tipBtn").onclick=()=>{
   // Trinkgeld vorbelegt werden. Ein Mehrbetrag wurde oben bereits eindeutig behandelt.
   const staged=!state.cart.length&&state.given>0?state.given:0;
   el("tipCustomAmount").value=staged?staged.toFixed(2).replace(".",","):"";
-  el("tipBonNumber").value=state.cart.length?bonText():"";
+  el("tipBonNumber").value="";   // KC-KASSE-TRINKGELD-OHNE-OFFENEN-BON (r139, D3): keine Nummer eines noch nicht gebuchten Bons vorbelegen
   el("tipNote").value="";
   el("tipStagedAmount").hidden=!staged;
   el("tipStagedAmount").textContent=staged?`${money(staged)} aus den Geldtasten übernommen. Mehrere Münzen und Scheine können vorher nacheinander angeklickt werden.`:"";

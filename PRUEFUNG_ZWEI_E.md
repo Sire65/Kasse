@@ -212,3 +212,38 @@ Build-Kennung Kasse `0.31.3.6-r138-speicher`, `kc-oberflaechen-anwenden` 0.9.26,
 Bestehende Tests angepasst:
 - `manager-verkaeufe-abholen`: Das Foto wird jetzt in der Fotoablage gesucht. Es gibt 8 statt 7 sichere Meldestellen, neu ist das nachgetragene Reklamationsprotokoll.
 - Build-Kennung r138 in allen Tests.
+
+# Paket r139 (20.12.2026) – dritte Prüfung, Teil D: Kleinigkeiten
+Test: `node tests/kleinigkeiten-d.test.cjs` (Kasse, Schulungskasse, PC-Manager, Schulungs-Manager).
+Gegenprobe: mit dem Stand r138 sind 36 von 46 Punkten rot. Grün bleiben dort nur Punkte, die vorher schon stimmten: Version in der Kasse, Aushilfe im PC-Manager, keine Skriptfehler.
+
+| Befund | Jetzt |
+|---|---|
+| D1 Ganz mit Gutschein bezahlt: der Bon zeigte „Zahlart VOUCHER“; bei Teilzahlung stand in der Steuerspalte der Gutscheinzeile „?“ (KC-KASSE-GUTSCHEIN-BON) | „Zahlart GUTSCHEIN“; die Gutscheinzeile hat keinen Steuerbuchstaben (sie ist Bezahlung, kein Umsatz) |
+| D2 „Rückgängig“ nach dem Auflösen einer ½-Portion nahm nur die Menge zurück: die ½-Zeile blieb weg (KC-KASSE-HALB-RUECKGAENGIG) | „Rückgängig“ stellt genau diesen Schritt wieder her (½-Zeile wieder da, die ganze Zeile wieder eins weniger) |
+| D3 Trinkgeld bei offenem Bon wurde mit der Nummer des noch nicht gebuchten Bons gespeichert. Wurde der Bon verworfen, bekam der nächste Kunde dieselbe Nummer; dessen Storno buchte das Trinkgeld ab und es entstand ein Überschuss (KC-KASSE-TRINKGELD-OHNE-OFFENEN-BON) | Direkt eingetipptes Trinkgeld wird ohne Bonnummer gespeichert; das Trinkgeld-Fenster schlägt keine Nummer eines offenen Bons mehr vor (von Hand eintragen geht weiter) |
+| D4 X-Bericht: Spenden zählten ab Beginn einschließlich und ohne Ende – anders als Trinkgeld und Verkäufe (KC-XBERICHT-SPENDEN-ZEITRAUM) | dieselben Grenzen: nach dem Beginn, bis zum Ende (z. B. Abschluss „bis Markttagwechsel“). Nur die Zeitgrenze geändert |
+| D5 PC-Manager, Entnahmen: der Storno einer Reklamationsauszahlung erschien als weitere Entnahme; 0-€-Einträge zeigten „-0,00 €“ | Storno positiv, 0 € als „0,00 €“ |
+| D6 CSV/Excel-Export nahm immer die Umsatzzeilen, egal welcher Datentyp gewählt war | bei Trinkgeld, Entnahmen, Helfer-/Personal-Buchungen usw. genau die angezeigten Zeilen (Beträge als Zahl); Umsätze unverändert |
+| D7 Filter „Warengruppe“ verwarf Zeilen gelöschter Artikel, das Kreisdiagramm zählte sie | eine Regel für beide: Stammsatz, sonst Warengruppe am Bon |
+| D8 Häkchen „½ Portion erlaubt“ wirkte nie: die Betreiberregel vom 20.09.2026 setzte die Freigabe beim Speichern immer neu, die Kasse ebenso | Das Häkchen zeigt nur noch die Regel an (gesperrt, mit Erklärung) und folgt Warengruppe, Name und Preis sofort. Die Regel selbst ist unverändert |
+| D9 Feld „Erinnerung nach … Sekunden“ fehlte, gesendet wurden immer 30 s | Feld in den Einstellungen (Kasse wie bisher: am Stand umgestellt geht vor) |
+| D10 „Ohne Umsatz“: stornierte Trinkgelder standen als „aufrunden-storno“ usw. | „Aufrunden (Storno)“ usw. – nur Anzeige |
+| D11 Schulungskasse: fest „V0.31.3.6 Repair 12“, Selbstprüfung erwartete diesen Text | Version aus der Build-Kennung wie in der Kasse, Selbstprüfung gleich |
+| D12 Startseite: Titel „Schulung V0.29.3“, Text V0.29.6 | Titel V0.29.6 |
+| D13 Schulung: Wechselgeld-Einstellungen ohne Standardfüllung; Schulungs-Manager ohne Feld „Erinnerung“ und ohne Aushilfe in der Entnahmeliste | gleich wie Kasse/PC-Manager (`schulung/shared/kc-cash-measure-settings.js` = `shared/…`) |
+| D14 Schulung lud Zeiterfassung 0.5.0, verlangt ist 0.5.1 (Release-Gate REL-005) | `schulung/pc-manager/time-clock-manager.js` = PC-Manager (0.5.1, mit den festen Teilnahme-Vorgaben) |
+
+Bewusst nicht geändert:
+- Die PIN bleibt vierstellig.
+- `window.KCManagerAppVersion` bleibt V0.31.2.5.
+- Pfandspende und EC-Karte warten auf Betreiber und Steuerberatung.
+
+Build-Kennungen:
+- Kasse: `0.31.3.6-r139-kleinigkeiten`
+- PC-Manager-App: `20261220-kleinigkeiten` (Schulung: `-schulung`)
+- `kc-sonderbuchungen`: 1.0.3
+- `time-clock-manager`: 0.5.3
+- Schulungs-Wechselgeldeinstellungen: 1.1.0
+
+Bestehender Test angepasst: Versionsangabe `kc-sonderbuchungen` in `tagesgrenze-pfand`.

@@ -35,7 +35,7 @@ pr('Export-Kern 1.4.1 mit gleicher Regel', K.VERSION === '1.4.1' && /istPfandNam
 for (const c of ['sales-import-core', 'sales-inventory-analysis-core']) pr(`Schulung: ${c} gleich`, lies(`cores/${c}/${c}.js`) === lies(`schulung/cores/${c}/${c}.js`));
 for (const d of ['pc-manager', 'schulung/pc-manager']) {
   const h = lies(d + '/index.html'), a = lies(d + '/app.js');
-  pr(`${d}: lädt Kerne 0.5.4 / 0.1.4, Sonderbuchungen 1.0.2`, h.includes('sales-import-core.js?build=0.5.4') && h.includes('sales-inventory-analysis-core.js?build=0.1.4') && h.includes('kc-sonderbuchungen.js?build=1.0.2'));
+  pr(`${d}: lädt Kerne 0.5.4 / 0.1.4, Sonderbuchungen 1.0.2`, h.includes('sales-import-core.js?build=0.5.4') && h.includes('sales-inventory-analysis-core.js?build=0.1.4') && h.includes('kc-sonderbuchungen.js?build=1.0.3'));
   pr(`${d}: Berichte nutzen keinen UTC-Tag mehr`, !/String\((t|item)\.time\)\.slice\(0,10\)/.test(a), (a.match(/String\((t|item)\.time\)\.slice\(0,10\)/g) || []).length + ' Stellen');
   pr(`${d}: Sonderbuchungen mit deutschem Tag`, !/String\(x\.time \|\| ''\)\.slice\(0, 10\)/.test(lies(d + '/kc-sonderbuchungen.js')));
 }

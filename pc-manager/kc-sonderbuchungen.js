@@ -16,6 +16,14 @@
     'stimmt-so': 'Stimmt so', 'wechselgeld-behalten': 'Wechselgeld behalten', 'pfand-behalten': 'Pfand behalten'
   };
 
+  /* KC-MANAGER-TRINKGELD-STORNO-TEXT (r139, D10): stornierte Trinkgelder kommen als „aufrunden-storno“ usw.; übersetzt wurde nur
+     „pfand-behalten…“. Jetzt jede Herkunft mit dem Zusatz „(Storno)“. Nur Anzeige. */
+  function herkunft(source) {
+    const q = String(source || 'manual'), storno = /-storno$/.test(q), basis = storno ? q.replace(/-storno$/, '') : q;
+    const text = TIP_HERKUNFT[basis] || (basis.startsWith('pfand-behalten') ? TIP_HERKUNFT['pfand-behalten'] : basis);
+    return storno ? `${text} (Storno)` : text;
+  }
+
   function filter() {
     return {
       rid: ($('rRegister') || {}).value || '',
@@ -85,7 +93,7 @@
     const tippZeilen = (() => {
       const m = {};
       d.tipps.forEach((t) => {
-        const quelle = String(t.source || 'manual'), k = TIP_HERKUNFT[quelle] || (quelle.startsWith('pfand-behalten') ? TIP_HERKUNFT['pfand-behalten'] : quelle);
+        const k = herkunft(t.source);
         m[k] = m[k] || { anzahl: 0, betrag: 0 }; m[k].anzahl++; m[k].betrag += Number(t.amount || 0);
       });
       return Object.entries(m).sort((a, b) => b[1].betrag - a[1].betrag);
