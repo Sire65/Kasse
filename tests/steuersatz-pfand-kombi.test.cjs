@@ -10,9 +10,11 @@ const F = require('./fixtures/dsfinvk-beispiel.js');
 let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  OK  ' : 'FEHLER'}  ${name}${z ? '  [' + z + ']' : ''}`); if (!b) f++; };
 
 function schlankAus(datei) {
-  const src = lies(datei), a = src.indexOf('function kcSchlankerBon(rec)'), e = src.indexOf('return x});return o}', a);
+  // r142 (G6): die Funktion endet jetzt mit „\n  return o}“ (Teilzahlungen und Größenprüfung nach den Zeilen)
+  const ENDE = '\n  return o}';
+  const src = lies(datei), a = src.indexOf('function kcSchlankerBon(rec)'), e = src.indexOf(ENDE, a);
   if (a < 0 || e < 0) return null;
-  return new Function(src.slice(a, e + 'return x});return o}'.length) + '\nreturn kcSchlankerBon;')();
+  return new Function(src.slice(a, e + ENDE.length) + '\nreturn kcSchlankerBon;')();
 }
 const csv = (t) => { const z = t.split('\r\n').filter(Boolean), k = z[0].split(';'); return z.slice(1).map((l) => { const t2 = l.split(';'); return Object.fromEntries(k.map((x, i) => [x, t2[i]])); }); };
 // Artikelstamm mit ABSICHTLICH anderen Sätzen: wird er gefragt, fällt es auf.
@@ -47,7 +49,8 @@ for (const datei of ['pos/app.js', 'schulung/pos/app.js']) {
   const sb = schlank(BON), e = schluessel(sb);
   pr(`${datei}: schlanker Bon → dieselben Steuerschlüssel und Beträge wie der vollständige`, e.text === voll.text, e.text);
   pr(`${datei}: schlanker Bon fragt den Artikelstamm nicht`, e.stamm === 0, String(e.stamm));
-  pr(`${datei}: schlanker Bon bleibt schlank (keine Pfand-Kennungen, keine Bestandteile)`, sb.items.every((i) => !i.components && (i.deposits || []).every((d) => Object.keys(d).every((k) => k === 'price' || k === 'taxRate'))) && sb.items[2].mischsatz === true && sb.items[3].mischsatz === undefined);
+  // r142 (G6): Kennung und Name des Pfandteils reisen bewusst mit (Verkaufstafel/PC-Manager); sonst nichts, keine Bestandteile.
+  pr(`${datei}: schlanker Bon bleibt schlank (Pfand nur Preis/Satz/Kennung/Name, keine Bestandteile)`, sb.items.every((i) => !i.components && (i.deposits || []).every((d) => Object.keys(d).every((k) => ['price', 'taxRate', 'id', 'name'].includes(k)))) && sb.items[2].mischsatz === true && sb.items[3].mischsatz === undefined);
 }
 
 // Speicher des PC-Managers: übernehmen, kompakt speichern, wieder lesen
@@ -63,6 +66,6 @@ const alt = { format: 'KC_SALES_COMPACT_V1', a: [['x19', 'Glühwein']], r: [['K1
 const altGelesen = S.unpack(alt)[0];
 pr('alter Speicher ohne Sätze bleibt lesbar', altGelesen.items[0].betrag === 5.5 && altGelesen.items[0].pfand === 2 && altGelesen.items[0].taxRate === undefined);
 pr('Bon ohne Steuersatz (alte Kasse) bekommt nichts geraten', S.item({ id: 'a', name: 'A', qty: 1, price: 2 }).taxRate === undefined && S.item({ id: 'a', qty: 1, price: 2, taxRate: '' }).taxRate === undefined && S.item({ id: 'a', qty: 1, price: 2, taxRate: 0 }).taxRate === 0);
-pr('Versionen: Import-Kern 0.5.5, Export-Kern 1.4.1, im PC-Manager eingebunden', S.VERSION === '0.5.5' && K.VERSION === '1.4.1' && lies('pc-manager/index.html').includes('sales-import-core.js?build=0.5.5') && lies('pc-manager/index.html').includes('dsfinvk-export-core.js?build=1.4.1') && lies('schulung/pc-manager/index.html').includes('sales-import-core.js?build=0.5.5'));
+pr('Versionen: Import-Kern 0.5.5, Export-Kern 1.4.2, im PC-Manager eingebunden', S.VERSION === '0.5.5' && K.VERSION === '1.4.2' && lies('pc-manager/index.html').includes('sales-import-core.js?build=0.5.5') && lies('pc-manager/index.html').includes('dsfinvk-export-core.js?build=1.4.2') && lies('schulung/pc-manager/index.html').includes('sales-import-core.js?build=0.5.5'));
 pr('Schulung: Import-Kern gleich', lies('schulung/cores/sales-import-core/sales-import-core.js') === lies('cores/sales-import-core/sales-import-core.js'));
 console.log(`\n${n - f}/${n} Prüfungen bestanden`); process.exit(f ? 1 : 0);

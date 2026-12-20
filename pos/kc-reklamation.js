@@ -273,5 +273,6 @@
     schliessen();
   }
 
-  global.KCReklamation = { version: '0.3.0', oeffnen, schliessen };
+  // r142 (G12): die Versionsangabe stand seit 0.3.0 still, die Ladekennung (?build=) ging bis 0.3.2 - jetzt gleich (0.3.3).
+  global.KCReklamation = { version: '0.3.3', oeffnen, schliessen };
 })(window);

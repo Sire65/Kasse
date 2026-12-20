@@ -12,7 +12,9 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.4.1",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.4.2",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  // 1.4.2 (r142, G11f): Prüfbericht „Beleg ohne Abschluss“ nahm den UTC-Tag - ein Beleg zwischen 0 und 1 Uhr (Winter) bzw. 0 und 2 Uhr
+  //   (Sommer) fiel in den Vortag und damit aus dem gewählten Zeitraum. Jetzt deutscher Kalendertag wie überall.
   // 1.4.1 (20.12.2026, dritte Prüfung Paket B):
   // - KC-DSFINVK-TRINKGELD: Trinkgeld (TrinkgeldAN, Schlüssel 5 seit 1.3.2) zählte weiter als „Steuersatz unbekannt“ und machte
   //   jeden Export mit Trinkgeld „unvollständig“. Schlüssel 5 ist bekannt - kein Befund mehr.
@@ -202,7 +204,7 @@
     for(const b of belege){
       const liste=jeKasse.get(b.registerId)||[],a=liste.find(x=>b.t>x.ab&&b.t<=x.bisMs);
       if(a){a.belege.push(b);ort.set(b.id,a)}
-      else if(Number.isFinite(b.t)){const tag=new Date(b.t).toISOString().slice(0,10);if((!kassenFilter||kassenFilter.has(b.registerId))&&imZeitraum(tag))ohneAbschluss.push(b)}
+      else if(Number.isFinite(b.t)){const tag=new Date(b.t).toLocaleDateString("sv-SE",{timeZone:"Europe/Berlin"});if((!kassenFilter||kassenFilter.has(b.registerId))&&imZeitraum(tag))ohneAbschluss.push(b)}
       else ohneAbschluss.push(b);
     }
 

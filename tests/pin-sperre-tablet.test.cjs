@@ -46,7 +46,8 @@ async function bisZurPinSperre(pg, sekunden=25){
  });
  // Die Bildschirmtastatur eines iPads belegt rund die untere Haelfte. Alles, was zum Tippen
  // gebraucht wird, muss oberhalb davon liegen.
- p('das Fenster sitzt oben, nicht mittig', lage.ausrichtung==='flex-start', lage.ausrichtung);
+ // r142 (G12): neuere Chromium-Fassungen melden „flex-start“ als „flow-start“ (gleiche Bedeutung) - beide gelten.
+ p('das Fenster sitzt oben, nicht mittig', ['flex-start','flow-start'].includes(lage.ausrichtung), lage.ausrichtung);
  p('das Eingabefeld liegt in der oberen Bildschirmhaelfte',
    lage.feldUnterkante < lage.hoehe*0.5, `Unterkante ${lage.feldUnterkante} von ${lage.hoehe}`);
  p('das Fenster ist scrollbar, falls es doch einmal eng wird', /auto|scroll/.test(lage.scrollbar), lage.scrollbar);

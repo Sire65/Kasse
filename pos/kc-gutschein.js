@@ -25,7 +25,12 @@
   const datum = (iso) => iso ? new Date(iso).toLocaleDateString('de-DE') : '';
 
   const lies = () => { try { return JSON.parse(localStorage.getItem(SPEICHER) || '[]'); } catch (e) { return []; } };
-  const schreib = (liste) => { try { localStorage.setItem(SPEICHER, JSON.stringify(liste)); } catch (e) {} };
+  // KC-GUTSCHEIN-SPEICHER-VOLL (r142, G4): schreib meldet jetzt, ob gespeichert wurde. Vorher wurde ein Fehler (Speicher voll)
+  // verschluckt: ein Gutschein galt als ausgestellt (gedruckt, kassiert) ohne gespeichert zu sein, und beim Einloesen blieb der
+  // alte Saldo stehen - der Gutschein war doppelt einloesbar.
+  const schreib = (liste) => { try { localStorage.setItem(SPEICHER, JSON.stringify(liste)); return true; } catch (e) { console.error('Gutschein: Speicher voll', e); return false; } };
+  const NICHT_GESPEICHERT = 'Gutschein konnte nicht gespeichert werden – Speicher voll.';
+  const neueId = () => (global.crypto?.randomUUID ? global.crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 
   // Gutscheinnummer: Jahr + laufende Nummer + Pruefzeichen. Lesbar genug, um sie im Notfall
   // abzutippen, wenn der QR-Code zerknittert ist.
@@ -110,7 +115,9 @@
       training,   // Uebungs-Gutscheine zaehlen nicht zum Kassenbestand
       redemptions: [],
     };
-    const liste = lies(); liste.push(gutschein); schreib(liste);
+    const liste = lies(); liste.push(gutschein);
+    // r142 (G4): nicht gespeichert = nicht ausgestellt. Der Aufrufer zeigt das an und druckt/kassiert nicht.
+    if (!schreib(liste)) return {...gutschein, gespeichert: false};
     setTimeout(() => global.KCGutschein?.melden?.(), 200);
     return gutschein;
   }
@@ -125,15 +132,18 @@
     const liste = lies();
     const g = liste.find((x) => x.code.toUpperCase() === String(code || '').trim().toUpperCase());
     if (!g) return {ok: false, grund: 'Gutschein nicht gefunden.'};
+    // r142 (G4): mit angaben.id ist das Einloesen wiederholbar (Nachtrag nach vollem Speicher) - dieselbe Einloesung zaehlt nur einmal.
+    const schon = angaben?.id ? (g.redemptions || []).find((r) => r && r.id === angaben.id) : null;
+    if (schon) return {ok: true, schon: true, genutzt: Number(schon.amount || 0), rest: g.balance, gutschein: g};
     if (g.cancelledAt) return {ok: false, grund: 'Dieser Gutschein wurde storniert.'};
     if (abgelaufen(g)) return {ok: false, grund: `Gutschein war bis ${datum(g.expiresAt)} gültig.`};
     if (uebungsSperre(g)) return {ok: false, grund: UEBUNG_TEXT};
     if (g.balance <= 0.004) return {ok: false, grund: 'Auf diesem Gutschein ist kein Guthaben mehr.'};
     const genutzt = Math.min(+Number(betrag).toFixed(2), g.balance);
     g.balance = +(g.balance - genutzt).toFixed(2);
-    g.redemptions.push({id: (global.crypto?.randomUUID ? global.crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)), at: new Date().toISOString(), amount: genutzt,
+    g.redemptions.push({id: angaben?.id || neueId(), at: new Date().toISOString(), amount: genutzt,
       registerId: kasseKennung(), bon: angaben?.bon || ''});
-    schreib(liste);
+    if (!schreib(liste)) return {ok: false, nichtGespeichert: true, grund: NICHT_GESPEICHERT};
     setTimeout(() => global.KCGutschein?.melden?.(), 200);
     return {ok: true, genutzt, rest: g.balance, gutschein: g};
   }
@@ -183,20 +193,32 @@
     const liste = lies();
     const g = liste.find((x) => x.code.toUpperCase() === String(code || '').trim().toUpperCase());
     if (!g || g.cancelledAt || !(betrag > 0)) return {ok: false};
+    if (angaben?.id && (g.redemptions || []).some((r) => r && r.id === angaben.id)) return {ok: true, schon: true, rest: g.balance};
     const zurueck = Math.min(+Number(betrag).toFixed(2), +(g.amount - g.balance).toFixed(2));
     if (zurueck <= 0) return {ok: false};
     g.balance = +(g.balance + zurueck).toFixed(2);
-    g.redemptions.push({id: (global.crypto?.randomUUID ? global.crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)), at: new Date().toISOString(), amount: -zurueck, storno: true,
+    g.redemptions.push({id: angaben?.id || neueId(), at: new Date().toISOString(), amount: -zurueck, storno: true,
       registerId: kasseKennung(), bon: angaben?.bon || '', originalBon: angaben?.originalBon || ''});
-    schreib(liste);
+    if (!schreib(liste)) return {ok: false, nichtGespeichert: true, grund: NICHT_GESPEICHERT};
     setTimeout(() => global.KCGutschein?.melden?.(), 200);
     return {ok: true, zurueck, rest: g.balance};
   }
   // Vollzahlung per Gutschein: der Bon kennt den Code nicht, die Einloesung kennt den Bon.
+  // KC-GUTSCHEIN-STORNO-DOPPELT (r142, G1): Bei einem Bon mit Teilzahlung (voucherPayments) UND Rest per Gutschein wurden die
+  // Teilzahlungen schon einzeln gutgeschrieben - hier noch einmal, weil ihre Einloesung dieselbe Bonnummer traegt. Beispiel:
+  // A 20 EUR, frueher 5 EUR genutzt, auf dem Bon 15 EUR Teilzahlung, Rest Gutschein B -> nach Storno hatte A 20 statt 15 EUR.
+  // angaben.ohne = die schon gutgeschriebenen Teilzahlungen [{code, amount}]; jede nimmt genau eine passende Einloesung aus.
+  // angaben.id macht jede Gutschrift wiederholbar (id je Einloesung). Rueckgabe: Liste der Ergebnisse.
   function gutschreibenFuerBon(bon, angaben) {
-    if (!bon) return;
-    lies().forEach((g) => g.redemptions.filter((r) => r.bon === bon && r.amount > 0)
-      .forEach((r) => gutschreiben(g.code, r.amount, {bon: angaben?.bon || '', originalBon: bon})));
+    if (!bon) return [];
+    const ohne = (Array.isArray(angaben?.ohne) ? angaben.ohne : []).map((v) => ({code: String(v.code || '').toUpperCase(), betrag: Math.abs(Number(v.amount || 0))}));
+    const ergebnisse = [];
+    lies().forEach((g) => g.redemptions.filter((r) => r.bon === bon && r.amount > 0 && !r.storno).forEach((r) => {
+      const i = ohne.findIndex((v) => v.code === g.code.toUpperCase() && Math.abs(v.betrag - Number(r.amount)) < 0.005);
+      if (i >= 0) { ohne.splice(i, 1); return; }
+      ergebnisse.push(gutschreiben(g.code, r.amount, {bon: angaben?.bon || '', originalBon: bon, ...(angaben?.id ? {id: `${angaben.id}:${r.id}`} : {})}));
+    }));
+    return ergebnisse;
   }
 
   // KC-GUTSCHEIN-STORNO (19.12.2026, zweite Prüfung Paket 3): ein falsch ausgestellter Gutschein ließ sich an der Kasse
@@ -212,8 +234,8 @@
     if (g.registerId && hier && g.registerId !== hier) return {ok: false, grund: 'Stornieren geht nur an der Kasse, die den Gutschein ausgestellt hat.'};
     g.cancelledAt = new Date().toISOString(); g.cancelReason = String(grund || '').slice(0, 80); g.cancelledAmount = g.amount; g.balance = 0;
     // Der Vermerk steht zusätzlich bei den Einlösungen: nur die werden an die Sammelstelle im PC-Manager übertragen.
-    g.redemptions = [{id: (global.crypto?.randomUUID ? global.crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2)), at: g.cancelledAt, amount: g.amount, stornoAusstellung: true, registerId: hier, bon: ''}];
-    schreib(liste);
+    g.redemptions = [{id: neueId(), at: g.cancelledAt, amount: g.amount, stornoAusstellung: true, registerId: hier, bon: ''}];
+    if (!schreib(liste)) return {ok: false, nichtGespeichert: true, grund: NICHT_GESPEICHERT + ' Der Gutschein ist NICHT storniert – kein Geld zurückgeben.'};
     setTimeout(() => global.KCGutschein?.melden?.(), 200);
     return {ok: true, betrag: g.amount, gutschein: g};
   }
@@ -514,6 +536,13 @@
   }
   function ausstellenBestaetigt(betrag) {
     const g = K.ausstellen(betrag, 'gutschein');
+    // r142 (G4): bei vollem Speicher ist der Gutschein NICHT ausgestellt - nicht drucken, nicht kassieren.
+    if (g.gespeichert === false) {
+      melde('gsErgebnis', 'warn', '<strong>Gutschein NICHT ausgestellt</strong> – der Speicher der Kasse ist voll.<br>'
+        + '<em>Nicht drucken und KEIN Geld kassieren.</em> Bitte den Betreiber informieren.');
+      global.KCBedienungFarbig?.gutscheinPruefen?.();
+      return;
+    }
     melde('gsErgebnis', 'gut',
       `<strong>${esc(g.code)}</strong> über ${geld(g.amount)} ausgestellt.<br>`
       + `Gültig bis ${datum(g.expiresAt)}.<br>`
@@ -587,7 +616,17 @@
       // zog sonst doppelt bzw. ohne Bon ab) - und Trainingsbons verbrauchen kein Guthaben.
       if (!beleg) { if (knopf) knopf.disabled = false; return; }
       if (beleg.training) { el('gutscheinDialog').close(); global.showMessage?.('Training', geld(offen), 'Trainingsbon – das Guthaben bleibt unverändert.'); return; }
-      const ergebnis = K.einloesen(g.code, offen, {bon: beleg.bon || ''});
+      // r142 (G4): der Bon ist gebucht. Das Abziehen vom Guthaben ist wiederholbar (Einloesungs-id aus dem Bon) und wird bei
+      // vollem Speicher wie die anderen Schritte nach dem Bon nachgetragen - sonst bliebe der alte Saldo stehen (doppelt einloesbar).
+      const angaben = {bon: beleg.bon || '', id: `${beleg.transactionId || beleg.bon}:${g.code}`};
+      let ergebnis = K.einloesen(g.code, offen, angaben);
+      if (ergebnis.nichtGespeichert && typeof global.kcNachtragSchritt === 'function') {
+        if (!global.kcNachtragSchritt(`Gutschein ${g.code} Bon ${beleg.bon}`, () => { ergebnis = K.einloesen(g.code, offen, angaben); if (ergebnis.nichtGespeichert) throw new Error(ergebnis.grund); })) {
+          global.kcSpeicherVollMelden?.(`Bon ${beleg.bon} ist gebucht. Abzug vom Gutschein ${g.code}`);
+          el('gutscheinDialog').close();
+          return;
+        }
+      }
       if (!ergebnis.ok) { melde('gsPruefErgebnis', 'warn', ergebnis.grund); return; }
       el('gutscheinDialog').close();
       global.showMessage?.('Mit Gutschein bezahlt', geld(ergebnis.genutzt),

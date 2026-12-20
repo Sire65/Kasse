@@ -10,8 +10,9 @@ const deviceCompanion=fs.readFileSync('markt-kasse-suite/backend-source/device-c
 const deviceDb=fs.readFileSync('markt-kasse-suite/backend-source/device-companion/db.js','utf8');
 
 assert(manager.includes('name:"Stadtmarketing Werne"'),'Managerkonto Stadtmarketing Werne fehlt');
-assert(manager.includes('body: JSON.stringify({ groups, articles, packages: [], accounts, settings })'),'Manager-Push sendet accounts nicht');
-assert(manager.includes('groups,articles,accounts}'),'kcpos-Export enthält accounts nicht');
+// r142 (G12/G5): heutige Form - Push und .kcpos senden die Artikel mit Pfandteilen (kassenArtikel) und die Konten.
+assert(manager.includes('body: JSON.stringify({ groups, articles: kassenArtikel(articles), packages: [], accounts, settings: window.KCKassenEinstellungen(settings) })'),'Manager-Push sendet accounts nicht');
+assert(manager.includes('groups,articles:kassenArtikel(articles),accounts}'),'kcpos-Export enthält accounts nicht (oder Artikel ohne Pfandteile)');
 
 for(const [name,code] of [['POS',posSync],['Schulung',trainingSync]]){
   assert(code.includes("localStorage.setItem('kc_account_master_v029', konten)"),name+' schreibt nicht in den von AUF KONTO gelesenen Schlüssel');

@@ -14,7 +14,8 @@ for (const pfad of ['pos/app.js', 'schulung/pos/app.js']) {
   assert(cs.indexOf('kcGutscheinZeilenPruefen(type)')>0&&cs.indexOf('kcGutscheinZeilenPruefen(type)')<cs.indexOf('state.saleInProgress=true'),pfad+': Gutschein-Prüfung muss vor dem Buchungsbeginn stattfinden');
   const iVermerk = cs.indexOf('rec.voucherPayments=gs.map'), iHash = cs.indexOf('rec.recordHash=await sha256Hex'), iAbbuch = cs.indexOf('window.KCGutschein.einloesen(v.code,v.amount');
   assert(iVermerk > 0 && iVermerk < iHash && iHash < iAbbuch, pfad + ': Vermerk vor Hash, Abbuchung nach dem Speichern');
-  assert(cs.slice(iAbbuch - 120, iAbbuch).includes('if(!training&&rec.voucherPayments'), pfad + ': Training darf kein Guthaben verbrauchen');
+  // r142 (G4): die Abbuchung steht jetzt in einem Nachtrag-Schritt - geprüft wird derselbe geschützte Schritt (sicher(()=>{…}))
+  assert(cs.slice(cs.lastIndexOf('sicher(()=>{', iAbbuch), iAbbuch).includes('if(!training&&rec.voucherPayments'), pfad + ': Training darf kein Guthaben verbrauchen');
   assert(s.includes('+(t.voucherPayments||[]).reduce((s,v)=>s+Number(v.amount||0),0)'), pfad + ': Gutschein-Anteil fehlt im Umsatz');
   for (const f of ['function applyQuickQuantity(q){', 'function applyQuantity(q){']) { const i = s.indexOf(f); assert(i > 0 && s.slice(i, i + 220).includes('gutscheinZeile(item)'), pfad + ': ' + f + ' nicht gesperrt'); }
 }

@@ -38,7 +38,10 @@
   // Beschriftung hing dadurch eine Buchung hinterher bzw. blieb auf SPENDE stehen. Jetzt: Knoepfe in einem
   // von der Kasse gesetzten Zustand werden nicht angefasst, und gemerkt wird immer der zuletzt gesehene Text.
   const ZUSTAND_DER_KASSE = ['staff-spende'];
-  const imZustand = (knopf) => ZUSTAND_DER_KASSE.some((k) => knopf.classList.contains(k));
+  // 0.1.5 (r142, G12 bar-qr-konto-frei): eine EIGENE Beschriftung aus den Knopf-Einstellungen (Text, Symbol oder Bild - app.js
+  // applyWorkspace setzt data-kc-eigene-beschriftung) wurde hier durch die Kurzform ersetzt: aus „☕ TEAM-VERZEHR“ wurde „⭐ SONDER“,
+  // ein Bild ging verloren. Gekürzt wird nur die Standardbeschriftung; eine eigene bleibt in beiden Layouts genau so stehen.
+  const imZustand = (knopf) => ZUSTAND_DER_KASSE.some((k) => knopf.classList.contains(k)) || knopf.dataset.kcEigeneBeschriftung === '1';
   function setzeText(id, text) {
     const knopf = document.getElementById(id);
     if (!knopf || imZustand(knopf)) return;

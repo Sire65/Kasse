@@ -20,13 +20,14 @@ for(const seite of ['pos','schulung/pos'])for(const verdorben of [false,true]){
   if(v)localStorage.setItem('kc_products_v050',JSON.stringify([{id:'grot',name:'Glühwein rot',price:3.5,category:'Getränke',image:'assets/gluehwein_version_3.png',info:{ingredients:'Rotwein, Zucker, Gewürze',allergens:'[object Object]',contents:'',important:'Alkoholhaltig.',notes:''}},{id:'gruenkohl',name:'Grünkohl',price:5.5,category:'Speisen',image:'assets/gruenkohl_version_3.png',info:{allergens:'Kann Senf und Sellerie enthalten',important:'Heiß ausgegeben.'}}]))},verdorben);
  await p.goto(`http://127.0.0.1:${PORT}/Kasse/${seite}/index.html`);await p.waitForTimeout(3000);
  const n=`${ENGINE} ${seite} ${verdorben?'verdorbene Daten':'frisch'}`;
- const info=async id=>{await p.evaluate(id=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());openProductInfo(id)},id);await p.waitForTimeout(200);return p.evaluate(()=>document.getElementById('productInfoContent').innerText.replace(/\s+/g,' '))};
+ const info=async id=>{await p.evaluate(async id=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());await openProductInfo(id)},id);await p.waitForTimeout(200);return p.evaluate(()=>document.getElementById('productInfoContent').innerText.replace(/\s+/g,' '))};
  const g=await info('grot');
  pr(`${n}: Glühwein zeigt „Schwefeldioxid / Sulfite: Enthalten“`,/Schwefeldioxid \/ Sulfite: Enthalten/.test(g)&&!/object Object/.test(g)&&/Heißer roter Glühwein/.test(g)&&!/nicht vollständig geprüft/.test(g),g.slice(0,200));
  const k=await info('gruenkohl');
  // 16.11.2026 (Betreiber): Gruenkohl enthaelt Haferflocken -> Gluten "Enthalten", Senf/Sellerie "Spuren moeglich" (strukturiert statt Text).
  pr(`${n}: Grünkohl zeigt Gluten, Senf und Sellerie enthalten`,/Glutenhaltiges Getreide: Enthalten/.test(k)&&/Senf: Enthalten/.test(k)&&/Sellerie: Enthalten/.test(k)&&!/object Object/.test(k),k.slice(0,160));
- const d=await p.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());openProductInfo('grot');document.getElementById('productInfoDetailsBtn').click();const e=document.getElementById('productDetailsContent');return e?e.innerText.replace(/\s+/g,' '):''});
+ // r142 (G12): openProductInfo ist asynchron (wartet auf den Umsatzspeicher) - erst nach dem Öffnen auf „Datenblatt“ tippen, wie am Gerät.
+ const d=await p.evaluate(async()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());await openProductInfo('grot');document.getElementById('productInfoDetailsBtn').click();const e=document.getElementById('productDetailsContent');return e?e.innerText.replace(/\s+/g,' '):''});
  pr(`${n}: Datenblatt mit Sulfite „Enthalten“ und Nährwerten`,/Sulfite\s*Enthalten/.test(d)&&/85/.test(d),d.slice(0,160));
  pr(`${n}: keine JS-Fehler`,!js.filter(x=>!/access control|kc-sync|Load failed|Failed to fetch/.test(x)).length,js.join('|').slice(0,200));
  await p.close()}

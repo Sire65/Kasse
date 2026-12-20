@@ -18,7 +18,7 @@
 // Große Bons kommen nur in schlanker Form an (ohne Pfand-/Portionsangabe): Ihre Anzahl wird als Hinweis genannt.
 (function (global) {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   const DIENST = 'http://127.0.0.1:47392';
   const AB_KEY = 'kcm_verkaeufe_ab'; // dieselbe Einstellung wie „Verkäufe zählen ab“ (kc-verkaeufe-abholen.js)
   const VORGABE_AB = global.KC_WM2026_PROGRAMM?.ZEITRAUM?.von || '2026-12-04';
@@ -59,7 +59,9 @@
       if (!tag) { ohneZeit++; continue; }
       if (ab && tag < ab) continue;
       tage.add(tag); anzahl++;
-      if (b.kcSchlank) schlank++;
+      // r142 (G11a): seit r142 tragen auch gekürzte Bons Kennung/Namen des Pfands und ½ - gezählt werden nur noch ältere gekürzte
+      // Bons, deren Pfand keine Angabe hat (dann fällt es unter „Sonstiges“).
+      if (b.kcSchlank && (b.items || []).some((i) => (i?.deposits || []).some((d) => !d?.id && !d?.name))) schlank++;
       for (const i of b.items) {
         if (!i || typeof i !== 'object') continue;
         const qty = zahl(i.qty);
@@ -173,7 +175,7 @@
     else if (!zustand.vollstaendig) stand = 'Verkäufe werden geholt …';
     else stand = `${veraltet ? '<span class="kc-vt-veraltet">VERALTET</span> ' : '<span class="kc-vt-ok">●</span> '}Stand ${uhr(zustand.letzterErfolg)}${zustand.fehler ? ` · <span class="kc-vt-rot">${esc(zustand.fehler)}</span>` : ''}`;
     const hinweise = [];
-    if (e.schlank) hinweise.push(`${e.schlank} große${e.schlank === 1 ? 'r' : ''} Bon${e.schlank === 1 ? '' : 's'} kam${e.schlank === 1 ? '' : 'en'} ohne Pfand- und ½-Angabe an: Pfand daraus fehlt, halbe Portionen zählen dort als ganze.`);
+    if (e.schlank) hinweise.push(`${e.schlank} große${e.schlank === 1 ? 'r' : ''} Bon${e.schlank === 1 ? '' : 's'} kam${e.schlank === 1 ? '' : 'en'} ohne Angabe zum Pfand an (ältere Kasse): Pfand daraus steht unter „Sonstiges“.`);
     if (e.ohneZeit) hinweise.push(`${e.ohneZeit} Bon${e.ohneZeit === 1 ? '' : 's'} ohne Uhrzeit nicht gezählt.`);
     let inhalt;
     if (!zustand.vollstaendig) inhalt = `<p class="kc-vt-leer">${zustand.fehler ? 'Keine Zahlen – siehe Hinweis oben. Die Kasse bucht davon unabhängig weiter.' : 'Bitte warten …'}</p>`;
