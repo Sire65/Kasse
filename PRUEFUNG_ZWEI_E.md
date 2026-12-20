@@ -196,3 +196,54 @@ Build-Kennung Kasse `0.31.3.6-r137-mwst`; MwSt-Kern 1.0.1, Export-Kern 1.4.1, `k
 `kc-cash-measure-central-sync` 1.0.2. Bestehende Tests angepasst: `dsfinvk-export` (Trinkgeld ist kein unbekannter Satz mehr: 2 statt 3), Versionsangaben in `dsfinvk-weitere-saetze`, `steuersatz-pfand-kombi`, `tagesgrenze-pfand` und die Build-Kennung r137.
 
 Weiter offen für die Steuerberatung (nicht geändert): Pfandspende als „Einzahlung“ mit Schlüssel 7 oder 5.
+
+# Paket r138 (20.12.2026) – dritte Prüfung, Teil C: Datenverlust bei vollem Speicher
+Test: `node tests/speicher-voll-c.test.cjs` (Kasse und Schulungskasse; der volle Speicher wird echt erzeugt – 12 Belegfotos à ~1 MB – bzw. gezielt für einen Speicherbereich nachgestellt).
+Gegenprobe: mit dem Stand r137 sind 28 von 31 Punkten rot. Grün bleiben dort nur die Punkte, die Bestehendes absichern: Vollsicherung mit Foto und gleiches Parken in der Schulung.
+
+| Befund | Jetzt |
+|---|---|
+| Belegfotos der Entnahmen (bis 1,8 MB je Foto) lagen im Entnahme-Eintrag in localStorage und wurden nie entfernt. Gemessen: nach 5 Fotos à ~1 MB war der Speicher voll, jede weitere Entnahme scheiterte (KC-KASSE-BELEGFOTO-INDEXEDDB) | Foto in eigener IndexedDB-Ablage `kc_belegfotos_v1` (Schlüssel = Entnahme-ID). Im Eintrag steht nur noch ein Verweis `{name,type,size,ablage:"indexeddb"}`. Vorhandene Fotos werden beim Start einmalig umgelagert. Vollsicherung und Umsatz-Export enthalten die Fotos wie bisher; eine Wiederherstellung lagert sie wieder aus. Fernlöschen löscht die Fotoablage mit. Ist die Fotoablage nicht verfügbar, wird die Entnahme ohne Foto gespeichert, mit Hinweis |
+| Bon parken bei vollem Speicher: der Schreibfehler wurde verschluckt, der Warenkorb geleert, „Bon geparkt“ gemeldet – der Bon war weg (KC-KASSE-PARKEN-SPEICHER-VOLL) | Warenkorb bleibt stehen; rote Meldung „Bon NICHT geparkt – der Speicher ist voll“ |
+| „Stimmt so“ (und Aufrunden, Wechselgeld/Pfand als Trinkgeld, Pfandspende) bei vollem Speicher: der Bon war gebucht, das Trinkgeld warf ungefangen und fehlte; der Abschluss zeigte einen Überschuss (KC-KASSE-SPEICHER-VOLL-SICHTBAR) | Das Trinkgeld bzw. die Spende bleibt im Arbeitsspeicher und zählt in allen Auswertungen mit. Rote Meldung „NICHT dauerhaft gespeichert – Kasse nicht neu laden“; die „verbucht“-Meldung überschreibt sie nicht. Nachtrag automatisch, sobald Platz ist (spätestens alle 20 s, nach dem Umlagern der Fotos, beim nächsten Speichern). Beim Schließen der Seite fragt der Browser nach |
+| Reklamation (alter Weg über das Entnahmefenster): der Erstattungsbon wurde zuerst gebucht, danach scheiterte das Protokoll. Die Kasse meldete einen Fehler; erneutes Tippen zahlte ein zweites Mal aus (KC-KASSE-REKLAMATION-NICHT-DOPPELT) | Vorher wird geprüft, ob das Protokoll Platz hat. Wenn nicht, wird nichts gebucht („Reklamation NICHT gebucht, es wurde nichts ausgezahlt“). Scheitert das Protokoll trotzdem nach der Buchung, merkt sich die Kasse den Vorgang („NICHT nochmal auszahlen“). Erneutes Tippen trägt dann nur das Protokoll nach, ohne zweite Auszahlung |
+
+Build-Kennung Kasse `0.31.3.6-r138-speicher`, `kc-oberflaechen-anwenden` 0.9.26, `kc-sync-remote-command` 1.7.2.
+Bestehende Tests angepasst:
+- `manager-verkaeufe-abholen`: Das Foto wird jetzt in der Fotoablage gesucht. Es gibt 8 statt 7 sichere Meldestellen, neu ist das nachgetragene Reklamationsprotokoll.
+- Build-Kennung r138 in allen Tests.
+
+# Paket r139 (20.12.2026) – dritte Prüfung, Teil D: Kleinigkeiten
+Test: `node tests/kleinigkeiten-d.test.cjs` (Kasse, Schulungskasse, PC-Manager, Schulungs-Manager).
+Gegenprobe: mit dem Stand r138 sind 36 von 46 Punkten rot. Grün bleiben dort nur Punkte, die vorher schon stimmten: Version in der Kasse, Aushilfe im PC-Manager, keine Skriptfehler.
+
+| Befund | Jetzt |
+|---|---|
+| D1 Ganz mit Gutschein bezahlt: der Bon zeigte „Zahlart VOUCHER“; bei Teilzahlung stand in der Steuerspalte der Gutscheinzeile „?“ (KC-KASSE-GUTSCHEIN-BON) | „Zahlart GUTSCHEIN“; die Gutscheinzeile hat keinen Steuerbuchstaben (sie ist Bezahlung, kein Umsatz) |
+| D2 „Rückgängig“ nach dem Auflösen einer ½-Portion nahm nur die Menge zurück: die ½-Zeile blieb weg (KC-KASSE-HALB-RUECKGAENGIG) | „Rückgängig“ stellt genau diesen Schritt wieder her (½-Zeile wieder da, die ganze Zeile wieder eins weniger) |
+| D3 Trinkgeld bei offenem Bon wurde mit der Nummer des noch nicht gebuchten Bons gespeichert. Wurde der Bon verworfen, bekam der nächste Kunde dieselbe Nummer; dessen Storno buchte das Trinkgeld ab und es entstand ein Überschuss (KC-KASSE-TRINKGELD-OHNE-OFFENEN-BON) | Direkt eingetipptes Trinkgeld wird ohne Bonnummer gespeichert; das Trinkgeld-Fenster schlägt keine Nummer eines offenen Bons mehr vor (von Hand eintragen geht weiter) |
+| D4 X-Bericht: Spenden zählten ab Beginn einschließlich und ohne Ende – anders als Trinkgeld und Verkäufe (KC-XBERICHT-SPENDEN-ZEITRAUM) | dieselben Grenzen: nach dem Beginn, bis zum Ende (z. B. Abschluss „bis Markttagwechsel“). Nur die Zeitgrenze geändert |
+| D5 PC-Manager, Entnahmen: der Storno einer Reklamationsauszahlung erschien als weitere Entnahme; 0-€-Einträge zeigten „-0,00 €“ | Storno positiv, 0 € als „0,00 €“ |
+| D6 CSV/Excel-Export nahm immer die Umsatzzeilen, egal welcher Datentyp gewählt war | bei Trinkgeld, Entnahmen, Helfer-/Personal-Buchungen usw. genau die angezeigten Zeilen (Beträge als Zahl); Umsätze unverändert |
+| D7 Filter „Warengruppe“ verwarf Zeilen gelöschter Artikel, das Kreisdiagramm zählte sie | eine Regel für beide: Stammsatz, sonst Warengruppe am Bon |
+| D8 Häkchen „½ Portion erlaubt“ wirkte nie: die Betreiberregel vom 20.09.2026 setzte die Freigabe beim Speichern immer neu, die Kasse ebenso | Das Häkchen zeigt nur noch die Regel an (gesperrt, mit Erklärung) und folgt Warengruppe, Name und Preis sofort. Die Regel selbst ist unverändert |
+| D9 Feld „Erinnerung nach … Sekunden“ fehlte, gesendet wurden immer 30 s | Feld in den Einstellungen (Kasse wie bisher: am Stand umgestellt geht vor) |
+| D10 „Ohne Umsatz“: stornierte Trinkgelder standen als „aufrunden-storno“ usw. | „Aufrunden (Storno)“ usw. – nur Anzeige |
+| D11 Schulungskasse: fest „V0.31.3.6 Repair 12“, Selbstprüfung erwartete diesen Text | Version aus der Build-Kennung wie in der Kasse, Selbstprüfung gleich |
+| D12 Startseite: Titel „Schulung V0.29.3“, Text V0.29.6 | Titel V0.29.6 |
+| D13 Schulung: Wechselgeld-Einstellungen ohne Standardfüllung; Schulungs-Manager ohne Feld „Erinnerung“ und ohne Aushilfe in der Entnahmeliste | gleich wie Kasse/PC-Manager (`schulung/shared/kc-cash-measure-settings.js` = `shared/…`) |
+| D14 Schulung lud Zeiterfassung 0.5.0, verlangt ist 0.5.1 (Release-Gate REL-005) | `schulung/pc-manager/time-clock-manager.js` = PC-Manager (0.5.1, mit den festen Teilnahme-Vorgaben) |
+
+Bewusst nicht geändert:
+- Die PIN bleibt vierstellig.
+- `window.KCManagerAppVersion` bleibt V0.31.2.5.
+- Pfandspende und EC-Karte warten auf Betreiber und Steuerberatung.
+
+Build-Kennungen:
+- Kasse: `0.31.3.6-r139-kleinigkeiten`
+- PC-Manager-App: `20261220-kleinigkeiten` (Schulung: `-schulung`)
+- `kc-sonderbuchungen`: 1.0.3
+- `time-clock-manager`: 0.5.3
+- Schulungs-Wechselgeldeinstellungen: 1.1.0
+
+Bestehender Test angepasst: Versionsangabe `kc-sonderbuchungen` in `tagesgrenze-pfand`.

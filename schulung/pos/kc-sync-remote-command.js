@@ -40,6 +40,7 @@
     // Zeitbuchungen, die Gutscheine, die Ausverkauft-Markierungen. Nach dem "Leeren" wären
     // ausgerechnet die zuletzt kassierten Verkäufe als lesbare Warteschlange liegengeblieben.
     try { indexedDB.deleteDatabase('kc_pos_transactions_v1'); } catch (e) { /* ignorieren */ }
+    try { indexedDB.deleteDatabase('kc_belegfotos_v1'); } catch (e) { /* ignorieren */ }   // Belegfotos der Entnahmen (r138)
     [
       'kc_cash_movements', 'kc_cash_import_audit', 'kc_cash_used_transfers', 'kc_closings',
       'kc_discount_audit_v020', 'kc_voids_v040', 'kc_cash_withdrawals_v018', 'kc_tip_records',

@@ -74,7 +74,7 @@ for (const datei of ['pos/app.js', 'schulung/pos/app.js']) {
   const q = fs.readFileSync(path.join(WURZEL, datei), 'utf8');
   p(`${datei}: Storno meldet sicher`, q.includes('renderHeader();if(!original.training)kcSicherMelden(rec);return rec;'));
   p(`${datei}: Reklamation meldet sicher`, q.includes('if(!training){state.master.nextBon++;saveMaster();kcSicherMelden(rec)}return rec;'));
-  p(`${datei}: Trinkgeld, Entnahme, Reklamations-Protokoll und Storno-Gegenbuchungen melden sicher (7 Stellen; r127: Reklamationsprotokoll mit dem Bon)`, (q.match(/kcSicherMeldenBeleg\("(trinkgeld|entnahme)",/g) || []).length === 7);
+  p(`${datei}: Trinkgeld, Entnahme, Reklamations-Protokoll und Storno-Gegenbuchungen melden sicher (8 Stellen; r127: Reklamationsprotokoll mit dem Bon; r138: nachgetragenes Reklamationsprotokoll)`, (q.match(/kcSicherMeldenBeleg\("(trinkgeld|entnahme)",/g) || []).length === 8);
   p(`${datei}: Meldung kann die Buchung nicht stören (try/catch, Training ausgeschlossen)`, /function kcSicherMelden\(rec\)\{try\{if\(rec&&!rec\.training&&/.test(q));
 }
 (async () => {
@@ -139,7 +139,7 @@ for (const datei of ['pos/app.js', 'schulung/pos/app.js']) {
       withdrawalReceiptAvailable = true; withdrawalReceiptAttachment = { name: 'beleg.jpg', type: 'image/jpeg', size: 30000, data: 'data:image/jpeg;base64,' + 'A'.repeat(40000) };
       el('withdrawAmount').value = '20'; el('withdrawNote').value = 'Test Einkauf';
       await el('saveWithdrawal').onclick();
-      const w = safeArray(WITHDRAWAL_KEY).at(-1) || {}; return { withdrawalId: w.withdrawalId, reason: w.reason, amount: w.amount, mitFoto: !!(w.receiptAttachment && w.receiptAttachment.data) };
+      const w = safeArray(WITHDRAWAL_KEY).at(-1) || {}; /* r138: das Foto liegt in der eigenen Fotoablage (IndexedDB), im Eintrag nur der Verweis */ const f = w.receiptAttachment && w.receiptAttachment.ablage === 'indexeddb' ? await kcBelegfotoHolen(w.withdrawalId) : null; return { withdrawalId: w.withdrawalId, reason: w.reason, amount: w.amount, mitFoto: !!(f && f.data && f.data.length > 40000) };
     });
     p('KASSE-01: Entnahme 20 € mit Belegfoto gespeichert', entn.amount === 20 && entn.mitFoto, `${entn.reason}`);
 

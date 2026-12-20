@@ -463,7 +463,10 @@
      in der Bon-Kopfzeile. Geparkte Körbe überleben ein Neuladen (localStorage). */
   const PARK_LAGER = 'kc.geparkte-bons.v1';
   function geparkte() { try { return JSON.parse(localStorage.getItem(PARK_LAGER) || '[]') || []; } catch (e) { return []; } }
-  function geparkteSchreiben(liste) { try { localStorage.setItem(PARK_LAGER, JSON.stringify(liste)); } catch (e) { /* voll */ } parkKnopfPflegen(); }
+  /* KC-KASSE-PARKEN-SPEICHER-VOLL (r138, Paket C): der Schreibfehler wurde verschluckt - parken() leerte danach den
+     Warenkorb und meldete "Bon geparkt", obwohl nichts gespeichert war: der Bon war weg. Jetzt meldet das Schreiben,
+     ob es geklappt hat; parken() laesst den Warenkorb dann stehen und zeigt den Fehler. */
+  function geparkteSchreiben(liste) { let ok = true; try { localStorage.setItem(PARK_LAGER, JSON.stringify(liste)); } catch (e) { ok = false; } parkKnopfPflegen(); return ok; }
   function kasseState() { try { return state; } catch (e) { return null; } }
   function kasseSumme(cart) {
     try { const st = kasseState(); const alt = st.cart; st.cart = cart; const t = total(); st.cart = alt; return t; } catch (e) { return 0; }
@@ -478,7 +481,11 @@
     const eintrag = { id: 'p' + Date.now().toString(36), zeit: new Date().toISOString(), bon: (() => { try { return bonText(); } catch (e) { return ''; } })(),
       cart: JSON.parse(JSON.stringify(st.cart)), discount: JSON.parse(JSON.stringify(st.discount || {})), summe: (() => { try { return total(); } catch (e) { return 0; } })(),
       bediener: (st.master && st.master.operatorName) || '' };
-    const liste = geparkte(); liste.push(eintrag); geparkteSchreiben(liste);
+    const liste = geparkte(); liste.push(eintrag);
+    if (!geparkteSchreiben(liste)) {
+      try { notify && notify('error', 'Bon NICHT geparkt – der Speicher ist voll. Der Bon bleibt im Warenkorb.'); } catch (e) { /* egal */ }
+      return false;
+    }
     st.cart = []; try { resetDiscount(); } catch (e) { /* egal */ } try { setGiven(0); } catch (e) { /* egal */ }
     st.selectedCartKey = null; neuZeichnen();
     try { notify && notify('success', `Bon geparkt (${liste.length} geparkt)`); } catch (e) { /* egal */ }
