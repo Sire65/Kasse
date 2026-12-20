@@ -47,15 +47,17 @@ async function loadCurrent(){
  if(!link){const d=defaultFor(code,name);if(d)link={supplier_ref_id:d.id,supplier_name:d.name,procurement_method:d.method,provisional:true}}
  if(link){const s=$('kcSupplierSelect');if(![...s.options].some(o=>o.value===link.supplier_ref_id)){const o=document.createElement('option');o.value=link.supplier_ref_id;o.textContent=link.supplier_name;s.appendChild(o)}s.value=link.supplier_ref_id;$('kcProcurement').value=link.procurement_method||'pickup';$('aSupplier').value=link.supplier_name||'';status(link.provisional?'Vorschlag gesetzt – beim Speichern wird die Zuordnung übernommen.':'Lieferantenzuordnung geladen.')}else{$('kcSupplierSelect').value='';status('Noch kein Lieferant zugeordnet.')}
 }
-async function saveCurrent(){
- const code=$('aId')?.value?.trim(),s=$('kcSupplierSelect'),opt=s?.selectedOptions?.[0];if(!code||!opt?.value)return;
+async function saveCurrent(artikel){
+ const code=String(artikel||$('aId')?.value||'').trim(),s=$('kcSupplierSelect'),opt=s?.selectedOptions?.[0];if(!code||!opt?.value)return;
  const payload={org_id:ORG,article_code:code,supplier_ref_id:opt.value,supplier_name:opt.textContent.trim(),procurement_method:$('kcProcurement').value};$('aSupplier').value=payload.supplier_name;
  const all=readLocal();all[code]=payload;writeLocal(all);
  if(online())try{await rpc('kc_manager_save_article_supplier_link',{p_payload:payload});status('Zuordnung in Supabase gespeichert.')}catch(e){status('Lokal gespeichert; Supabase: '+e.message,true)}else status('Offline: Zuordnung lokal vorgemerkt.',true)
 }
 function wire(){
  $('articleBody')?.addEventListener('click',()=>setTimeout(loadCurrent,0));
- $('articleToolbar')?.addEventListener('click',e=>{const b=e.target.closest('button[data-cmd="save"]');if(b)setTimeout(saveCurrent,0)});
+ // 1.0.1 (r140, E9): Die Zuordnung wurde bei jedem Klick auf „Speichern“ gespeichert - auch wenn der Artikel abgelehnt wurde
+ // (z. B. kein Steuersatz gewählt). Jetzt erst, wenn der PC-Manager den Artikel wirklich gespeichert hat.
+ document.addEventListener('kc:artikel-gespeichert',e=>saveCurrent(e.detail?.id));
  $('aId')?.addEventListener('change',loadCurrent);
 }
 const obs=new MutationObserver(()=>{if(mount())obs.disconnect()});obs.observe(document.documentElement,{childList:true,subtree:true});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();

@@ -1,6 +1,8 @@
 (function (global) {
   'use strict';
-  const VERSION = '0.5.1', CONFIG_KEY = 'kcm_time_clock_config_v1', PEOPLE_KEY = 'kcm_time_clock_people_v1', EVENTS_KEY = 'kcm_time_clock_events_v1';
+  // 0.5.4 (r140, Paket E12): Die Kennung blieb seit r120 auf 0.5.1 stehen, während sich die Datei änderte (Build-Tag 0.5.2 in r137,
+  // 0.5.3 in r139). Jetzt stimmen Kennung, Build-Tag und Release-Manifest wieder überein (0.5.4, kein REL-005).
+  const VERSION = '0.5.4', CONFIG_KEY = 'kcm_time_clock_config_v1', PEOPLE_KEY = 'kcm_time_clock_people_v1', EVENTS_KEY = 'kcm_time_clock_events_v1';
   // Teil B der Dienstzeiten: die Kassen melden ihre Buchungen laufend an den Manager-Dienst
   // (Loopback 47392, /zeiterfassung/melden). Bisher landeten sie dort in der Datenbank und
   // BLIEBEN LIEGEN - diese Seite kannte nur den Weg ueber eine von Hand ausgetauschte Datei.

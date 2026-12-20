@@ -39,6 +39,9 @@
     // dazugekommenen Ablagen - die Warteschlange der noch nicht gemeldeten Buchungen, die
     // Zeitbuchungen, die Gutscheine, die Ausverkauft-Markierungen. Nach dem "Leeren" wären
     // ausgerechnet die zuletzt kassierten Verkäufe als lesbare Warteschlange liegengeblieben.
+    // KC-KASSE-FERNLOESCHEN-NACHTRAG (r140, E10): Vorgemerkte, noch nicht gespeicherte Einträge (Speicher voll) zuerst
+    // verwerfen - sonst schrieb die 20-s-Wiederholung der Kasse sie nach dem Löschen wieder hinein.
+    try { if (typeof global.kcNachtragVerwerfen === 'function') global.kcNachtragVerwerfen(); } catch (e) { /* ignorieren */ }
     try { indexedDB.deleteDatabase('kc_pos_transactions_v1'); } catch (e) { /* ignorieren */ }
     try { indexedDB.deleteDatabase('kc_belegfotos_v1'); } catch (e) { /* ignorieren */ }   // Belegfotos der Entnahmen (r138)
     [

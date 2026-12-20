@@ -15,13 +15,13 @@ for (const dir of ['pos', 'schulung/pos']) {
   const ende = app.indexOf('\nfunction requestCompletedReversal(', start);
   const fn = app.slice(start, ende);
   check(dir + ': Storno-Funktion gefunden', () => assert.ok(start > 0 && ende > start));
-  check(dir + ': zuverlässige Meldung bleibt (kcSicherMelden)', () => assert.ok(fn.includes('if(!original.training)kcSicherMelden(rec);')));
+  check(dir + ': zuverlässige Meldung bleibt (kcSicherMelden)', () => assert.ok(fn.includes('if(!original.training)still("Nachreichen",()=>kcSicherMelden(rec));')   /* r140 E3: geschützt, bricht den Storno nicht mehr ab */));
   const zeile = fn.split('\n').find(l => l.includes('KCSyncLiveEvent.send("sale"'));
   check(dir + ': Live-Meldung vorhanden', () => assert.ok(zeile));
   check(dir + ': Live-Meldung erst nach dem Speichern', () => assert.ok(fn.indexOf(zeile) > fn.indexOf('saveTransactions(rows)') && fn.indexOf(zeile) < fn.indexOf('return rec;')));
   check(dir + ': keine Schulungs-Stornos, Fehler abgefangen', () => assert.ok(/try\{if\(!original\.training&&window\.KCSyncLiveEvent\)/.test(zeile) && /catch\(err\)/.test(zeile)));
   check(dir + ': nicht abgewartet', () => assert.ok(!/await[^;]*KCSyncLiveEvent/.test(zeile)));
-  check(dir + ': neue Fassung geladen', () => assert.ok(html.includes("'app.js?build=0.31.3.6-r139-kleinigkeiten'") && sw.includes('"./app.js?build=0.31.3.6-r139-kleinigkeiten"')));
+  check(dir + ': neue Fassung geladen', () => assert.ok(html.includes("'app.js?build=0.31.3.6-r140-restpunkte'") && sw.includes('"./app.js?build=0.31.3.6-r140-restpunkte"')));
 
   // Verhalten der eingefügten Zeile mit nachgebauter Umgebung
   const lauf = (training, sendWirft) => {

@@ -63,6 +63,6 @@ const alt = { format: 'KC_SALES_COMPACT_V1', a: [['x19', 'Glühwein']], r: [['K1
 const altGelesen = S.unpack(alt)[0];
 pr('alter Speicher ohne Sätze bleibt lesbar', altGelesen.items[0].betrag === 5.5 && altGelesen.items[0].pfand === 2 && altGelesen.items[0].taxRate === undefined);
 pr('Bon ohne Steuersatz (alte Kasse) bekommt nichts geraten', S.item({ id: 'a', name: 'A', qty: 1, price: 2 }).taxRate === undefined && S.item({ id: 'a', qty: 1, price: 2, taxRate: '' }).taxRate === undefined && S.item({ id: 'a', qty: 1, price: 2, taxRate: 0 }).taxRate === 0);
-pr('Versionen: Import-Kern 0.5.4, Export-Kern 1.4.1, im PC-Manager eingebunden', S.VERSION === '0.5.4' && K.VERSION === '1.4.1' && lies('pc-manager/index.html').includes('sales-import-core.js?build=0.5.4') && lies('pc-manager/index.html').includes('dsfinvk-export-core.js?build=1.4.1') && lies('schulung/pc-manager/index.html').includes('sales-import-core.js?build=0.5.4'));
+pr('Versionen: Import-Kern 0.5.5, Export-Kern 1.4.1, im PC-Manager eingebunden', S.VERSION === '0.5.5' && K.VERSION === '1.4.1' && lies('pc-manager/index.html').includes('sales-import-core.js?build=0.5.5') && lies('pc-manager/index.html').includes('dsfinvk-export-core.js?build=1.4.1') && lies('schulung/pc-manager/index.html').includes('sales-import-core.js?build=0.5.5'));
 pr('Schulung: Import-Kern gleich', lies('schulung/cores/sales-import-core/sales-import-core.js') === lies('cores/sales-import-core/sales-import-core.js'));
 console.log(`\n${n - f}/${n} Prüfungen bestanden`); process.exit(f ? 1 : 0);

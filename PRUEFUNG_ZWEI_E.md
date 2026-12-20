@@ -247,3 +247,41 @@ Build-Kennungen:
 - Schulungs-Wechselgeldeinstellungen: 1.1.0
 
 Bestehender Test angepasst: Versionsangabe `kc-sonderbuchungen` in `tagesgrenze-pfand`.
+
+# Paket r140 (20.12.2026) – Nachprüfung von r139, Teil E: Restpunkte
+Test: `node tests/restpunkte-e.test.cjs` (Import-Kern, Kasse, Schulungskasse, PC-Manager, Schulungs-Manager; Uhr fest auf 20.12.2026 15:30 deutscher Zeit).
+Gegenprobe: mit dem Stand r139 sind 54 von 75 Punkten rot. Grün bleiben dort nur Punkte, die Bestehendes absichern: Pfand ohne Storno, Manifest passt zum geladenen Import-Kern, Schulung byte-gleich, übrige Bon-Felder der Kasse bleiben, an der Kasse geänderte Darstellung bleibt, Lieferant beim erfolgreichen Speichern, keine Skriptfehler.
+
+| Befund | Jetzt |
+|---|---|
+| E1 PC-Manager: Pfand ausgegeben/zurückgezahlt wurde nach dem Vorzeichen des Betrags eingeordnet, die Stück ohne Vorzeichen gezählt. Glühwein mit Pfand + Storno und Pfandrückgabe + Storno ergab „ausgegeben +2,00 € / 3 Stück, zurückgezahlt −2,00 € / 1 Stück“ (KC-MANAGER-PFAND-STORNO) | Im Storno zählt das Vorzeichen der Originalzeile (wie Finanzamt-Export 1.4.1), Stück mit Vorzeichen: beide 0. Ebenso die Kachel „Pfandrückgaben“. Import-Kern 0.5.5 (Schulung byte-gleich) |
+| E2 Kasse, Verkaufsbericht: Preis × Menge – Zusätze fehlten („Glühwein + Schuss Rum“ 3,50 statt 4,50), Gutschein-Zahlzeilen standen als Minus-Umsatz, der Storno eines Personal-/Helferbons zählte mit (KC-KASSE-VERKAUFSBERICHT-WIE-MANAGER) | Zeilenbetrag laut Kasse ohne Pfand (wie der PC-Manager), Gutscheinzeilen übersprungen, interne Bons samt Storno draußen (Regel wie mwst-core `istIntern`). Einzelpreis in „Einzelumsätze“ = Zeilenbetrag / Menge |
+| E3 Storno bei vollem Speicher: nach dem Gegenbon brachen ungeschützte Schreibzugriffe ab – Trinkgeld-Gegenbuchung fehlte (Überschuss), Reklamationsauszahlung blieb, Mitglied blieb belastet, der nächste Bon bekam die Nummer des Gegenbons. Nach einem Verkauf wurde ein gescheitertes Speichern der Bonnummer verschluckt (KC-KASSE-STORNO-SPEICHER-VOLL) | Bonnummer wird direkt nach dem Gegenbon weitergezählt. Trinkgeld/Spende über `kcListeSpeichern` (zählen sofort mit), Entnahme-Gegenbuchung, Kontobuchung und Bonnummer als wiederholbare Schritte, die automatisch nachgetragen werden (alle 20 s und beim Schließen; Warnung beim Schließen). Rote Meldung „Storno … ist gebucht. … NICHT dauerhaft gespeichert“ statt „Storno gebucht“. Nach einem Verkauf ebenso: „die nächste Bonnummer ist … NICHT dauerhaft gespeichert“. Eine gescheiterte Gutschein-Gutschrift wird nicht wiederholt (sonst doppelt), aber in derselben Meldung genannt |
+| E4 Die MwSt-Darstellung des Bons (peritem/block/none) kam nie an einer Kasse an (KC-MWST-DARSTELLUNG-AN-KASSE) | geht in `bonVorgabe` mit (nur gültige Werte). Die Kasse übernimmt jedes Feld nur, wenn es sich im PC-Manager geändert hat; alle anderen Bon-Felder der Kasse bleiben. Beim ersten Empfang nach dem Update gilt die Einstellung des PC-Managers |
+| E5 Trinkgeld-Fenster und Direkt-Trinkgeld meldeten bei vollem Speicher trotzdem „gespeichert“/„verbucht“ mit grünem Haken (KC-KASSE-TRINKGELD-SPEICHER-VOLL) | gleiche Sperre wie in den anderen Trinkgeld-Wegen: die rote Meldung bleibt stehen |
+| E6 Wiederherstellung wartete nicht auf die Belegfotos und meldete „vollständig ersetzt“; Sicherung/Export ließen ein nicht lesbares Foto still weg (KC-KASSE-BELEGFOTO-WIEDERHERSTELLEN, -LESEFEHLER) | Fotos werden abgewartet (`Promise.allSettled`), jedes nicht gespeicherte erscheint unter „Wiederherstellung unvollständig“. Nicht lesbare Fotos: rote Hinweiszeile, in der Sicherungsmeldung „ACHTUNG: … fehlt in der Datei“; der Verweis bleibt im Eintrag |
+| E7 PC-Manager: leeres Feld „Erinnerung nach … Sekunden“ wurde 0 (Erinnerung aus) | leeres Feld = 30; ausdrücklich 0 bleibt 0 |
+| E8 Trinkgeld-Einzelliste und CSV/Excel zeigten rohe Namen wie „aufrunden-storno“ | `herkunft()` aus `kc-sonderbuchungen` (1.0.4): „Aufrunden (Storno)“ – nur Anzeige |
+| E9 Lieferanten-Zuordnung wurde bei jedem Klick auf „Speichern“ gespeichert, auch wenn der Artikel abgelehnt wurde (z. B. kein Steuersatz) | erst nach erfolgreichem Speichern (Ereignis `kc:artikel-gespeichert` aus dem Speicher-Handler); `kc-supplier-link` 1.0.1 |
+| E10 Fern-Löschen: `deleteDatabase('kc_belegfotos_v1')` blieb blockiert, solange die Kasse die Ablage offen hielt; die 20-s-Wiederholung bzw. das Schließen konnte vorgemerkte Trinkgelder nach dem Löschen wieder hineinschreiben | Kasse schließt die Fotoablage bei `onversionchange`. Vor dem Löschen werden alle vorgemerkten Einträge verworfen (`kcNachtragVerwerfen`); `kc-sync-remote-command` 1.7.3 |
+| E11 CI: `schulung/shared/kc-cash-measure-settings.js` fehlte in den paths-Listen; `tests/haendlerausweis.test.cjs` fehlte in einer der beiden Listen (in der push-Liste, Zeile 7 – die pull_request-Liste in Zeile 4 hatte ihn) | beide Listen gleich (auch `shared/kc-cash-measure-settings.js` aufgenommen) |
+| E12 Zeiterfassung: Kennung 0.5.1, Build-Tag 0.5.3. Ursache: Inhalt in r137 und r139 geändert, nur der Tag wurde hochgezählt | Kennung, Build-Tag und Release-Manifest (Haupt und Schulung) einheitlich **0.5.4** (neuer Inhalt → neuer Tag, kein REL-005) |
+
+Bewusst nicht geändert:
+- Die PIN bleibt vierstellig.
+- `window.KCManagerAppVersion` bleibt V0.31.2.5 (Release-Gate).
+- Becher 7 %, alle Pfand-Artikel 19 %. Trinkgeld = TrinkgeldAN mit Schlüssel 5.
+- Pfandspende und EC-Karte warten auf Betreiber und Steuerberatung.
+- Divers-Steuersatz in der `.kcpos`-Konfigurationsdatei: offen, nur auf Wunsch.
+
+Build-Kennungen:
+- Kasse: `0.31.3.6-r140-restpunkte`
+- PC-Manager-App: `20261220-restpunkte` (Schulung: `-schulung`)
+- Import-Kern 0.5.5 · `kc-sonderbuchungen` 1.0.4 · `kc-supplier-link` 1.0.1 · `dev-quick-access` 0.29.24 · `time-clock-manager` 0.5.4
+- Kasse: `kc-sync-master-data` 1.2.2 · `kc-sync-remote-command` 1.7.3
+
+Release-Manifest (Haupt und Schulung): `salesImportCore` 0.5.5, `timeClockManager` 0.5.4.
+
+Bestehende Tests angepasst:
+- nur Versionsangaben: `steuersatz-pfand-kombi`, `tagesgrenze-pfand`, `manager-storno-ursprung`, `pruefung-zwei-b` (Import-Kern 0.5.5, Sonderbuchungen 1.0.4); Fernbefehl 1.7.3 / Stammdaten-Abgleich 1.2.2 / dev-quick-access 0.29.24 in `abschluss-fern`, `abschluss-pruefung`, `fernmodus-platz`, `geraete-neustart`, `kassen-nachricht`, `mitglieder-nachricht`, `sw-daten-frisch`, `stammdaten-sparsam`, `finance-uebergabe-erledigt`, `supergau-neustart-ohne-kassen-pc`; Build-Kennung r140 in allen Tests.
+- Quelltext-Prüfungen auf die neue, geschützte Form: `kasse-pruefung-08-10` (Bonnummer nach dem Verkauf über `kcNachtragSchritt` statt still über `sicher`), `kasse-storno-live` (`kcSicherMelden` im Storno über `still(...)`). Die Absicherung selbst bleibt.

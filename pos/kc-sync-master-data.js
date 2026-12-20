@@ -99,9 +99,15 @@
             // KC-DIVERS-SATZ-AN-KASSE (r137): Bonvorgabe des PC-Managers (Steuersatz für „Divers“) in die Bon-Einstellung der Kasse.
             // Nur wenn sie sich im PC-Manager geändert hat - eine spätere Änderung an der Kasse gilt bis zur nächsten im PC-Manager.
             // Ein leerer Satz beim allerersten Empfang löscht keinen an der Kasse eingestellten Satz.
+            // KC-MWST-DARSTELLUNG-AN-KASSE (r140, E4): auch die MwSt-Darstellung (vat: peritem/block/none). Jedes Feld nur, wenn es sich
+            // im PC-Manager geändert hat (Vergleich je Feld mit der zuletzt empfangenen Vorgabe); alle übrigen Bon-Felder der Kasse bleiben.
             if (schluessel === 'bonVorgabe') {
-              const neu = wert && typeof wert === 'object' && typeof wert.diversSatz === 'string' && /^(|0|7|19)$/.test(wert.diversSatz) ? wert.diversSatz : null;
-              if (neu !== null && !(neu === '' && master.bonVorgabe === undefined)) master.receipt = { ...(master.receipt || {}), diversSatz: neu };
+              const alt = master.bonVorgabe && typeof master.bonVorgabe === 'object' ? master.bonVorgabe : undefined;
+              const w = wert && typeof wert === 'object' ? wert : {};
+              const neu = typeof w.diversSatz === 'string' && /^(|0|7|19)$/.test(w.diversSatz) ? w.diversSatz : null;
+              if (neu !== null && !(neu === '' && alt === undefined) && (alt === undefined || alt.diversSatz !== neu)) master.receipt = { ...(master.receipt || {}), diversSatz: neu };
+              const vat = ['peritem', 'block', 'none'].includes(w.vat) ? w.vat : null;
+              if (vat !== null && (alt === undefined || alt.vat !== vat)) master.receipt = { ...(master.receipt || {}), vat };
             }
             master[schluessel] = wert;
             geaendert = true;

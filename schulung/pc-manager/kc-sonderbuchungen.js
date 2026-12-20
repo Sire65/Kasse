@@ -140,6 +140,7 @@
     return true;
   }
 
-  global.KCSonderbuchungen = { zeichnen, tabelle, daten };
+  // 1.0.4 (r140, E8): herkunft() auch für die Trinkgeld-Einzelliste und den CSV-/Excel-Export (statt „aufrunden-storno“).
+  global.KCSonderbuchungen = { zeichnen, tabelle, daten, herkunft };
   document.addEventListener('DOMContentLoaded', () => { try { zeichnen(); } catch (e) { /* app.js noch nicht bereit */ } });
 })(window);
