@@ -169,7 +169,7 @@ console.log('— Steuernummer in PC-Manager und Kasse —');
 for (const o of ['pc-manager', 'schulung/pc-manager']) {
   const h = lies(o + '/index.html'), a = lies(o + '/app.js');
   pr(`${o}: Felder Steuernummer, USt-IdNr., Straße, PLZ, Ort in den Einstellungen`, ['sTaxNumber', 'sVatId', 'sClubStreet', 'sClubZip', 'sClubCity'].every((id) => h.includes(`id="${id}"`)) && /<label>Steuernummer<input id="sTaxNumber" maxlength="20"/.test(h));
-  pr(`${o}: wird geladen, gespeichert (Länge laut DSFinV-K) und geht mit den Einstellungen an die Kasse`, a.includes('["sTaxNumber","taxNumber",20]') && a.includes('for(const [id,k] of KC_FISKAL_FELDER)if(el(id))el(id).value=settings[k]||"";') && a.includes('KC_FISKAL_FELDER.filter(([id])=>el(id)).map(([id,k,max])=>[k,cleanText(el(id).value,max)])') && /format:"KC_POS_CONFIG"[^;]*settings:\{\.\.\.settings,/.test(a));
+  pr(`${o}: wird geladen, gespeichert (Länge laut DSFinV-K) und geht mit den Einstellungen an die Kasse`, a.includes('["sTaxNumber","taxNumber",20]') && a.includes('for(const [id,k] of KC_FISKAL_FELDER)if(el(id))el(id).value=settings[k]||"";') && a.includes('KC_FISKAL_FELDER.filter(([id])=>el(id)).map(([id,k,max])=>[k,cleanText(el(id).value,max)])') && /format:"KC_POS_CONFIG"[^;]*settings:(window\.KCKassenEinstellungen\()?\{\.\.\.settings,/.test(a));
 }
 for (const o of ['pos', 'schulung/pos']) {
   const h = lies(o + '/index.html'), a = lies(o + '/app.js');

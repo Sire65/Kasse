@@ -10,7 +10,9 @@
    E8  Trinkgeld-Herkunft lesbar in Einzelliste und Export
    E9  Lieferanten-Zuordnung erst nach erfolgreichem Speichern des Artikels
    E10 Fern-Löschen: Fotoablage gibt nach, vorgemerkte Einträge werden verworfen
-   E11 CI-Auslösung · E12 Version Zeiterfassung = Build-Tag = Manifest (kein REL-005) */
+   E11 CI-Auslösung · E12 Version Zeiterfassung = Build-Tag = Manifest (kein REL-005)
+   Nachtrag (r140, Wunsch Betreiber): Reklamation – Bonnummer bei vollem Speicher (KC-KASSE-REKLAMATION-BONNUMMER),
+   Divers-Satz/MwSt-Darstellung in der .kcpos-Datei (KC-DIVERS-SATZ-KCPOS), Spenden beim Fern-Löschen */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const W = path.join(__dirname, '..');
@@ -178,6 +180,30 @@ const VOLL_SKRIPT = () => {
           out.bonNrMeldung = [...window.__hinweise, ...window.__meldungen].filter((m) => /Bonnummer.*NICHT dauerhaft gespeichert/.test(m)).length;
           window.__vollSetzen(null); kcNachtragVersuchen(); out.bonNrNachgetragen = JSON.parse(localStorage.getItem('kc_master_v040') || '{}').nextBon === state.master.nextBon;
         });
+        // Nachtrag: Reklamation, Bonnummer nicht speicherbar
+        await schritt('reklamation', async () => {
+          const erst = () => readTransactions().filter((t) => t.method === 'complaint-refund');
+          zu(); state.cart = []; resetDiscount(); renderCart(); openWithdrawal(); withdrawalReason = 'Reklamation'; complaintReason = 'Qualität'; complaintArticles = new Map([['grot', 1]]); el('withdrawAmount').value = String(P('grot').price);
+          const vorher = erst().length; window.__hinweise = []; window.__meldungen = [];
+          window.__vollSetzen({ schluessel: ['kc_master_v040'] });
+          try { el('saveWithdrawal').disabled = false; await el('saveWithdrawal').onclick(); } catch (e) { out.rekWirft = e.message; }
+          window.__vollSetzen(null);
+          const bon = erst().at(-1) || {};
+          out.rekGebucht = erst().length - vorher; out.rekBon = bon.bon; out.rekNaechster = bonText();
+          out.rekProtokoll = safeArray(WITHDRAWAL_KEY).filter((w) => w.complaint && w.complaint.refundTransactionId === bon.transactionId).length;
+          out.rekMeldung = [...window.__hinweise, ...window.__meldungen].filter((m) => /Reklamationsbon \d+ .*NICHT nochmal auszahlen.*NICHT dauerhaft gespeichert/.test(m)).length;
+          kcNachtragVersuchen(); out.rekNachgetragen = JSON.parse(localStorage.getItem('kc_master_v040') || '{}').nextBon === state.master.nextBon;
+          zu();
+        });
+        // Nachtrag: .kcpos-Datei mit bonVorgabe
+        await schritt('kcpos', async () => {
+          state.master.receipt = { ...(state.master.receipt || {}), diversSatz: '19', vat: 'peritem', head1: 'Kopf bleibt' }; state.master.bonVorgabe = { diversSatz: '19', vat: 'peritem' };
+          const roh = { format: 'KC_POS_CONFIG', version: 2, settings: { clubName: 'KC', bonVorgabe: { diversSatz: '7', vat: 'block' } }, register: { id: state.master.registerId } };
+          const a = normalizeIncomingConfig(roh).master; out.kcpos = { divers: a.receipt?.diversSatz, vat: a.receipt?.vat, kopf: a.receipt?.head1 };
+          state.master.receipt = { ...a.receipt, vat: 'none' }; state.master.bonVorgabe = a.bonVorgabe;
+          const b = normalizeIncomingConfig(roh).master; out.kcposOrt = b.receipt?.vat;
+          const c = normalizeIncomingConfig({ ...roh, settings: { clubName: 'KC' } }).master; out.kcposAlt = c.receipt?.vat;
+        });
         // E5 Trinkgeld bei vollem Speicher
         await schritt('trinkgeld', async () => {
           state.cart = []; renderCart(); window.__hinweise = []; window.__haken = 0;
@@ -225,6 +251,10 @@ const VOLL_SKRIPT = () => {
         r.offen > 0 && r.nachOffen === 0 && r.entnahmeGegen === 1 && r.konto === 'void' && r.tippGespeichert === 1 && r.masterBon === r.memBon,
         JSON.stringify({ offen: r.offen, nach: r.nachOffen, w: r.entnahmeGegen, k: r.konto, t: r.tippGespeichert, m: [r.masterBon, r.memBon] }));
       pr(`${seite}: E3 Verkauf: nicht speicherbare Bonnummer wird sichtbar gemeldet und nachgetragen`, r.verkaufOk && r.bonNrMeldung > 0 && r.bonNrNachgetragen, JSON.stringify({ ok: r.verkaufOk, m: r.bonNrMeldung, n: r.bonNrNachgetragen }));
+      pr(`${seite}: Reklamation bei nicht speicherbarer Bonnummer: gebucht, Protokoll da, kein „nicht gebucht“`, r.rekGebucht === 1 && r.rekProtokoll === 1 && !r.rekWirft, JSON.stringify({ g: r.rekGebucht, p: r.rekProtokoll, w: r.rekWirft }));
+      pr(`${seite}: Reklamation: nächste Bonnummer neu, Meldung „NICHT nochmal auszahlen“, Bonnummer nachgetragen`, r.rekBon && r.rekNaechster !== r.rekBon && r.rekMeldung > 0 && r.rekNachgetragen, JSON.stringify({ bon: r.rekBon, n: r.rekNaechster, m: r.rekMeldung, t: r.rekNachgetragen }));
+      pr(`${seite}: .kcpos-Datei bringt Divers-Satz und MwSt-Darstellung mit, übrige Bon-Felder bleiben`, r.kcpos && r.kcpos.divers === '7' && r.kcpos.vat === 'block' && r.kcpos.kopf === 'Kopf bleibt', JSON.stringify(r.kcpos));
+      pr(`${seite}: .kcpos: an der Kasse geänderte Darstellung bleibt bei gleicher Vorgabe; alte Datei ohne Vorgabe ändert nichts`, r.kcposOrt === 'none' && r.kcposAlt === 'none', `${r.kcposOrt} / ${r.kcposAlt}`);
       pr(`${seite}: E5 Trinkgeld bei vollem Speicher: kein „gespeichert“/„verbucht“, kein grüner Haken`, !(r.tippHinweise || []).some((h) => /Trinkgeld (gespeichert|sofort verbucht)/.test(h)) && r.tippHaken === 0 && (r.tippHinweise || []).some((h) => /^error:.*NICHT dauerhaft/.test(h)),
         `${(r.tippHinweise || []).join(' | ').slice(0, 200)} · Haken ${r.tippHaken}`);
       pr(`${seite}: E6 Belegfoto nicht lesbar: sichtbare Warnung`, !!r.lesefehler, r.lesefehler);
@@ -238,11 +268,14 @@ const VOLL_SKRIPT = () => {
         localStorage.setItem('kc_voids_v040', '[]'); localStorage.removeItem('kc_tip_records');
         window.__vollSetzen({ schluessel: ['kc_tip_records'], solange: 'kc_voids_v040' });
         saveTipRecord(2, 'manual', null, 'E10');
+        window.__vollSetzen(null); localStorage.setItem('kc_donation_records', JSON.stringify([{ id: 'SP-E10', amount: 1 }]));
+        window.__vollSetzen({ schluessel: ['kc_tip_records'], solange: 'kc_voids_v040' });
       });
       const vorgemerkt = await p.evaluate(() => kcNachtragOffen());
       befehl = 'datenbank_leeren';
       await p.waitForEvent('load', { timeout: 30000 }).catch(() => null); await p.waitForTimeout(1500);
-      const nachher = await p.evaluate(() => ({ tipps: localStorage.getItem('kc_tip_records'), voids: localStorage.getItem('kc_voids_v040') }));
+      const nachher = await p.evaluate(() => ({ tipps: localStorage.getItem('kc_tip_records'), voids: localStorage.getItem('kc_voids_v040'), spenden: localStorage.getItem('kc_donation_records') }));
+      pr(`${seite}: Fern-Löschen löscht auch die Spenden`, nachher.spenden === null, String(nachher.spenden));
       pr(`${seite}: E10 Fern-Löschen: vorgemerktes Trinkgeld wird nicht wieder hineingeschrieben`, vorgemerkt > 0 && nachher.voids === null && (nachher.tipps === null || JSON.parse(nachher.tipps).length === 0), JSON.stringify({ vorgemerkt, ...nachher }));
       await ctx.close();
     }
@@ -276,6 +309,15 @@ const VOLL_SKRIPT = () => {
         });
         // E4 Stammdaten an die Kassen
         await schritt('vat', () => { receipt.vat = 'block'; out.vorgabe = window.KCKassenEinstellungen(settings).bonVorgabe; receipt.vat = 'summary'; out.vorgabeAlt = window.KCKassenEinstellungen(settings).bonVorgabe; receipt.vat = 'peritem'; });
+        // Nachtrag: .kcpos-Datei enthält die bonVorgabe
+        await schritt('kcpos', async () => {
+          let datei = null; encryptObject = async (obj) => ({ klar: obj }); download = (name, text) => { datei = JSON.parse(text).klar; };
+          managerUnlocked = true; receipt.diversSatz = '7'; receipt.vat = 'block';
+          el('configPassword').value = 'test'; if (el('configRegister') && !el('configRegister').value && el('configRegister').options.length) el('configRegister').selectedIndex = 0;
+          await el('createConfig').onclick(); await warte(300);
+          out.kcpos = datei ? datei.settings?.bonVorgabe || null : 'keine Datei'; out.kcposSettings = datei ? datei.settings?.diversSatz === undefined : null;
+          receipt.vat = 'peritem';
+        });
         // E7 leeres Erinnerungsfeld
         await schritt('erinnerung', () => { el('sAbschlussErinnerung').value = ''; el('saveSettings').click(); out.erinnerung = settings.abschlussErinnerungSek; el('sAbschlussErinnerung').value = '0'; el('saveSettings').click(); out.erinnerungNull = settings.abschlussErinnerungSek; });
         // E8 Trinkgeld-Einzelliste und Export
@@ -306,6 +348,7 @@ const VOLL_SKRIPT = () => {
       pr(`${seite}: E1 Kachel „Pfandrückgaben“ nach Storno 0`, r.kpiPfand === '0', r.kpiPfand);
       pr(`${seite}: E1 Zusammensetzung: Pfand ausgegeben und zurückgezahlt je 0 Stück`, (r.zusammen.match(/(^|[^\d.,−-])0 Stück/g) || []).length === 2 && !/(\d[\d.]*[1-9]|[1-9]) Stück/.test(r.zusammen), (r.zusammen.match(/Pfand ausgegeben.{0,60}|Pfand zurückgezahlt.{0,60}/g) || []).join(' / '));
       pr(`${seite}: E4 Stammdaten an die Kassen enthalten die MwSt-Darstellung (nur gültige Werte)`, r.vorgabe && r.vorgabe.vat === 'block' && !(r.vorgabeAlt && 'vat' in r.vorgabeAlt), JSON.stringify([r.vorgabe, r.vorgabeAlt]));
+      pr(`${seite}: .kcpos-Datei enthält Divers-Satz und MwSt-Darstellung (settings.bonVorgabe)`, r.kcpos && r.kcpos.diversSatz === '7' && r.kcpos.vat === 'block', JSON.stringify(r.kcpos));
       pr(`${seite}: E7 leeres Feld „Erinnerung … Sekunden“ = 30, ausdrücklich 0 bleibt 0`, r.erinnerung === 30 && r.erinnerungNull === 0, `${r.erinnerung} / ${r.erinnerungNull}`);
       pr(`${seite}: E8 Trinkgeld-Einzelliste lesbar („Aufrunden (Storno)“)`, /Trinkgeld · Aufrunden \(Storno\)/.test(r.tippListe || '') && !/aufrunden-storno/.test(r.tippListe || ''), (r.tippListe || '').slice(0, 160));
       pr(`${seite}: E8 CSV-/Excel-Export ohne rohen Namen`, /Aufrunden \(Storno\)/.test(r.tippExport || '') && !/aufrunden-storno/.test(r.tippExport || ''), (r.tippExport || '').slice(0, 160));

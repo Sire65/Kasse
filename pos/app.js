@@ -3249,6 +3249,10 @@ function normalizeIncomingConfig(raw){
   if(raw?.format==="KC_MARKTKASSE_CONFIG")return raw;
   if(raw?.format!=="KC_POS_CONFIG")throw new Error("Ungültiges Konfigurationsformat");
   const sourceSettings=raw.settings||{},register=raw.register||{};
+  // KC-DIVERS-SATZ-KCPOS (r140): Divers-Satz und MwSt-Darstellung kamen bisher nur über „Stammdaten senden“ an. Die .kcpos-Datei
+  // bringt jetzt dieselbe bonVorgabe mit; übernommen nach derselben Regel wie beim Stammdaten-Abgleich (kc-sync-master-data.js).
+  const bon={receipt:state.master.receipt,bonVorgabe:state.master.bonVorgabe};
+  if(sourceSettings.bonVorgabe&&typeof sourceSettings.bonVorgabe==="object"&&window.KCMasterDataSync?.bonVorgabeAnwenden){window.KCMasterDataSync.bonVorgabeAnwenden(bon,sourceSettings.bonVorgabe);bon.bonVorgabe=sourceSettings.bonVorgabe}
   return {
     format:"KC_MARKTKASSE_CONFIG",formatVersion:raw.version||1,appVersion:raw.sourceVersion||"externen Zielsystem",
     createdAt:raw.createdAt||new Date().toISOString(),
@@ -3286,7 +3290,8 @@ function normalizeIncomingConfig(raw){
       tseProvider:sourceSettings.tseProvider??state.master.tseProvider,
       tseSerial:sourceSettings.tseSerial??state.master.tseSerial,
       taxNumber:safeText(sourceSettings.taxNumber??state.master.taxNumber??"",20),
-      superAdminAccess:sourceSettings.superAdminAccess??state.master.superAdminAccess
+      superAdminAccess:sourceSettings.superAdminAccess??state.master.superAdminAccess,
+      receipt:bon.receipt,bonVorgabe:bon.bonVorgabe
     },
     groups:Array.isArray(raw.groups)?raw.groups:[],
     products:Array.isArray(raw.articles)?raw.articles:[],
@@ -4776,8 +4781,15 @@ async function recordComplaintRefund(amount){
     // Erst die lokale, dauerhafte Speicherung bestätigen. Kein Warten auf Netz/Manager.
     if(!window.KCTransactionStore)throw new Error("Dauerhafter Umsatzspeicher fehlt");
     await window.KCTransactionStore.replaceAll(training?window.KCTransactionStore.STORE_TRAINING:window.KCTransactionStore.STORE_SALES,rows,{verbindlich:true});
-    if(training)_trainingTxCache=rows;else _txCache=rows;if(!training){state.master.nextBon++;saveMaster();kcSicherMelden(rec)}return rec;
+    if(training)_trainingTxCache=rows;else _txCache=rows;
+    // KC-KASSE-REKLAMATION-BONNUMMER (r140): Scheiterte saveMaster() (Speicher voll), warf das NACH dem gebuchten Bon - die
+    // Kasse meldete „nicht gebucht“, obwohl Bon und Auszahlung gebucht waren (Gefahr: zweite Auszahlung). Jetzt wie beim Storno:
+    // Bonnummer weiterzählen, Speichern vorgemerkt und nachgetragen, sichtbare Meldung über kcReklamationBonNrOffen.
+    kcReklamationBonNrOffen=null;
+    if(!training){state.master.nextBon++;if(!kcNachtragSchritt("Bonnummer",()=>saveMaster()))kcReklamationBonNrOffen=rec.bon;try{kcSicherMelden(rec)}catch(err){console.error("Reklamation nachreichen",err)}}
+    return rec;
 }
+let kcReklamationBonNrOffen=null;
 // 09.10.2026 (Betreiber: "unter Reklamation die Warengruppen wie auf der Kassenseite, darunter die Bilder
 // der Artikel mit einer Anzahl - z. B. 3 kalte Glühwein, die zusammen bestellt wurden; Schuss Rum und
 // Amaretto muss berücksichtigt werden"): mehrere Posten in EINEM Vorgang. posten=[{id,optionId,qty}].
@@ -4968,6 +4980,7 @@ el("saveWithdrawal").onclick=async()=>{
     if(withdrawalReason==="Reklamation")resetComplaint();
     setSystemHint(`${money(record.amount)} ${record.reason==="Reklamation"?`Reklamationsauszahlung · ${record.complaint.reason}`:`Entnahme · ${record.reason}${record.aushilfe?` · ${record.aushilfe.name}`:""}`} gespeichert`,record.reason==="Reklamation"?"error":"ok"); // KC-KASSE-AUSZAHLUNG-ROT
     kcGruenerHakenZeigen(record.reason==="Reklamation"?"Reklamationsauszahlung":"Entnahme");
+    if(complaintTransaction&&kcReklamationBonNrOffen===complaintTransaction.bon)kcSpeicherVollMelden(`Reklamationsbon ${complaintTransaction.bon} und Auszahlung sind gebucht (NICHT nochmal auszahlen), die nächste Bonnummer ist aber`);
     if(fotoFehler)setSystemHint(`${money(record.amount)} gespeichert – das Belegfoto konnte NICHT gespeichert werden`,"warn");
   }catch(err){
     console.error(err);
