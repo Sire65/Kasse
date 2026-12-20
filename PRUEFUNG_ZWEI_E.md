@@ -193,6 +193,6 @@ Gegenprobe: mit dem Stand r136 sind alle Punkte rot.
 
 Build-Kennung Kasse `0.31.3.6-r137-mwst`; MwSt-Kern 1.0.1, Export-Kern 1.4.1, `kc-mwst-manager` 1.0.1, `kc-sync-master-data` 1.2.1,
 `kc-oberflaechen-anwenden` 0.9.25, `kc-layout-neu` 0.1.4, `kc-abschluss-fern` 1.1.1, `time-clock-manager` 0.5.2,
-`kc-cash-measure-central-sync` 1.0.2. Bestehender Test `dsfinvk-export` angepasst (Trinkgeld ist kein unbekannter Satz mehr: 2 statt 3).
+`kc-cash-measure-central-sync` 1.0.2. Bestehende Tests angepasst: `dsfinvk-export` (Trinkgeld ist kein unbekannter Satz mehr: 2 statt 3), Versionsangaben in `dsfinvk-weitere-saetze`, `steuersatz-pfand-kombi`, `tagesgrenze-pfand` und die Build-Kennung r137.
 
 Weiter offen für die Steuerberatung (nicht geändert): Pfandspende als „Einzahlung“ mit Schlüssel 7 oder 5.
