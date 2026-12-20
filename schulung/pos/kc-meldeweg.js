@@ -44,7 +44,7 @@
   async function ueberLokalenKanal(pfad, inhalt) {
     try {
       const antwort = await fetch(nurLokalerWeg(pfad), {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-KC-Aktion': '1'}, // r141 (F1): Dienst nimmt Browser-Schreibaufträge nur mit diesem Kopf
         body: JSON.stringify(inhalt), signal: AbortSignal.timeout(4000),
       });
       if (!antwort.ok) return null;

@@ -85,12 +85,22 @@ function bargeldTagesstand(payloads, jetzt = new Date()) {
   const grenze = bargeldMarkttag(new Date(jetzt.getTime() - BARGELD_TAGE * 86400000).toISOString());
   const tage = {};
   const zahl = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  // KC-BARGELD-EINMAL (r141, Paket F7): Kam die Bestätigung einer Meldung nicht bei der Kasse an, reicht sie dieselbe
+  // Buchung nach – im Manager liegt sie dann mit neuer Ereigniskennung zweimal. Jede Buchung zählt hier nur einmal,
+  // erkannt an Art + Kasse + eigener Kennung (id, bei Entnahmen auch withdrawalId). Ohne Kennung: zählt wie bisher.
+  const gesehen = new Set();
   for (const p of payloads || []) {
     if (!p || typeof p !== 'object' || p.training) continue;
     const art = p.kcArt === 'trinkgeld' ? 'trinkgeld' : p.kcArt === 'entnahme' ? 'entnahme' : null;
     const kasse = typeof p.registerId === 'string' && p.registerId ? p.registerId.toUpperCase() : null;
     const tag = bargeldMarkttag(p.time);
     if (!art || !kasse || !tag || tag < grenze || tag > heute) continue;
+    const eigeneKennung = p.id || p.withdrawalId || p.transactionId;
+    if (eigeneKennung) {
+      const schluessel = art + '|' + kasse + '|' + String(eigeneKennung);
+      if (gesehen.has(schluessel)) continue;
+      gesehen.add(schluessel);
+    }
     const k = ((tage[tag] = tage[tag] || {})[kasse] = tage[tag][kasse] || {
       registerName: null, trinkgeld: 0, trinkgeldKasse: 0, trinkgeldAnzahl: 0, entnahmen: 0, entnahmenAnzahl: 0, letzteUm: null });
     if (typeof p.registerName === 'string' && p.registerName) k.registerName = p.registerName.slice(0, 40);
@@ -380,7 +390,8 @@ class ManagerCompanion {
     // verschluesselten Kanal wie die Stammdaten. Jede Kasse bekommt ausschliesslich ihren
     // eigenen; die Zuordnung kommt aus der Kopplung, nicht aus der Anfrage.
     if (req.method === 'GET' && url.pathname === '/api/v1/data-key') return this._dataKeyGet(req, res);
-    if (req.method === 'GET' && url.pathname === '/api/v1/remote-command') return this._remoteCommandPoll(req, res);
+    if (req.method === 'GET' && url.pathname === '/api/v1/remote-command') return this._remoteCommandPoll(req, res, url);
+    if (req.method === 'POST' && url.pathname === '/api/v1/remote-command/ack') return this._remoteCommandAck(req, res, body);
     if (req.method === 'GET' && url.pathname === '/api/v1/sold-out-status') return this._soldOutStatusGet(req, res);
     // Anwesenheits-Ampel (LED neben dem Pseudonym in der Bedienerliste, kassenuebergreifend):
     // liefert die rohen Zeitbuchungen, die Kasse rechnet mit derselben summarize()-Logik wie
@@ -664,7 +675,7 @@ class ManagerCompanion {
         try { this._uebernehmeFachereignis(ev); }
         catch (fachFehler) { /* Auswertungssicht ist nachrangig, die Buchung selbst steht */ }
         if (ev.type === 'cash_transfer_confirmed') neueWechselgeldBestaetigungen.push(ev.payload || {}); // KC-KASSE-WECHSELGELD-MELDUNGEN
-        if (ev.type === 'sale') neueBons.push(ev.payload || {}); // KICC-F-118: nur neu gespeicherte Bons (Doppelte oben schon abgewiesen)
+        if (ev.type === 'sale') neueBons.push(ev.payload || {}); // KICC-F-118: nur neu gespeicherte Ereignisse; nachgereichte Bons (neue Ereigniskennung) erkennt buchung() seit r141
         highestSeen = Math.max(highestSeen, ev.sequenceNumber);
         acknowledged.push(ev.eventId);
       }
@@ -739,6 +750,14 @@ class ManagerCompanion {
     const http = require('http');
     const plainServer = http.createServer((req, res) => {
       const url = new URL(req.url, 'http://localhost');
+      // KC-SEC-FERNBEFEHL-HERKUNFT (r141, F1): EIN Tor fuer alle Wege dieses Kanals (Begruendung in herkunft.js).
+      // Fremde Webseiten im Browser des Stand-PCs bekommen weder Antworten noch duerfen sie etwas ausloesen.
+      const tor = KassenHerkunft.tor(req, url.pathname);
+      if (!tor.ok) {
+        res.writeHead(tor.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' });
+        res.end(JSON.stringify({ error: tor.fehler })); return;
+      }
+      if (req.method === 'OPTIONS' && !url.pathname.startsWith('/zentral/') && url.pathname !== '/geraete/neustart-harmlos') return KassenHerkunft.vorabfrage(req, res);
       if (req.method === 'POST' && url.pathname === '/master-data/push') {
         const addr = req.socket.remoteAddress || '';
         const isLoopback = addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
@@ -1079,7 +1098,8 @@ class ManagerCompanion {
         if (zHerkunft) { res.setHeader('Access-Control-Allow-Origin', zHerkunft); res.setHeader('Vary', 'Origin'); }
         if (req.method === 'OPTIONS') {
           res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-          res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+          // r141 (F1): der PC-Manager schickt bei POST an diesen Kanal immer X-KC-Aktion mit (kc-fernmodus.js)
+          res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-KC-Aktion');
           res.writeHead(204); res.end(); return;
         }
         const zentral = require('./zentral-sync.js');
@@ -1646,9 +1666,9 @@ class ManagerCompanion {
     plainServer.on('upgrade', (req, socket, head) => {
       const url = new URL(req.url, 'http://localhost');
       if (url.pathname !== '/live-monitor') { socket.destroy(); return; }
-      const addr = socket.remoteAddress || '';
-      const isLoopback = addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
-      if (!isLoopback) { socket.destroy(); return; }
+      // KC-SEC-FERNBEFEHL-HERKUNFT (r141, F1): nur von diesem PC und nur aus Seiten dieses PCs (Origin), sonst
+      // haette jede Webseite im Browser des Stand-PCs den Live-Monitor mitlesen koennen.
+      if (!KassenHerkunft.upgradeErlaubt(req)) { socket.destroy(); return; }
       wss.handleUpgrade(req, socket, head, (ws) => {
         this._liveMonitorClients.add(ws);
         ws.on('close', () => this._liveMonitorClients.delete(ws));
@@ -2267,16 +2287,40 @@ class ManagerCompanion {
   // Fernbefehl für DIESE Kasse abholen (z.B. "Stammdaten sofort neu laden") - dieselbe
   // Authentisierung wie der reguläre Sync-Kanal, liefert nur Befehle für das eigene
   // register_label. Markiert den Befehl direkt als zugestellt (wird nicht erneut geliefert).
-  _remoteCommandPoll(req, res) {
+  // KC-FERNBEFEHL-QUITTUNG (r141, Paket F3): Bisher galt ein Befehl als „zugestellt“, sobald der Begleitdienst der Kasse
+  // ihn abholte. Der Begleitdienst merkte sich aber nur EINEN Befehl im Arbeitsspeicher, jeder neue überschrieb den
+  // vorigen: „sperren“ + „datenbank_leeren“ kurz nacheinander → einer kam nie an, hier stand trotzdem „zugestellt“.
+  // Jetzt (nur wenn der Begleitdienst ?quittung=1 sagt, ältere Begleitdienste bekommen das alte Verhalten):
+  // alle offenen Befehle in Reihenfolge, „zugestellt“ (delivered) erst mit der Quittung der Kasse (/api/v1/remote-command/ack).
+  _remoteCommandPoll(req, res, url) {
     const auth = this._authenticate(req);
     if (!auth.ok) return this._json(res, 401, { error: auth.error });
     const label = String(auth.row.register_label || '').trim().toLowerCase();
+    if (url && url.searchParams.get('quittung') === '1') {
+      const offen = this.db.prepare(
+        'SELECT id, command FROM remote_commands WHERE LOWER(register_id) = ? AND delivered = 0 ORDER BY id ASC LIMIT 20'
+      ).all(label);
+      return this._json(res, 200, { befehl: offen[0] ? offen[0].command : null, befehlId: offen[0] ? offen[0].id : null,
+        befehle: offen.map((z) => ({ id: z.id, befehl: z.command })) });
+    }
     const zeile = this.db.prepare(
       'SELECT id, command FROM remote_commands WHERE LOWER(register_id) = ? AND delivered = 0 ORDER BY created_at ASC LIMIT 1'
     ).get(label);
     if (!zeile) return this._json(res, 200, { befehl: null });
     this.db.prepare('UPDATE remote_commands SET delivered = 1, delivered_at = ? WHERE id = ?').run(new Date().toISOString(), zeile.id);
     this._json(res, 200, { befehl: zeile.command });
+  }
+
+  // Quittung der Kasse (über ihren Begleitdienst): erst jetzt gilt der Befehl als zugestellt. Nur Befehle DIESER Kasse.
+  _remoteCommandAck(req, res, body) {
+    const auth = this._authenticate(req);
+    if (!auth.ok) return this._json(res, 401, { error: auth.error });
+    const id = Number(body && body.befehlId);
+    if (!Number.isInteger(id) || id <= 0) return this._json(res, 400, { error: 'befehl_id_fehlt' });
+    const label = String(auth.row.register_label || '').trim().toLowerCase();
+    const r = this.db.prepare('UPDATE remote_commands SET delivered = 1, delivered_at = ? WHERE id = ? AND LOWER(register_id) = ? AND delivered = 0')
+      .run(new Date().toISOString(), id, label);
+    this._json(res, 200, { acknowledged: true, quittiert: Number(r.changes || 0) });
   }
 
   // Liefert den kompletten, aktuellen Ausverkauft-Stand - jede Kasse gleicht bei jedem

@@ -471,21 +471,79 @@ class DeviceCompanion {
     return `${revision}-${this._stammdatenStand}`;
   }
 
+  // KC-FERNBEFEHL-QUITTUNG (r141, Paket F3): Warteschlange statt EINES Befehls im Arbeitsspeicher. Vorher überschrieb jeder
+  // neue Befehl den vorigen (z. B. „sperren“ + „datenbank_leeren“ kurz nacheinander → einer ging verloren), und der Manager
+  // zeigte schon beim Abholen „zugestellt“. Jetzt:
+  //  - Abholen mit ?quittung=1: der Manager schickt alle offenen Befehle in Reihenfolge und behält sie, bis die Kasse quittiert.
+  //  - Die Kasse bekommt sie einzeln in Reihenfolge (/kc-sync-pending-command?quittung=1, mit befehlId) und quittiert nach dem
+  //    Ausführen (/kc-sync-command-ack). Erst dann geht die Quittung an den Manager. Ohne Quittung nach 60 s gibt es den
+  //    Befehl noch einmal (Kasse neu geladen, bevor sie ihn ausführen konnte).
+  //  - Ältere Kassen (ohne ?quittung=1): wie bisher – mit dem Aushändigen gilt der Befehl als zugestellt.
+  //  - Älterer Manager (ohne befehlId): Befehl wird ohne Quittung durchgereicht wie bisher.
+  // Die Warteschlange liegt nur im Arbeitsspeicher: nach einem Neustart dieses Dienstes schickt der Manager die nicht
+  // quittierten Befehle einfach noch einmal.
+  _befehlsSchlange() {
+    if (!this._befehle) { this._befehle = []; this._befehlErledigt = new Set(); this._befehlQuittungOffen = new Set(); }
+    return this._befehle;
+  }
   async _syncRemoteCommand() {
     const pinned = this.pinned;
     if (!pinned.credentialId) return;
     const target = this.knownManagerHost;
     if (!target) return;
-    const antwort = await this._request(target, 'GET', '/api/v1/remote-command', undefined, { 'X-KC-Credential': pinned.credentialId }, pinned.fingerprint);
-    if (!antwort?.befehl) return;
-    this._wartenderBefehl = antwort.befehl;
-    if (antwort.befehl === 'reload_stammdaten') {
-      // Erzwingt beim nächsten Sync einen vollständigen Neuabruf, egal ob sich die
-      // Revisionsnummer seitdem geändert hat - für den Fall, dass der Betreiber gezielt
-      // "jetzt neu laden" ausgelöst hat, auch ohne echte inhaltliche Änderung.
-      try { this.db.prepare('DELETE FROM master_data_cache WHERE id = 1').run(); } catch (e) { /* nicht kritisch */ }
-      this._stammdatenStandNeu();
+    const schlange = this._befehlsSchlange();
+    for (const id of [...this._befehlQuittungOffen]) {
+      if (await this._quittiereBefehl(id)) this._befehlQuittungOffen.delete(id); else break;
     }
+    const antwort = await this._request(target, 'GET', '/api/v1/remote-command?quittung=1', undefined, { 'X-KC-Credential': pinned.credentialId }, pinned.fingerprint);
+    const liste = Array.isArray(antwort?.befehle) ? antwort.befehle
+      : (antwort?.befehl ? [{ id: antwort.befehlId ?? null, befehl: antwort.befehl }] : []);
+    for (const b of liste) {
+      if (!b || !b.befehl) continue;
+      const id = b.id == null ? null : Number(b.id);
+      if (id != null && (this._befehlErledigt.has(id) || schlange.some((x) => x.id === id))) continue;
+      schlange.push({ id, befehl: String(b.befehl), ausgehaendigtUm: 0 });
+      if (b.befehl === 'reload_stammdaten') {
+        // Erzwingt beim nächsten Sync einen vollständigen Neuabruf, egal ob sich die
+        // Revisionsnummer seitdem geändert hat - für den Fall, dass der Betreiber gezielt
+        // "jetzt neu laden" ausgelöst hat, auch ohne echte inhaltliche Änderung.
+        try { this.db.prepare('DELETE FROM master_data_cache WHERE id = 1').run(); } catch (e) { /* nicht kritisch */ }
+        this._stammdatenStandNeu();
+      }
+    }
+  }
+  async _quittiereBefehl(id) {
+    const pinned = this.pinned;
+    const target = this.knownManagerHost;
+    if (!pinned.credentialId || !target) return false;
+    try {
+      await this._request(target, 'POST', '/api/v1/remote-command/ack', { befehlId: id }, { 'X-KC-Credential': pinned.credentialId }, pinned.fingerprint);
+      return true;
+    } catch (e) { return false; }
+  }
+  // Nächster Befehl für die Kasse. Streng in Reihenfolge: solange der vorderste ausgehändigt und noch nicht quittiert ist
+  // (höchstens 60 s), kommt nichts Neues.
+  _befehlAushaendigen(mitQuittung, jetzt = Date.now()) {
+    const schlange = this._befehlsSchlange();
+    const vorn = schlange[0];
+    if (!vorn) return { befehl: null };
+    if (!mitQuittung || vorn.id == null) {
+      schlange.shift();
+      if (vorn.id != null) this._befehlFertig(vorn.id); // ältere Kasse: Aushändigen = zugestellt (wie bisher)
+      return { befehl: vorn.befehl };
+    }
+    if (vorn.ausgehaendigtUm && jetzt - vorn.ausgehaendigtUm < 60000) return { befehl: null, wartetAufQuittung: true };
+    vorn.ausgehaendigtUm = jetzt;
+    return { befehl: vorn.befehl, befehlId: vorn.id };
+  }
+  _befehlFertig(id) {
+    const schlange = this._befehlsSchlange();
+    const i = schlange.findIndex((x) => x.id === id);
+    if (i >= 0) schlange.splice(i, 1);
+    this._befehlErledigt.add(id);
+    if (this._befehlErledigt.size > 500) this._befehlErledigt.delete(this._befehlErledigt.values().next().value);
+    this._befehlQuittungOffen.add(id);
+    this._quittiereBefehl(id).then((ok) => { if (ok) this._befehlQuittungOffen.delete(id); }, () => {});
   }
 
   // Vorrat an signierten Gutscheinnummern auffuellen.
@@ -795,10 +853,23 @@ class DeviceCompanion {
         return;
       }
       if (req.method === 'GET' && req.url.split('?')[0] === '/kc-sync-pending-command') {
-        const befehl = this._wartenderBefehl || null;
-        this._wartenderBefehl = null;
+        // r141 (F3): Warteschlange, mit Quittung nur für Kassen, die ?quittung=1 schicken (siehe _befehlAushaendigen)
+        const mitQuittung = new URL(req.url, 'http://localhost').searchParams.get('quittung') === '1';
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ befehl }));
+        res.end(JSON.stringify(this._befehlAushaendigen(mitQuittung)));
+        return;
+      }
+      if (req.method === 'POST' && req.url.split('?')[0] === '/kc-sync-command-ack') {
+        let koerper = '';
+        req.on('data', (c) => { koerper += c; if (koerper.length > 1024) req.destroy(); });
+        req.on('end', () => {
+          let d = {}; try { d = JSON.parse(koerper || '{}') || {}; } catch (e) { d = {}; }
+          const id = Number(d.befehlId);
+          const bekannt = Number.isInteger(id) && id > 0 && this._befehlsSchlange().some((x) => x.id === id);
+          if (bekannt) this._befehlFertig(id);
+          res.writeHead(bekannt ? 200 : 404, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ quittiert: bekannt }));
+        });
         return;
       }
 

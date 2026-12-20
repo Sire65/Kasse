@@ -5,6 +5,17 @@
 (function (global) {
   'use strict';
   const URL_BEFEHL = (global.KCSyncConnection?.buildUrl('/kc-sync-pending-command')) || 'http://127.0.0.1:47391/kc-sync-pending-command';
+  // KC-FERNBEFEHL-QUITTUNG (r141, Paket F3): Befehle kommen mit Kennung und werden nach dem Ausführen quittiert – erst dann
+  // gilt einer im Manager als zugestellt. Ohne Quittung händigt der Begleitdienst ihn nach 60 s noch einmal aus.
+  const URL_QUITTUNG = (global.KCSyncConnection?.buildUrl('/kc-sync-command-ack')) || 'http://127.0.0.1:47391/kc-sync-command-ack';
+  const mitQuittung = (url) => url + (url.includes('?') ? '&' : '?') + 'quittung=1';
+  async function quittiere(befehlId) {
+    if (befehlId == null) return;
+    try {
+      await fetch(URL_QUITTUNG, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ befehlId }), signal: AbortSignal.timeout(2000) });
+    } catch (e) { /* Begleitdienst kurz weg: dann kommt der Befehl noch einmal */ }
+  }
   const SPERR_SCHLUESSEL = 'kc_geraet_gesperrt_v1';
 
   // Ganz am Anfang geprüft, VOR allem anderen (auch vor app.js) - eine bereits gesperrte Kasse
@@ -30,6 +41,35 @@
     else document.addEventListener('DOMContentLoaded', zeigeSperrmeldung);
   }
 
+  // KC-KASSE-FERNLOESCHEN-VOLLSTAENDIG (r141, Paket F2): Abgleich mit ALLEN Schlüsseln, die pos/app.js und pos/*.js
+  // schreiben. Es blieben Kassendaten liegen, teils im Klartext:
+  //  - alte Bon-Ablagen (kc_transactions_v040/v030/v020; app.js liest sie beim Start noch ein) und die Übungsbons,
+  //  - die Klartext-Kopie vor den Vorführdaten (kc_transactions_vor_vorfuehrung) samt Marke – „Vorführdaten entfernen“
+  //    hätte die gelöschten Bons sonst wieder eingespielt (kc-vorfuehrdaten.js),
+  //  - Admin-Änderungen und -Protokoll (bei Storno steht der Original-Bon darin),
+  //  - Kontobuchungen, Rechnungen und Kontostände, TSE-Signaturen und offene TSE-Vorgänge,
+  //  - Geld-Übergaben (verbrauchte Übergabe-Codes, gemeldetes Wechselgeld, verarbeitete/bestätigte Finanz-Übergaben),
+  //  - noch nicht gesendetes Kassenprotokoll, Kassen-Nachrichten, Meldung einer Nachmelde-Lücke.
+  // Bewusst NICHT hier (Kopplung bleibt, die Kasse soll danach weiter arbeiten): Kopplung, Kartenschlüssel, TSE-Zugang,
+  // Stammdaten, Bon-/Gutschein-Zähler (Nummern müssen eindeutig bleiben), Bediener-Einstellungen. Die Zugänge gehen
+  // erst beim Befehl „Gerät verloren“ (ZUGANG_VERLOREN_R141).
+  const NACHTRAG_R141 = [
+    'kc_transactions_v040', 'kc_transactions_v030', 'kc_transactions_v020', 'kc_training_transactions_v040',
+    'kc_transactions_vor_vorfuehrung', 'kc_vorfuehrdaten_aktiv',
+    'kc_admin_changes_v017', 'kc_admin_audit_v017',
+    'kc_account_events_v029', 'kc_account_invoices_v029', 'kc_account_sync_snapshot_v029',
+    'kc_tse_signaturen_v1', 'kc_tse_offen_v1',
+    'kc_pos_exchange_used', 'kc_wechselgeld_gemeldet_v1', 'kc_finance_transfer_verarbeitet_v1', 'kc_finance_transfer_bestaetigt_v1',
+    'kc_kassenprotokoll_v1', 'kc_kassen_nachricht_v1', 'kc_sync_nachmeldung_luecke_v1',
+  ];
+  // Beim Verlust zusätzlich alles, womit sich jemand anmelden oder Personen/Konten sehen könnte.
+  const ZUGANG_VERLOREN_R141 = [
+    'kc_tse_relay_token_v1', 'kc_datenschluessel_sitzung_v1',
+    'kc_account_master_v029', 'kc_accounts_v1',
+    'kc_time_clock_zugaenge_eingang_v1', 'kc_time_clock_zugaenge_stand_v1',
+  ];
+  global.KCFernLoeschen = { NACHTRAG_R141, ZUGANG_VERLOREN_R141 };
+
   async function leereVerkaufsdatenbank() {
     // Löscht Verkaufs-/Kassendaten (IndexedDB + zugehörige localStorage-Verlaufsdaten) - NICHT
     // die Kopplung/den Zugangs-Schlüssel selbst, damit die Kasse danach weiterhin erreichbar
@@ -54,6 +94,7 @@
       'kc_closings_gemeldet_v1',
       'kc_time_clock_events_v1', 'kc_time_clock_gemeldet_v1', 'kc_time_clock_people_v1',
       'kc_vouchers_v1', 'kc_ausverkauft_v1', 'kc_bargeld_uebergaben_v1',
+      ...NACHTRAG_R141,
     ].forEach((schluessel) => { try { localStorage.removeItem(schluessel); } catch (e) { /* ignorieren */ } });
   }
 
@@ -65,7 +106,7 @@
   // bekommt es nicht, weil dafür die Kopplung gültig sein muss, die der Manager widerrufen hat.
   async function macheGeraetUnbrauchbar() {
     await leereVerkaufsdatenbank();
-    ['kc_kartenschluessel_v1', 'kc_schluessel_ausgabe_v1', 'kc_sync_connection_v1', 'kc_master_v040']
+    ['kc_kartenschluessel_v1', 'kc_schluessel_ausgabe_v1', 'kc_sync_connection_v1', 'kc_master_v040', ...ZUGANG_VERLOREN_R141]
       .forEach((schluessel) => { try { localStorage.removeItem(schluessel); } catch (e) { /* ignorieren */ } });
     try { sessionStorage.clear(); } catch (e) { /* ignorieren */ }
     localStorage.setItem(SPERR_SCHLUESSEL, '1');
@@ -87,17 +128,28 @@
   async function pruefeAufBefehl() {
     if (stammdatenNeustartOffen && !kasseBeschaeftigt()) { if (await ladeNeuWennMoeglich()) return; }
     try {
-      const antwort = await fetch(URL_BEFEHL, { signal: AbortSignal.timeout(2000) });
+      const antwort = await fetch(mitQuittung(URL_BEFEHL), { signal: AbortSignal.timeout(2000) });
       if (!antwort.ok) return;
       const daten = await antwort.json();
+      // Quittung VOR jedem Neuladen (sonst ginge sie mit der Seite verloren) und sonst am Ende der Auswertung.
+      let quittiert = false;
+      const q = async () => { if (!quittiert) { quittiert = true; await quittiere(daten.befehlId); } };
+      try { await befehlAusfuehren(daten, q); } finally { if (daten.befehl) await q(); }
+    } catch (e) { /* Companion gerade nicht erreichbar - beim nächsten Versuch erneut prüfen */ }
+  }
+
+  async function befehlAusfuehren(daten, q) {
+    {
       if (daten.befehl === 'reload_stammdaten') {
         // Ein normaler Stammdaten-Neustart darf keinen offenen Bon verwerfen.
+        await q();
         if (kasseBeschaeftigt()) stammdatenNeustartOffen = true;
         else if (!(await ladeNeuWennMoeglich())) stammdatenNeustartOffen = true; // Kassen-PC gerade weg: beim naechsten Mal
       } else if (daten.befehl === 'neu_laden') {
         // KC-PCM-LED-DETAILS Stufe 2 (12.12.2026): „Kasse neu laden“ aus dem PC-Manager. Nie mitten im Bezahlen: wie beim Update erst in
         // der nächsten Ruhepause (kc-programm-version.js: kein Bon, kein Fenster, 2 Min. niemand am Bildschirm). Ohne dieses Modul
         // (Schulungskasse) wie beim Stammdaten-Neustart: sobald kein Bon offen und nichts in Arbeit ist.
+        await q();
         if (!global.KCProgrammVersion?.neuLadenAnfordern?.()) {
           if (kasseBeschaeftigt()) stammdatenNeustartOffen = true;
           else location.reload();
@@ -107,15 +159,18 @@
         zeigeSperrmeldung();
       } else if (daten.befehl === 'entsperren') {
         localStorage.removeItem(SPERR_SCHLUESSEL);
+        await q();
         location.reload();
       } else if (daten.befehl === 'datenbank_leeren') {
         await leereVerkaufsdatenbank();
+        await q();
         location.reload();
       } else if (daten.befehl === 'geraet_verloren') {
         // Letzte Stufe: Gerät als verloren gemeldet. Alles löschen, was jemandem nützen könnte,
         // und sperren. Wirkt nur, wenn sich das Gerät noch einmal meldet - der eigentliche
         // Schutz ist der Kartenwechsel im Manager, der auch ohne das Gerät sofort greift.
         await macheGeraetUnbrauchbar();
+        await q();
         location.reload();
       } else if (daten.befehl === 'abschluss_melden') {
         // Auf Anfrage wird ein FERTIGER Abschluss erneut gesichert - aber NIE einer gebaut.
@@ -159,7 +214,7 @@
           registerId: global.KCSyncConnection?.config?.registerId || null, status: 'nicht_moeglich', quelle: 'fern', grund: 'modul_fehlt',
         });
       }
-    } catch (e) { /* Companion gerade nicht erreichbar - beim nächsten Versuch erneut prüfen */ }
+    }
   }
 
   setInterval(pruefeAufBefehl, 20000);

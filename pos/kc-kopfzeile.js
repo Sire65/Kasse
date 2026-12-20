@@ -13,7 +13,7 @@
  */
 'use strict';
 (function (global) {
-  const VERSION = '0.1.0';
+  const VERSION = '0.3.1'; // r141 (F8): an den ?build-Stand angeglichen, keine Verhaltensänderung
   const $ = (s, r) => (r || document).querySelector(s);
   const STATUS_URL = global.KC_SYNC_STATUS_URL || (global.KCSyncConnection && global.KCSyncConnection.buildUrl && global.KCSyncConnection.buildUrl('/kc-sync-status')) || 'http://127.0.0.1:47391/kc-sync-status';
   /* 08.09.2026 (Betreiber, vor dem Live-Test mit zwei iPads): Das Herz schlägt gegen den MANAGER

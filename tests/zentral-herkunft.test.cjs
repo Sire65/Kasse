@@ -31,8 +31,9 @@ const frage = (methode, pfad, origin, koerper) => new Promise((res) => {
   }
   const vor = await frage('OPTIONS', '/zentral/zeiten', 'http://127.0.0.1:8090');
   p('PC-Manager: Vorabfrage für Senden weiter erlaubt', vor.status === 204 && vor.acao === 'http://127.0.0.1:8090');
+  // r141 (F1, KC-SEC-FERNBEFEHL-HERKUNFT): seitdem lehnt der ganze Kanal fremde Webseiten ab (tests/fernbefehl-herkunft.test.cjs)
   const andere = await frage('GET', '/kassen-verbindungen', fremd);
-  p('andere Wege des Dienstes sind unverändert', andere.status === 200, JSON.stringify(andere).slice(0, 120));
+  p('andere Wege des Dienstes: fremde Webseite seit r141 ebenfalls abgelehnt', andere.status === 403 && andere.acao === undefined, JSON.stringify(andere).slice(0, 120));
   for (const d of ['pc-manager', 'schulung/pc-manager']) p(`${d}: PC-Manager ruft den Dienst über 127.0.0.1 oder localhost`, /127\.0\.0\.1|localhost/.test(fs.readFileSync(path.join(__dirname, '..', d, 'kc-zentral.js'), 'utf8')));
   console.log(`\n${ok}/${ok + rot} Prüfungen bestanden`);
   process.exit(rot ? 1 : 0);

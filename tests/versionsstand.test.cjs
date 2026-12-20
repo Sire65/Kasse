@@ -24,7 +24,7 @@ const srv = http.createServer((q, r) => { const f = path.join(W, decodeURICompon
   p('Update-Nummer ist mindestens so neu wie der Tag des Stands', Number(j.update.buildId) >= Number(j.stand.datum.replace(/-/g, '')) * 100 + 1, String(j.update.buildId));
   for (const d of ['pos', 'schulung/pos']) {
     p(`${d}: Seite und Zwischenspeicher laden denselben Stand`, lies(d + '/index.html').includes(`app.js?build=${kb.kasseBuild}`) && lies(d + '/service-worker.js').includes(`app.js?build=${kb.kasseBuild}`));
-    p(`${d}: Lebenszeichen meldet den Stand (0.9.1)`, lies(d + '/kc-sync-live-event.js').includes('version: programmStand()') && lies(d + '/index.html').includes('kc-sync-live-event.js?build=0.9.4') && lies(d + '/service-worker.js').includes('"./kc-sync-live-event.js?build=0.9.4"'));
+    p(`${d}: Lebenszeichen meldet den Stand (0.9.1)`, lies(d + '/kc-sync-live-event.js').includes('version: programmStand()') && lies(d + '/index.html').includes('kc-sync-live-event.js?build=0.9.5') && lies(d + '/service-worker.js').includes('"./kc-sync-live-event.js?build=0.9.5"'));
   }
   p('Rechner ist mit demselben Stand gebaut', lies('rechner/index.html').includes(kb.kasseBuild));
   // Werkzeug: zweiter Lauf ändert nichts (gleicher Stand -> gleiche Update-Nummer)

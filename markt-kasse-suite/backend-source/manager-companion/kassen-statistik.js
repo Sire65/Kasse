@@ -98,6 +98,33 @@ class KassenStatistik {
     this.letztesSchreibenMs = 0;
     this._buchungsSpalte = null; // null = noch nicht geprueft, true/false = vorhanden
     this._tempoSpalten = null;   // KC-KASSE-HAENGER-MESSUNG, wie _buchungsSpalte
+    this._bonTabelle = null;     // KC-BON-EINMAL (r141), wie _buchungsSpalte
+    this._bonAufgeraeumtMs = 0;
+  }
+
+  // KC-BON-EINMAL (r141, Paket F7): Kam die Bestaetigung eines Bons nicht bei der Kasse an, reicht sie ihn nach - im
+  // Manager liegt er dann mit neuer Ereigniskennung zweimal, und bisher zaehlte er hier zweimal. Jetzt merkt sich die
+  // Statistik je Kasse die schon gezaehlten Bon-Kennungen (nur die Kennung, kein Inhalt). Ein Bon ohne Kennung zaehlt
+  // wie bisher. Kann die Tabelle nicht angelegt werden, zaehlt alles wie bisher (nachrangig, nie ein Fehler nach aussen).
+  _ersteZaehlung(registerId, kennung, empfangenMs) {
+    if (!this.db) return true;
+    try {
+      if (this._bonTabelle === null) {
+        this.db.exec(`CREATE TABLE IF NOT EXISTS kassen_statistik_bons (register_id TEXT NOT NULL, kennung TEXT NOT NULL,
+          gezaehlt_um TEXT NOT NULL, PRIMARY KEY (register_id, kennung))`);
+        this._bonTabelle = true;
+      }
+      if (!this._bonTabelle) return true;
+      if (empfangenMs - this._bonAufgeraeumtMs > 3600 * 1000) {
+        this._bonAufgeraeumtMs = empfangenMs;
+        // Bons, deren Fenster laengst aufgeraeumt ist, zaehlt buchung() ohnehin nicht mehr - ihre Kennung kann gehen.
+        this.db.prepare('DELETE FROM kassen_statistik_bons WHERE gezaehlt_um < ?')
+          .run(new Date(empfangenMs - (AUFBEWAHRUNG_FENSTER_TAGE + 1) * 24 * 3600 * 1000).toISOString());
+      }
+      const r = this.db.prepare('INSERT OR IGNORE INTO kassen_statistik_bons (register_id, kennung, gezaehlt_um) VALUES (?, ?, ?)')
+        .run(String(registerId), String(kennung).slice(0, 200), new Date(empfangenMs).toISOString());
+      return r.changes === 1;
+    } catch (e) { this._bonTabelle = false; return true; }
   }
 
   // KC-KASSE-HAENGER-MESSUNG: Spalten bei Bedarf anlegen (nullable, ohne Standardwert).
@@ -195,7 +222,8 @@ class KassenStatistik {
     if (neu !== k.zustand) { k.zustand = neu; k.seitMs = zeitMs; }
   }
 
-  // KICC-F-118: ein neu angekommener Bon (genau einmal je Bon - der Sync-Kanal weist Doppelte vorher ab).
+  // KICC-F-118: ein neu angekommener Bon. Genau einmal je Bon: der Sync-Kanal weist nur gleiche Ereigniskennungen ab,
+  // ein nachgereichter Bon (neue Ereigniskennung) wird seit r141 hier an seiner Bon-Kennung erkannt (KC-BON-EINMAL).
   // Liegt sein Fenster noch im Speicher (laufend oder gerade abgeschlossen), zaehlt der Sammler mit. Ein spaet
   // nachgereichter Bon fuer ein schon geschriebenes Fenster wird direkt in der Tabelle hochgezaehlt (geaendert_um neu,
   // damit die Stand-Bruecke die Zeile erneut hochlaedt). Gibt es fuer das Fenster noch keine Zeile (Kasse hatte keine
@@ -204,6 +232,8 @@ class KassenStatistik {
     if (!registerId || !istBuchung(payload) || !this._buchungenBereit()) return false;
     const start = fensterStart(bonZeitMs(payload.time, empfangenMs));
     if (start < empfangenMs - AUFBEWAHRUNG_FENSTER_TAGE * 24 * 3600 * 1000) return false; // laengst aufgeraeumt
+    const kennung = payload.transactionId || payload.id;
+    if (kennung && !this._ersteZaehlung(registerId, kennung, empfangenMs)) return false; // KC-BON-EINMAL: schon gezaehlt
     const k = `${registerId}|${start}`;
     if (this.fenster.has(k) || start >= fensterStart(empfangenMs)) {
       const f = this._sammler(registerId, start);

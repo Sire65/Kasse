@@ -21,7 +21,7 @@
  */
 'use strict';
 (function (global) {
-  const VERSION = '0.9.0';
+  const VERSION = '0.9.26'; // r141 (F8): an den ?build-Stand angeglichen, keine Verhaltensänderung
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 

@@ -54,7 +54,7 @@
     lokalMerken(uebergabe);
     try {
       await fetch(`http://127.0.0.1:${DIENST_PORT}/bargeld/uebergabe`, {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-KC-Aktion': '1'}, // r141 (F1): Dienst nimmt Browser-Schreibaufträge nur mit diesem Kopf
         body: JSON.stringify({uebergabe, quelle: quelle || 'qr'}),
         signal: AbortSignal.timeout(3000),
       });
