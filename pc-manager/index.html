@@ -1220,7 +1220,7 @@
 <label>Sechsstellige Master-PIN<input id="authCode" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password"></label>
 <label id="authConfirmRow">Master-PIN wiederholen<input id="authConfirmCode" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password"></label>
 <label id="authRememberRow" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="authRemember" style="width:auto;margin-top:3px"><span><strong>Auf diesem PC angemeldet bleiben</strong><br><small>Der Manager öffnet nach dem Einschalten ohne PIN. Wieder sperren: Schloss-Knopf oben rechts.</small></span></label>
-<div><button id="authConfirm" value="ok" class="primary">Entsperren</button></div>
+<div style="display:flex;gap:10px"><button id="authConfirm" value="ok" class="primary">Entsperren</button><button id="authAbbrechen" type="button" class="secondary" hidden>Abbrechen</button></div>
 </form></dialog>
 
 <!-- KS-04: muss als ERSTES Skript laden - verlängert den Kanal zum Manager-Dienst zu Hause über Supabase -->
@@ -1246,7 +1246,7 @@
 <script src="kc-demo-daten.js?build=0.1.0"></script>
 <script src="../shared/kc-artikelnummern-core.js?build=1.0.2"></script>
 <script src="../pos/images-v3.js?build=3-pfand"></script>
-<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="app.js?build=20261219-pcm"></script>
+<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="app.js?build=20261219-sicher"></script>
 <script src="kc-sonderbuchungen.js?build=1.0.2"></script>
 <!-- 15.12.2026 KC-PCM-VERZEHRAUFSTELLUNG: Verzehraufstellung je Kundenkonto als druckfertige A4-Seite -->
 <script src="kc-verzehraufstellung.js?build=1.0.0"></script>

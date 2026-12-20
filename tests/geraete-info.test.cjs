@@ -245,7 +245,9 @@ const berlinTag = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/B
     await pg.click('#kcGeraeteLeiste [data-schluessel="fernseher"]');
     await pg.waitForTimeout(400);
     const tv = await pg.evaluate(() => document.querySelector('#kcGeraeteInfo .kc-gi-box')?.innerText || '');
-    p('Fernseher: läuft, Bildschirm, zuletzt abgefragt, erkannt', /ja, seit \d\d:\d\d Uhr/.test(tv) && /Fernseher \(1920×1080\)/.test(tv) && /vor \d+ s/.test(tv) && /ja \(2 Bildschirme\)/.test(tv), tv.replace(/\n/g, ' | ').slice(0, 300));
+    // Start der Präsentation liegt 15 Min zurück: kurz nach Mitternacht zeigt die Anzeige richtig das Datum mit
+    // („seit 19.12., 23:46 Uhr“) – vorher war der Test zwischen 00:00 und 00:15 rot.
+    p('Fernseher: läuft, Bildschirm, zuletzt abgefragt, erkannt', /ja, seit (\d\d\.\d\d\., )?\d\d:\d\d Uhr/.test(tv) && /Fernseher \(1920×1080\)/.test(tv) && /vor \d+ s/.test(tv) && /ja \(2 Bildschirme\)/.test(tv), tv.replace(/\n/g, ' | ').slice(0, 300));
     await pg.click('#kcGeraeteInfo [data-gi="zu"]');
 
     // Mini-PC fällt aus: Fenster offen lassen, es frischt auf und wird rot, nie grün

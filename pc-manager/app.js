@@ -597,18 +597,33 @@ document.querySelectorAll(".nav-group-toggle").forEach(toggle=>toggle.addEventLi
 // Seitenwechsel selbst. Zurück zur Hauptverwaltung nur mit frisch eingegebener Master-PIN.
 const KC_KASSENWART_ANSICHTEN=["closing","cashprep","dashboard"];
 function kcIstKassenwart(){return syncSettings?.role==="cashier"}
+// KC-KASSENWART-ABBRECHEN (r136): Vorher wurde vor der PIN-Abfrage die Anmeldung verworfen und der Dialog liess sich
+// nicht abbrechen - ein versehentlicher Klick sperrte den Kassenwart aus (auch fuer den Abschluss). Jetzt: die PIN wird
+// immer verlangt (kcPinWechsel), "Abbrechen"/Esc stellt den vorigen Zustand her; die gemerkte Anmeldung wird erst nach
+// erfolgreicher PIN verworfen (sonst waere der Hauptverwalter nach dem Neuladen ohne PIN angemeldet).
+let kcPinWechsel=false;
+function kcPinWechselAbbrechen(){if(!kcPinWechsel)return;kcPinWechsel=false;pendingAuth=null;const a=el("authAbbrechen");if(a)a.hidden=true;
+  if(managerUnlocked){document.body.classList.remove("manager-locked");if(el("authDialog").open)el("authDialog").close()}}
 function kcHauptverwaltungMitPin(ziel){
   window.KCManagerMessages?.warning?.("Dieser Bereich ist nur für den Hauptverwalter. Bitte Master-PIN eingeben.");
-  managerUnlocked=false;try{managerRemember(false)}catch(e){}
-  pendingAuth=()=>{syncSettings={...syncSettings,role:"superadmin"};saveAll();loadSyncSettings();
+  kcPinWechsel=true;
+  pendingAuth=()=>{kcPinWechsel=false;if(!el("authRemember")?.checked){try{managerRemember(false)}catch(e){}}
+    syncSettings={...syncSettings,role:"superadmin"};saveAll();loadSyncSettings();
     try{addSyncLog("settings","ok","Kassenwart → Hauptverwalter (mit Master-PIN)")}catch(e){}
     if(ziel)ziel.click()};
   openManagerLock()}
 function kcKassenwartKnopf(){const meta=document.querySelector(".header-meta");if(!meta)return;let k=el("kcHauptverwaltung");
   if(!kcIstKassenwart()){if(k)k.remove();return}
   if(!k){k=document.createElement("button");k.type="button";k.id="kcHauptverwaltung";k.className="secondary";k.textContent="🔑 Hauptverwaltung";k.title="Zur Hauptverwaltung wechseln (Master-PIN)";k.onclick=()=>kcHauptverwaltungMitPin(null);meta.prepend(k)}}
+// KC-KASSENWART-SPERRE-ZENTRAL (r136): Die Sperre stand nur auf den Menueknoepfen, die es beim Laden von app.js gab.
+// Spaeter eingefuegte Knoepfe (Live-Monitor, Verwaltung, Datenbank, Happy Hour, Programm ...) und die Leiste unten
+// gingen daran vorbei. Jetzt faengt EIN Waechter in der Capture-Phase jeden Klick auf einen Menueknopf ab - auch
+// per Programm ausgeloeste (.click()) - bevor dessen eigener Handler laeuft.
+window.addEventListener("click",ev=>{
+  const b=ev.target?.closest?.(".nav[data-view]");if(!b||!kcIstKassenwart()||KC_KASSENWART_ANSICHTEN.includes(b.dataset.view))return;
+  ev.preventDefault();ev.stopImmediatePropagation();kcHauptverwaltungMitPin(b);
+},true);
 document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>{
-  if(kcIstKassenwart()&&!KC_KASSENWART_ANSICHTEN.includes(b.dataset.view)){kcHauptverwaltungMitPin(b);return}
   document.querySelectorAll(".nav").forEach(x=>x.classList.toggle("active",x===b));
   document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active",x.dataset.viewPanel===b.dataset.view));
   // 11.09.2026 (Betreiber: "beim Seitenwechsel immer nach oben, nicht dort weitermachen wo die
@@ -1025,6 +1040,7 @@ function openManagerLock(){
   el("authHelp").textContent=setup?"Bitte jetzt eine persönliche sechsstellige Master-PIN festlegen. Es gibt keinen werkseitigen Standardcode.":`Verantwortlich: ${managerSecurity.owner||"Masteradmin"}`;
   el("authOwnerRow").hidden=!setup;el("authConfirmRow").hidden=!setup;el("authConfirm").textContent=setup?"Master-PIN festlegen":"Entsperren";if(el("authRemember"))el("authRemember").checked=false;
   el("authOwner").value="";el("authCode").value="";el("authConfirmCode").value="";
+  if(el("authAbbrechen"))el("authAbbrechen").hidden=!(kcPinWechsel&&managerUnlocked&&!setup);
   if(!el("authDialog").open)el("authDialog").showModal();setTimeout(()=>setup?el("authOwner").focus():el("authCode").focus(),50);
 }
 function requireAuth(fn){if(managerUnlocked)return fn?.();pendingAuth=fn;openManagerLock()}
@@ -1035,7 +1051,8 @@ const MANAGER_SPERRE_KEY="kcm_manager_sperre_v1";
 function managerSperreLesen(){try{const s=JSON.parse(localStorage.getItem(MANAGER_SPERRE_KEY)||"{}"),jetzt=Date.now();return {versuche:Math.max(0,Number(s.versuche)||0),bis:Math.min(Math.max(0,Number(s.bis)||0),jetzt+600000),stufe:Math.min(10,Math.max(0,Number(s.stufe)||0))}}catch{return {versuche:0,bis:0,stufe:0}}}
 function managerSperreRest(){return Math.max(0,Math.ceil((managerSperreLesen().bis-Date.now())/1000))}
 function managerFehlversuch(){const s=managerSperreLesen();s.versuche++;if(s.versuche>=5){s.bis=Date.now()+Math.min(30000*2**s.stufe,600000);s.stufe=Math.min(10,s.stufe+1);s.versuche=0}try{localStorage.setItem(MANAGER_SPERRE_KEY,JSON.stringify(s))}catch{}return s}
-el("authDialog").addEventListener("cancel",event=>event.preventDefault());
+el("authDialog").addEventListener("cancel",event=>{event.preventDefault();kcPinWechselAbbrechen()});
+el("authAbbrechen")?.addEventListener("click",event=>{event.preventDefault();kcPinWechselAbbrechen()});
 el("authConfirm").onclick=async event=>{
   event.preventDefault();const pin=el("authCode").value,setup=!managerSecurity?.pinHash;
   if(!setup&&managerSperreRest()>0)return alert(`Zu viele Fehlversuche. Bitte ${managerSperreRest()} Sekunden warten.`);
@@ -1392,7 +1409,8 @@ function schreibeZusatzAblagen(ablagen){
 function fullBackupObject(){
   return {
     format:"KC_FULL_BACKUP",version:5,appVersion:VERSION,createdAt:new Date().toISOString(),zusatzAblagen:leseZusatzAblagen(),
-    groups,articles,settings,registers,sales,devices,receipt,closings,cashCounts,syncSettings,
+    groups,articles,settings,registers,sales,devices,receipt,closings,cashCounts,syncSettings:{...syncSettings,token:""}, // KC-SICHERUNG-OHNE-TOKEN (r136, Regel 15)
+   
     priceHistory,managerTips,cashWithdrawals,managerDiscountAudit,depositGroups,practiceState,
     posUIProfiles:JSON.parse(localStorage.getItem("kcm_pos_ui_profiles_v1")||"[]"),
     posUIAssignments:JSON.parse(localStorage.getItem("kcm_pos_ui_assignments_v1")||"{}"),
@@ -1409,7 +1427,7 @@ el("restoreBackup").onclick=async()=>{
     if(!confirm(`Sicherung vom ${String(b.createdAt||"").slice(0,16).replace("T"," ")||"unbekannten Zeitpunkt"} wiederherstellen?\n\nAlle aktuellen Daten dieses PC-Managers (Artikel, Verkäufe, Abschlüsse, Konten, Bestand, Rezepte) werden durch den Stand der Sicherung ersetzt.\n\nJetzt im PC-Manager: ${sales.length} Verkäufe, ${closings.length} Abschlüsse.\nIn der Sicherung: ${Array.isArray(b.sales)?b.sales.length:"?"} Verkäufe, ${Array.isArray(b.closings)?b.closings.length:"?"} Abschlüsse.\n\nDer jetzige Stand wird vorher automatisch als Datei gesichert.`)){el("restoreStatus").textContent="Abgebrochen – nichts wurde geändert.";return}
     // KC-MANAGER-WIEDERHERSTELLEN-SICHER (19.12.2026): vor dem Überschreiben den jetzigen Stand als Datei sichern.
     {const vorher=fullBackupObject();vorher.checksum=await sha256Hex(JSON.stringify(vorher));download(`KC_MarktKasse_Vollbackup_vor_Wiederherstellung_${new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")}.kcfullbackup`,JSON.stringify(vorher,null,2))}
-    groups=(b.groups||groups).map(cleanGroup);articles=(b.articles||articles).map(cleanArticle);settings=b.settings||settings;registers=b.registers||registers;sales=(b.sales||sales).map(cleanTransaction);devices=b.devices||devices;receipt=b.receipt||receipt;closings=b.closings||closings;cashCounts=b.cashCounts||cashCounts;syncSettings=b.syncSettings||syncSettings;priceHistory=b.priceHistory||priceHistory;managerTips=b.managerTips||managerTips;cashWithdrawals=b.cashWithdrawals||cashWithdrawals;managerDiscountAudit=b.managerDiscountAudit||managerDiscountAudit;depositGroups=b.depositGroups||depositGroups;practiceState=b.practiceState||{};
+    groups=(b.groups||groups).map(cleanGroup);articles=(b.articles||articles).map(cleanArticle);settings=b.settings||settings;registers=b.registers||registers;sales=(b.sales||sales).map(cleanTransaction);devices=b.devices||devices;receipt=b.receipt||receipt;closings=b.closings||closings;cashCounts=b.cashCounts||cashCounts;syncSettings=b.syncSettings?{...b.syncSettings,token:b.syncSettings.token||syncSettings.token||""}:syncSettings;priceHistory=b.priceHistory||priceHistory;managerTips=b.managerTips||managerTips;cashWithdrawals=b.cashWithdrawals||cashWithdrawals;managerDiscountAudit=b.managerDiscountAudit||managerDiscountAudit;depositGroups=b.depositGroups||depositGroups;practiceState=b.practiceState||{};
     if(Array.isArray(b.posUIProfiles))localStorage.setItem("kcm_pos_ui_profiles_v1",JSON.stringify(b.posUIProfiles));
     if(b.posUIAssignments&&typeof b.posUIAssignments==="object")localStorage.setItem("kcm_pos_ui_assignments_v1",JSON.stringify(b.posUIAssignments));
     if(Array.isArray(b.posUIHistory))localStorage.setItem("kcm_pos_ui_history_v1",JSON.stringify(b.posUIHistory));
