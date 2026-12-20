@@ -96,6 +96,13 @@
           for (const [schluessel, wert] of Object.entries(daten.settings)) {
             if (NICHT_UEBERNEHMEN.has(schluessel)) continue;
             if (JSON.stringify(master[schluessel]) === JSON.stringify(wert)) continue;
+            // KC-DIVERS-SATZ-AN-KASSE (r137): Bonvorgabe des PC-Managers (Steuersatz für „Divers“) in die Bon-Einstellung der Kasse.
+            // Nur wenn sie sich im PC-Manager geändert hat - eine spätere Änderung an der Kasse gilt bis zur nächsten im PC-Manager.
+            // Ein leerer Satz beim allerersten Empfang löscht keinen an der Kasse eingestellten Satz.
+            if (schluessel === 'bonVorgabe') {
+              const neu = wert && typeof wert === 'object' && typeof wert.diversSatz === 'string' && /^(|0|7|19)$/.test(wert.diversSatz) ? wert.diversSatz : null;
+              if (neu !== null && !(neu === '' && master.bonVorgabe === undefined)) master.receipt = { ...(master.receipt || {}), diversSatz: neu };
+            }
             master[schluessel] = wert;
             geaendert = true;
           }

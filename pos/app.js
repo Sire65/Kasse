@@ -1295,7 +1295,7 @@ function produktVerkaufszeiten(productId,datumIso=localBusinessDate()){
   const stunden=new Map();
   readTransactions().forEach(t=>{
     if(t.training)return;
-    if(String(t.time||t.endTime||"").slice(0,10)!==datumIso)return;
+    if(kcLokalerTag(t.time||t.endTime)!==datumIso)return;   // KC-KASSE-TAGESGRENZE (r137): deutscher Tag, nicht UTC
     const stunde=new Date(t.time||t.endTime).getHours();
     (t.items||[]).forEach(item=>{
       if(item.id!==productId)return;
@@ -2753,7 +2753,8 @@ function productToForm(p){
     ...p,shortName:p.shortName||"",receiptText:p.receiptText||p.name,barcode:p.barcode||"",
     unit:p.unit||"Stück",quantity:p.quantity??1,sortOrder:p.sortOrder??0,active:p.active!==false,
     favorite:!!p.favorite,stockManaged:!!p.stockManaged,purchasePrice:p.purchasePrice??0,
-    taxRate:p.taxRate??19,minStock:p.minStock??0,stock:p.stock??0,priceGroup:p.priceGroup||"",
+    taxRate:p.taxRate??"",   // KC-KEIN-STILLES-19 (r137): fehlt der Satz, bleibt das Feld leer (vorher still 19 %)
+    minStock:p.minStock??0,stock:p.stock??0,priceGroup:p.priceGroup||"",
     allowPriceChange:!!p.allowPriceChange,allowQuantityChange:p.allowQuantityChange!==false,
     allowStaff:p.allowStaff!==false,receiptNote:p.receiptNote||"",depositRule:p.depositRule||"global",
     partialDepositReturn:!!p.partialDepositReturn,staffDeposit:!!p.staffDeposit,
@@ -2781,7 +2782,7 @@ function loadArticle(index){
 }
 function clearArticleForm(){
   Object.values(articleFieldMap).forEach(id=>{const n=el(id);if(!n)return;if(n.type==="checkbox")n.checked=false;else n.value=""});
-  fillCategorySelect();el("articleQuantity").value=1;el("articlePrice").value="0.00";el("articleTaxRate").value="19";
+  fillCategorySelect();el("articleQuantity").value=1;el("articlePrice").value="0.00";el("articleTaxRate").value="";
   el("articleActive").checked=true;el("articleAllowQuantityChange").checked=true;el("articleAllowStaff").checked=true;
   el("articleShowInfo").checked=true;el("articleShowPrice").checked=true;el("articleColor").value="#315d8d";
   ["articleDeposit1Name","articleDeposit1Price","articleDeposit2Name","articleDeposit2Price","articleIngredients","articleAllergens","articleContents","articleImportant","articleNotes"].forEach(id=>el(id).value="");
@@ -2789,7 +2790,9 @@ function clearArticleForm(){
 function readArticleForm(){
   const data={};
   Object.entries(articleFieldMap).forEach(([key,id])=>{const n=el(id);if(!n)return;data[key]=n.type==="checkbox"?n.checked:n.value});
-  ["quantity","sortOrder","price","purchasePrice","taxRate","minStock","stock"].forEach(k=>data[k]=Number(data[k]||0));
+  ["quantity","sortOrder","price","purchasePrice","minStock","stock"].forEach(k=>data[k]=Number(data[k]||0));
+  // KC-KEIN-STILLES-19 (r137): leer blieb nicht leer, sondern wurde 0 % (Number("")). Leer = kein Satz (Speichern verlangt eine Wahl).
+  data.taxRate=data.taxRate===""||data.taxRate===undefined||data.taxRate===null?undefined:Number(data.taxRate);if(data.taxRate===undefined)delete data.taxRate;
   const deposits=[];
   const n1=el("articleDeposit1Name").value.trim(),p1=Number(el("articleDeposit1Price").value||0);
   const n2=el("articleDeposit2Name").value.trim(),p2=Number(el("articleDeposit2Price").value||0);
@@ -2814,6 +2817,7 @@ function renderArticleTable(){
 function saveArticleRecord(){
   const p=readArticleForm();
   if(!p.id||!p.name||!p.category)return showMessage("Pflichtfelder","!","Artikel-Nr., Artikelbezeichnung und Warengruppe müssen ausgefüllt sein.");
+  if(!Number.isFinite(p.taxRate))return showMessage("Steuersatz fehlt","!","Bitte den Steuersatz des Artikels wählen (19 %, 7 % oder 0 %). Es wird kein Satz angenommen.");
   const duplicate=PRODUCTS.findIndex((x,i)=>x.id===p.id&&i!==state.articleIndex);
   if(duplicate>=0)return showMessage("Doppelte Artikelnummer","!","Diese Artikelnummer existiert bereits.");
   const before=state.articleEditMode&&PRODUCTS[state.articleIndex]?cloneData(PRODUCTS[state.articleIndex]):null;
@@ -2976,7 +2980,7 @@ function getArticleExportRows(){
   const headers=["Artikel-Nr.","Artikelbezeichnung","Kurzbezeichnung","Bontext","Warengruppe","Verkaufseinheit","Menge je Verkauf","Verkaufspreis","Einkaufspreis","Steuersatz","Barcode","Pfandregel","Optionsgruppe","Aktiv","Bildpfad","Zutaten","Allergene","Inhaltsstoffe","Wichtiger Hinweis","Freitext"];
   const rows=items.map(p=>[
     p.id,p.name,p.shortName||"",p.receiptText||p.name,p.category,p.unit||"Stück",p.quantity??1,
-    Number(p.price||0).toFixed(2),Number(p.purchasePrice||0).toFixed(2),p.taxRate??19,p.barcode||"",
+    Number(p.price||0).toFixed(2),Number(p.purchasePrice||0).toFixed(2),p.taxRate??"",p.barcode||"",
     p.depositRule||"global",p.optionGroup||"",p.active===false?"Nein":"Ja",p.image||"",
     p.info?.ingredients||"",(window.KCAllergene?window.KCAllergene.alsText(p.info?.allergens):(p.info?.allergens||"")),p.info?.contents||"",p.info?.important||"",p.info?.notes||""
   ]);
@@ -2992,7 +2996,11 @@ function getGroupExportRows(){
   };
 }
 function helferZeile(s){const kopf=`${money(s.helperTotal)} (${s.helperCount} ${s.helperCount===1?"Vorgang":"Vorgänge"})`;return s.helperBreakdown.length?`${kopf}<small class="helfer-aufteilung">${s.helperBreakdown.map(g=>`${escapeHtml(g.name)}: ${money(g.amount)}`).join(" · ")}</small>`:kopf}
-function dateOnly(iso){return String(iso||"").slice(0,10)}
+// KC-KASSE-TAGESGRENZE (r137, dritte Prüfung Paket B): Bonzeiten sind UTC („…Z“). Der Tag daraus war zwischen 0 und 1 Uhr
+// (Sommer 2 Uhr) der Vortag: Umsatzliste und Export filterten falsch, die Datumsspalte passte nicht zur Uhrzeit daneben.
+// Jetzt der Kalendertag des Geräts (wie localBusinessDate). Reine Tagesangaben (JJJJ-MM-TT) bleiben, wie sie sind.
+function kcLokalerTag(v){const t=String(v||"");if(/^\d{4}-\d{2}-\d{2}$/.test(t))return t;const d=new Date(t);return t&&Number.isFinite(d.getTime())?localBusinessDate(d):t.slice(0,10)}
+function dateOnly(iso){return kcLokalerTag(iso)}
 function filterTransactions(){
   let tx=readTransactions().filter(t=>t.type!=="personal"&&t.type!=="helfer");
   const mode=el("salesDateMode").value;
@@ -3708,7 +3716,7 @@ function bonSeite(t,autoPrint){
   const items=(t.items||[]).filter(item=>!item.discountLine&&item.id!=="DISCOUNT");
   // KC-MWST-PAKET (19.12.2026): MwSt-Ausweis nach Einstellung. Gerechnet vom gemeinsamen MwSt-Kern (cores/mwst-core) -
   // dieselbe Rechnung wie X-/Z-Bericht, PC-Manager und Finanzamt-Export. Personal/Helfer (kein Entgelt) ohne Ausweis.
-  const mwstModus=kcBonMwstModus(),mwstKern=window.KCMwstCore,mwstAn=mwstModus!=="none"&&!!mwstKern&&t.type!=="personal"&&t.type!=="helfer";
+  const mwstModus=kcBonMwstModus(),mwstKern=window.KCMwstCore,mwstAn=mwstModus!=="none"&&!!mwstKern&&!(mwstKern.istIntern?mwstKern.istIntern(t):(t.type==="personal"||t.type==="helfer"));  // KC-MWST-STORNO-INTERN (r137): auch der Storno eines Personal-/Helferbons hat keine MwSt
   const mwst=mwstAn?mwstKern.bon(t):null;
   // Bon-Umbau (Betreiber 19.12.2026: „kurz wie bei Penny“): an jeder Zeile nur ein Kennbuchstabe (A = 19 %, B = 7 %, C = 0 %) in einer
   // schmalen Spalte hinter dem Betrag; unten ein kurzer Block „Steuer % / Netto / Steuer / Brutto“. Der Buchstabe einer Zeile kommt
@@ -4286,11 +4294,21 @@ function xBerichtAbschnitte(s){
     if(Array.isArray(i.deposits)&&i.deposits.length&&!i.refund){pfandAusStk+=qty*i.deposits.length;pfandAusBetrag+=qty*i.deposits.reduce((a,d)=>a+Number(d.price||0),0)}
     if(Array.isArray(i.leihPfand))leihglaeser+=qty*i.leihPfand.length;
     if(i.category==="Pfand"&&Number(i.price)>0){pfandAusStk+=qty;pfandAusBetrag+=Number(i.price)*qty}
-    if(i.category==="Pfand"&&Number(i.price)<0){pfandZurueckStk+=Math.abs(qty);pfandZurueckBetrag+=Math.abs(Number(i.price)*qty)}
+    // KC-PFAND-STORNO (r137): Der Storno einer Rückgabe hat Menge -1 bei Preis -2,00 - er zählte als WEITERE Rückgabe
+    // (Math.abs). Jetzt mit Vorzeichen: der Storno nimmt die Rückgabe wieder heraus.
+    if(i.category==="Pfand"&&Number(i.price)<0){pfandZurueckStk+=qty;pfandZurueckBetrag+=-Number(i.price)*qty}
   }));
   const rabatt=verkauf.reduce((sum,t)=>sum+Number(t.discount?.amount||0),0);
-  const reklamation=s.tx.filter(t=>t.method==="complaint-refund"||t.method==="ersatz-reklamation");
-  const reklamationSumme=reklamation.reduce((sum,t)=>sum+Math.abs(Number(t.due??t.total??0)),0);
+  // KC-XBERICHT-REKLAMATION (r137, dritte Prüfung Paket B): gezählt wurden nur die Zahlarten „complaint-refund“ und
+  // „ersatz-reklamation“. Der heutige Weg (Reklamation als Minus-Zeile im Warenkorb, normal bar abgerechnet) fehlte ganz,
+  // und der Storno einer Reklamation zählte als weitere Reklamation (Betrag ohne Vorzeichen). Jetzt: Erstattung = Summe der
+  // Reklamationszeilen (refund) mit Vorzeichen, Storno zieht ab; Ersatz-Bons und Reklamationen ohne Auszahlung werden gezählt.
+  const istRekl=t=>t.method==="complaint-refund"||t.method==="ersatz-reklamation"||(t.items||[]).some(i=>i&&i.refund);
+  const reklamation=s.tx.filter(istRekl),stornoRekl=t=>t.type==="reversal"?-1:1;
+  const reklamationSumme=s.tx.reduce((sum,t)=>sum+(t.items||[]).filter(i=>i&&i.refund).reduce((a,i)=>a-Number(i.lineTotal??Number(i.price||0)*Number(i.qty||0)),0),0);
+  const reklamationAnzahl=reklamation.reduce((n,t)=>n+stornoRekl(t),0);
+  const reklErsatz=reklamation.filter(t=>t.method==="ersatz-reklamation").reduce((n,t)=>n+stornoRekl(t),0);
+  const reklOhne=(s.withdrawals||[]).filter(w=>w.reason==="Reklamation"&&w.complaint&&!["auszahlung","ersatz"].includes(w.complaint.outcome)&&!w.complaint.refundTransactionId).length;
   return [
     {titel:"💶 Bargeld",zeilen:[
       ["Anfangsbestand + Nachfüllungen",money(s.cashIn)],
@@ -4318,7 +4336,9 @@ function xBerichtAbschnitte(s){
     {titel:"📊 Sonstiges",zeilen:[
       ["Umsatz gesamt (ohne Personal und Helfer)",money(s.totalSales),"summe"],
       ["Rabatte gewährt",money(rabatt)],
-      ["Reklamationen",`${money(reklamationSumme)} (${anz(reklamation.length)})`],
+      ["Reklamationen erstattet",`${money(reklamationSumme)} (${anz(reklamationAnzahl-reklErsatz)})`],
+      ...(reklErsatz?[["· Ersatz ausgegeben (ohne Geld)",anz(reklErsatz),"klein"]]:[]),
+      ...(reklOhne?[["· Reklamation ohne Erstattung/Ersatz",anz(reklOhne),"klein"]]:[]),
       ["Bonanzahl im Zeitraum",String(s.tx.length)]]},
     // KC-MWST-PAKET (19.12.2026): Umsatz je Steuersatz, gerechnet vom gemeinsamen MwSt-Kern (wie Bon, PC-Manager, Finanzamt-Export).
     // Ohne Personal/Helfer (kein Entgelt) und ohne Übung; Stornos mindern. Nicht zuordenbares wird offen benannt, nie als 0 % gezählt.
@@ -4441,9 +4461,9 @@ window.KCAbschlussSicherung={meldeAbschluss,sichereOffeneAbschluesse,
   // Fuer den Fernbefehl "Abschluss anfordern": gibt es fuer heute schon einen FERTIGEN?
   // Wenn nicht, wird auch keiner gebaut - das bleibt eine bewusste Handlung am Stand.
   letzterAbschlussHeute:()=>{
-    const heute=new Date().toISOString().slice(0,10);
+    const heute=localBusinessDate();   // KC-KASSE-TAGESGRENZE (r137): vorher UTC - zwischen 0 und 1 Uhr galt der Abschluss von gestern als „heute“
     return safeArray(CLOSING_KEY).filter(c=>c?.registerId===state.master.registerId
-      &&String(c.createdAt||"").slice(0,10)===heute).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0]||null;
+      &&kcLokalerTag(c.createdAt)===heute).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0]||null;
   }};
 window.KCClosingCountUI?.init?.();
 // KC-KASSE-ABSCHLUSS-RUECKMELDUNG (09.12.2026, Wunsch Hansi: „nach Tagesabschluss eine Erfolgsmeldung oder Fehlermeldung“):

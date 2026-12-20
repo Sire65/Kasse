@@ -39,7 +39,7 @@
           articles:artikel,
           packages:[],
           accounts:(()=>{try{return JSON.parse(localStorage.getItem('kcm_accounts')||'[]')}catch{return []}})(),
-          settings:global.settings||{}
+          settings:typeof global.KCKassenEinstellungen==='function'?global.KCKassenEinstellungen(global.settings||{}):(global.settings||{})
         };
         const response=await fetch('http://127.0.0.1:47392/master-data/push',{
           method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),

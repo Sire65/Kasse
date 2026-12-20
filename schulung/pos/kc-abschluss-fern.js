@@ -53,7 +53,9 @@
     try { return typeof closingSnapshot === 'function' ? closingSnapshot() : null; } catch (e) { return null; }
   }
   function markttagText(s) {
-    const tag = String((s?.tx?.length ? s.tx[s.tx.length - 1]?.time : '') || '').slice(0, 10);
+    // KC-KASSE-TAGESGRENZE (r137): Tag des letzten Bons nach deutscher Uhrzeit (vorher UTC: 0-1 Uhr = Vortag)
+    const zeit = (s?.tx?.length ? s.tx[s.tx.length - 1]?.time : '') || '', d = new Date(zeit);
+    const tag = zeit && Number.isFinite(d.getTime()) ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '';
     if (!tag) return 'heute';
     try { return new Date(tag + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }); }
     catch (e) { return tag; }

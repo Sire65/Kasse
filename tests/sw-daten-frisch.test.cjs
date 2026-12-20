@@ -70,7 +70,7 @@ async function lauf(swQuelle, name, erwartetFrisch) {
         const o = {};
         try { o.vorlagen = (await (await fetch('kc-oberflaechen-vorlagen.json?build=' + Date.now())).json()).nr; } catch (e) { o.vorlagen = 'fehler'; }
         try { await fetch('/kc-kassen-start/programm-version'); o.version = 'antwort'; } catch (e) { o.version = 'scheitert'; }
-        try { o.app = (await fetch('./kc-sync-master-data.js?build=1.2.0')).status; } catch (e) { o.app = 'fehler'; }
+        try { o.app = (await fetch('./kc-sync-master-data.js?build=1.2.1')).status; } catch (e) { o.app = 'fehler'; }
         return o;
       });
       pruefe(name + ': ohne Netz kommen die Vorlagen aus der einen Kopie', typeof offline.vorlagen === 'number', String(offline.vorlagen));

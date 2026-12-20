@@ -166,7 +166,8 @@
   const RUHE_SCHLUESSEL = 'kc_ohne_manager_ruhe_v1';
   let ohneManagerSeit = null;
 
-  const heuteAlsText = () => new Date().toISOString().slice(0, 10);
+  // KC-KASSE-TAGESGRENZE (r137): deutscher Kalendertag - der UTC-Tag wechselte erst um 1 Uhr (Sommer 2 Uhr).
+  const heuteAlsText = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   function ruhtHeute() {
     try { return localStorage.getItem(RUHE_SCHLUESSEL) === heuteAlsText(); } catch (e) { return false; }
   }

@@ -9,7 +9,7 @@
    Die MwSt-Darstellung auf dem Bon wird in der Bonvorlage gewählt (rVat) und an die Kassen gegeben. */
 (function (global) {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const geld = (v) => Number(v || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
@@ -30,9 +30,12 @@
     const s = saetze(), vorhanden = gueltig(wert);
     const optionen = [[0, '0 % (nicht steuerbar / Pfand ohne Ware)'], [s.ermaessigt, `${pct(s.ermaessigt)} (ermäßigt)`], [s.normal, `${pct(s.normal)} (normal)`]];
     if (vorhanden !== null && !optionen.some((o) => o[0] === vorhanden)) optionen.push([vorhanden, `${pct(vorhanden)} (bisheriger Satz dieses Artikels)`]);
+    // KC-KEIN-STILLES-19 (r137, dritte Prüfung Paket B): Ohne Satz stand hier der normale Satz (19 %) vorausgewählt - ein Artikel
+    // ohne Satz wurde beim nächsten Speichern still zu 19 %. Jetzt „– bitte wählen –“; Speichern verlangt eine Wahl.
+    // Vorhandener Satz - auch 0 % - bleibt, wie er ist.
+    if (vorhanden === null) optionen.unshift(['', '– bitte wählen –']);
     sel.innerHTML = optionen.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('');
-    // Neuer Artikel ohne Satz: normaler Satz. Vorhandener Satz - auch 0 % - bleibt, wie er ist.
-    sel.value = String(vorhanden !== null ? vorhanden : s.normal);
+    sel.value = vorhanden !== null ? String(vorhanden) : '';
   }
 
   // 2. Pfand-Abgleich

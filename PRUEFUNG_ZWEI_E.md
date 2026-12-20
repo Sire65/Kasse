@@ -174,3 +174,25 @@ Hinweis (nicht geändert): Der Schulungs-Manager fragt für andere Anzeigen (Abs
 | Kassenwart-Sperre (r135) stand nur auf den Menüknöpfen, die es beim Laden gab. Später eingefügte Knöpfe (Live-Monitor, Verwaltung, Datenbank, Happy Hour, Fernverkehr, Programm) und die Leiste unten (♫, ⚙, ▥, ▣) öffneten gesperrte Bereiche ohne PIN – z. B. „Live-Monitor ›“ im Dashboard (KC-KASSENWART-SPERRE-ZENTRAL) | ein zentraler Wächter fängt jeden Klick auf einen Menüknopf ab, bevor dessen eigener Handler läuft – auch per Programm ausgelöste | `sicherheit-rechte` |
 | PIN-Abfrage „Hauptverwaltung“ ließ sich nicht abbrechen, und vorher wurde „angemeldet bleiben“ schon verworfen: ein versehentlicher Klick sperrte den Kassenwart aus, auch für den Abschluss (KC-KASSENWART-ABBRECHEN) | Knopf „Abbrechen“ und Esc stellen den vorigen Zustand her; „angemeldet bleiben“ wird erst nach richtiger PIN verworfen. Die Sperre beim Start bleibt ohne Abbrechen | `sicherheit-rechte`, `kassenwart-rechte` (angepasst) |
 | Vollsicherung (Klartext) enthielt das Sync-Passwort/Zugriffstoken – gegen Regel 15 (KC-SICHERUNG-OHNE-TOKEN) | Token wird in der Sicherung geleert; beim Wiederherstellen bleibt das Token des PCs erhalten | `sicherheit-rechte` |
+
+---
+
+# Paket r137 (20.12.2026) – dritte Prüfung, Teil B: Rechnen und MwSt
+Test: `node tests/rechnen-mwst-b.test.cjs` (Kasse, Schulungskasse, PC-Manager, Schulungs-Manager; Uhr auf 0:30 Uhr gestellt).
+Gegenprobe: mit dem Stand r136 sind alle Punkte rot.
+
+| Befund | Jetzt |
+|---|---|
+| Storno eines Personal- oder Helferbons zählte negativ in der MwSt (der Bon selbst war nie drin): X-Bericht, Tagesabschluss und PC-Manager-Auswertung zeigten zu wenig Umsatzsteuer; der Storno-Bon zeigte einen MwSt-Block mit Minusbeträgen (KC-MWST-STORNO-INTERN) | MwSt-Kern 1.0.1: Personal, Helfer **und ihr Storno** bleiben draußen (wie schon beim Umsatz). Storno-Bon ohne MwSt-Block |
+| „Steuersatz für Divers“ aus der Bonvorlage des PC-Managers kam nie an einer Kasse an – gesendet wurden nur die Einstellungen, nicht die Bonvorlage (KC-DIVERS-SATZ-AN-KASSE) | geht beim Senden der Stammdaten als `settings.bonVorgabe` mit (Knopf „Stammdaten senden“, Stempeluhr-Zugänge, Wechselgeld-Vorgaben). Die Kasse übernimmt ihn, wenn er sich im PC-Manager geändert hat; eine Änderung an der Kasse gilt bis zur nächsten im PC-Manager. Ein leerer Satz beim ersten Empfang löscht keinen an der Kasse gesetzten |
+| Artikel ohne Steuersatz bekamen still 19 %: PC-Manager zeigte „19 %“ vorausgewählt und speicherte es beim nächsten Speichern; „Neu“ übernahm den Satz des zuletzt gezeigten Artikels; im Artikelformular der Kasse stand 19 % vor, und ein leeres Feld wurde 0 % (KC-KEIN-STILLES-19) | Auswahl „– bitte wählen –“; Speichern ohne Wahl wird mit Hinweis abgelehnt. Vorhandene Sätze (auch 0 %) bleiben, wie sie sind. Der Bon zeigt bei Artikeln ohne Satz weiter „ohne Steuersatz-Angabe“ |
+| Finanzamt-Export: Trinkgeld (seit r133 `TrinkgeldAN`, Schlüssel 5) zählte weiter als „Steuersatz unbekannt“ – jeder Export mit Trinkgeld war „unvollständig“ (KC-DSFINVK-TRINKGELD) | Export-Kern 1.4.1: kein Befund mehr für Trinkgeld |
+| Storno einer Pfandrückgabe: der X-Bericht zählte ihn als **weitere** Rückgabe (2 × 2,00 € statt 0); der Export führte ihn als „Pfand“ (neues Pfand), den Storno eines Pfand-Verkaufs als „PfandRueckzahlung“ (KC-PFAND-STORNO) | X-Bericht rechnet mit Vorzeichen, der Storno nimmt die Rückgabe heraus. Export: bei Storno-Bons entscheidet das Vorzeichen der Originalzeile |
+| X-Bericht „Reklamationen“ zählte nur die alten Zahlarten. Der heutige Weg (Reklamation als Minus-Zeile im Warenkorb, normal abgerechnet) fehlte ganz; ein Storno zählte als weitere Reklamation (KC-XBERICHT-REKLAMATION) | „Reklamationen erstattet“ = Summe der Reklamationszeilen mit Vorzeichen (Storno zieht ab); darunter „Ersatz ausgegeben“ und „Reklamation ohne Erstattung/Ersatz“ als Anzahl |
+| Uhrzeit 0–1 Uhr (Sommer 0–2 Uhr): Die Kasse nahm an mehreren Stellen den UTC-Tag. Verkaufszeiten eines Artikels zeigten die Verkäufe nach Mitternacht nicht; Umsatzliste und Export filterten nach dem falschen Tag, die Datumsspalte passte nicht zur Uhrzeit; ein Abschluss von 23:50 Uhr galt um 0:30 Uhr als „heute“ (Fernabfrage); auch Trinkgeld-Anzeige „heute“, Tag des Fern-Abschlusses und die Ruhe-Markierung „ohne Manager“ (KC-KASSE-TAGESGRENZE) | deutscher Kalendertag des Geräts (`localBusinessDate`) an allen diesen Stellen; reine Tagesangaben bleiben unverändert |
+
+Build-Kennung Kasse `0.31.3.6-r137-mwst`; MwSt-Kern 1.0.1, Export-Kern 1.4.1, `kc-mwst-manager` 1.0.1, `kc-sync-master-data` 1.2.1,
+`kc-oberflaechen-anwenden` 0.9.25, `kc-layout-neu` 0.1.4, `kc-abschluss-fern` 1.1.1, `time-clock-manager` 0.5.2,
+`kc-cash-measure-central-sync` 1.0.2. Bestehender Test `dsfinvk-export` angepasst (Trinkgeld ist kein unbekannter Satz mehr: 2 statt 3).
+
+Weiter offen für die Steuerberatung (nicht geändert): Pfandspende als „Einzahlung“ mit Schlüssel 7 oder 5.

@@ -20,7 +20,7 @@ catch (e) { console.log('  übersprungen: Abhängigkeiten des Manager-Dienstes f
 // ---------- statisch: eine Fassung überall (Regel 16, kein Mischstand) ----------
 pruefe('Schulungskasse nutzt dieselbe Datei', lies('pos/kc-sync-master-data.js') === lies('schulung/pos/kc-sync-master-data.js'));
 for (const d of ['pos', 'schulung/pos', 'rechner']) {
-  pruefe(d + ': Seite und Zwischenspeicher laden kc-sync-master-data.js 1.2.0', lies(d + '/index.html').includes('kc-sync-master-data.js?build=1.2.0') && lies(d + '/service-worker.js').includes('kc-sync-master-data.js?build=1.2.0') && !lies(d + '/service-worker.js').includes('kc-sync-master-data.js?build=1.1.4'));
+  pruefe(d + ': Seite und Zwischenspeicher laden kc-sync-master-data.js 1.2.0', lies(d + '/index.html').includes('kc-sync-master-data.js?build=1.2.1') && lies(d + '/service-worker.js').includes('kc-sync-master-data.js?build=1.2.1') && !lies(d + '/service-worker.js').includes('kc-sync-master-data.js?build=1.1.4'));
 }
 
 (async () => {

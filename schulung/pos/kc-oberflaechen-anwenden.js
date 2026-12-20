@@ -1210,7 +1210,7 @@
     const rabatt = cart.filter((x) => x.positionDiscount && x.positionDiscount.percent).length;
     /* Trinkgeld heute sichtbar machen - am Tablet war der Hinweis nach dem Buchen zu unauffällig
        ("Trinkgeld klappt nicht", 08.09.): es war gebucht, nur nirgends zu sehen. */
-    let tg = 0; try { const heute = localBusinessDate(); tg = tipRecords().filter((t) => String(t.businessDate || t.date || t.time || '').slice(0, 10) === heute).reduce((n, t) => n + (Number(t.amount) || 0), 0); } catch (e) { tg = 0; }
+    let tg = 0; try { const heute = localBusinessDate(); tg = tipRecords().filter((t) => (t.businessDate || t.date ? String(t.businessDate || t.date).slice(0, 10) : localBusinessDate(new Date(t.time))) === heute) /* KC-KASSE-TAGESGRENZE r137: Uhrzeit als deutscher Tag */.reduce((n, t) => n + (Number(t.amount) || 0), 0); } catch (e) { tg = 0; }
     const html = `<b>Pos.:</b> ${pos} <i>|</i> <b>Ges.:</b> ${ges} <i>|</i> <b>Pfand</b> ${pfand} <i>|</i> <b>%</b> ${rabatt}${tg ? ` <i>|</i> <b>Trinkgeld heute</b> ${(() => { try { return money(tg); } catch (e) { return tg + ' €'; } })()}` : ''}`;
     /* Vergleich über eine Merkkopie, NICHT über innerHTML: der Browser serialisiert das
        geschützte Leerzeichen aus money() als &nbsp; - dann wäre es "immer anders" und der
