@@ -607,7 +607,7 @@
     const konten = (() => { try { return JSON.parse(localStorage.getItem('kcm_accounts') || '[]'); } catch (e) { return []; } })();
     return fetch(`http://127.0.0.1:${DIENST_PORT}/master-data/push`, {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({groups: gruppen, articles: artikel, packages: [], accounts: konten, settings: s}),
+      body: JSON.stringify({groups: gruppen, articles: artikel, packages: [], accounts: konten, settings: typeof global.KCKassenEinstellungen === 'function' ? global.KCKassenEinstellungen(s) : s}),
       signal: AbortSignal.timeout(4500),
     }).then((r) => r.ok).catch(() => false);
   }

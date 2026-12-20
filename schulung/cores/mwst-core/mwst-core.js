@@ -14,7 +14,10 @@
    - Netto je Satz = Brutto / (1 + Satz), auf den Cent gerundet; MwSt = Brutto - Netto (je Satz auf der Summe). */
 (function (global) {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
+  // 1.0.1 (20.12.2026, dritte Prüfung Paket B, KC-MWST-STORNO-INTERN): Der Storno eines Personal-/Helferbons (type reversal,
+  // originalType personal/helfer) zählte negativ in der MwSt - der Bon selbst war nie drin. X-Bericht, Abschluss und
+  // PC-Manager-Auswertung zeigten so zu wenig Umsatzsteuer. Jetzt bleibt auch der Storno draußen (wie beim Umsatz).
   const cent = (v) => Math.round(Number(v || 0) * 100);
   const istZahl = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
   const satzVon = (v) => { if (!istZahl(v)) return null; const n = Number(v); return n >= 0 && n <= 100 ? n : null; };
@@ -116,12 +119,14 @@
   }
   // Öffentlich: ein Bon.
   function bon(b) { const r = bonCent(b); return { ...tabelle(r.anteile, r.ohne), rest: r.rest / 100, zeilen: r.zeilen }; }
+  // Personal/Helfer und ihr Storno: kein Entgelt, keine Umsatzsteuer.
+  const istIntern = (b) => ['personal', 'helfer'].includes(b?.type) || ['personal', 'helfer'].includes(b?.originalType);
   // Öffentlich: viele Bons (Bericht). Übung und Personal/Helfer (kein Entgelt) bleiben draußen; Stornos zählen negativ mit.
   function bons(liste, opt = {}) {
     const ges = new Map(); let ohne = 0, anzahl = 0;
     for (const b of Array.isArray(liste) ? liste : []) {
       if (!b || b.training || b.kcArt) continue;
-      if (!opt.mitPersonal && (b.type === 'personal' || b.type === 'helfer')) continue;
+      if (!opt.mitPersonal && istIntern(b)) continue;
       const r = bonCent(b); anzahl++;
       r.anteile.forEach((v, k) => ges.set(k, (ges.get(k) || 0) + v)); ohne += r.ohne;
     }
@@ -137,7 +142,7 @@
     const i = andere.indexOf(satz);
     return String.fromCharCode(68 + Math.max(0, i));
   }
-  const api = { VERSION, bon, bons, verteilen, satzGewichte, wareAnteile, pfandAnteile, bonCent, prozent, buchstabe };
+  const api = { VERSION, bon, bons, istIntern, verteilen, satzGewichte, wareAnteile, pfandAnteile, bonCent, prozent, buchstabe };
   global.KCMwstCore = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   global.KCReleaseManifest?.register?.('mwstCore', VERSION);

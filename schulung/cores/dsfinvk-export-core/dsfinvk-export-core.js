@@ -12,7 +12,12 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.4.0",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.4.1",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  // 1.4.1 (20.12.2026, dritte Prüfung Paket B):
+  // - KC-DSFINVK-TRINKGELD: Trinkgeld (TrinkgeldAN, Schlüssel 5 seit 1.3.2) zählte weiter als „Steuersatz unbekannt“ und machte
+  //   jeden Export mit Trinkgeld „unvollständig“. Schlüssel 5 ist bekannt - kein Befund mehr.
+  // - KC-DSFINVK-PFAND-STORNO: Der Storno einer Pfandrückgabe (+2,00) stand als „Pfand“ (neues Pfand), der Storno eines
+  //   Pfand-Verkaufs (−2,00) als „PfandRueckzahlung“. Bei Storno-Bons entscheidet jetzt das Vorzeichen der Originalzeile.
   // 1.4.0 (KC-DSFINVK-WEITERE-SAETZE, 19.12.2026): weitere Sätze der DSFinV-K (Durchschnittssätze 10,7/5,5 %, historisch 16/5 %).
   // Vorher wurde jeder Satz außer 19/7/0 still als „nicht ermittelbar“ (ohne Steuer) geführt.
   const UST={1:[19,"Allgemeiner Steuersatz (§ 12 Abs. 1 UStG)"],2:[7,"Ermäßigter Steuersatz (§ 12 Abs. 2 UStG)"],3:[10.7,"Durchschnittsatz (§ 24 Abs. 1 Nr. 3 UStG)"],4:[5.5,"Durchschnittsatz (§ 24 Abs. 1 Nr. 1 UStG)"],5:[0,"Nicht Steuerbar"],6:[0,"Umsatzsteuerfrei"],7:[0,"UmsatzsteuerNichtErmittelbar"],11:[16,"Historischer allgemeiner Steuersatz (§ 12 Abs. 1 UStG)"],12:[5,"Historischer ermäßigter Steuersatz (§ 12 Abs. 2 UStG)"]};
@@ -100,7 +105,7 @@
       if(it.discountLine||it.category==="Rabatt"||it.category==="Positionsrabatt"){pos.push({...basis,gv:"Rabatt",brutto:r2(voll),menge:1,rabatt:true,quelle:it.sourceItemKey||null,auf:Number.isInteger(it.rabattAuf)?it.rabattAuf:null});continue}
       const jeStueck=Array.isArray(it.deposits)?it.deposits.reduce((s,d)=>s+num(d?.price),0):num(it.pfand);
       const pfand=pfandImBetrag&&jeStueck&&(istZahl(it.lineTotal)||istZahl(it.betrag))?r2(jeStueck*qty):0,ware=r2(voll-pfand);
-      if(istPfandName(it)&&!pfand){dazu({...basis,gv:ware<0?"PfandRueckzahlung":"Pfand",schluessel:schluesselFuer(it),brutto:ware});continue}
+      if(istPfandName(it)&&!pfand){const original=typ==="reversal"?-ware:ware;dazu({...basis,gv:original<0?"PfandRueckzahlung":"Pfand",schluessel:schluesselFuer(it),brutto:ware});continue}
       const wt=M&&!istZahl(it.taxRate)?M.wareAnteile(it,Math.round(ware*100)):null;
       if(wt&&wt.size>1&&!wt.has(null)){[...wt.entries()].sort((a,b)=>b[0]-a[0]).forEach(([satz,c])=>{const w={...basis,text:`${it.name||""} (Anteil ${String(satz).replace(".",",")} %)`.trim(),gv:"Umsatz",schluessel:schluesselAusSatz(satz),brutto:r2(c/100),key:it.key||null,zeile};dazu(w);waren.push(w)})}
       else{const w={...basis,gv:"Umsatz",schluessel:schluesselFuer(it),brutto:ware,key:it.key||null,zeile};dazu(w);waren.push(w)}
@@ -148,7 +153,7 @@
     const b=r2(t.amount);
     return {id:String(t.id),nr:null,bonText:"",bonTyp:"Beleg",name:"Trinkgeld",start:zeit(t.time),ende:zeit(t.time),t:ms(t.time),registerId:String(t.registerId||""),bediener:t.operator||"",kunde:"",kundeId:"",
       pos:[{artNr:"",text:"Trinkgeld",gruppe:"",menge:1,gv:"TrinkgeldAN",schluessel:5,brutto:b}],brutto:b,zahlTyp:"Bar",zahlName:"Bargeld",zahlBetrag:b,unbekannteZahlart:null,
-      hinweise:{stammdaten:0,unbekannt:1,rest:false,gekuerzt:false},referenz:null,notiz:t.bonNumber?`zu Bon ${t.bonNumber}`:""};
+      hinweise:{stammdaten:0,unbekannt:0,rest:false,gekuerzt:false},referenz:null,notiz:t.bonNumber?`zu Bon ${t.bonNumber}`:""};
   }
   function belegAusEntnahme(w){
     const b=r2(-num(w.amount)); // Entnahme = Geld aus der Kasse (negativ); ihr Storno traegt schon das umgekehrte Vorzeichen
@@ -263,7 +268,7 @@
     else if(unsigniert)befund("fehler","TSE-FEHLT",`Vorgänge ohne TSE-Signatur (${signiert} sind signiert). Mögliche Ursachen: TSE war nicht erreichbar, die Signatur ist noch nicht beim PC-Manager angekommen, oder die Vorgangsart wird an der Kasse noch nicht signiert (Storno, Reklamation, Trinkgeld, Entnahme).`,unsigniert);
     for(const [serie,fehlt] of stammLuecken)befund("fehler","TSE-STAMMDATEN-FEHLEN",`TSE ${serie}: in tse.csv fehlen ${fehlt.join(", ")}. Der TSE-Dienst am Mini-PC muss diese Angaben mitliefern.`);
     if(ohneAbschluss.length)befund("fehler","BELEG-OHNE-ABSCHLUSS",`Vorgänge im Zeitraum gehören zu keinem Tagesabschluss und fehlen deshalb im Export (Summe ${geld(ohneAbschluss.reduce((s,b)=>s+b.brutto,0))}). Erst den Tagesabschluss der Kasse machen, dann neu exportieren.`,ohneAbschluss.length);
-    if(zaehler.unbekannt)befund("fehler","STEUERSATZ-UNBEKANNT","Positionen ohne bestimmbaren Steuersatz (Artikel nicht im Artikelstamm, Paket oder Rabatt über verschiedene Steuersätze, Trinkgeld, Bon ohne Einzelbeträge). Sie stehen mit Umsatzsteuerschlüssel 7 „UmsatzsteuerNichtErmittelbar“ im Export.",zaehler.unbekannt);
+    if(zaehler.unbekannt)befund("fehler","STEUERSATZ-UNBEKANNT","Positionen ohne bestimmbaren Steuersatz (Artikel nicht im Artikelstamm, Paket oder Rabatt über verschiedene Steuersätze, Bon ohne Einzelbeträge). Sie stehen mit Umsatzsteuerschlüssel 7 „UmsatzsteuerNichtErmittelbar“ im Export.",zaehler.unbekannt);
     for(const [s,n] of fremdeSaetze)befund("fehler","STEUERSATZ-NICHT-IN-DSFINVK",`Steuersatz ${String(s).replace(".",",")} % gibt es in der DSFinV-K nicht. Diese Positionen stehen als „Umsatzsteuer nicht ermittelbar“ in der Datei – Satz im Artikelstamm prüfen.`,n);
     for(const [m,n] of unbekannteZahlarten)befund("fehler","ZAHLART-UNBEKANNT",`Zahlart „${m}“ ist dem Export nicht bekannt und steht als „Unbar“ in der Datei.`,n);
     const abweichend=abschlussInfo.filter(a=>a.stimmt===false);
