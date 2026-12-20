@@ -1,6 +1,6 @@
 (function(global){
   "use strict";
-  const VERSION="0.5.4",text=(value,max=120)=>String(value??"").slice(0,max),num=value=>Number(value)||0;
+  const VERSION="0.5.5",text=(value,max=120)=>String(value??"").slice(0,max),num=value=>Number(value)||0;
   // 0.3.0 (23.09.2026): Warengruppe und Leihglaeser (bei Personal/Helfer weggelassenes Pfand) und die
   // Helfer-Gruppe bleiben erhalten - vorher warf der Import alles ausser id/name/qty/price weg, eine
   // Helfer-Auswertung im PC-Manager haette keine einzige Gruppe gesehen. Altes Format bleibt lesbar.
@@ -13,6 +13,10 @@
   // 0.5.0 (18.12.2026, KC-MANAGER-STORNO-URSPRUNG): Der Gegenbon eines Personal-/Helferbons traegt an der Kasse "originalType".
   // Das Feld fiel hier weg - der PC-Manager zog den Storno dann vom Umsatz ab, obwohl der Ursprungsbon nie Umsatz war
   // (Kasse 8,00 EUR, PC-Manager -4,00 EUR). Jetzt bleibt originalType erhalten (auch im kompakten Speicher, Stelle 12).
+  // 0.5.5 (20.12.2026, KC-MANAGER-PFAND-STORNO, Paket E1): Pfand ausgegeben/zurueckgezahlt wurde nach dem Vorzeichen des
+  // Betrags entschieden und die Stueck ohne Vorzeichen gezaehlt. Glühwein mit Pfand + Storno und Pfandrueckgabe + Storno
+  // ergab "ausgegeben +2,00 EUR / 3 Stueck, zurueckgezahlt -2,00 EUR / 1 Stueck" statt beide 0. Jetzt: im Storno
+  // (type "reversal") zaehlt das Vorzeichen der Originalzeile (wie Finanzamt-Export 1.4.1), Stueck mit Vorzeichen.
   const zahlOderNull=value=>value===null||value===undefined||value===""||!Number.isFinite(Number(value))?null:Number(value);
   const r2=value=>Math.round(value*100)/100;
   function item(row,index=0){const out={id:text(row?.id||`ITEM-${index+1}`,80),name:text(row?.name,100),qty:num(row?.qty),price:num(row?.price)};if(row?.category)out.category=text(row.category,40);const leih=Array.isArray(row?.leihPfand)?row.leihPfand.length:num(row?.leih);if(leih)out.leih=leih;
@@ -91,7 +95,8 @@
       const qty=num(it.qty),mitBetrag=zahlOderNull(it.betrag)!==null,voll=mitBetrag?Number(it.betrag):num(it.price)*qty;
       if(it.gutschein){gutschein+=-voll;out.push({...it,betrag:0,gutscheinBetrag:r2(-voll),anteil:"gutschein"});continue}
       const pfand=mitBetrag?r2(num(it.pfand)*qty):0,ware=r2(voll-pfand);
-      const anteil=it.discountLine||it.category==="Rabatt"||it.category==="Positionsrabatt"?"rabatt":istPfandZeile(it)?(ware<0?"pfandZurueck":"pfandAus"):"ware";
+      const original=tx?.type==="reversal"?-ware:ware;
+      const anteil=it.discountLine||it.category==="Rabatt"||it.category==="Positionsrabatt"?"rabatt":istPfandZeile(it)?(original<0?"pfandZurueck":"pfandAus"):"ware";
       out.push({...it,betrag:ware,anteil});
       if(pfand)out.push({id:"PFAND-AUSGABE",name:"Pfand ausgegeben",category:"Pfand",qty,price:num(it.pfand),betrag:pfand,anteil:"pfandAus",zuArtikel:it.name,virtuell:true});
     }
@@ -103,8 +108,8 @@
     const z={ware:0,pfandAus:0,pfandAusStk:0,pfandZurueck:0,pfandZurueckStk:0,rabatt:0,offen:0,gutschein:0,umsatz:0};
     for(const row of rows||[]){const b=num(row.betrag);
       if(row.anteil==="gutschein"){z.gutschein+=num(row.gutscheinBetrag);continue}
-      if(row.anteil==="pfandAus"){z.pfandAus+=b;z.pfandAusStk+=Math.abs(num(row.qty))}
-      else if(row.anteil==="pfandZurueck"){z.pfandZurueck+=b;z.pfandZurueckStk+=Math.abs(num(row.qty))}
+      if(row.anteil==="pfandAus"){z.pfandAus+=b;z.pfandAusStk+=num(row.qty)}
+      else if(row.anteil==="pfandZurueck"){z.pfandZurueck+=b;z.pfandZurueckStk+=num(row.qty)}
       else if(row.anteil==="rabatt")z.rabatt+=b;else if(row.anteil==="offen")z.offen+=b;else z.ware+=b;
       z.umsatz+=b}
     for(const k of Object.keys(z))z[k]=r2(z[k]);return z;

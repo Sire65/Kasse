@@ -47,7 +47,7 @@ console.log('kasse-pruefung-08-10 (Speicher): ok');
 for (const pfad of ['pos/app.js', 'schulung/pos/app.js']) {
   const s = fs.readFileSync(pfad, 'utf8');
   assert(s.includes('unbar=method==="account-charge"||method==="voucher",given=(type==="personal"||type==="helfer"||unbar)?0:'), pfad + ': Konto-/Gutscheinbon zeigt Gegeben/Rueckgeld');
-  assert(s.includes('const sicher=(f,was)=>{try{f()}catch(err)') && s.includes('sicher(()=>saveMaster(),"Bonnummer speichern")'), pfad + ': Schritte nach dem Speichern ungesichert');
+  assert(s.includes('const sicher=(f,was)=>{try{f()}catch(err)') && s.includes('bonNummerNachtrag=!kcNachtragSchritt("Bonnummer",()=>saveMaster())'), pfad + ': Schritte nach dem Speichern ungesichert');   // r140 E3: Bonnummer weiter gesichert, jetzt mit sichtbarer Meldung und Nachtrag
   assert(s.includes('return askConfirm("Pfand als Spende buchen?"'), pfad + ': PERSONAL bucht Spende ohne Rueckfrage');
   assert(s.includes('expectedCash:+(cashIn+cashSales+cashTipsDrawer-cashOut+voucherSalesCash).toFixed(2)'), pfad + ': Gutscheinverkauf fehlt im Kassenbestand');
   assert(s.includes('["Mit Gutschein bezahlt",money(s.voucherRedeemed||0)]'), pfad + ': X-Bericht ohne Gutschein');

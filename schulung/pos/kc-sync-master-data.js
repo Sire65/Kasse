@@ -99,10 +99,9 @@
             // KC-DIVERS-SATZ-AN-KASSE (r137): Bonvorgabe des PC-Managers (Steuersatz für „Divers“) in die Bon-Einstellung der Kasse.
             // Nur wenn sie sich im PC-Manager geändert hat - eine spätere Änderung an der Kasse gilt bis zur nächsten im PC-Manager.
             // Ein leerer Satz beim allerersten Empfang löscht keinen an der Kasse eingestellten Satz.
-            if (schluessel === 'bonVorgabe') {
-              const neu = wert && typeof wert === 'object' && typeof wert.diversSatz === 'string' && /^(|0|7|19)$/.test(wert.diversSatz) ? wert.diversSatz : null;
-              if (neu !== null && !(neu === '' && master.bonVorgabe === undefined)) master.receipt = { ...(master.receipt || {}), diversSatz: neu };
-            }
+            // KC-MWST-DARSTELLUNG-AN-KASSE (r140, E4): auch die MwSt-Darstellung (vat: peritem/block/none). Jedes Feld nur, wenn es sich
+            // im PC-Manager geändert hat (Vergleich je Feld mit der zuletzt empfangenen Vorgabe); alle übrigen Bon-Felder der Kasse bleiben.
+            if (schluessel === 'bonVorgabe') bonVorgabeAnwenden(master, wert);
             master[schluessel] = wert;
             geaendert = true;
           }
@@ -125,6 +124,19 @@
     } catch (e) { /* Companion nicht erreichbar (z. B. offline) - zuletzt bekannter Stand bleibt gültig, kein Fehler für die Kasse */ }
   }
 
-  global.KCMasterDataSync = { bereit: holeUndUebernehmeStammdaten(), aktualisieren: holeUndUebernehmeStammdaten };
+  // Eine Regel für beide Wege (Stammdaten-Abgleich und .kcpos-Datei, r140): bonVorgabe des PC-Managers in die Bon-Einstellung
+  // der Kasse. Jedes Feld nur, wenn es sich gegenüber der zuletzt empfangenen Vorgabe geändert hat; ein leerer Divers-Satz beim
+  // allerersten Empfang löscht keinen an der Kasse eingestellten. Übrige Bon-Felder der Kasse bleiben. Ändert master.receipt;
+  // master.bonVorgabe setzt der Aufrufer.
+  function bonVorgabeAnwenden(master, wert) {
+    const alt = master.bonVorgabe && typeof master.bonVorgabe === 'object' ? master.bonVorgabe : undefined;
+    const w = wert && typeof wert === 'object' ? wert : {};
+    const neu = typeof w.diversSatz === 'string' && /^(|0|7|19)$/.test(w.diversSatz) ? w.diversSatz : null;
+    if (neu !== null && !(neu === '' && alt === undefined) && (alt === undefined || alt.diversSatz !== neu)) master.receipt = { ...(master.receipt || {}), diversSatz: neu };
+    const vat = ['peritem', 'block', 'none'].includes(w.vat) ? w.vat : null;
+    if (vat !== null && (alt === undefined || alt.vat !== vat)) master.receipt = { ...(master.receipt || {}), vat };
+    return master;
+  }
+  global.KCMasterDataSync = { bereit: holeUndUebernehmeStammdaten(), aktualisieren: holeUndUebernehmeStammdaten, bonVorgabeAnwenden };
   setInterval(holeUndUebernehmeStammdaten, 60000);
 })(window);

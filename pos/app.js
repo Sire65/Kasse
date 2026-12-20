@@ -655,7 +655,9 @@ function kcBelegfotoDb(){
     if(!("indexedDB" in window))return nein(new Error("Kein Fotospeicher auf diesem Gerät"));
     const a=indexedDB.open(KC_BELEGFOTO_DB,1);
     a.onupgradeneeded=()=>{if(!a.result.objectStoreNames.contains(KC_BELEGFOTO_STORE))a.result.createObjectStore(KC_BELEGFOTO_STORE,{keyPath:"id"})};
-    a.onsuccess=()=>ja(a.result);a.onerror=()=>nein(a.error||new Error("Fotospeicher nicht verfügbar"));
+    // KC-KASSE-FERNLOESCHEN-FOTOS (r140, E10): Ohne onversionchange blieb deleteDatabase("kc_belegfotos_v1") beim Fern-Löschen
+    // blockiert, solange die Kasse die Ablage offen hielt. Jetzt gibt die Kasse sie frei und öffnet sie bei Bedarf neu.
+    a.onsuccess=()=>{const db=a.result;db.onversionchange=()=>{try{db.close()}catch(err){}kcBelegfotoDbVersprechen=null};ja(db)};a.onerror=()=>nein(a.error||new Error("Fotospeicher nicht verfügbar"));
   });
   kcBelegfotoDbVersprechen.catch(()=>{kcBelegfotoDbVersprechen=null});
   return kcBelegfotoDbVersprechen;
@@ -672,14 +674,20 @@ async function kcBelegfotoHolen(id){
   return new Promise((ja,nein)=>{const r=db.transaction(KC_BELEGFOTO_STORE,"readonly").objectStore(KC_BELEGFOTO_STORE).get(id);r.onsuccess=()=>ja(r.result||null);r.onerror=()=>nein(r.error)});
 }
 // Fuer Sicherung/Export: Verweise wieder durch das vollstaendige Foto ersetzen (Format wie bisher).
+// KC-KASSE-BELEGFOTO-LESEFEHLER (r140, E6): Ein nicht lesbares Foto fiel bisher still weg - die Sicherung meldete trotzdem
+// Erfolg. Jetzt bleibt der Verweis stehen, die Zahl steht in kcBelegfotoLesefehler und es kommt eine sichtbare Warnung.
+let kcBelegfotoLesefehler=0;
 async function kcEntnahmenMitFotos(rows){
-  const aus=[];
+  const aus=[];let fehlt=0;
   for(const w of rows||[]){
     if(w?.receiptAttachment?.ablage==="indexeddb"&&!w.receiptAttachment.data&&w.withdrawalId){
       let f=null;try{f=await kcBelegfotoHolen(w.withdrawalId)}catch(err){console.error("Belegfoto lesen",err)}
+      if(!f)fehlt++;
       aus.push(f?{...w,receiptAttachment:{name:f.name,type:f.type,size:f.size,data:f.data}}:w);
     }else aus.push(w);
   }
+  kcBelegfotoLesefehler=fehlt;
+  if(fehlt)try{setSystemHint(`${fehlt} Belegfoto${fehlt===1?"":"s"} der Entnahmen nicht lesbar – in der Datei steht nur der Verweis, das Foto fehlt`,"error")}catch(err){}
   return aus;
 }
 // Zerlegen: Eintraege mit Foto -> Eintraege mit Verweis + Liste der Fotos.
@@ -720,8 +728,16 @@ function kcListeSpeichern(key,record){
   try{localStorage.setItem(key,JSON.stringify(list));offen.length=0;return true}
   catch(err){if(record&&!offen.some(r=>r.id===record.id))offen.push(record);console.error("Speicher voll",key,err);return false}
 }
-function kcNachtragOffen(){return kcNichtGespeichert.kc_tip_records.length+kcNichtGespeichert.kc_donation_records.length}
-function kcNachtragVersuchen(){Object.keys(kcNichtGespeichert).forEach(key=>{if(kcNichtGespeichert[key].length)kcListeSpeichern(key,null)});return kcNachtragOffen()}
+// KC-KASSE-STORNO-SPEICHER-VOLL (r140, E3): Schritte, die nicht in eine Liste passen (Bonnummer, Gegenbuchung der
+// Reklamationsauszahlung, Kontobuchung auf „storniert“), merkt sich die Kasse als wiederholbaren Schritt. Jeder Schritt
+// ist so gebaut, dass zweimal ausführen nichts doppelt bucht. Sie zählen beim Nachtrag mit (Warnung beim Schließen).
+const kcSchrittNachtrag=[];
+function kcNachtragSchritt(was,f){try{f();return true}catch(err){console.error("Speicher voll",was,err);if(!kcSchrittNachtrag.some(s=>s.was===was))kcSchrittNachtrag.push({was,f});return false}}
+function kcNachtragOffen(){return kcNichtGespeichert.kc_tip_records.length+kcNichtGespeichert.kc_donation_records.length+kcSchrittNachtrag.length}
+function kcNachtragVersuchen(){Object.keys(kcNichtGespeichert).forEach(key=>{if(kcNichtGespeichert[key].length)kcListeSpeichern(key,null)});kcSchrittNachtrag.splice(0).forEach(s=>kcNachtragSchritt(s.was,s.f));return kcNachtragOffen()}
+// KC-KASSE-FERNLOESCHEN-NACHTRAG (r140, E10): Beim Fern-Löschen alles Vorgemerkte verwerfen - sonst schrieb die
+// 20-s-Wiederholung gelöschte Trinkgelder/Spenden wieder hinein.
+function kcNachtragVerwerfen(){Object.keys(kcNichtGespeichert).forEach(key=>{kcNichtGespeichert[key].length=0});kcSchrittNachtrag.length=0}
 function kcSpeicherVollMelden(was){
   const text=`${was} NICHT dauerhaft gespeichert – Speicher voll. Kasse NICHT neu laden; der Eintrag wird nachgetragen, sobald Platz ist.`;
   try{setSystemHint(text,"error")}catch(err){}
@@ -2437,6 +2453,7 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
     // abgesichert - wirft einer (Speicher voll, Ton, Meldung ...), bleibt sonst der Warenkorb voll und
     // derselbe Bon koennte ein zweites Mal abgerechnet werden.
     const sicher=(f,was)=>{try{f()}catch(err){console.error(`Nach dem Speichern von Bon ${current}: ${was}`,err)}};
+    let bonNummerNachtrag=false;
     sicher(()=>{if(!training&&rec.voucherPayments&&window.KCGutschein)rec.voucherPayments.forEach(v=>{const r=window.KCGutschein.einloesen(v.code,v.amount,{bon:current});if(!r.ok)console.warn("Gutschein",v.code,r.grund)});},"Gutschein")
     // KC Sync Live-Monitor: rein zur Anzeige im PC Manager, kein Archiv, keine Auswirkung auf
     // die Buchung selbst (siehe kc-sync-live-event.js für die Begründung). NICHT awaited.
@@ -2449,7 +2466,7 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
     sicher(()=>kcReklamationProtokollSchreiben(rekProtokolle,rec),"Reklamationsprotokoll");
     sicher(()=>playCompletedSaleSound(),"Ton");
     sicher(()=>kcGruenerHakenZeigen(),"Grüner Haken");
-    if(training)sicher(()=>localStorage.setItem("kc_training_next_bon_v018",String(trainingCounter+1)),"Trainingsnummer");else{state.master.nextBon++;sicher(()=>saveMaster(),"Bonnummer speichern")}
+    if(training)sicher(()=>localStorage.setItem("kc_training_next_bon_v018",String(trainingCounter+1)),"Trainingsnummer");else{state.master.nextBon++;bonNummerNachtrag=!kcNachtragSchritt("Bonnummer",()=>saveMaster())}   // KC-KASSE-STORNO-SPEICHER-VOLL (r140, E3): nicht mehr still
     resetDiscount();state.cart=[];state.cartStartedAt=null;state.lastAdded=null;state.selectedCartKey=null;state.given=0;state.cashSelections=[];state.keypadBuffer="";quantityUndoStack.length=0;updateQuantityUndoButton();if(state.master.requireOperatorConfirmation===true)state.operatorConfirmedForSale=false;
     try{
     // Vergroesserte Zahlabwicklung sofort wieder zu - niemand soll etwas schliessen muessen.
@@ -2483,6 +2500,7 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
     // bereits gespeicherten Verkauf nicht nachtraeglich als fehlgeschlagen melden.
     if(!training&&state.master.digitalBonEnabled===true){try{zeigeDigitalenBon(rec)}catch(err){console.warn("Digitaler Bon",err)}}
     }catch(err){console.error(`Anzeige nach Bon ${current}`,err);notify("warning",`Bon ${current} ist gespeichert – Anzeige wurde neu aufgebaut`,"sale-after-error",6000);try{renderHeader();renderCart()}catch(e){}}
+    if(bonNummerNachtrag)kcSpeicherVollMelden(`Bon ${current} ist gebucht, die nächste Bonnummer ist aber`);
     return rec;
   }catch(err){
     console.error("Verkauf nicht gespeichert",err);
@@ -3110,8 +3128,19 @@ function helferZeile(s){const kopf=`${money(s.helperTotal)} (${s.helperCount} ${
 // Jetzt der Kalendertag des Geräts (wie localBusinessDate). Reine Tagesangaben (JJJJ-MM-TT) bleiben, wie sie sind.
 function kcLokalerTag(v){const t=String(v||"");if(/^\d{4}-\d{2}-\d{2}$/.test(t))return t;const d=new Date(t);return t&&Number.isFinite(d.getTime())?localBusinessDate(d):t.slice(0,10)}
 function dateOnly(iso){return kcLokalerTag(iso)}
+// KC-KASSE-VERKAUFSBERICHT-WIE-MANAGER (r140, E2): Der Bericht rechnete Preis x Menge - Zusätze (Schuss Rum) fehlten,
+// Gutschein-Zahlzeilen standen als Minus-Umsatz, und der Storno eines Personal-/Helferbons zählte mit. Jetzt wie der
+// PC-Manager: Zeilenbetrag laut Kasse ohne Pfand, Gutscheinzeilen sind Bezahlung, interne Bons samt Storno bleiben draußen.
+function kcBerichtIntern(t){return ["personal","helfer"].includes(t?.type)||["personal","helfer"].includes(t?.originalType)}
+function kcBerichtZeilen(t){return (t.items||[]).filter(i=>!i.voucherCredit&&!i.gutschein)}
+function kcBerichtBetrag(t,i){
+  const qty=Number(i.qty||0),lt=i.lineTotal;
+  if(lt===null||lt===undefined||lt===""||!Number.isFinite(Number(lt)))return fromCents(toCents(Number(i.price||0)*qty));
+  const pfand=t.depositRule==="manual"||!Array.isArray(i.deposits)?0:i.deposits.reduce((s,d)=>s+Number(d?.price||0),0);
+  return fromCents(toCents(Number(lt))-toCents(pfand*qty));
+}
 function filterTransactions(){
-  let tx=readTransactions().filter(t=>t.type!=="personal"&&t.type!=="helfer");
+  let tx=readTransactions().filter(t=>!kcBerichtIntern(t));
   const mode=el("salesDateMode").value;
   if(mode==="day"){
     const d=el("salesDateSingle").value; if(d)tx=tx.filter(t=>dateOnly(t.time)===d);
@@ -3134,33 +3163,33 @@ function buildSalesReport(){
   if(type==="transactions"){
     const headers=["Bon","Datum","Uhrzeit","Zahlungsart","Artikel","Menge","Einzelpreis","Gesamt"];
     const rows=[];
-    tx.forEach(t=>(t.items||[]).forEach(i=>rows.push([
+    tx.forEach(t=>kcBerichtZeilen(t).forEach(i=>{const b=kcBerichtBetrag(t,i),q=Number(i.qty||0);rows.push([
       t.bon||t.bonNumber||"",dateOnly(t.time),new Date(t.time).toLocaleTimeString("de-DE"),
-      t.method||t.payment||"",i.name,i.qty,Number(i.price||0).toFixed(2),Number(i.price*i.qty).toFixed(2)
-    ])));
+      t.method||t.payment||"",i.name,i.qty,(q?b/q:Number(i.price||0)).toFixed(2),b.toFixed(2)
+    ])}));
     return {title:"Einzelumsätze",headers,rows};
   }
   if(type==="articles"){
     const map=new Map();
-    tx.forEach(t=>(t.items||[]).forEach(i=>{
+    tx.forEach(t=>kcBerichtZeilen(t).forEach(i=>{
       const key=i.id||i.name,prev=map.get(key)||{name:i.name,qty:0,full:0,half:0,equivalent:0,total:0};
       /* Ganze und halbe Portionen getrennt zaehlen. "Portionsaequivalent" ist die Menge in
          ganzen Portionen (zwei Halbe = eine Ganze) - das ist die Zahl fuer den Einkauf. */
       const qty=Number(i.qty||0),factor=Number(i.portionFactor||1)===0.5?0.5:1;
       prev.qty+=qty;if(factor===0.5)prev.half+=qty;else prev.full+=qty;
-      prev.equivalent+=qty*factor;prev.total+=Number(i.price||0)*qty;map.set(key,prev);
+      prev.equivalent+=qty*factor;prev.total+=kcBerichtBetrag(t,i);map.set(key,prev);
     }));
     return {title:"Artikelumsätze",headers:["Artikel","Ganze","½","Portionsäquivalent","Umsatz"],rows:[...map.values()].map(x=>[x.name,x.full,x.half,x.equivalent.toLocaleString("de-DE",{maximumFractionDigits:1}),x.total.toFixed(2)])};
   }
   const map=new Map();
-  tx.forEach(t=>(t.items||[]).forEach(i=>{
+  tx.forEach(t=>kcBerichtZeilen(t).forEach(i=>{
     const p=PRODUCTS.find(p=>p.id===i.id||p.name===i.name);
     // Buchungen von vor der Umbenennung tragen noch "Packages". Ohne diese Zeile stuenden in
     // der Auswertung ZWEI Warengruppen fuer dieselbe Sache - genau die Art Zahl, die hinterher
     // niemand mehr zusammenbringt.
     let group=p?.category||i.category||"Ohne Warengruppe";
     if(group==="Packages")group=KOMBI_GRUPPE;
-    const prev=map.get(group)||{qty:0,total:0};prev.qty+=Number(i.qty||0);prev.total+=Number(i.price||0)*Number(i.qty||0);map.set(group,prev);
+    const prev=map.get(group)||{qty:0,total:0};prev.qty+=Number(i.qty||0);prev.total+=kcBerichtBetrag(t,i);map.set(group,prev);
   }));
   return {title:"Warengruppenauswertung",headers:["Warengruppe","Menge","Umsatz"],rows:[...map.entries()].map(([g,x])=>[g,x.qty,x.total.toFixed(2)])};
 }
@@ -3220,6 +3249,10 @@ function normalizeIncomingConfig(raw){
   if(raw?.format==="KC_MARKTKASSE_CONFIG")return raw;
   if(raw?.format!=="KC_POS_CONFIG")throw new Error("Ungültiges Konfigurationsformat");
   const sourceSettings=raw.settings||{},register=raw.register||{};
+  // KC-DIVERS-SATZ-KCPOS (r140): Divers-Satz und MwSt-Darstellung kamen bisher nur über „Stammdaten senden“ an. Die .kcpos-Datei
+  // bringt jetzt dieselbe bonVorgabe mit; übernommen nach derselben Regel wie beim Stammdaten-Abgleich (kc-sync-master-data.js).
+  const bon={receipt:state.master.receipt,bonVorgabe:state.master.bonVorgabe};
+  if(sourceSettings.bonVorgabe&&typeof sourceSettings.bonVorgabe==="object"&&window.KCMasterDataSync?.bonVorgabeAnwenden){window.KCMasterDataSync.bonVorgabeAnwenden(bon,sourceSettings.bonVorgabe);bon.bonVorgabe=sourceSettings.bonVorgabe}
   return {
     format:"KC_MARKTKASSE_CONFIG",formatVersion:raw.version||1,appVersion:raw.sourceVersion||"externen Zielsystem",
     createdAt:raw.createdAt||new Date().toISOString(),
@@ -3257,7 +3290,8 @@ function normalizeIncomingConfig(raw){
       tseProvider:sourceSettings.tseProvider??state.master.tseProvider,
       tseSerial:sourceSettings.tseSerial??state.master.tseSerial,
       taxNumber:safeText(sourceSettings.taxNumber??state.master.taxNumber??"",20),
-      superAdminAccess:sourceSettings.superAdminAccess??state.master.superAdminAccess
+      superAdminAccess:sourceSettings.superAdminAccess??state.master.superAdminAccess,
+      receipt:bon.receipt,bonVorgabe:bon.bonVorgabe
     },
     groups:Array.isArray(raw.groups)?raw.groups:[],
     products:Array.isArray(raw.articles)?raw.articles:[],
@@ -3651,7 +3685,7 @@ async function speichereVollsicherung(password){
   const inhalt=password?await encryptObject(backup,password):backup;
   const name=`KC_Bildrechner_Sicherung_${state.master.registerId||"KASSE"}_${new Date().toISOString().slice(0,10)}${password?"":"_ohne_Passwort"}.kcbak`;
   downloadText(name,JSON.stringify(inhalt),"application/octet-stream");
-  showMessage("Sicherung gespeichert","✓",`${name} · Verkäufe: ${backup.transactions.length}, Abschlüsse: ${backup.closings.length}${password?"":" · OHNE Passwort – bitte sicher aufbewahren"}. Die Datei liegt bei den Downloads dieses Geräts.`);
+  showMessage("Sicherung gespeichert","✓",`${name} · Verkäufe: ${backup.transactions.length}, Abschlüsse: ${backup.closings.length}${password?"":" · OHNE Passwort – bitte sicher aufbewahren"}. Die Datei liegt bei den Downloads dieses Geräts.${kcBelegfotoLesefehler?` ACHTUNG: ${kcBelegfotoLesefehler} Belegfoto${kcBelegfotoLesefehler===1?"":"s"} der Entnahmen nicht lesbar – fehlt in der Datei.`:""}`);
   }catch(err){showMessage("Sicherung fehlgeschlagen","!",`Es wurde keine Datei gespeichert: ${err&&err.message?err.message:err}`)}
 }
 // KC-KASSE-SICHERUNG-AN-PC (15.12.2026, Wunsch Hansi: „Knopf Sicherung an Mini-PC senden mit ID und Kassenname zur Unterscheidung“).
@@ -3762,7 +3796,7 @@ function configOhneEingebetteteBilder(config){
 }
 el("applyBackupImport").onclick=()=>{
   if(!pendingBackupImport||state.role!=="superadmin")return showMessage("Nicht erlaubt","!","Backup-Wiederherstellung benötigt Hauptverwalter-Rechte.");
-  askConfirm("Backup wiederherstellen","Alle aktuellen lokalen Daten werden ersetzt.",()=>{
+  askConfirm("Backup wiederherstellen","Alle aktuellen lokalen Daten werden ersetzt.",async()=>{
     // KC-KASSE-SICHERUNG-RUNDLAUF (18.12.2026): Die Sicherung traegt alle Artikelbilder eingebettet (rund 40 MB). Beim
     // Zurueckspielen liefen sie in den kleinen Browser-Speicher, der Vorgang brach OHNE Meldung ab - und zwar bevor die
     // Verkaeufe geschrieben waren (0 Bons, 0 Abschluesse). Jetzt: 1. Verkaeufe und Geldbelege ZUERST, 2. Artikelbilder
@@ -3772,12 +3806,17 @@ el("applyBackupImport").onclick=()=>{
     schritt("Verkäufe",()=>{saveTransactions(pendingBackupImport.transactions||[],false,{loeschen:true});});
     schritt("Trainingsverkäufe",()=>saveTransactions(b.trainingTransactions||[],true,{loeschen:true}));
     schritt("Stornos",()=>localStorage.setItem("kc_voids_v040",JSON.stringify(b.voids||[])));
-    schritt("Entnahmen",()=>{const{ohne,fotos}=kcEntnahmenOhneFotos(b.withdrawals||[]);localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(ohne));fotos.forEach(f=>kcBelegfotoAblegen(f.id,f).catch(err=>console.error("Belegfoto wiederherstellen",err)))});   // KC-KASSE-BELEGFOTO-INDEXEDDB
+    // KC-KASSE-BELEGFOTO-WIEDERHERSTELLEN (r140, E6): Die Fotos wurden nicht abgewartet - „vollständig ersetzt“ kam auch,
+    // wenn ein Foto nicht gespeichert werden konnte. Jetzt wird gewartet und jedes fehlende Foto gemeldet.
+    let fotoAblage=[];
+    schritt("Entnahmen",()=>{const{ohne,fotos}=kcEntnahmenOhneFotos(b.withdrawals||[]);localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(ohne));fotoAblage=fotos.map(f=>kcBelegfotoAblegen(f.id,f))});   // KC-KASSE-BELEGFOTO-INDEXEDDB
     schritt("Rabattprotokoll",()=>localStorage.setItem("kc_discount_audit_v020",JSON.stringify(b.discountAudit||[])));
     schritt("Abschlüsse",()=>localStorage.setItem(CLOSING_KEY,JSON.stringify(b.closings||[])));
     schritt("Wechselgeld, Trinkgeld, Gutscheine, Kontobuchungen",()=>schreibeGeldAblagen(b.geldAblagen));
     schritt("Einstellungen und Artikel",()=>applyConfig(configOhneEingebetteteBilder(b.config)));
     pendingBackupImport=null;el("applyBackupImport").disabled=true;
+    const fotoFehler=(await Promise.allSettled(fotoAblage)).filter(x=>x.status==="rejected");
+    if(fotoFehler.length){console.error("Belegfoto wiederherstellen",fotoFehler.map(x=>x.reason));fehler.push(`${fotoFehler.length} Belegfoto${fotoFehler.length===1?"":"s"} der Entnahmen (${fotoFehler[0].reason&&fotoFehler[0].reason.message?fotoFehler[0].reason.message:fotoFehler[0].reason})`)}
     if(fehler.length)showMessage("Wiederherstellung unvollständig","!",`Nicht übernommen: ${fehler.join(" · ")}. Alles andere aus der Sicherung ist zurück. Bitte die Sicherungsdatei aufbewahren und den Verwalter informieren.`);
     else showMessage("Backup wiederhergestellt","✓","Die lokalen Daten wurden vollständig ersetzt.");
   });
@@ -4014,30 +4053,37 @@ async function reverseCompletedTransaction(original,reason){
   if(Array.isArray(original.voucherPayments)&&original.voucherPayments.length)rec.voucherPayments=original.voucherPayments.map(v=>({code:v.code,amount:-Math.abs(Number(v.amount||0))}));
   if(original.type)rec.originalType=original.type;
   rec.recordHash=await sha256Hex(canonicalTransaction(rec));rows.push(rec);saveTransactions(rows);
-  if(!original.training&&window.KCGutschein?.gutschreiben){
+  // KC-KASSE-STORNO-SPEICHER-VOLL (r140, E3): Bisher kam die Bonnummer erst ganz am Ende, davor ungeschützte Schreibzugriffe.
+  // Bei vollem Speicher brach der Storno nach dem Gegenbon ab: Trinkgeld-Gegenbuchung fehlte (Überschuss im Abschluss),
+  // die Reklamationsauszahlung blieb stehen, das Mitglied blieb belastet und der nächste Bon bekam die Nummer des Gegenbons.
+  // Jetzt: Bonnummer sofort weiterzählen, jeder Folgeschritt einzeln geschützt und bei Fehlschlag vorgemerkt und sichtbar gemeldet.
+  state.master.nextBon++;
+  const probleme=[],schritt=(was,f)=>{if(!kcNachtragSchritt(`Storno ${rec.bon}: ${was}`,f))probleme.push(was)},still=(was,f)=>{try{f()}catch(err){console.error(`Storno ${rec.bon}: ${was}`,err)}};
+  schritt("Bonnummer",()=>saveMaster());
+  // Gutschrift nicht wiederholbar (sonst doppelt): bei Fehler nur sichtbar melden
+  try{if(!original.training&&window.KCGutschein?.gutschreiben){
     const ob=String(original.bon||original.bonNumber||"");
     (original.voucherPayments||[]).forEach(v=>window.KCGutschein.gutschreiben(v.code,Number(v.amount||0),{bon:rec.bon,originalBon:ob}));
     if(originalMethod==="voucher")window.KCGutschein.gutschreibenFuerBon(ob,{bon:rec.bon});
-  }
+  }}catch(err){console.error(`Storno ${rec.bon}: Gutschein`,err);probleme.push("Gutschein-Gutschrift (wird NICHT nachgetragen – Gutschein bitte prüfen)")}
   // Zu einem vollstaendig stornierten Bon gehoerende Trinkgeld-/Spendendatensaetze werden
   // nicht geloescht, sondern mit einer negativen Gegenbuchung neutralisiert. So bleibt die
   // Historie pruefbar und Tages-/Bargeldsummen werden exakt zurueckgedreht.
   const originalBon=String(original.bon||original.bonNumber||"");
   if(originalBon){
-    const tips=tipRecords(),linkedTips=tips.filter(t=>String(t.bonNumber||"")===originalBon&&Number(t.amount||0)>0&&!t.reversalOf);
-    for(const t of linkedTips)tips.push({...cloneData(t),id:crypto.randomUUID(),time:endTime,amount:-Math.abs(Number(t.amount||0)),source:`${t.source}-storno`,bonNumber:rec.bon,reversalOf:t.id,originalBon,note:`Storno zu ${originalBon}: ${reason}`});
-    if(linkedTips.length){localStorage.setItem("kc_tip_records",JSON.stringify(tips));tips.slice(-linkedTips.length).forEach(t=>kcSicherMeldenBeleg("trinkgeld",t));}
-    const donations=donationRecords(),linkedDonations=donations.filter(d=>String(d.bonNumber||"")===originalBon&&Number(d.amount||0)>0&&!d.reversalOf);
-    for(const d of linkedDonations)donations.push({...cloneData(d),id:crypto.randomUUID(),time:endTime,amount:-Math.abs(Number(d.amount||0)),source:`${d.source}-storno`,bonNumber:rec.bon,reversalOf:d.id,originalBon,note:`Storno zu ${originalBon}: ${reason}`});
-    if(linkedDonations.length)localStorage.setItem("kc_donation_records",JSON.stringify(donations));
+    const linkedTips=tipRecords().filter(t=>String(t.bonNumber||"")===originalBon&&Number(t.amount||0)>0&&!t.reversalOf);
+    for(const t of linkedTips){const g={...cloneData(t),id:crypto.randomUUID(),time:endTime,amount:-Math.abs(Number(t.amount||0)),source:`${t.source}-storno`,bonNumber:rec.bon,reversalOf:t.id,originalBon,note:`Storno zu ${originalBon}: ${reason}`};
+      if(!kcListeSpeichern("kc_tip_records",g))probleme.push(`Trinkgeld-Gegenbuchung ${money(g.amount)}`);still("Trinkgeld melden",()=>kcSicherMeldenBeleg("trinkgeld",g))}
+    const linkedDonations=donationRecords().filter(d=>String(d.bonNumber||"")===originalBon&&Number(d.amount||0)>0&&!d.reversalOf);
+    for(const d of linkedDonations){const g={...cloneData(d),id:crypto.randomUUID(),time:endTime,amount:-Math.abs(Number(d.amount||0)),source:`${d.source}-storno`,bonNumber:rec.bon,reversalOf:d.id,originalBon,note:`Storno zu ${originalBon}: ${reason}`};
+      if(!kcListeSpeichern("kc_donation_records",g))probleme.push(`Spenden-Gegenbuchung ${money(g.amount)}`)}
     // Separate Reklamationsauszahlungen liegen zusaetzlich im Entnahme-Protokoll. Wird der
     // zugehoerige Refund-Bon voll storniert, muss auch genau diese Bargeldbewegung neutralisiert
     // werden. Nicht loeschen: negative Gegenbuchung fuer eine pruefbare Historie.
-    const withdrawals=safeArray(WITHDRAWAL_KEY);
-    const linkedWithdrawals=withdrawals.filter(w=>w.reason==="Reklamation"
+    const linkedWithdrawals=safeArray(WITHDRAWAL_KEY).filter(w=>w.reason==="Reklamation"
       &&w.complaint?.refundTransactionId===original.transactionId
       &&Number(w.amount||0)>0&&!w.reversalOf);
-    for(const w of linkedWithdrawals)withdrawals.push({
+    const gegen=linkedWithdrawals.map(w=>({
       ...cloneData(w),
       withdrawalId:crypto.randomUUID(),
       time:endTime,
@@ -4048,29 +4094,39 @@ async function reverseCompletedTransaction(original,reason){
       reversalOf:w.withdrawalId,
       originalBon,
       note:`Storno zu Reklamationsbon ${originalBon}: ${reason}`
-    });
-    if(linkedWithdrawals.length){localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(withdrawals));withdrawals.slice(-linkedWithdrawals.length).forEach(w=>kcSicherMeldenBeleg("entnahme",w));}
+    }));
+    if(gegen.length){
+      // wiederholbar: nur hinzufügen, was noch nicht in der Liste steht
+      schritt("Gegenbuchung der Reklamationsauszahlung",()=>{const liste=safeArray(WITHDRAWAL_KEY);gegen.forEach(g=>{if(!liste.some(w=>w.withdrawalId===g.withdrawalId))liste.push(g)});localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(liste))});
+      gegen.forEach(w=>still("Entnahme melden",()=>kcSicherMeldenBeleg("entnahme",w)));
+    }
     if(linkedAccountEvent){
-      const accountEvents=kcEvents();
-      const accountIndex=accountEvents.findIndex(e=>e.eventId===linkedAccountEvent.eventId);
-      if(accountIndex>=0){
-        accountEvents[accountIndex]={...accountEvents[accountIndex],status:"void",voidedAt:endTime,voidReason:safeText(reason,300),voidReversalTransactionId:rec.transactionId};
-        kcWrite(KC_ACCOUNT_EVENTS_KEY,accountEvents);
-      }
+      schritt("Kontobuchung stornieren",()=>{
+        const accountEvents=kcEvents();
+        const accountIndex=accountEvents.findIndex(e=>e.eventId===linkedAccountEvent.eventId);
+        if(accountIndex>=0&&accountEvents[accountIndex].status!=="void"){
+          accountEvents[accountIndex]={...accountEvents[accountIndex],status:"void",voidedAt:endTime,voidReason:safeText(reason,300),voidReversalTransactionId:rec.transactionId};
+          kcWrite(KC_ACCOUNT_EVENTS_KEY,accountEvents);
+        }
+      });
     }
   }
   // KC-KASSE-STORNO-LIVE (16.12.2026, Wunsch Hansi): Storno sofort im Live-Verlauf melden (PC-Manager am Stand und zu Hause),
   // wie jeder Verkauf - nur zur Anzeige, nicht awaited, Fehler nur protokolliert. Gezaehlt/abgerechnet wird weiter ueber kcSicherMelden.
   try{if(!original.training&&window.KCSyncLiveEvent)window.KCSyncLiveEvent.send("sale",{registerId:rec.registerId,registerName:rec.registerName,operator:rec.operator,bon:rec.bon,type:"reversal",method:rec.method,due:rec.due,originalBon:rec.originalBon,itemCount:rec.items.filter(i=>!i.discountLine).length,time:rec.time})}catch(err){console.error("Live-Monitor Storno",err)}
-  state.master.nextBon++;saveMaster();recordAdminChange("transaction","reversal",rec.transactionId,original,rec);renderHeader();if(!original.training)kcSicherMelden(rec);return rec;
+  still("Änderungsprotokoll",()=>recordAdminChange("transaction","reversal",rec.transactionId,original,rec));still("Anzeige",()=>renderHeader());if(!original.training)still("Nachreichen",()=>kcSicherMelden(rec));
+  kcStornoProbleme=probleme;
+  if(probleme.length)kcSpeicherVollMelden(`Storno ${rec.bon} ist gebucht. ${probleme.join(", ")}:`);
+  return rec;
 }
+let kcStornoProbleme=[];
 function requestCompletedReversal(no){
   if(state.role!=="superadmin"||!adminSession)return showMessage("Nicht erlaubt","!","Gebuchte Bons dürfen nur im Hauptverwalter-Bereich storniert werden.");
   const original=allTransactions().find(row=>String(row.bon||row.bonNumber)===String(no));if(!original)return showMessage("Bon nicht gefunden","!",String(no));
   if(original.type==="reversal")return showMessage("Storno nicht möglich","!","Ein Gegenbon kann nicht nochmals vollständig storniert werden.");
   const reason=prompt("Grund für die vollständige Stornierung:","Fehlbuchung");if(!reason)return;
   const gegenbetrag=-Number(original.due??original.total??0);
-  askConfirm("Gebuchten Bon stornieren",`Für Bon ${no} wird ein protokollierter Gegenbon über ${money(gegenbetrag)} erzeugt.`,async()=>{try{const rec=await reverseCompletedTransaction(original,reason);el("bonPrintDialog").close();showMessage("Storno gebucht",money(rec.due),`Gegenbon ${rec.bon} wurde gespeichert.`)}catch(err){showMessage("Storno abgelehnt","!",err.message)}});
+  askConfirm("Gebuchten Bon stornieren",`Für Bon ${no} wird ein protokollierter Gegenbon über ${money(gegenbetrag)} erzeugt.`,async()=>{try{const rec=await reverseCompletedTransaction(original,reason);el("bonPrintDialog").close();if(!kcStornoProbleme.length)showMessage("Storno gebucht",money(rec.due),`Gegenbon ${rec.bon} wurde gespeichert.`)}catch(err){showMessage("Storno abgelehnt","!",err.message)}});
 }
 function decodeCashPayload(text){if(!text.startsWith("KCASH1:"))throw new Error("Ungültiger Bargeld-QR-Code");return JSON.parse(decodeURIComponent(escape(atob(text.slice(7)))))}
 function localBusinessDate(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`}
@@ -4725,8 +4781,15 @@ async function recordComplaintRefund(amount){
     // Erst die lokale, dauerhafte Speicherung bestätigen. Kein Warten auf Netz/Manager.
     if(!window.KCTransactionStore)throw new Error("Dauerhafter Umsatzspeicher fehlt");
     await window.KCTransactionStore.replaceAll(training?window.KCTransactionStore.STORE_TRAINING:window.KCTransactionStore.STORE_SALES,rows,{verbindlich:true});
-    if(training)_trainingTxCache=rows;else _txCache=rows;if(!training){state.master.nextBon++;saveMaster();kcSicherMelden(rec)}return rec;
+    if(training)_trainingTxCache=rows;else _txCache=rows;
+    // KC-KASSE-REKLAMATION-BONNUMMER (r140): Scheiterte saveMaster() (Speicher voll), warf das NACH dem gebuchten Bon - die
+    // Kasse meldete „nicht gebucht“, obwohl Bon und Auszahlung gebucht waren (Gefahr: zweite Auszahlung). Jetzt wie beim Storno:
+    // Bonnummer weiterzählen, Speichern vorgemerkt und nachgetragen, sichtbare Meldung über kcReklamationBonNrOffen.
+    kcReklamationBonNrOffen=null;
+    if(!training){state.master.nextBon++;if(!kcNachtragSchritt("Bonnummer",()=>saveMaster()))kcReklamationBonNrOffen=rec.bon;try{kcSicherMelden(rec)}catch(err){console.error("Reklamation nachreichen",err)}}
+    return rec;
 }
+let kcReklamationBonNrOffen=null;
 // 09.10.2026 (Betreiber: "unter Reklamation die Warengruppen wie auf der Kassenseite, darunter die Bilder
 // der Artikel mit einer Anzahl - z. B. 3 kalte Glühwein, die zusammen bestellt wurden; Schuss Rum und
 // Amaretto muss berücksichtigt werden"): mehrere Posten in EINEM Vorgang. posten=[{id,optionId,qty}].
@@ -4917,6 +4980,7 @@ el("saveWithdrawal").onclick=async()=>{
     if(withdrawalReason==="Reklamation")resetComplaint();
     setSystemHint(`${money(record.amount)} ${record.reason==="Reklamation"?`Reklamationsauszahlung · ${record.complaint.reason}`:`Entnahme · ${record.reason}${record.aushilfe?` · ${record.aushilfe.name}`:""}`} gespeichert`,record.reason==="Reklamation"?"error":"ok"); // KC-KASSE-AUSZAHLUNG-ROT
     kcGruenerHakenZeigen(record.reason==="Reklamation"?"Reklamationsauszahlung":"Entnahme");
+    if(complaintTransaction&&kcReklamationBonNrOffen===complaintTransaction.bon)kcSpeicherVollMelden(`Reklamationsbon ${complaintTransaction.bon} und Auszahlung sind gebucht (NICHT nochmal auszahlen), die nächste Bonnummer ist aber`);
     if(fotoFehler)setSystemHint(`${money(record.amount)} gespeichert – das Belegfoto konnte NICHT gespeichert werden`,"warn");
   }catch(err){
     console.error(err);
@@ -5409,6 +5473,7 @@ function saveManualTip(amount){
   if(!record)return setSystemHint("Bitte gültigen Trinkgeldbetrag eingeben","warn");
   setGiven(0);state.keypadBuffer="";
   el("tipDialog").close();
+  if(kcNachtragOffen())return;   // KC-KASSE-TRINKGELD-SPEICHER-VOLL (r140, E5): Fehlermeldung stehen lassen, kein „gespeichert“
   setSystemHint(`${money(record.amount)} Trinkgeld gespeichert`);
   kcGruenerHakenZeigen("Trinkgeld");
 }
@@ -5436,6 +5501,7 @@ el("tipBtn").onclick=()=>{
     const record=saveTipRecord(betrag,"manual-direct",bon,state.cart.length?"Direkt erfasster Trinkgeldbetrag bei offenem Bon":"Trinkgeld ohne offenen Verkaufsbon");
     if(!record)return setSystemHint("Trinkgeld konnte nicht gespeichert werden","warn");
     setGiven(0);state.keypadBuffer="";renderKeypadDisplay();
+    if(kcNachtragOffen())return;   // KC-KASSE-TRINKGELD-SPEICHER-VOLL (r140, E5)
     kcGruenerHakenZeigen("Trinkgeld");
     return setSystemHint(`${money(betrag)} Trinkgeld sofort verbucht`,"success","ein");
   }
