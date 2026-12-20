@@ -83,8 +83,8 @@ const vorNeuladenGefragt = (pg) => pg.evaluate(() => { const e = new Event('befo
   pruefe('Sicherheits-Befehle (sperren, leeren, verloren) laden weiter ohne Umweg neu', (fb.match(/^\s+location\.reload\(\);$/gm) || []).length === 3, String((fb.match(/^\s+location\.reload\(\);$/gm) || []).length));
   pruefe('Fernbefehle: Kasse und Schulungskasse haben dieselbe Fassung', fb === lies('schulung/pos/kc-sync-remote-command.js'));
   for (const d of ['pos', 'rechner']) pruefe(`${d}: Seite und Offline-Liste laden Programm-Version 1.2.0 und Fernbefehl 1.7.0`,
-    ['kc-programm-version.js?build=1.2.0', 'kc-sync-remote-command.js?build=1.7.1'].every((x) => lies(d + '/index.html').includes(x) && lies(d + '/service-worker.js').includes(x)));
-  pruefe('schulung/pos: Seite und Offline-Liste laden Fernbefehl 1.7.0', ['index.html', 'service-worker.js'].every((x) => lies('schulung/pos/' + x).includes('kc-sync-remote-command.js?build=1.7.1')));
+    ['kc-programm-version.js?build=1.2.0', 'kc-sync-remote-command.js?build=1.7.2'].every((x) => lies(d + '/index.html').includes(x) && lies(d + '/service-worker.js').includes(x)));
+  pruefe('schulung/pos: Seite und Offline-Liste laden Fernbefehl 1.7.0', ['index.html', 'service-worker.js'].every((x) => lies('schulung/pos/' + x).includes('kc-sync-remote-command.js?build=1.7.2')));
 
   const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP kasse-tablet.test 127.0.0.1'] });
   try {

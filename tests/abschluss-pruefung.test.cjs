@@ -15,8 +15,8 @@ for(const d of ['pos','schulung/pos']){
   pruefe(d+': Prüfmodul + Fern 1.1.0 + Fernbefehl 1.5.0 + app r98 in Seite und Zwischenspeicher',
     h.includes('<script src="kc-abschluss-pruefung.js?build=1.0.0"></script>')&&sw.includes('"./kc-abschluss-pruefung.js?build=1.0.0"')
     &&h.includes('kc-abschluss-fern.js?build=1.1.1')&&sw.includes('kc-abschluss-fern.js?build=1.1.1')
-    &&h.includes('kc-sync-remote-command.js?build=1.7.1')&&sw.includes('kc-sync-remote-command.js?build=1.7.1')
-    &&h.includes("'app.js?build=0.31.3.6-r137-mwst'")&&sw.includes('app.js?build=0.31.3.6-r137-mwst')
+    &&h.includes('kc-sync-remote-command.js?build=1.7.2')&&sw.includes('kc-sync-remote-command.js?build=1.7.2')
+    &&h.includes("'app.js?build=0.31.3.6-r138-speicher'")&&sw.includes('app.js?build=0.31.3.6-r138-speicher')
     &&h.includes("'kc-abschluss-schnell.js?build=1.0.1'")&&sw.includes('kc-abschluss-schnell.js?build=1.0.1'));
   for(const f of ['kc-abschluss-pruefung.js','kc-abschluss-fern.js','kc-sync-remote-command.js','kc-abschluss-schnell.js'])
     pruefe(d+': '+f+' gleich wie Kasse',read(d+'/'+f)===read('pos/'+f));

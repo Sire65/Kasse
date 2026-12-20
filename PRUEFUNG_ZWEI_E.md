@@ -196,3 +196,19 @@ Build-Kennung Kasse `0.31.3.6-r137-mwst`; MwSt-Kern 1.0.1, Export-Kern 1.4.1, `k
 `kc-cash-measure-central-sync` 1.0.2. Bestehende Tests angepasst: `dsfinvk-export` (Trinkgeld ist kein unbekannter Satz mehr: 2 statt 3), Versionsangaben in `dsfinvk-weitere-saetze`, `steuersatz-pfand-kombi`, `tagesgrenze-pfand` und die Build-Kennung r137.
 
 Weiter offen für die Steuerberatung (nicht geändert): Pfandspende als „Einzahlung“ mit Schlüssel 7 oder 5.
+
+# Paket r138 (20.12.2026) – dritte Prüfung, Teil C: Datenverlust bei vollem Speicher
+Test: `node tests/speicher-voll-c.test.cjs` (Kasse und Schulungskasse; der volle Speicher wird echt erzeugt – 12 Belegfotos à ~1 MB – bzw. gezielt für einen Speicherbereich nachgestellt).
+Gegenprobe: mit dem Stand r137 sind 28 von 31 Punkten rot. Grün bleiben dort nur die Punkte, die Bestehendes absichern: Vollsicherung mit Foto und gleiches Parken in der Schulung.
+
+| Befund | Jetzt |
+|---|---|
+| Belegfotos der Entnahmen (bis 1,8 MB je Foto) lagen im Entnahme-Eintrag in localStorage und wurden nie entfernt. Gemessen: nach 5 Fotos à ~1 MB war der Speicher voll, jede weitere Entnahme scheiterte (KC-KASSE-BELEGFOTO-INDEXEDDB) | Foto in eigener IndexedDB-Ablage `kc_belegfotos_v1` (Schlüssel = Entnahme-ID). Im Eintrag steht nur noch ein Verweis `{name,type,size,ablage:"indexeddb"}`. Vorhandene Fotos werden beim Start einmalig umgelagert. Vollsicherung und Umsatz-Export enthalten die Fotos wie bisher; eine Wiederherstellung lagert sie wieder aus. Fernlöschen löscht die Fotoablage mit. Ist die Fotoablage nicht verfügbar, wird die Entnahme ohne Foto gespeichert, mit Hinweis |
+| Bon parken bei vollem Speicher: der Schreibfehler wurde verschluckt, der Warenkorb geleert, „Bon geparkt“ gemeldet – der Bon war weg (KC-KASSE-PARKEN-SPEICHER-VOLL) | Warenkorb bleibt stehen; rote Meldung „Bon NICHT geparkt – der Speicher ist voll“ |
+| „Stimmt so“ (und Aufrunden, Wechselgeld/Pfand als Trinkgeld, Pfandspende) bei vollem Speicher: der Bon war gebucht, das Trinkgeld warf ungefangen und fehlte; der Abschluss zeigte einen Überschuss (KC-KASSE-SPEICHER-VOLL-SICHTBAR) | Das Trinkgeld bzw. die Spende bleibt im Arbeitsspeicher und zählt in allen Auswertungen mit. Rote Meldung „NICHT dauerhaft gespeichert – Kasse nicht neu laden“; die „verbucht“-Meldung überschreibt sie nicht. Nachtrag automatisch, sobald Platz ist (spätestens alle 20 s, nach dem Umlagern der Fotos, beim nächsten Speichern). Beim Schließen der Seite fragt der Browser nach |
+| Reklamation (alter Weg über das Entnahmefenster): der Erstattungsbon wurde zuerst gebucht, danach scheiterte das Protokoll. Die Kasse meldete einen Fehler; erneutes Tippen zahlte ein zweites Mal aus (KC-KASSE-REKLAMATION-NICHT-DOPPELT) | Vorher wird geprüft, ob das Protokoll Platz hat. Wenn nicht, wird nichts gebucht („Reklamation NICHT gebucht, es wurde nichts ausgezahlt“). Scheitert das Protokoll trotzdem nach der Buchung, merkt sich die Kasse den Vorgang („NICHT nochmal auszahlen“). Erneutes Tippen trägt dann nur das Protokoll nach, ohne zweite Auszahlung |
+
+Build-Kennung Kasse `0.31.3.6-r138-speicher`, `kc-oberflaechen-anwenden` 0.9.26, `kc-sync-remote-command` 1.7.2.
+Bestehende Tests angepasst:
+- `manager-verkaeufe-abholen`: Das Foto wird jetzt in der Fotoablage gesucht. Es gibt 8 statt 7 sichere Meldestellen, neu ist das nachgetragene Reklamationsprotokoll.
+- Build-Kennung r138 in allen Tests.

@@ -714,6 +714,94 @@ const TRANSACTION_KEY="kc_transactions_v040";
 const TRAINING_TRANSACTION_KEY="kc_training_transactions_v040";
 const TRANSACTION_MIGRATION_KEY="kc_transactions_migrated_v018";
 const WITHDRAWAL_KEY="kc_cash_withdrawals_v018";
+// KC-KASSE-BELEGFOTO-INDEXEDDB (r138, Paket C): Belegfotos der Entnahmen (Bild als data-URL, bis 1,8 MB)
+// lagen bisher MIT im Entnahme-Eintrag in localStorage und wurden nie entfernt. Nach 10-20 Fotos war der
+// Speicher voll - danach scheiterten Parken, Trinkgeld und Reklamationsprotokoll. Jetzt liegt das Foto in
+// einer eigenen IndexedDB-Ablage (Schluessel = withdrawalId); im Eintrag steht nur noch ein kleiner Verweis
+// {name,type,size,ablage:"indexeddb"}. Vorhandene Fotos werden beim Start einmalig umgelagert.
+// Sicherung und Umsatz-Export holen die Fotos wieder dazu; eine Wiederherstellung lagert sie wieder aus.
+const KC_BELEGFOTO_DB="kc_belegfotos_v1",KC_BELEGFOTO_STORE="fotos";
+let kcBelegfotoDbVersprechen=null;
+function kcBelegfotoDb(){
+  if(kcBelegfotoDbVersprechen)return kcBelegfotoDbVersprechen;
+  kcBelegfotoDbVersprechen=new Promise((ja,nein)=>{
+    if(!("indexedDB" in window))return nein(new Error("Kein Fotospeicher auf diesem Gerät"));
+    const a=indexedDB.open(KC_BELEGFOTO_DB,1);
+    a.onupgradeneeded=()=>{if(!a.result.objectStoreNames.contains(KC_BELEGFOTO_STORE))a.result.createObjectStore(KC_BELEGFOTO_STORE,{keyPath:"id"})};
+    a.onsuccess=()=>ja(a.result);a.onerror=()=>nein(a.error||new Error("Fotospeicher nicht verfügbar"));
+  });
+  kcBelegfotoDbVersprechen.catch(()=>{kcBelegfotoDbVersprechen=null});
+  return kcBelegfotoDbVersprechen;
+}
+function kcBelegfotoVerweis(anhang){return{name:String(anhang?.name||""),type:String(anhang?.type||""),size:Number(anhang?.size||0),ablage:"indexeddb"}}
+async function kcBelegfotoAblegen(id,anhang){
+  if(!id||!anhang?.data)throw new Error("Kein Belegfoto");
+  const db=await kcBelegfotoDb();
+  await new Promise((ja,nein)=>{const t=db.transaction(KC_BELEGFOTO_STORE,"readwrite");t.objectStore(KC_BELEGFOTO_STORE).put({id,name:anhang.name||"",type:anhang.type||"",size:Number(anhang.size||0),data:anhang.data});t.oncomplete=()=>ja();t.onerror=()=>nein(t.error);t.onabort=()=>nein(t.error||new Error("Belegfoto nicht gespeichert"))});
+  return kcBelegfotoVerweis(anhang);
+}
+async function kcBelegfotoHolen(id){
+  const db=await kcBelegfotoDb();
+  return new Promise((ja,nein)=>{const r=db.transaction(KC_BELEGFOTO_STORE,"readonly").objectStore(KC_BELEGFOTO_STORE).get(id);r.onsuccess=()=>ja(r.result||null);r.onerror=()=>nein(r.error)});
+}
+// Fuer Sicherung/Export: Verweise wieder durch das vollstaendige Foto ersetzen (Format wie bisher).
+async function kcEntnahmenMitFotos(rows){
+  const aus=[];
+  for(const w of rows||[]){
+    if(w?.receiptAttachment?.ablage==="indexeddb"&&!w.receiptAttachment.data&&w.withdrawalId){
+      let f=null;try{f=await kcBelegfotoHolen(w.withdrawalId)}catch(err){console.error("Belegfoto lesen",err)}
+      aus.push(f?{...w,receiptAttachment:{name:f.name,type:f.type,size:f.size,data:f.data}}:w);
+    }else aus.push(w);
+  }
+  return aus;
+}
+// Zerlegen: Eintraege mit Foto -> Eintraege mit Verweis + Liste der Fotos.
+function kcEntnahmenOhneFotos(rows){
+  const fotos=[];
+  const ohne=(Array.isArray(rows)?rows:[]).map(w=>{
+    if(w&&w.withdrawalId&&typeof w.receiptAttachment?.data==="string"&&w.receiptAttachment.data){fotos.push({id:w.withdrawalId,...w.receiptAttachment});return{...w,receiptAttachment:kcBelegfotoVerweis(w.receiptAttachment)}}
+    return w;
+  });
+  return{ohne,fotos};
+}
+async function kcBelegfotosAuslagern(){
+  const{fotos}=kcEntnahmenOhneFotos(safeArray(WITHDRAWAL_KEY));
+  if(!fotos.length)return 0;
+  const ok=new Set();
+  for(const f of fotos){try{await kcBelegfotoAblegen(f.id,f);ok.add(f.id)}catch(err){console.error("Belegfoto auslagern",err)}}
+  if(!ok.size)return 0;
+  const aktuell=safeArray(WITHDRAWAL_KEY).map(w=>w&&ok.has(w.withdrawalId)&&w.receiptAttachment?.data?{...w,receiptAttachment:kcBelegfotoVerweis(w.receiptAttachment)}:w);
+  localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(aktuell));
+  try{kcNachtragVersuchen()}catch(err){}
+  return ok.size;
+}
+window.__kcBelegfotosAusgelagert=new Promise(r=>setTimeout(()=>kcBelegfotosAuslagern().then(r,err=>{console.error("Belegfotos auslagern",err);r(0)}),0));
+// KC-KASSE-SPEICHER-VOLL-SICHTBAR (r138, Paket C): Trinkgeld/Spende wurden NACH dem gebuchten Bon in
+// localStorage geschrieben, ohne Fehlerbehandlung. Bei vollem Speicher warf das ungefangen: der Bon war
+// gebucht, das Trinkgeld fehlte, der Abschluss zeigte einen Ueberschuss. Jetzt bleibt ein nicht
+// speicherbarer Eintrag im Arbeitsspeicher, zaehlt in allen Auswertungen mit, wird sichtbar gemeldet und
+// automatisch nachgetragen, sobald wieder Platz ist.
+const kcNichtGespeichert={kc_tip_records:[],kc_donation_records:[]};
+function kcListeMitNachtrag(key){
+  let roh=[];try{roh=JSON.parse(localStorage.getItem(key)||"[]");if(!Array.isArray(roh))roh=[]}catch(err){roh=[]}
+  const offen=kcNichtGespeichert[key]||[];
+  return offen.length?roh.concat(offen.filter(o=>!roh.some(r=>r&&r.id===o.id))):roh;
+}
+function kcListeSpeichern(key,record){
+  const offen=kcNichtGespeichert[key],list=kcListeMitNachtrag(key);
+  if(record&&!list.some(r=>r&&r.id===record.id))list.push(record);
+  try{localStorage.setItem(key,JSON.stringify(list));offen.length=0;return true}
+  catch(err){if(record&&!offen.some(r=>r.id===record.id))offen.push(record);console.error("Speicher voll",key,err);return false}
+}
+function kcNachtragOffen(){return kcNichtGespeichert.kc_tip_records.length+kcNichtGespeichert.kc_donation_records.length}
+function kcNachtragVersuchen(){Object.keys(kcNichtGespeichert).forEach(key=>{if(kcNichtGespeichert[key].length)kcListeSpeichern(key,null)});return kcNachtragOffen()}
+function kcSpeicherVollMelden(was){
+  const text=`${was} NICHT dauerhaft gespeichert – Speicher voll. Kasse NICHT neu laden; der Eintrag wird nachgetragen, sobald Platz ist.`;
+  try{setSystemHint(text,"error")}catch(err){}
+  try{showMessage("Speicher voll","!",text)}catch(err){}
+}
+setInterval(()=>{try{if(kcNachtragOffen())kcNachtragVersuchen()}catch(err){}},20000);
+window.addEventListener("beforeunload",e=>{try{if(kcNachtragOffen())kcNachtragVersuchen();if(kcNachtragOffen()||kcReklamationNachtrag){e.preventDefault();e.returnValue="Noch nicht gespeicherte Einträge"}}catch(err){}});
 const CLOSING_KEY="kc_closings";
 const TUV_REPORT_KEY="kc_tuv_last_v018";
 const toCents=value=>Math.round(Number(value||0)*100);
@@ -2112,7 +2200,7 @@ el("clearDiscountBtn").onclick=()=>{if(positionDiscountTargetKey){const item=sta
 el("exitDiscountModeBtn")?.addEventListener("click",()=>{const hadDiscount=discountAmount()>0;if(hadDiscount)recordDiscountAudit("remove");resetDiscount();renderCart();setSystemHint("Rabattmodus beendet")});
 
 function tipRecords(){
-  return JSON.parse(localStorage.getItem("kc_tip_records")||"[]");
+  return kcListeMitNachtrag("kc_tip_records");   // KC-KASSE-SPEICHER-VOLL-SICHTBAR
 }
 // 09.09.2026 (Betreiber, Pfandrückgabe): "Kunde sagt: kannste behalten als Trinkgeld." - EIN
 // Tipp statt Umweg über die Zahlen-Seite. Der Bon wird normal gespeichert (Nachweis, dass das
@@ -2127,6 +2215,7 @@ async function pfandAlsTrinkgeldVerbuchen(){
   const rec=await completeSale("pfand-trinkgeld",{silent:true,payoutHandledWithoutCash:true});
   if(!rec)return;
   saveTipRecord(betrag,"pfand-behalten",rec.bon,"Pfandrückgabe - Kunde wollte kein Geld zurück");
+  if(kcNachtragOffen())return;   // KC-KASSE-SPEICHER-VOLL-SICHTBAR: Fehlermeldung stehen lassen
   // 10.09.2026 (Betreiber: "nach jeder Buchung ein Fenster mit grünem Haken... Pfeile nutzen,
   // rechts für Ausgabe"): statt eines Fensters zum Wegtippen jetzt dieselbe Meldungszeile wie
   // überall - verschwindet von selbst/durch die nächste Buchung, kein Tippen nötig.
@@ -2145,6 +2234,7 @@ async function pfandAlsSpendeVerbuchen(){
   const rec=await completeSale("pfand-spende",{silent:true,payoutHandledWithoutCash:true});
   if(!rec)return;
   saveDonationRecord(betrag,"pfand-spende",rec.bon,"Pfandrückgabe - Kunde wollte als Spende für den Verein");
+  if(kcNachtragOffen())return;   // KC-KASSE-SPEICHER-VOLL-SICHTBAR
   setSystemHint(`${money(betrag)} Spende verbucht`,"success","aus");
 }
 // 10.09.2026 (Betreiber: "ein Kunde gibt mir 2 Euro und sagt Trinkgeld, ich klicke auf den
@@ -2162,10 +2252,11 @@ async function wechselgeldAlsTrinkgeldVerbuchen(){
   const rec=await completeSale("cash-trinkgeld",{silent:true,changeTarget:state.given});
   if(!rec)return;
   saveTipRecord(betrag,"wechselgeld-behalten",rec.bon,"Kunde wollte das Wechselgeld als Trinkgeld");
+  if(kcNachtragOffen())return;   // KC-KASSE-SPEICHER-VOLL-SICHTBAR
   setSystemHint(`${money(betrag)} Trinkgeld verbucht`,"success","aus");
 }
 function donationRecords(){
-  return JSON.parse(localStorage.getItem("kc_donation_records")||"[]");
+  return kcListeMitNachtrag("kc_donation_records");   // KC-KASSE-SPEICHER-VOLL-SICHTBAR
 }
 function saveDonationRecord(amount,source,bonNumber=null,note=""){
   const value=Number(amount||0);
@@ -2182,9 +2273,7 @@ function saveDonationRecord(amount,source,bonNumber=null,note=""){
     note:note||"",
     training:!!state.master.trainingMode
   };
-  const list=donationRecords();
-  list.push(record);
-  localStorage.setItem("kc_donation_records",JSON.stringify(list));
+  if(!kcListeSpeichern("kc_donation_records",record))kcSpeicherVollMelden(`Spende ${money(record.amount)}`);
   return record;
 }
 function saveTipRecord(amount,source,bonNumber=null,note=""){
@@ -2202,9 +2291,7 @@ function saveTipRecord(amount,source,bonNumber=null,note=""){
     note:note||"",
     training:!!state.master.trainingMode
   };
-  const list=tipRecords();
-  list.push(record);
-  localStorage.setItem("kc_tip_records",JSON.stringify(list));
+  if(!kcListeSpeichern("kc_tip_records",record))kcSpeicherVollMelden(`Trinkgeld ${money(record.amount)}`);
   kcSicherMeldenBeleg("trinkgeld",record);
   return record;
 }
@@ -2250,6 +2337,7 @@ async function applyRoundUp(target){
   if(!rec)return;
   saveTipRecord(tip,"aufrunden",rec.bon,`Aufgerundet auf ${money(target)}`);
   el("roundUpDialog").close();
+  if(kcNachtragOffen())return;   // KC-KASSE-SPEICHER-VOLL-SICHTBAR
   // 10.09.2026: dieselbe kurze, von-selbst-verschwindende Meldungszeile wie bei den anderen
   // Buchungen, statt eines Fensters zum Wegtippen.
   setSystemHint(`${money(tip)} Trinkgeld verbucht${change>0?` · ${money(change)} Rückgeld`:""}`,"success","aus");
@@ -3567,7 +3655,7 @@ el("exportEncryptedSales").onclick=async()=>{
   if(!secureAuthOk())return showMessage("Nicht erlaubt","!","Bitte zuerst als Hauptverwalter anmelden.");
   if(!verschluesselungVerfuegbar())return meldeKeineVerschluesselung();
   const password=el("salesExportPassword").value;if(!password)return showMessage("Passwort fehlt","!","Bitte Dateipasswort eingeben.");
-  const payload={format:"KC_SALES_EXPORT",version:5,createdAt:new Date().toISOString(),registerId:state.master.registerId||"KASSE-01",registerName:state.master.registerName||"Kasse 1",transactions:readTransactions(),tips:tipRecords(),donations:donationRecords(),withdrawals:safeArray(WITHDRAWAL_KEY),discountAudit:safeArray("kc_discount_audit_v020"),cashMovements:safeArray("kc_cash_movements"),cashImportAudit:safeArray("kc_cash_import_audit")};
+  const payload={format:"KC_SALES_EXPORT",version:5,createdAt:new Date().toISOString(),registerId:state.master.registerId||"KASSE-01",registerName:state.master.registerName||"Kasse 1",transactions:readTransactions(),tips:tipRecords(),donations:donationRecords(),withdrawals:await kcEntnahmenMitFotos(safeArray(WITHDRAWAL_KEY)),discountAudit:safeArray("kc_discount_audit_v020"),cashMovements:safeArray("kc_cash_movements"),cashImportAudit:safeArray("kc_cash_import_audit")};
   const encrypted=await encryptObject(payload,password);
   downloadText(`${payload.registerId}_Umsaetze_${new Date().toISOString().slice(0,10)}.kcsales`,JSON.stringify(encrypted),"application/octet-stream");
 };
@@ -3663,7 +3751,7 @@ function schreibeGeldAblagen(ablagen){
 }
 async function baueVollsicherung(){
   const pkg=await buildConfigPackage(true);
-  const backup={format:"KCB_BACKUP_1",formatVersion:6,createdAt:new Date().toISOString(),geldAblagen:leseGeldAblagen(),config:pkg,transactions:readTransactions(),trainingTransactions:readTrainingTransactions(),voids:safeArray("kc_voids_v040"),withdrawals:safeArray(WITHDRAWAL_KEY),discountAudit:safeArray("kc_discount_audit_v020"),closings:safeArray(CLOSING_KEY)};
+  const backup={format:"KCB_BACKUP_1",formatVersion:6,createdAt:new Date().toISOString(),geldAblagen:leseGeldAblagen(),config:pkg,transactions:readTransactions(),trainingTransactions:readTrainingTransactions(),voids:safeArray("kc_voids_v040"),withdrawals:await kcEntnahmenMitFotos(safeArray(WITHDRAWAL_KEY)),discountAudit:safeArray("kc_discount_audit_v020"),closings:safeArray(CLOSING_KEY)};
   backup.checksum=await sha256Hex(JSON.stringify(backup));
   return backup;
 }
@@ -3794,7 +3882,7 @@ el("applyBackupImport").onclick=()=>{
     schritt("Verkäufe",()=>{saveTransactions(pendingBackupImport.transactions||[],false,{loeschen:true});});
     schritt("Trainingsverkäufe",()=>saveTransactions(b.trainingTransactions||[],true,{loeschen:true}));
     schritt("Stornos",()=>localStorage.setItem("kc_voids_v040",JSON.stringify(b.voids||[])));
-    schritt("Entnahmen",()=>localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(b.withdrawals||[])));
+    schritt("Entnahmen",()=>{const{ohne,fotos}=kcEntnahmenOhneFotos(b.withdrawals||[]);localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(ohne));fotos.forEach(f=>kcBelegfotoAblegen(f.id,f).catch(err=>console.error("Belegfoto wiederherstellen",err)))});   // KC-KASSE-BELEGFOTO-INDEXEDDB
     schritt("Rabattprotokoll",()=>localStorage.setItem("kc_discount_audit_v020",JSON.stringify(b.discountAudit||[])));
     schritt("Abschlüsse",()=>localStorage.setItem(CLOSING_KEY,JSON.stringify(b.closings||[])));
     schritt("Wechselgeld, Trinkgeld, Gutscheine, Kontobuchungen",()=>schreibeGeldAblagen(b.geldAblagen));
@@ -4698,6 +4786,7 @@ function abschlussFuerDruck(code){
 }
 el("printClosingCode").onclick=()=>{const code=el("closingPayload").value;if(!code)return setSystemHint("Zuerst Abschlusscode erzeugen","warn");const image=el("closingQrCanvas").toDataURL("image/png"),s=abschlussFuerDruck(code),w=window.open("","_blank");w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Tagesabschluss</title><style>body{font-family:Arial;max-width:720px;margin:30px auto}img{width:280px;image-rendering:pixelated}dl{display:grid;grid-template-columns:1fr auto;gap:8px}dt,dd{border-bottom:1px solid #ddd;padding:6px}dd{font-weight:bold}</style></head><body><h1>Tagesabschluss ${escapeHtml(s.registerName||state.master.registerName)}</h1><p>${new Date(s.createdAt||Date.now()).toLocaleString("de-DE")}</p><dl><dt>Anfangsbestand + Nachfüllungen</dt><dd>${money(s.cashIn)}</dd><dt>Barverkäufe</dt><dd>${money(s.cashSales)}</dd><dt>Bar-Trinkgeld / Aufrundung</dt><dd>${money(s.cashTips)}</dd><dt>Entnahmen</dt><dd>${money(s.cashOut)}</dd><dt>Erwarteter Bestand</dt><dd>${money(s.expectedCash)}</dd></dl><img src="${image}" alt="Abschluss-QR"><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()};
 
+let kcReklamationNachtrag=null;   // KC-KASSE-REKLAMATION-NICHT-DOPPELT
 let withdrawalReason="",withdrawalReceiptAvailable=false,withdrawalReceiptAttachment=null,complaintReason="",complaintArticles=new Map(),complaintCategory="Alle";
 function complaintProducts(){return PRODUCTS.filter(product=>isActiveRecord(product)&&product.category!=="Pfand"&&!product.manualDeposit&&Number(product.price||0)>0).sort((a,b)=>String(a.category).localeCompare(String(b.category),"de")||String(a.name).localeCompare(String(b.name),"de"))}
 function complaintArticleTotal(){return fromCents([...complaintArticles.entries()].reduce((sum,[id,qty])=>{const product=PRODUCTS.find(item=>item.id===id);return sum+(product?toCents(Number(product.price||0)*qty):0)},0))}
@@ -4991,31 +5080,69 @@ el("saveWithdrawal").onclick=async()=>{
       resetComplaint();
       return;
     }
-    const complaintTransaction=withdrawalReason==="Reklamation"?await recordComplaintRefund(+amount.toFixed(2)):null;
+    // KC-KASSE-REKLAMATION-NICHT-DOPPELT (r138, Paket C): Bisher wurde der Rueckerstattungs-Bon zuerst
+    // gebucht und erst DANACH das Protokoll in localStorage geschrieben. War der Speicher voll, stand der Bon
+    // schon in der Ablage, die Kasse meldete aber einen Fehler - erneutes Tippen buchte die Erstattung
+    // ein zweites Mal. Jetzt: 1. vorher pruefen, ob das Protokoll Platz hat (sonst wird NICHTS gebucht),
+    // 2. scheitert das Protokoll trotzdem, merkt sich die Kasse den gebuchten Vorgang; erneutes Tippen
+    // traegt nur das Protokoll nach und bucht kein zweites Mal.
+    if(kcReklamationNachtrag){
+      const offen=kcReklamationNachtrag,vorher=safeArray(WITHDRAWAL_KEY);
+      if(!vorher.some(w=>w.withdrawalId===offen.withdrawalId)){
+        try{localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify([...vorher,offen]))}
+        catch(err){throw new Error(`Speicher voll – die Reklamationsauszahlung (Bon ${offen.complaint?.refundBon||"?"}) ist bereits gebucht, nur das Protokoll fehlt. NICHT nochmal auszahlen; Speicher freigeben und erneut tippen.`)}
+        kcSicherMeldenBeleg("entnahme",offen);
+      }
+      kcReklamationNachtrag=null;
+      if(withdrawalReason==="Reklamation"){
+        el("withdrawDialog").close();resetComplaint();
+        setSystemHint(`Reklamationsprotokoll zu Bon ${offen.complaint?.refundBon||"?"} nachgetragen – keine zweite Auszahlung`,"ok");
+        return;
+      }
+    }
+    // KC-KASSE-BELEGFOTO-INDEXEDDB: das Foto zuerst in die eigene Ablage, im Eintrag nur der Verweis.
+    const withdrawalId=crypto.randomUUID();
+    let fotoVerweis=null,fotoFehler=false;
+    if(withdrawalReceiptAttachment?.data){try{fotoVerweis=await kcBelegfotoAblegen(withdrawalId,withdrawalReceiptAttachment)}catch(err){console.error("Belegfoto",err);fotoFehler=true}}
     const rows=safeArray(WITHDRAWAL_KEY);
     const articleTotal=withdrawalReason==="Reklamation"?complaintArticleTotal():0;
+    let complaintTransaction=null;
     const record={
-      withdrawalId:crypto.randomUUID(),time:new Date().toISOString(),
+      withdrawalId,time:new Date().toISOString(),
       registerId:state.master.registerId,registerName:state.master.registerName,
       operator:state.master.operatorName,amount:+amount.toFixed(2),amountCents:toCents(amount),
       reason:withdrawalReason,note:safeText(el("withdrawNote").value,500),
-      receiptAvailable:withdrawalReceiptAvailable,receiptAttachment:withdrawalReceiptAttachment,
+      receiptAvailable:withdrawalReceiptAvailable,receiptAttachment:fotoVerweis,
       training:!!state.master.trainingMode,
       aushilfe:withdrawalReason===KC_AUSHILFE_GRUND&&withdrawalAushilfe?{...withdrawalAushilfe}:null,
       complaint:withdrawalReason==="Reklamation"?{
         reason:complaintReason,reference:safeText(el("complaintBonReference").value,40)||null,
         articles:[...complaintArticles.entries()].map(([id,qty])=>{const product=PRODUCTS.find(item=>item.id===id);return{id,name:product?.name||id,qty,unitPrice:Number(product?.price||0),total:fromCents(toCents(Number(product?.price||0)*qty))}}),
         articleTotal,adjustment:fromCents(toCents(amount)-toCents(articleTotal)),
-        refundTransactionId:complaintTransaction?.transactionId||null,refundBon:complaintTransaction?.bon||null
+        refundTransactionId:null,refundBon:null
       }:null
     };
+    if(withdrawalReason==="Reklamation"){
+      const probe={...record,complaint:{...record.complaint,refundTransactionId:crypto.randomUUID(),refundBon:"X".repeat(Math.max(16,String(bonText()).length))}};
+      try{localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify([...rows,probe]))}
+      catch(err){throw new Error("Speicher voll – Reklamation NICHT gebucht, es wurde nichts ausgezahlt. Bitte Speicher freigeben.")}
+      try{localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(rows))}catch(err){console.error(err)}
+      complaintTransaction=await recordComplaintRefund(+amount.toFixed(2));
+      record.complaint.refundTransactionId=complaintTransaction?.transactionId||null;
+      record.complaint.refundBon=complaintTransaction?.bon||null;
+    }
     rows.push(record);
-    localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(rows));
+    try{localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(rows))}
+    catch(err){
+      if(complaintTransaction){kcReklamationNachtrag=record;throw new Error(`Auszahlung ist gebucht (Bon ${complaintTransaction.bon}), das Protokoll konnte nicht gespeichert werden (Speicher voll). NICHT nochmal auszahlen – nach dem Freigeben erneut tippen, dann wird nur das Protokoll nachgetragen.`)}
+      throw new Error("Speicher voll – Entnahme NICHT gespeichert. Bitte Speicher freigeben.");
+    }
     kcSicherMeldenBeleg("entnahme",record);
     el("withdrawDialog").close();
     if(withdrawalReason==="Reklamation")resetComplaint();
     setSystemHint(`${money(record.amount)} ${record.reason==="Reklamation"?`Reklamationsauszahlung · ${record.complaint.reason}`:`Entnahme · ${record.reason}${record.aushilfe?` · ${record.aushilfe.name}`:""}`} gespeichert`,record.reason==="Reklamation"?"error":"ok"); // KC-KASSE-AUSZAHLUNG-ROT
     kcGruenerHakenZeigen(record.reason==="Reklamation"?"Reklamationsauszahlung":"Entnahme");
+    if(fotoFehler)setSystemHint(`${money(record.amount)} gespeichert – das Belegfoto konnte NICHT gespeichert werden`,"warn");
   }catch(err){
     console.error(err);
     setSystemHint(err?.message||"Entnahme konnte nicht gespeichert werden","error");
@@ -6675,6 +6802,7 @@ el("exactCashBtn")?.addEventListener("click",async()=>{
   const record=await completeSale("cash-exact-tip",{silent:true,changeTarget:received});
   if(!record)return;
   if(toCents(tip)>0)saveTipRecord(tip,"stimmt-so",record.bon||bonNumber,`${money(received)} erhalten · ${money(due)} zu zahlen · kein Rückgeld`);
+  if(kcNachtragOffen())return;   // KC-KASSE-SPEICHER-VOLL-SICHTBAR: Fehlermeldung stehen lassen
   showExactCashSettlementNotice({due,received,tip});
   setSystemHint(tip>0?`${money(due)} zahlen · ${money(received)} erhalten · kein Rückgeld · ${money(tip)} Trinkgeld verbucht`:`${money(due)} zahlen · ${money(received)} erhalten · passend bezahlt`);
 });
