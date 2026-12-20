@@ -288,6 +288,7 @@ Bestehende Tests angepasst:
 - nur Versionsangaben: `steuersatz-pfand-kombi`, `tagesgrenze-pfand`, `manager-storno-ursprung`, `pruefung-zwei-b` (Import-Kern 0.5.5, Sonderbuchungen 1.0.4); Fernbefehl 1.7.3 / Stammdaten-Abgleich 1.2.2 / dev-quick-access 0.29.24 in `abschluss-fern`, `abschluss-pruefung`, `fernmodus-platz`, `geraete-neustart`, `kassen-nachricht`, `mitglieder-nachricht`, `sw-daten-frisch`, `stammdaten-sparsam`, `finance-uebergabe-erledigt`, `supergau-neustart-ohne-kassen-pc`; Build-Kennung r140 in allen Tests.
 - `dsfinvk-export`: Prüfung „.kcpos trägt alle Einstellungen“ nimmt auch die Form über `KCKassenEinstellungen(...)` an.
 - Quelltext-Prüfungen auf die neue, geschützte Form: `kasse-pruefung-08-10` (Bonnummer nach dem Verkauf über `kcNachtragSchritt` statt still über `sicher`), `kasse-storno-live` (`kcSicherMelden` im Storno über `still(...)`). Die Absicherung selbst bleibt.
+- `manager-verkaeufe-abholen` (läuft im SuperGAU-Audit, nicht in der Laufliste): Storno und Reklamation melden weiter sicher, jetzt in der geschützten Form (Storno über `still("Nachreichen",…)`, Reklamations-Bonnummer über `kcNachtragSchritt`).
 
 Geprüft, kein Fehler: Im Pfand-Modus „manuell“ hängt kein Pfand am Getränk (`deposits` leer), der Abzug im Import-Kern trifft dort also nichts.
 Bekannt, nicht geändert: Spenden werden (anders als Trinkgeld) nicht über `kcSicherMeldenBeleg` an den Kassen-PC gemeldet – war schon so, eigene Entscheidung.

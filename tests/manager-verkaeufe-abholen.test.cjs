@@ -72,8 +72,8 @@ async function verkaufe(seite, ids) {
 // Kasse + Schulung: Storno und Reklamation werden nach dem Speichern über den sicheren Weg gemeldet (wie jeder Verkauf)
 for (const datei of ['pos/app.js', 'schulung/pos/app.js']) {
   const q = fs.readFileSync(path.join(WURZEL, datei), 'utf8');
-  p(`${datei}: Storno meldet sicher`, q.includes('renderHeader();if(!original.training)kcSicherMelden(rec);return rec;'));
-  p(`${datei}: Reklamation meldet sicher`, q.includes('if(!training){state.master.nextBon++;saveMaster();kcSicherMelden(rec)}return rec;'));
+  p(`${datei}: Storno meldet sicher`, q.includes('still("Anzeige",()=>renderHeader());if(!original.training)still("Nachreichen",()=>kcSicherMelden(rec));') /* r140: Storno-Schritte geschützt */);
+  p(`${datei}: Reklamation meldet sicher`, q.includes('if(!training){state.master.nextBon++;if(!kcNachtragSchritt("Bonnummer",()=>saveMaster()))kcReklamationBonNrOffen=rec.bon;try{kcSicherMelden(rec)}catch(err){console.error("Reklamation nachreichen",err)}}\n    return rec;') /* r140: Bonnummer als Nachtrag-Schritt */);
   p(`${datei}: Trinkgeld, Entnahme, Reklamations-Protokoll und Storno-Gegenbuchungen melden sicher (8 Stellen; r127: Reklamationsprotokoll mit dem Bon; r138: nachgetragenes Reklamationsprotokoll)`, (q.match(/kcSicherMeldenBeleg\("(trinkgeld|entnahme)",/g) || []).length === 8);
   p(`${datei}: Meldung kann die Buchung nicht stören (try/catch, Training ausgeschlossen)`, /function kcSicherMelden\(rec\)\{try\{if\(rec&&!rec\.training&&/.test(q));
 }
