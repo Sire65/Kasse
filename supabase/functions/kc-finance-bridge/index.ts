@@ -36,6 +36,22 @@ async function moneyButlerRole(client:any,link:any){
   return ['admin','manager','operator'].includes(role)?role:null;
 }
 
+// KC-F-M15 (21.12.2026, Prüfung fünf): Geld-Datensätze werden über correlation_id nie mehr still überschrieben.
+// Vorher: upsert(onConflict correlation_id) – eine schon weitergegebene Übergabe sprang auf pending_manager zurück,
+// ein schon in die Verwaltung übernommener Abschluss ließ sich nachträglich ändern, und die ID einer anderen
+// Organisation wäre mit überschrieben worden. Jetzt gilt für alle drei Schreibwege:
+//  - ID gehört einer anderen Organisation → 409 CORRELATION_ID_CONFLICT, nichts geschrieben;
+//  - gleicher Inhalt (Wiederholung) → idempotent, Antwort mit dem bestehenden Datensatz, Status bleibt;
+//  - geänderter Inhalt nur, solange noch nicht verarbeitet (wie bisher korrigierbar), sonst 409;
+//  - Status- und Verarbeitungsfelder werden nie zurückgesetzt.
+const gleicherInhalt=(alt:any,neu:any,text:string[],betrag:string[])=>
+  text.every((f)=>String(alt?.[f]??'')===String(neu?.[f]??''))&&betrag.every((f)=>money(alt?.[f])===money(neu?.[f]));
+async function bestehend(client:any,tabelle:string,correlationId:string){
+  const {data,error}=await client.from(tabelle).select('*').eq('correlation_id',correlationId).maybeSingle();
+  return {alt:data||null,fehler:error||null};
+}
+const doppelt=(error:any)=>String(error?.code||'')==='23505'||/duplicate key/i.test(String(error?.message||''));
+
 Deno.serve(async(req:Request)=>{
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
   if(req.method!=='POST')return json({error:'POST_REQUIRED'},405);
@@ -61,8 +77,21 @@ Deno.serve(async(req:Request)=>{
     if(!registerId||amount===null||amount<0)return json({error:'REGISTER_ID_AND_AMOUNT_REQUIRED'},400);
     const businessDate=safe(body.businessDate||body.date,20)||null;
     const row={org_id:org,correlation_id:correlationId,register_id:registerId,amount,business_date:businessDate||null,source_program:'kc-money-butler',status:'pending_manager',payload:body.variables&&typeof body.variables==='object'?body.variables:{}};
-    const {data,error}=await client.from('kc_finance_cash_transfers').upsert(row,{onConflict:'correlation_id'}).select('*').single();
-    if(error)return json({error:'CASH_TRANSFER_SAVE_FAILED',detail:error.message},500);
+    const {alt,fehler}=await bestehend(client,'kc_finance_cash_transfers',correlationId);
+    if(fehler)return json({error:'CASH_TRANSFER_SAVE_FAILED',detail:fehler.message},500);
+    if(alt){
+      if(String(alt.org_id)!==org)return json({error:'CORRELATION_ID_CONFLICT'},409);
+      if(gleicherInhalt(alt,row,['register_id','business_date'],['amount']))return json({ok:true,transfer:alt,unchanged:true});
+      if(alt.status!=='pending_manager')return json({error:'CASH_TRANSFER_ALREADY_PROCESSED',status:alt.status},409);
+      const {status:_status,org_id:_org,correlation_id:_cid,...inhalt}=row;
+      const {data,error}=await client.from('kc_finance_cash_transfers').update(inhalt)
+        .eq('id',alt.id).eq('org_id',org).eq('status','pending_manager').select('*').maybeSingle();
+      if(error)return json({error:'CASH_TRANSFER_SAVE_FAILED',detail:error.message},500);
+      if(!data)return json({error:'CASH_TRANSFER_ALREADY_PROCESSED'},409);
+      return json({ok:true,transfer:data});
+    }
+    const {data,error}=await client.from('kc_finance_cash_transfers').insert(row).select('*').single();
+    if(error)return doppelt(error)?json({error:'CORRELATION_ID_CONFLICT'},409):json({error:'CASH_TRANSFER_SAVE_FAILED',detail:error.message},500);
     return json({ok:true,transfer:data});
   }
 
@@ -143,9 +172,21 @@ Deno.serve(async(req:Request)=>{
       business_date:businessDate,actual_cash:actualCash,counted_at:countedAt,count_kind:countKind,
       attachment_ids:attachmentIds,payload,source_program:'kc-money-butler'
     };
-    const {data,error}=await client.from('kc_finance_cash_counts')
-      .upsert(row,{onConflict:'correlation_id'}).select('*').single();
-    if(error)return json({error:'CASH_COUNT_SAVE_FAILED',detail:error.message},500);
+    const {alt,fehler}=await bestehend(client,'kc_finance_cash_counts',correlationId);
+    if(fehler)return json({error:'CASH_COUNT_SAVE_FAILED',detail:fehler.message},500);
+    if(alt){
+      if(String(alt.org_id)!==org)return json({error:'CORRELATION_ID_CONFLICT'},409);
+      if(gleicherInhalt(alt,row,['count_id','register_id','business_date'],['actual_cash']))return json({ok:true,count:alt,unchanged:true});
+      if(alt.status==='manager_received'||alt.manager_received_at)return json({error:'CASH_COUNT_ALREADY_PROCESSED',status:alt.status||null},409);
+      const {org_id:_org,correlation_id:_cid,...inhalt}=row;
+      const {data,error}=await client.from('kc_finance_cash_counts').update(inhalt)
+        .eq('id',alt.id).eq('org_id',org).is('manager_received_at',null).select('*').maybeSingle();
+      if(error)return json({error:'CASH_COUNT_SAVE_FAILED',detail:error.message},500);
+      if(!data)return json({error:'CASH_COUNT_ALREADY_PROCESSED'},409);
+      return json({ok:true,count:data});
+    }
+    const {data,error}=await client.from('kc_finance_cash_counts').insert(row).select('*').single();
+    if(error)return doppelt(error)?json({error:'CORRELATION_ID_CONFLICT'},409):json({error:'CASH_COUNT_SAVE_FAILED',detail:error.message},500);
     return json({ok:true,count:data});
   }
 
@@ -183,9 +224,27 @@ Deno.serve(async(req:Request)=>{
       expected_cash:expectedCash,actual_cash:actualCash,difference,
       payload,source_program:'kc-bilderrechner'
     };
-    const {data,error}=await client.from('kc_finance_closing_reports')
-      .upsert(row,{onConflict:'correlation_id'}).select('*').single();
-    if(error)return json({error:'CLOSING_REPORT_SAVE_FAILED',detail:error.message},500);
+    // Der PC-Manager meldet bei jedem Abgleich alle Abschlüsse erneut, eine Nachzählung darf die Ist-Werte noch ändern –
+    // aber nur, solange die Verwaltung den Abschluss nicht übernommen hat. Danach: gleicher Betrag → OK ohne Schreiben,
+    // anderer Betrag → 409 (der PC-Manager zeigt „Rest wird erneut versucht“, nichts geht still verloren).
+    const {alt,fehler}=await bestehend(client,'kc_finance_closing_reports',correlationId);
+    if(fehler)return json({error:'CLOSING_REPORT_SAVE_FAILED',detail:fehler.message},500);
+    if(alt){
+      if(String(alt.org_id)!==org)return json({error:'CORRELATION_ID_CONFLICT'},409);
+      const gleich=gleicherInhalt(alt,row,['register_id','business_date'],['expected_cash','actual_cash','difference']);
+      if(alt.verwaltung_imported_at){
+        if(gleich)return json({ok:true,report:alt,unchanged:true});
+        return json({error:'CLOSING_REPORT_ALREADY_IMPORTED'},409);
+      }
+      const {org_id:_org,correlation_id:_cid,...inhalt}=row;
+      const {data,error}=await client.from('kc_finance_closing_reports').update(inhalt)
+        .eq('id',alt.id).eq('org_id',org).is('verwaltung_imported_at',null).select('*').maybeSingle();
+      if(error)return json({error:'CLOSING_REPORT_SAVE_FAILED',detail:error.message},500);
+      if(!data)return json({error:'CLOSING_REPORT_ALREADY_IMPORTED'},409);
+      return json({ok:true,report:data});
+    }
+    const {data,error}=await client.from('kc_finance_closing_reports').insert(row).select('*').single();
+    if(error)return doppelt(error)?json({error:'CORRELATION_ID_CONFLICT'},409):json({error:'CLOSING_REPORT_SAVE_FAILED',detail:error.message},500);
     return json({ok:true,report:data});
   }
 
