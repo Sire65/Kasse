@@ -128,8 +128,8 @@ const zeile = (id, business_date, status) => ({ id, business_date, status, regis
 
   // 6. Gleichstand und Laden
   p('Schulungs-PC-Manager ist gleich', lies('pc-manager/kc-finance-uebergaben.js') === lies('schulung/pc-manager/kc-finance-uebergaben.js'));
-  p('PC-Manager lädt die neue Fassung', lies('pc-manager/dev-quick-access.js').includes("kc-finance-uebergaben.js?build=1.4.0") && lies('pc-manager/index.html').includes('dev-quick-access.js?build=0.29.25'));
-  p('Schulungs-PC-Manager lädt die neue Fassung', lies('schulung/pc-manager/dev-quick-access.js').includes("kc-finance-uebergaben.js?build=1.4.0"));
+  p('PC-Manager lädt die neue Fassung', lies('pc-manager/dev-quick-access.js').includes("kc-finance-uebergaben.js?build=1.4.1") && lies('pc-manager/index.html').includes('dev-quick-access.js?build=0.29.26'));
+  p('Schulungs-PC-Manager lädt die neue Fassung', lies('schulung/pc-manager/dev-quick-access.js').includes("kc-finance-uebergaben.js?build=1.4.1"));
 
   console.log(rot ? `\n${rot} FEHLER` : '\nKC-FINANCE-UEBERGABE-ERLEDIGT: alle Pruefungen OK');
   process.exit(rot ? 1 : 0);

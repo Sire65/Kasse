@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r149)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r150)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -208,4 +208,26 @@ Prüfung: `tests/pruefung-fuenf-finance-bestaetigung.test.cjs` mit 27 Prüfungen
 
 - [x] Korrektur an der Quelle, PC-Manager und Schulung gleich
 - [x] Build angehoben (r149, Modul 1.4.0, Schnellzugang 0.29.25), Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r150 – „Erneut senden“ bucht nie doppelt (M14)
+
+Befund: Der Notknopf „Erneut senden“ bei Geldübergaben schickte ein Kurzpaket ohne Stückelung und ohne Aufteilung, und zwar mit der nackten `correlation_id`. Die automatische Weitergabe schickt dagegen das volle Money-Butler-Paket, bei geteilten Kassetten je Kasse mit der ID `correlation_id#KASSE`. Die Kasse erkennt eine Übergabe an dieser Buchungs-ID. Bei einer anderen ID hätte sie ein zweites Mal gebucht, bei geteilten Kassetten sogar den Gesamtbetrag an einer Kasse. Auch Übergaben für vergangene Tage gingen über den Knopf noch hinaus.
+
+Korrektur an der Quelle (Regel 3, kein eigener Nebenweg):
+
+- `kc-money-butler-cloud-intake.js` 1.5.2 bietet `erneutSenden(zeile)` an. Das ist derselbe Weg wie die Automatik: Prüfung des Pakets, Sperre für vergangene Tage, dieselben IDs, dasselbe versiegelte Paket.
+- `kc-finance-uebergaben.js` 1.4.1: Der Knopf ruft nur noch diesen Weg. Fehlt der Baustein, ist das Paket kaputt, der Tag vorbei oder der Manager-Dienst aus, kommt ein roter Hinweis, und es wird nichts gesendet.
+- Schnellzugang 0.29.26.
+
+Prüfung: `tests/pruefung-fuenf-erneut-senden.test.cjs` mit 19 Prüfungen. Der Test vergleicht, was der Knopf sendet, Zeichen für Zeichen mit dem, was die Automatik sendet. Geprüft wird das für eine Kasse und für eine geteilte Kassette. Gegen r149 schlagen 14 Prüfungen fehl. Für diesen Vergleich musste dort nur `freigeben` nach außen gereicht werden.
+
+## Grenzen (bewusst)
+
+- Welche `register_id` die Money-Butler-App vergibt, ist aus diesem Repo nicht feststellbar. Der Knopf nimmt jetzt die Ziele aus dem Paket, genau wie die Automatik.
+
+## Definition of Done (r150)
+
+- [x] Korrektur an der Quelle, PC-Manager und Schulung gleich
+- [x] Build angehoben (r150, Weitergabe 1.5.2, Übergaben 1.4.1, Schnellzugang 0.29.26), Testpins nachgezogen
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
