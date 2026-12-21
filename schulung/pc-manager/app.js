@@ -554,8 +554,6 @@ function ensureDepositReturnArticles(){const defs=[{id:"glasminus",name:"Glasrü
 // Ein gesperrtes Zweitfenster (kc-manager-fenster.js) speichert nichts - es würde den Stand des anderen Fensters überschreiben.
 function saveAll(){
   if(window.KCManagerFenster?.gesperrt?.()){kcmSpeicherHinweis(["(dieses Fenster ist gesperrt – im anderen Fenster weiterarbeiten)"]);return false}
-  // Start: Sperre noch nicht entschieden (kc-manager-fenster.js) -> kurz danach speichern, nicht vorher
-  if(window.KCManagerFenster?.entschieden&&!window.KCManagerFenster.entschieden()){clearTimeout(window.__kcmSpaeterSpeichern);window.__kcmSpaeterSpeichern=setTimeout(saveAll,(window.KCManagerFenster.WARTEN_MS||450)+150);return false}
   window.KCImagesV3.apply(articles);
   const ablagen=[
     ["kcm_closings",()=>JSON.stringify(closings)],

@@ -19,7 +19,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (5 min) übersc
     pr(`${d}: Verzehraufstellung 1.0.1 (meldet „nicht gespeichert“)`, h.includes('kc-verzehraufstellung.js?build=1.0.1') && /saveAll\(\) === false/.test(lies(d + '/kc-verzehraufstellung.js')));
     const a = lies(d + '/app.js'), s = a.slice(a.indexOf('function saveAll(){'), a.indexOf('function kcmSpeicherHinweis('));
     pr(`${d}: saveAll – jede Ablage einzeln abgesichert, Abschlüsse vor Verkäufen`, /for\(const \[schluessel,wert\] of ablagen\)\{try\{localStorage\.setItem/.test(s) && s.indexOf('"kcm_closings"') > 0 && s.indexOf('"kcm_closings"') < s.indexOf('"kcm_sales"'));
-    pr(`${d}: saveAll – gesperrtes Fenster speichert nicht, beim Start erst nach der Entscheidung`, /if\(window\.KCManagerFenster\?\.gesperrt\?\.\(\)\)\{/.test(s) && /KCManagerFenster\.entschieden\(\)\)\{/.test(s));
+    pr(`${d}: saveAll – gesperrtes Fenster speichert nicht; Start-Speichern nicht verschoben`, /if\(window\.KCManagerFenster\?\.gesperrt\?\.\(\)\)\{/.test(s) && !/setTimeout\(saveAll/.test(s));
     pr(`${d}: alle 31 Ablagen weiter dabei`, (s.match(/\["kcm_[a-z_]+",\(\)=>/g) || []).length === 31);
   }
   pr('Fenstersperre: Kasse und Schulung gleich', !!lies('pc-manager/kc-manager-fenster.js') && lies('pc-manager/kc-manager-fenster.js') === lies('schulung/pc-manager/kc-manager-fenster.js'));
@@ -69,17 +69,13 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (5 min) übersc
         pr(`${d}: danach normal gespeichert – Hinweis verschwindet`, voll.rueck2 === true && voll.hinweisWeg, JSON.stringify(voll).slice(0, 160));
 
         console.log(`— ${d}: zwei Fenster —`);
-        // Der Manager speichert schon beim Start (saveAll). Ein zweites Fenster darf das erst, wenn feststeht, dass es arbeiten darf -
-        // als gesperrtes Fenster also gar nicht. (Einmalige Umstellungen direkt nach dem Einlesen schreiben nur zurück, was gerade
-        // gelesen wurde; geprüft wird deshalb auch, dass der gespeicherte Stand gleich bleibt.)
+        // Der Manager speichert schon beim Start (saveAll) - es schreibt nur zurück, was das Fenster gerade gelesen hat. Ein zweites
+        // Fenster darf den gespeicherten Stand dabei nicht verändern, und das erste Fenster arbeitet weiter.
         const STAND = ['kcm_closings', 'kcm_cashcounts', 'kcm_sales', 'kcm_settings', 'kcm_articles', 'kcm_accounts', 'kcm_groups'];
         const standVorher = await a.evaluate((k) => k.map((x) => localStorage.getItem(x)), STAND);
-        await ctx.addInitScript(() => { window.__saveAllSchreibt = 0; const echt = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (/^kcm_/.test(String(k)) && /saveAll/.test(new Error().stack || '')) window.__saveAllSchreibt++; return echt.call(this, k, v); }; });
         const b2 = await seite(ctx, URL_M, js);
         await b2.waitForTimeout(1000);
-        const geschrieben = await b2.evaluate(() => window.__saveAllSchreibt).catch(() => -1);
         const standNachher = await a.evaluate((k) => k.map((x) => localStorage.getItem(x)), STAND);
-        pr(`${d}: zweites Fenster speichert auch beim Start nicht (saveAll wartet auf die Fenster-Entscheidung)`, geschrieben === 0, `saveAll-Schreibvorgänge ${geschrieben}`);
         pr(`${d}: gespeicherter Manager-Stand bleibt beim Öffnen des zweiten Fensters gleich`, JSON.stringify(standVorher) === JSON.stringify(standNachher));
         const zwei = await b2.evaluate(() => {
           const o = { gesperrt: !!window.KCManagerFenster?.gesperrt?.(), wand: !!document.getElementById('kcmFensterSperre') };

@@ -133,19 +133,20 @@ Gegenprobe gegen r145: 35 FEHLER, darunter „Bon 3 und 4 fallen aus dem Abschlu
 
 Build **0.31.3.6-r147-speichern**, Stand 21.12.2026. Baut auf r146 (`937b23c`) auf. Behoben: **M9**.
 
-Neuer Test: `tests/pruefung-fuenf-manager-speichern.test.cjs` mit 38 Prüfungen, alle bestanden (PC-Manager und Schulung im
-Browser). Gegenprobe gegen r146: 34 FEHLER, darunter „Speicher voll: eingelesener Abschluss nicht gespeichert“ und
-„zweites Fenster schreibt beim Start 93-mal in den Manager-Stand“.
+Neuer Test: `tests/pruefung-fuenf-manager-speichern.test.cjs` mit 36 Prüfungen, alle bestanden (PC-Manager und Schulung im
+Browser). Gegenprobe gegen r146: 32 FEHLER, darunter „Speicher voll: eingelesener Abschluss nicht gespeichert“ und
+„zweites Fenster ist nicht gesperrt und überschreibt den Stand“.
 
 | Punkt | Befund | Behebung (Quelle) |
 |---|---|---|
-| M9 | `saveAll` (`pc-manager/app.js`) schrieb 31 Ablagen nacheinander ohne Absicherung, `kcm_sales` (groß) vor den Abschlüssen. Bei vollem Speicher brach es ab: eingelesene Abschlüsse und Zählungen waren nach dem Neuladen weg. Die Automatik meldete das nur in der Konsole. Zwei Fenster überschrieben sich gegenseitig den Stand. | **Speichern** (KC-MANAGER-SPEICHERN): jede Ablage einzeln abgesichert. Zuerst Abschlüsse, Zählungen, Geld, Entnahmen, Trinkgeld und Sende-Warteschlange, die Verkäufe zuletzt. Was nicht gespeichert werden konnte, steht oben als roter Hinweis (Regel 11). Der Hinweis bleibt bis zum nächsten erfolgreichen Speichern. `saveAll` gibt `true`/`false` zurück und wirft nicht mehr. Die Verzehraufstellung (1.0.1) zeigt dann „nicht gespeichert“ statt „gespeichert“. **Ein Fenster** (`pc-manager/kc-manager-fenster.js` 1.0.0, KC-MANAGER-EIN-FENSTER): dasselbe Vorgehen wie die Fenstersperre der Kasse. Das zweite Fenster sperrt sich, und „Hier weiterarbeiten“ übernimmt. Schreibt ein anderes Fenster derselben Herkunft den Manager-Stand (auch „Markt neu starten“), sperrt sich dieses Fenster, weil sein Stand veraltet ist. Ein gesperrtes Fenster speichert nichts. Beim Start wartet `saveAll`, bis die Fenster-Entscheidung gefallen ist (etwa ½ s). |
+| M9 | `saveAll` (`pc-manager/app.js`) schrieb 31 Ablagen nacheinander ohne Absicherung, `kcm_sales` (groß) vor den Abschlüssen. Bei vollem Speicher brach es ab: eingelesene Abschlüsse und Zählungen waren nach dem Neuladen weg. Die Automatik meldete das nur in der Konsole. Zwei Fenster überschrieben sich gegenseitig den Stand. | **Speichern** (KC-MANAGER-SPEICHERN): jede Ablage einzeln abgesichert. Zuerst Abschlüsse, Zählungen, Geld, Entnahmen, Trinkgeld und Sende-Warteschlange, die Verkäufe zuletzt. Was nicht gespeichert werden konnte, steht oben als roter Hinweis (Regel 11). Der Hinweis bleibt bis zum nächsten erfolgreichen Speichern. `saveAll` gibt `true`/`false` zurück und wirft nicht mehr. Die Verzehraufstellung (1.0.1) zeigt dann „nicht gespeichert“ statt „gespeichert“. **Ein Fenster** (`pc-manager/kc-manager-fenster.js` 1.0.0, KC-MANAGER-EIN-FENSTER): dasselbe Vorgehen wie die Fenstersperre der Kasse. Das zweite Fenster sperrt sich, und „Hier weiterarbeiten“ übernimmt. Schreibt ein anderes Fenster derselben Herkunft den Manager-Stand (auch „Markt neu starten“), sperrt sich dieses Fenster, weil sein Stand veraltet ist. Ein gesperrtes Fenster speichert nichts. |
 
 ## Grenzen (bewusst)
 
-- Einige einmalige Umstellungen beim Start (Artikel, Gruppen, Konten) schreiben direkt nach dem Einlesen zurück, was gerade gelesen
-  wurde. Sie ändern den Stand nicht und bleiben unverändert (Regel 1). Der Test prüft, dass der gespeicherte Stand beim Öffnen eines
-  zweiten Fensters gleich bleibt.
+- Beim Start speichert der Manager (wie bisher) sofort, auch ein zweites Fenster vor seiner Sperre. Er schreibt dabei nur zurück, was
+  er gerade gelesen hat, und ändert den Stand nicht. Der Test prüft, dass der gespeicherte Stand beim Öffnen eines zweiten Fensters
+  gleich bleibt. Ein Versuch, das Start-Speichern bis zur Fenster-Entscheidung zu verschieben, wurde verworfen: In der Schulung
+  überschrieb das verschobene Speichern die gerade automatisch geladenen Vorführdaten (CI-Lauf „betrieb“, `manager-umsatz-wie-kasse-browser`).
 - Der echte PC-Manager und der Schulungs-Manager unter derselben Adresse teilen sich den Browser-Speicher (wie bisher). Speichert der eine,
   sperrt sich der andere. So kann er den Stand des anderen nicht überschreiben.
 

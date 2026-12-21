@@ -81,7 +81,8 @@
     global.setTimeout(() => { if (!gesperrt) inhaber = true; }, WARTEN_MS);
     doc.addEventListener('visibilitychange', () => { if (!doc.hidden) fragen(); });
   }
-  // entschieden: erst nach der kurzen Rückfrage (WARTEN_MS) steht fest, ob dieses Fenster arbeiten darf. Der Manager speichert schon
-  // beim Start - saveAll wartet bis dahin, sonst schriebe ein zweites Fenster, bevor es von seiner Sperre weiß.
+  // entschieden: erst nach der kurzen Rückfrage (WARTEN_MS) steht fest, ob dieses Fenster arbeiten darf.
+  // Bewusst NICHT genutzt, um das Speichern beim Start zu verschieben: das Start-Speichern schreibt nur zurück, was das Fenster eben
+  // gelesen hat. Später ausgeführt, überschrieb es in der Schulung die gerade automatisch geladenen Vorführdaten (r147, Prüflauf).
   global.KCManagerFenster = Object.freeze({ version: VERSION, gesperrt: () => gesperrt, inhaber: () => inhaber, entschieden: () => ausgenommen || gesperrt || inhaber, WARTEN_MS, aktiv: !ausgenommen, kennung: ich });
 })(window);
