@@ -18,7 +18,7 @@
      sichtbar gemeldet; fehlt ein Abschluss, heisst das "nicht pruefbar" - nie "stimmt". */
 (function (global) {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   const FEATURE_ID = 'KC-PCM-VERZEHRAUFSTELLUNG';
   const KONTO_EREIGNISSE_KEY = 'kc_account_events_v029'; // Schluessel der Kasse (pos/app.js), nur lesend
 
@@ -319,7 +319,8 @@ ______________________________<br>Kassenwart, ${esc(club)}</p>
     if (!a) return;
     a.addressName = $('kcVzEmpName').value.trim(); a.addressExtra = $('kcVzEmpZusatz').value.trim();
     a.addressStreet = $('kcVzEmpStrasse').value.trim(); a.addressZip = $('kcVzEmpPlz').value.trim(); a.addressCity = $('kcVzEmpOrt').value.trim();
-    try { saveAll(); $('kcVzAdresseStatus').textContent = 'Adresse am Konto gespeichert.'; } // eslint-disable-line no-undef
+    // 1.0.1 (r147, M9): saveAll wirft bei vollem Speicher nicht mehr, sondern meldet false – dann nicht „gespeichert“ anzeigen
+    try { if (saveAll() === false) throw new Error('nicht gespeichert – siehe roten Hinweis oben'); $('kcVzAdresseStatus').textContent = 'Adresse am Konto gespeichert.'; } // eslint-disable-line no-undef
     catch (e) { $('kcVzAdresseStatus').textContent = 'Adresse konnte nicht gespeichert werden: ' + (e?.message || e); }
   }
   function drucken() {
