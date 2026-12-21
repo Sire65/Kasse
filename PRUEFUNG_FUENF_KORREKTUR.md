@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r152)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r153)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -281,7 +281,7 @@ Korrektur an der Quelle:
 - `app.js` hat den gemeinsamen Weg `kcKettenProtokoll`. Scheitert das Schreiben, erscheint eine rote Meldung, und der Eintrag wird über den bestehenden Nachtrag (`kcSchrittNachtrag`) alle 20 s und vor dem Schließen erneut versucht.
 - Diesen Weg nutzen der verworfene offene Bon, der verworfene geparkte Bon (`kc-oberflaechen-anwenden.js` 0.9.28) und das Rabattprotokoll, weiter mit höchstens 2000 Einträgen.
 
-Prüfung: `tests/pruefung-fuenf-void-protokoll.test.cjs` mit 34 Prüfungen, im Browser für Kasse und Schulung. Gegen r151 schlagen 25 Prüfungen fehl.
+Prüfung: `tests/pruefung-fuenf-void-protokoll.test.cjs` mit 36 Prüfungen, im Browser für Kasse und Schulung. Gegen r151 schlagen 27 Prüfungen fehl.
 
 ## Grenzen (bewusst)
 
@@ -293,3 +293,37 @@ Prüfung: `tests/pruefung-fuenf-void-protokoll.test.cjs` mit 34 Prüfungen, im B
 - [x] Korrektur an der Quelle, Kasse und Schulung gleich
 - [x] Build angehoben (r152, Hash-Kette 0.2.0, Oberflächen 0.9.28), Testpins nachgezogen
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r153 – Datenbank-Ansicht im PC-Manager sperrt Nachrichten, Chat und Anlagen (M16)
+
+Befund: PC-Manager → Datenbank zeigte jede Tabelle, die die Anmeldung sehen darf, mit `select=*`, und ließ sie ändern und löschen. Die Server-Funktion `kc_pcm_tabellen` lieferte alle Tabellen aus `information_schema`. Es gab keinen Ausschluss für Tabellen mit Mitglieder-Nachrichten, Chat-Inhalten oder Anlagen (AGENTS Regel 19).
+
+Korrektur an der Quelle:
+
+- `kc-supabase-tabellen.js` 1.2.0 (Schulung gleich) hat eine Sperrliste `GESPERRT`. Gesperrt sind Namen mit nachricht, message, msg, chat, anlage, attachment, mitteilung, postfach, inbox, conversation oder unterhaltung.
+- Solche Tabellen erscheinen nicht in der Liste, und ein Hinweis sagt, wie viele gesperrt sind.
+- Auch wenn ein gesperrter Name von Hand gesetzt wird, wird nichts geladen, geändert oder gelöscht.
+- Schnellzugang 0.29.27.
+- Neue Migration `supabase/migrations/20261221_kc_pcm_tabellen_sperrliste.sql`: `kc_pcm_tabellen` filtert dieselbe Sperrliste schon auf dem Server. Sonst ist alles unverändert: SECURITY INVOKER, nur Namen, nur `authenticated`. Es wird keine Tabelle angelegt oder geändert.
+
+Warum keine reine Positivliste `kc_manager_*` (Vorschlag aus dem Bericht): Die Ansicht wird heute auch für andere KC-Tabellen genutzt, etwa Finanz-, Kern- und Händlerausweis-Tabellen. Eine Positivliste hätte diese freigegebene Funktion still entfernt (Regel 1).
+
+Prüfung: `tests/pruefung-fuenf-tabellen-sperre.test.cjs` mit 17 Prüfungen. Der Test arbeitet nur mit Namen und Attrappen und liest keine echten Inhalte. Er prüft auch, dass PC-Manager und Server-Funktion dieselbe Sperrliste nutzen. Gegen r152 schlagen 14 Prüfungen fehl.
+
+## Einspielen
+
+- PC-Manager: mit dem normalen Einspielen auf GitHub Pages.
+- Server-Funktion: Die Migration muss von Hand in Supabase ausgeführt werden. Bis dahin sperrt der PC-Manager allein.
+- Rückweg: `20261215_kc_pcm_tabellen.sql` erneut ausführen.
+
+## Grenzen (bewusst)
+
+- Die Sperre richtet sich nach dem Tabellennamen. Eine Nachrichtentabelle mit einem ganz anderen Namen wäre nicht erfasst. Welche Tabellen es im Vereins-Supabase gibt, ist aus diesem Repo nicht feststellbar, sie liegen in einem anderen Repo. Der eigentliche Schutz der Inhalte bleibt RLS.
+- Lieber eine Tabelle zu viel gesperrt als eine Nachricht sichtbar. Eine Tabelle wie „kc_anlagen“ (Anlagevermögen) wäre auch gesperrt.
+
+## Definition of Done (r153)
+
+- [x] Korrektur an der Quelle, PC-Manager und Schulung gleich, Server-Funktion mit derselben Liste
+- [x] Build angehoben (r153, Datenbank-Ansicht 1.2.0, Schnellzugang 0.29.27), Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+- [ ] Migration in Supabase ausführen (Betreiber)
