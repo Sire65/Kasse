@@ -13,6 +13,8 @@
 //   wechselgeld_neuer_markttag – Wechselgeld/Nachfüllung von einem späteren Markttag als die Verkäufe; dann wird angeboten,
 //                       nur bis zum Markttagwechsel abzuschließen (bisZeit). Der Rest bleibt für den nächsten Abschluss offen.
 //   mehrere_markttage – Verkäufe aus mehr als einem Markttag in einem Abschluss
+//   uhr_zurueck       – (1.1.0, r146, PRUEFUNG_FUENF M7) die Geräteuhr passt nicht zum letzten Abschluss (er liegt in der
+//                       Zukunft oder ein älterer Abschluss endet später). Zuordnung dann nach Bonnummer/Kennung (closingSnapshot).
 // Markttag = Kalendertag der Buchung (wie „Für welchen Markttag?“, kc-abschluss-markttag.js).
 (function (global) {
   'use strict';
@@ -65,6 +67,14 @@
       const min = Math.floor((jetzt.getTime() - Date.parse(prior.createdAt)) / 60000);
       if (min >= 0 && min < KURZ_MIN) w.push({ code: 'kurz_danach', text: `Der letzte Abschluss dieser Kasse war erst vor ${min} ${min === 1 ? 'Minute' : 'Minuten'} (${uhr(prior.createdAt)} Uhr, Soll ${geld(prior.expectedCash)}).` });
     }
+    // 1.1.0 (r146, M7): Uhrzeit-Konflikt sichtbar machen – nie stillschweigend
+    if (s.uhrKonflikt) {
+      const k = s.uhrKonflikt;
+      const wann = (z) => { try { return new Date(z).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return String(z || ''); } };
+      w.push({ code: 'uhr_zurueck', text: k.altInZukunft
+        ? `Die Uhr dieses Geräts passt nicht zu älteren Abschlüssen (${wann(k.altGrenze)} Uhr liegt in der Zukunft). Verkäufe, die danach mit früherer Uhrzeit gebucht wurden, können fehlen – bitte Geräteuhr prüfen und den Betreiber informieren.`
+        : `Die Uhr dieses Geräts passt nicht zum letzten Abschluss (${wann(k.letzterAbschluss)} Uhr, jetzt ${wann(k.jetzt)} Uhr) – sie war wohl verstellt. Die Verkäufe werden nach Bonnummer zugeordnet, keiner fällt heraus. Bitte Datum und Uhrzeit des Geräts prüfen.` });
+    }
     const verkaufsTage = [...new Set(tx.map((t) => tagVon(t.time)).filter(Boolean))].sort();
     if (verkaufsTage.length > 1) w.push({ code: 'mehrere_markttage', text: `Die Verkäufe in diesem Abschluss stammen aus ${verkaufsTage.length} Markttagen (${verkaufsTage.map(tagText).join(', ')}).` });
     let bisZeit = null;
@@ -116,5 +126,5 @@
     });
   }
 
-  global.KCAbschlussPruefung = { pruefe, frage, KURZ_MIN, VERSION: '1.0.0' };
+  global.KCAbschlussPruefung = { pruefe, frage, KURZ_MIN, VERSION: '1.1.0' };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -16,7 +16,7 @@ for (const d of ['pos', 'schulung/pos']) {
   const rc = read(d + '/kc-sync-remote-command.js');
   pruefe(`${d}: „nachricht_gelesen:“ wird VOR „nachricht:“ geprüft und an das Modul gegeben`,
     rc.indexOf("startsWith('nachricht_gelesen:')") > 0 && rc.indexOf("startsWith('nachricht_gelesen:')") < rc.indexOf("startsWith('nachricht:')") && rc.includes('KCKassenNachricht?.gelesenAnderswo?.(daten.befehl)'));
-  pruefe(`${d}: neue Builds geladen und offline`, read(d + '/index.html').includes('kc-kassen-nachricht.js?build=1.1.0') && read(d + '/service-worker.js').includes('"./kc-sync-remote-command.js?build=1.8.1"'));
+  pruefe(`${d}: neue Builds geladen und offline`, read(d + '/index.html').includes('kc-kassen-nachricht.js?build=1.1.0') && read(d + '/service-worker.js').includes('"./kc-sync-remote-command.js?build=1.8.2"'));
 }
 pruefe('Fernbefehl Kasse = Schulung', read('pos/kc-sync-remote-command.js') === read('schulung/pos/kc-sync-remote-command.js'));
 const ac = read('pc-manager/kc-admin-center.js');

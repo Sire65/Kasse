@@ -86,6 +86,7 @@
     try { indexedDB.deleteDatabase('kc_belegfotos_v1'); } catch (e) { /* ignorieren */ }   // Belegfotos der Entnahmen (r138)
     [
       'kc_cash_movements', 'kc_cash_import_audit', 'kc_cash_used_transfers', 'kc_closings',
+      'kc_abschluss_abdeckung_v1',        // r146 (M7): was jeder Abschluss enthält - gehört zu den Abschlüssen
       'kc_discount_audit_v020', 'kc_voids_v040', 'kc_cash_withdrawals_v018', 'kc_tip_records',
       'kc_donation_records',              // Spenden (r140): fehlten, blieben nach dem Leeren liegen
       'kc_sync_offene_buchungen_v1',      // noch nicht gemeldete Verkäufe - lagen im Klartext
@@ -184,6 +185,10 @@
     return sicher();
   }
   async function pruefeAufBefehl() {
+    // 1.8.2 (r146, PRUEFUNG_FUENF M6): Ein gesperrtes Zweitfenster derselben Kasse (KC-KASSE-EIN-FENSTER) hat einen veralteten
+    // Stand. Es holt keine Fernbefehle ab und führt nichts aus (kein Fern-Abschluss, kein Leeren) - das macht das Fenster, das
+    // die Kasse hat. Befehle bleiben beim Kassen-PC liegen, bis ein aktives Fenster sie abholt ("Hier weiterarbeiten").
+    try { if (global.KCKasseFenster?.gesperrt?.()) return; } catch (e) { /* ohne Fenster-Sperre wie bisher */ }
     if (stammdatenNeustartOffen && !kasseBeschaeftigt()) { if (await ladeNeuWennMoeglich()) return; }
     try { if (await leerenVersuchen()) return; } catch (e) { /* naechste Abfrage */ }
     try {
