@@ -554,25 +554,66 @@ function normalizeFeatureSettings(){MANAGER_FEATURES.forEach(f=>{if(typeof setti
 function renderFeatureConfig(){const root=el("featureConfigSections");if(!root)return;normalizeFeatureSettings();const groups={};MANAGER_FEATURES.forEach(f=>(groups[f.group]??=[]).push(f));root.innerHTML=Object.entries(groups).map(([group,items])=>`<article class="panel feature-config-card"><h3>${group}</h3><div class="feature-switch-list">${items.map(f=>`<div class="feature-switch-row"><div><strong>${f.label}</strong>${f.help?`<small>${f.help}</small>`:""}</div><label class="ios-switch ${f.locked?"locked":""}"><input type="checkbox" data-feature-key="${f.key}" ${settings[f.key]!==false?"checked":""} ${f.locked?"disabled":""}><span></span></label></div>`).join("")}</div></article>`).join("");root.querySelectorAll("[data-feature-key]").forEach(input=>input.onchange=()=>{settings[input.dataset.featureKey]=input.checked});const preview=el("featureDepositPreview");if(preview){const ids=["glasminus","zangeminus","glaszangebundleminus"];preview.innerHTML=ids.map(id=>{const a=articles.find(x=>x.id===id);return a?`<div class="feature-deposit-item"><img src="../pos/${escAttr(a.image||"assets/pfand_placeholder.svg")}" alt=""><div><strong>${escAttr(a.name)}</strong><span>${Number(a.price).toFixed(2).replace(".",",")} €</span><small>${escAttr(a.info?.important||"Rückgabeartikel")}</small></div></div>`:""}).join("")}}
 function ensureDepositReturnArticles(){const defs=[{id:"glasminus",name:"Glasrückgabe",category:"Pfand",price:-2,receiptText:"Glasrückgabe",image:"assets/pfandrueckgabe_version_3.png",color:"#9f1239",active:true,quantity:1,unit:"Stück",taxRate:19},{id:"zangeminus",name:"Feuerzange Rückgabe",category:"Pfand",price:-2,receiptText:"Feuerzange Rückgabe",image:"assets/feuerzange_placeholder.svg",color:"#9f1239",active:true,quantity:1,unit:"Stück",taxRate:19,info:{}},{id:"glaszangebundleminus",name:"Glas + Feuerzange Rückgabe",category:"Pfand",price:-4,receiptText:"Komplettrückgabe Glas + Feuerzange",image:"assets/pfand_bundle_placeholder.svg",color:"#9f1239",active:true,quantity:1,unit:"Bundle",taxRate:19,info:{}}];defs.forEach(d=>{const i=articles.findIndex(a=>a.id===d.id);if(i<0)articles.push(d);else articles[i]={...d,...articles[i],price:d.price,category:"Pfand"}})}
 
-function saveAll(){window.KCImagesV3.apply(articles);localStorage.setItem("kcm_groups",JSON.stringify(groups));localStorage.setItem("kcm_articles",JSON.stringify(articles));localStorage.setItem("kcm_accounts",JSON.stringify(accounts));localStorage.setItem("kcm_settings",JSON.stringify(settings));localStorage.setItem("kcm_registers",JSON.stringify(registers));localStorage.setItem("kcm_sales",window.KCSalesImportCore?.stringifyStorage?.(sales)||JSON.stringify(sales));localStorage.setItem("kcm_devices",JSON.stringify(devices));localStorage.setItem("kcm_receipt",JSON.stringify(receipt));localStorage.setItem("kcm_closings",JSON.stringify(closings));localStorage.setItem("kcm_cashcounts",JSON.stringify(cashCounts));localStorage.setItem("kcm_sync",JSON.stringify(syncSettings));localStorage.setItem("kcm_cash_movements",JSON.stringify(cashMovementsLog));localStorage.setItem("kcm_cash_audit",JSON.stringify(cashAuditLog));
-localStorage.setItem("kcm_withdrawals",JSON.stringify(cashWithdrawals));
-localStorage.setItem("kcm_discount_audit",JSON.stringify(managerDiscountAudit));
-localStorage.setItem("kcm_sync_queue",JSON.stringify(syncQueue));
-localStorage.setItem("kcm_sync_log",JSON.stringify(syncLog));
-localStorage.setItem("kcm_sync_conflicts",JSON.stringify(syncConflicts));
-localStorage.setItem("kcm_price_history",JSON.stringify(priceHistory));
-localStorage.setItem("kcm_tips",JSON.stringify(managerTips));
-localStorage.setItem("kcm_deposit_groups",JSON.stringify(depositGroups));
-localStorage.setItem("kcm_practice",JSON.stringify(practiceState));
-localStorage.setItem("kcm_exchange_used",JSON.stringify(exchangeUsedPackages));
-localStorage.setItem("kcm_exchange_log",JSON.stringify(exchangeLog));
-localStorage.setItem("kcm_pos_admin_audit",JSON.stringify(posAdminAudit));
-localStorage.setItem("kcm_pos_admin_changes",JSON.stringify(posAdminChanges));
-localStorage.setItem("kcm_exchange_staff",JSON.stringify(exchangeExternal.staff));
-localStorage.setItem("kcm_exchange_shifts",JSON.stringify(exchangeExternal.shifts));
-localStorage.setItem("kcm_exchange_purchases",JSON.stringify(exchangeExternal.purchases));
-localStorage.setItem("kcm_exchange_expenses",JSON.stringify(exchangeExternal.expenses));
-localStorage.setItem("kcm_exchange_inventory",JSON.stringify(exchangeExternal.inventory))}
+// KC-MANAGER-SPEICHERN (r147, PRUEFUNG_FUENF M9): Vorher 31 setItem ohne Absicherung, kcm_sales (groß) vor den Abschlüssen.
+// War der Speicher voll, brach saveAll beim ersten Fehler ab: eingelesene Abschlüsse und Zählungen waren nach dem Neuladen weg -
+// und die Automatik schrieb das nur in die Konsole. Jetzt: jede Ablage einzeln abgesichert, Geld-Ablagen zuerst, Verkäufe zuletzt,
+// und was nicht gespeichert werden konnte, steht sichtbar oben (bleibt bis zum nächsten erfolgreichen Speichern, Regel 11).
+// Ein gesperrtes Zweitfenster (kc-manager-fenster.js) speichert nichts - es würde den Stand des anderen Fensters überschreiben.
+function saveAll(){
+  if(window.KCManagerFenster?.gesperrt?.()){kcmSpeicherHinweis(["(dieses Fenster ist gesperrt – im anderen Fenster weiterarbeiten)"]);return false}
+  // Start: Sperre noch nicht entschieden (kc-manager-fenster.js) -> kurz danach speichern, nicht vorher
+  if(window.KCManagerFenster?.entschieden&&!window.KCManagerFenster.entschieden()){clearTimeout(window.__kcmSpaeterSpeichern);window.__kcmSpaeterSpeichern=setTimeout(saveAll,(window.KCManagerFenster.WARTEN_MS||450)+150);return false}
+  window.KCImagesV3.apply(articles);
+  const ablagen=[
+    ["kcm_closings",()=>JSON.stringify(closings)],
+    ["kcm_cashcounts",()=>JSON.stringify(cashCounts)],
+    ["kcm_cash_movements",()=>JSON.stringify(cashMovementsLog)],
+    ["kcm_cash_audit",()=>JSON.stringify(cashAuditLog)],
+    ["kcm_withdrawals",()=>JSON.stringify(cashWithdrawals)],
+    ["kcm_tips",()=>JSON.stringify(managerTips)],
+    ["kcm_sync_queue",()=>JSON.stringify(syncQueue)],
+    ["kcm_settings",()=>JSON.stringify(settings)],
+    ["kcm_registers",()=>JSON.stringify(registers)],
+    ["kcm_devices",()=>JSON.stringify(devices)],
+    ["kcm_accounts",()=>JSON.stringify(accounts)],
+    ["kcm_groups",()=>JSON.stringify(groups)],
+    ["kcm_articles",()=>JSON.stringify(articles)],
+    ["kcm_receipt",()=>JSON.stringify(receipt)],
+    ["kcm_sync",()=>JSON.stringify(syncSettings)],
+    ["kcm_discount_audit",()=>JSON.stringify(managerDiscountAudit)],
+    ["kcm_sync_log",()=>JSON.stringify(syncLog)],
+    ["kcm_sync_conflicts",()=>JSON.stringify(syncConflicts)],
+    ["kcm_price_history",()=>JSON.stringify(priceHistory)],
+    ["kcm_deposit_groups",()=>JSON.stringify(depositGroups)],
+    ["kcm_practice",()=>JSON.stringify(practiceState)],
+    ["kcm_exchange_used",()=>JSON.stringify(exchangeUsedPackages)],
+    ["kcm_exchange_log",()=>JSON.stringify(exchangeLog)],
+    ["kcm_pos_admin_audit",()=>JSON.stringify(posAdminAudit)],
+    ["kcm_pos_admin_changes",()=>JSON.stringify(posAdminChanges)],
+    ["kcm_exchange_staff",()=>JSON.stringify(exchangeExternal.staff)],
+    ["kcm_exchange_shifts",()=>JSON.stringify(exchangeExternal.shifts)],
+    ["kcm_exchange_purchases",()=>JSON.stringify(exchangeExternal.purchases)],
+    ["kcm_exchange_expenses",()=>JSON.stringify(exchangeExternal.expenses)],
+    ["kcm_exchange_inventory",()=>JSON.stringify(exchangeExternal.inventory)],
+    ["kcm_sales",()=>window.KCSalesImportCore?.stringifyStorage?.(sales)||JSON.stringify(sales)],
+  ];
+  const nichtGespeichert=[];
+  for(const [schluessel,wert] of ablagen){try{localStorage.setItem(schluessel,wert())}catch(err){nichtGespeichert.push(schluessel);console.error("PC-Manager: nicht gespeichert",schluessel,err)}}
+  kcmSpeicherHinweis(nichtGespeichert);
+  return nichtGespeichert.length===0;
+}
+const KCM_ABLAGE_NAMEN={kcm_closings:"Tagesabschlüsse",kcm_cashcounts:"Zählungen",kcm_cash_movements:"Wechselgeld/Geldbewegungen",kcm_cash_audit:"Geld-Protokoll",kcm_withdrawals:"Entnahmen",kcm_tips:"Trinkgeld",kcm_sales:"Verkäufe",kcm_sync_queue:"Sende-Warteschlange"};
+function kcmSpeicherHinweis(liste){
+  window.KCManagerSpeicherFehler=liste.slice();
+  let box=document.getElementById("kcmSpeicherFehler");
+  if(!liste.length){if(box)box.remove();return}
+  if(!document.body)return;
+  if(!box){box=document.createElement("div");box.id="kcmSpeicherFehler";box.setAttribute("role","alert");
+    box.style.cssText="position:sticky;top:0;z-index:2147483000;background:#b00020;color:#fff;padding:12px 16px;font:600 16px/1.4 system-ui,Segoe UI,Arial,sans-serif";
+    document.body.prepend(box)}
+  const namen=[...new Set(liste.map(k=>KCM_ABLAGE_NAMEN[k]||k))].join(", ");
+  box.textContent=liste[0].startsWith("(")?`⚠ Nicht gespeichert ${namen}`:`⚠ Speicher voll – NICHT gespeichert: ${namen}. Nach dem Neuladen wären diese Daten weg. Bitte jetzt eine Sicherung ziehen und alte Verkäufe archivieren, dann erneut speichern.`;
+}
 const NAV_GROUP_STATE_KEY="kcm_nav_groups_v016";
 function readNavGroupState(){
   try{return JSON.parse(localStorage.getItem(NAV_GROUP_STATE_KEY)||"{}")||{}}catch{return {}}

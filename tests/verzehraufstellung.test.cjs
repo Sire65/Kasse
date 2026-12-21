@@ -92,7 +92,7 @@ pr('Schulungs-PC-Manager hat dasselbe Modul', spiegel('kc-verzehraufstellung.js'
 for (const ordner of ['pc-manager', 'schulung/pc-manager']) {
   const html = fs.readFileSync(path.join(W, ordner, 'index.html'), 'utf8'), app = fs.readFileSync(path.join(W, ordner, 'app.js'), 'utf8');
   pr(`${ordner}: Knopf „Verzehraufstellung“ in den Auswertungen`, /<button id="kcVerzehraufstellungBtn"[^>]*>Verzehraufstellung<\/button>/.test(html));
-  pr(`${ordner}: Modul und Gestaltung eingebunden (nach dem Verkaufs-Kern)`, html.includes('kc-verzehraufstellung.css?build=1.0.0') && html.indexOf('kc-verzehraufstellung.js?build=1.0.0') > html.indexOf('sales-import-core.js'));
+  pr(`${ordner}: Modul und Gestaltung eingebunden (nach dem Verkaufs-Kern)`, html.includes('kc-verzehraufstellung.css?build=1.0.0') && html.indexOf('kc-verzehraufstellung.js?build=1.0.1') > html.indexOf('sales-import-core.js'));
   pr(`${ordner}: Adressfelder am Kundenkonto (Vorgabe Stadtmarketing, überschreibt nichts)`, app.includes('addressStreet:"Konrad-Adenauer-Platz 1",addressZip:"59368",addressCity:"Werne"') && app.includes('if(a[k]===undefined)a[k]=v[k]'));
 }
 const modul = fs.readFileSync(path.join(W, 'pc-manager/kc-verzehraufstellung.js'), 'utf8');

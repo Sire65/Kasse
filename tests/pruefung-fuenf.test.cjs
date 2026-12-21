@@ -246,7 +246,7 @@ const frage = (port, methode, pfad, kopf = {}, koerper) => new Promise((res) => 
       }
     } finally { await b.close(); server.close(); }
   }
-  for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung r146 in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => lies(d + '/' + x).includes('app.js?build=0.31.3.6-r146-uhrzeit')) && lies(d + '/index.html').includes('kc-oberflaechen-anwenden.js?build=0.9.27'));
+  for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung r147 in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => lies(d + '/' + x).includes('app.js?build=0.31.3.6-r147-speichern')) && lies(d + '/index.html').includes('kc-oberflaechen-anwenden.js?build=0.9.27'));
   console.log(`\n${n - f}/${n} Prüfungen bestanden`);
   process.exit(f ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

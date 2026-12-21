@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r146)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r147)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -126,3 +126,32 @@ Gegenprobe gegen r145: 35 FEHLER, darunter „Bon 3 und 4 fallen aus dem Abschlu
 - [x] Build und Modulversionen angehoben (Fernbefehl 1.8.2, Abschluss-Prüfung 1.1.0), Manifeste und Testpins nachgezogen
 - [x] `tests/pruefung-fuenf-uhr-fenster.test.cjs` grün, Gegenprobe rot, in der CI-Liste
 - [ ] am Stand: Datum/Uhrzeit der Tablets auf „automatisch“ prüfen
+
+---
+
+# r147 – PC-Manager: sicheres Speichern und nur ein Fenster (M9)
+
+Build **0.31.3.6-r147-speichern**, Stand 21.12.2026. Baut auf r146 (`937b23c`) auf. Behoben: **M9**.
+
+Neuer Test: `tests/pruefung-fuenf-manager-speichern.test.cjs` mit 38 Prüfungen, alle bestanden (PC-Manager und Schulung im
+Browser). Gegenprobe gegen r146: 34 FEHLER, darunter „Speicher voll: eingelesener Abschluss nicht gespeichert“ und
+„zweites Fenster schreibt beim Start 93-mal in den Manager-Stand“.
+
+| Punkt | Befund | Behebung (Quelle) |
+|---|---|---|
+| M9 | `saveAll` (`pc-manager/app.js`) schrieb 31 Ablagen nacheinander ohne Absicherung, `kcm_sales` (groß) vor den Abschlüssen. Bei vollem Speicher brach es ab: eingelesene Abschlüsse und Zählungen waren nach dem Neuladen weg. Die Automatik meldete das nur in der Konsole. Zwei Fenster überschrieben sich gegenseitig den Stand. | **Speichern** (KC-MANAGER-SPEICHERN): jede Ablage einzeln abgesichert. Zuerst Abschlüsse, Zählungen, Geld, Entnahmen, Trinkgeld und Sende-Warteschlange, die Verkäufe zuletzt. Was nicht gespeichert werden konnte, steht oben als roter Hinweis (Regel 11). Der Hinweis bleibt bis zum nächsten erfolgreichen Speichern. `saveAll` gibt `true`/`false` zurück und wirft nicht mehr. Die Verzehraufstellung (1.0.1) zeigt dann „nicht gespeichert“ statt „gespeichert“. **Ein Fenster** (`pc-manager/kc-manager-fenster.js` 1.0.0, KC-MANAGER-EIN-FENSTER): dasselbe Vorgehen wie die Fenstersperre der Kasse. Das zweite Fenster sperrt sich, und „Hier weiterarbeiten“ übernimmt. Schreibt ein anderes Fenster derselben Herkunft den Manager-Stand (auch „Markt neu starten“), sperrt sich dieses Fenster, weil sein Stand veraltet ist. Ein gesperrtes Fenster speichert nichts. Beim Start wartet `saveAll`, bis die Fenster-Entscheidung gefallen ist (etwa ½ s). |
+
+## Grenzen (bewusst)
+
+- Einige einmalige Umstellungen beim Start (Artikel, Gruppen, Konten) schreiben direkt nach dem Einlesen zurück, was gerade gelesen
+  wurde. Sie ändern den Stand nicht und bleiben unverändert (Regel 1). Der Test prüft, dass der gespeicherte Stand beim Öffnen eines
+  zweiten Fensters gleich bleibt.
+- Der echte PC-Manager und der Schulungs-Manager unter derselben Adresse teilen sich den Browser-Speicher (wie bisher). Speichert der eine,
+  sperrt sich der andere. So kann er den Stand des anderen nicht überschreiben.
+
+## Definition of Done (r147)
+
+- [x] Korrektur an der Quelle, PC-Manager und Schulung gleich
+- [x] Build angehoben (r147, app.js-Kennung, Verzehraufstellung 1.0.1, neues Modul 1.0.0), Manifeste und Testpins nachgezogen
+- [x] `tests/pruefung-fuenf-manager-speichern.test.cjs` grün, Gegenprobe rot, in der CI-Liste
+- [ ] am Stand: PC-Manager zweimal öffnen, das zweite Fenster zeigt die Sperre
