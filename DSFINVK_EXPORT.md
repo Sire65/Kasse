@@ -55,6 +55,7 @@ Der Export ist formal richtig aufgebaut, aber **inhaltlich nicht vollständig**.
 | `STEUERSATZ-AUS-STAMMDATEN` | Warnung | Bons von vor r122 tragen keinen Steuersatz. Der Export nimmt dafür den heutigen Artikelstamm | Ab r122 schreibt die Kasse den Steuersatz in die Bonzeile (`KC-KASSE-STEUERSATZ-AM-BON`); alte Bons bleiben, wie sie sind |
 | `STEUERSATZ-UNBEKANNT` | Fehler | Artikel nicht (mehr) im Artikelstamm, Paket/Rabatt über verschiedene Steuersätze, Trinkgeld | wie oben; Trinkgeld steuerlich festlegen |
 | `BELEG-OHNE-ABSCHLUSS` | Fehler | Bons nach dem letzten Tagesabschluss | Tagesabschluss machen |
+| `BON-NR-DOPPELT` | Fehler | Dieselbe Bonnummer kommt bei derselben Kasse mehrfach vor (ab Kern 1.4.4). Ursache meist ein Ersatz-Tablet vor r144 oder eine zurückgespielte ältere Sicherung | Klären, welche Bons es sind, und in der Verfahrensdokumentation erläutern. Der Export ändert keine Nummer |
 | `ABSCHLUSS-ANZAHL` | Fehler | Der PC-Manager hat weniger/mehr Bons, als der Abschluss nennt | „Verkäufe abholen“, Stand-PC prüfen |
 | `UNTERNEHMEN-UNVOLLSTAENDIG` | Fehler | Name, Anschrift oder Steuernummer fehlen | Einstellungen |
 | `BON-GEKUERZT` | Warnung | Bons über 7,5 KB meldet die Kasse nur „schlank“; zu Hause gibt es nur den gekürzten Speicher | am Stand-PC exportieren |

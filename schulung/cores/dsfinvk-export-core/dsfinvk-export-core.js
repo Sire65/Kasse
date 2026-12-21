@@ -12,7 +12,7 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.4.3",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.4.4",TAXONOMIE="2.4",WAEHRUNG="EUR";
   // 1.4.2 (r142, G11f): Prüfbericht „Beleg ohne Abschluss“ nahm den UTC-Tag - ein Beleg zwischen 0 und 1 Uhr (Winter) bzw. 0 und 2 Uhr
   //   (Sommer) fiel in den Vortag und damit aus dem gewählten Zeitraum. Jetzt deutscher Kalendertag wie überall.
   // 1.4.1 (20.12.2026, dritte Prüfung Paket B):
@@ -274,6 +274,11 @@
     if(zaehler.unbekannt)befund("fehler","STEUERSATZ-UNBEKANNT","Positionen ohne bestimmbaren Steuersatz (Artikel nicht im Artikelstamm, Paket oder Rabatt über verschiedene Steuersätze, Bon ohne Einzelbeträge). Sie stehen mit Umsatzsteuerschlüssel 7 „UmsatzsteuerNichtErmittelbar“ im Export.",zaehler.unbekannt);
     for(const [s,n] of fremdeSaetze)befund("fehler","STEUERSATZ-NICHT-IN-DSFINVK",`Steuersatz ${String(s).replace(".",",")} % gibt es in der DSFinV-K nicht. Diese Positionen stehen als „Umsatzsteuer nicht ermittelbar“ in der Datei – Satz im Artikelstamm prüfen.`,n);
     for(const [m,n] of unbekannteZahlarten)befund("fehler","ZAHLART-UNBEKANNT",`Zahlart „${m}“ ist dem Export nicht bekannt und steht als „Unbar“ in der Datei.`,n);
+    // 1.4.4 (r144, PRUEFUNG_FUENF H4): dieselbe Bonnummer zweimal bei derselben Kasse (z. B. Ersatz-Tablet vor r144, alte Sicherung
+    // zurueckgespielt). Der Export aendert nichts daran - er meldet es, damit es vor der Abgabe geklaert wird.
+    {const je=new Map();for(const a of gewaehlt)for(const b of a.belege)if(b.nr!==null&&b.nr!==undefined&&b.nr!==""){const k=a.kasse+"\u0000"+b.nr;const l=je.get(k)||[];l.push(b);je.set(k,l)}
+     const doppelt=[...je.values()].filter(l=>l.length>1);
+     if(doppelt.length)befund("fehler","BON-NR-DOPPELT",`Bonnummern kommen bei derselben Kasse mehrfach vor: ${doppelt.slice(0,10).map(l=>`${l[0].registerId||"?"} Bon ${l[0].nr} (${l.length}×)`).join("; ")}${doppelt.length>10?" …":""}. Ursache meist ein Ersatz-Tablet oder eine zurückgespielte Sicherung. Vor der Abgabe klären und in der Verfahrensdokumentation erläutern.`,doppelt.length);}
     const abweichend=abschlussInfo.filter(a=>a.stimmt===false);
     if(abweichend.length)befund("fehler","ABSCHLUSS-ANZAHL",`Die Zahl der Bons weicht vom Tagesabschluss ab: ${abweichend.map(a=>`${a.name} ${tagDe(a.tag)} (Abschluss ${a.gemeldet}, Export ${a.bons})`).join("; ")}. Dem PC-Manager fehlen Bons oder er hat zu viele.`,abweichend.length);
     const ungeprueft=abschlussInfo.filter(a=>a.stimmt===null);

@@ -94,6 +94,11 @@ const VOLL_SKRIPT = () => {
       let stamm = { vorhanden: false }, befehl = null;
       await ctx.route(/\/kc-sync-master-data(\?.*)?$/, (q) => q.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(stamm) }));
       await ctx.route(/\/kc-sync-pending-command(\?.*)?$/, (q) => { const d = befehl ? { befehl } : {}; befehl = null; return q.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) }); });
+      // r144 (PRUEFUNG_FUENF H8): „Datenbank leeren“ löscht erst, wenn alle Buchungen beim Kassen-PC sind und eine Vollsicherung
+      // geprüft auf dem Mini-PC liegt. Der Test stellt beides bereit (Kassen-PC nimmt Buchungen an, Mini-PC bestätigt die Sicherung).
+      await ctx.route(/\/kc-sync-record-event(\?.*)?$/, (q) => q.fulfill({ status: 200, contentType: 'application/json', body: '{"recorded":true}' }));
+      await ctx.route(/\/kc-sync-sicherung(\?.*)?$/, (q) => q.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ ok: true, datei: 'test.json', ordner: 'Sicherungen', verkaeufe: 0, abschluesse: 0, sha256: require('crypto').createHash('sha256').update(q.request().postData() || '', 'utf8').digest('hex') }) }));
       await ctx.routeWebSocket(/.*/, (ws) => ws.close());
       const p = await ctx.newPage(); const js = []; p.on('pageerror', (e) => js.push(e.message)); p.on('dialog', (d) => d.accept().catch(() => {}));
       await p.clock.setFixedTime(new Date('2026-12-20T15:30:00+01:00'));
@@ -272,6 +277,8 @@ const VOLL_SKRIPT = () => {
         window.__vollSetzen({ schluessel: ['kc_tip_records'], solange: 'kc_voids_v040' });
       });
       const vorgemerkt = await p.evaluate(() => kcNachtragOffen());
+      // r144 (H8): gelöscht wird nur in der Ruhe - kein Bon, kein offenes Fenster (hier die Meldung „Speicher voll“)
+      await p.evaluate(() => { state.cart = []; document.querySelectorAll('dialog[open]').forEach((d) => { try { d.close(); } catch (e) { /* */ } }); });
       befehl = 'datenbank_leeren';
       await p.waitForEvent('load', { timeout: 30000 }).catch(() => null); await p.waitForTimeout(1500);
       const nachher = await p.evaluate(() => ({ tipps: localStorage.getItem('kc_tip_records'), voids: localStorage.getItem('kc_voids_v040'), spenden: localStorage.getItem('kc_donation_records') }));

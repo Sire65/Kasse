@@ -28,7 +28,8 @@ acht Punkte rot. Der Test prüft die beiden lokalen Dienste echt über HTTP und 
   Pfandspende und EC-Karte, Spenden nicht separat melden.
 - **Kein Pflichtkopf `X-KC-Aktion` auf 47391:** Ältere, noch zwischengespeicherte Kassenseiten senden ihn nicht. Das wäre ein
   Mischstand nach Regel 16. JSON-Pflicht und Herkunftsprüfung erzwingen dieselbe Vorabfrage.
-- Die übrigen Befunde (H4, H7, H8, M3–M7, M9–M19, N1–N27) stehen weiter offen, Reihenfolge laut `PRUEFUNG_FUENF.md` Abschnitt 6.
+- Die übrigen Befunde (H7, M3–M7, M9–M19, N1–N27) stehen weiter offen, Reihenfolge laut `PRUEFUNG_FUENF.md` Abschnitt 6.
+  H4 und H8 sind mit r144 behoben (siehe unten).
 
 ## Auswirkungen für den Betrieb
 
@@ -42,3 +43,43 @@ acht Punkte rot. Der Test prüft die beiden lokalen Dienste echt über HTTP und 
 - [x] Build und Modulversionen angehoben, Manifeste und Testpins nachgezogen
 - [x] `tests/pruefung-fuenf.test.cjs` grün, Gegenprobe rot, in der CI-Liste
 - [ ] am Stand: Kasse am PC und ein Tablet einmal verbinden, Feierabend-Knopf, „Zentrale Datenhaltung“ im PC-Manager öffnen
+
+---
+
+# Korrekturen aus PRÜFUNG FÜNF, Schritt 3 (r144)
+
+Build **0.31.3.6-r144-bonnr**, Stand 21.12.2026. Baut auf r143 (`9305715`) auf. Behoben: **H4, H8**.
+
+Neuer Test: `tests/pruefung-fuenf-bonnr.test.cjs` mit 61 Prüfungen, alle bestanden. Gegenprobe gegen r143: 51 FEHLER, darunter
+„Datenbank leeren“ löscht mit offenem Bon sofort, und das Wiederherstellen setzt die Bonnummer von 900 auf 3 zurück. Der Test
+prüft den Kassen-Dienst echt (SQLite und HTTP), den Export-Kern mit den Beispieldaten und Kasse und Schulung im Browser.
+
+| Punkt | Befund | Behebung (Quelle) |
+|---|---|---|
+| H4 | Ein Ersatz-Tablet mit dem Zettel einer Kasse zählte die Bonnummern von seinem eigenen Stand weiter (ab Werk 123) und vergab Nummern dieser Kasse doppelt. Der Export prüfte nicht auf doppelte Nummern. | **Kassen-Dienst** (`device-companion/index.js`, KC-BONNUMMER-JE-KASSE): merkt sich je Kassen-Kennung die höchste gemeldete Bonnummer (`local_settings`, in derselben Transaktion wie die Buchung). Übungsbons, Sondermeldungen und kleinere Nummern ändern den Merker nicht. Buchungen von vor r144 werden einmal nachgetragen. Abfrage `GET /kc-sync-hoechste-bon?registerId=…` (hinter dem Tor aus H1) und in jeder Antwort auf eine Buchung. **Kasse** (`app.js`): `kcBonNrMindestens()` hebt `nextBon` auf höchste + 1, nie darunter, mit sichtbarem Hinweis. Abgefragt beim Start (`kcBonNrVomKassenPc`) und nach jeder Buchung (`kc-sync-live-event.js` 0.9.6). `applyConfig` senkt die Bonnummer nicht mehr. Bei einem fremden Zettel zählt die Kasse nach dem höchsten Bon dieser Kasse auf dem Gerät weiter. **Export-Kern** 1.4.4: neuer Befund `BON-NR-DOPPELT` (Fehler). |
+| H8 | Der Fernbefehl „Datenbank leeren“ löschte sofort, auch mitten im Bon und samt der noch nicht gemeldeten Verkäufe, ohne Wiederherstellungspunkt. Die Wiederherstellung ersetzte auch durch eine ältere Sicherung, meldete „vollständig ersetzt“ vor dem Speichern und setzte `nextBon` zurück. | **Leeren** (`kc-sync-remote-command.js` 1.8.1, KC-FERNLOESCHEN-NACHWEIS, Regel 10): gelöscht wird erst, wenn 1. kein Bon offen und kein Fenster geöffnet ist, 2. alle Buchungen beim Kassen-PC sind (keine offenen, keine abgelehnten) und 3. eine Vollsicherung geprüft (SHA-256) auf dem Mini-PC liegt. Hat während der Sicherung jemand kassiert, wird nicht gelöscht. Sonst bleibt alles stehen, und die Kasse zeigt den Grund. Der Befehl wird beim Empfang quittiert und an der Kasse dauerhaft vorgemerkt (`kc_fernloeschen_offen_v1`, übersteht Neuladen). Er hält so keine späteren Befehle (Sperren, Gerät verloren) in der Warteschlange des Kassen-PCs auf. Bei jeder Abfrage (20 s) prüft die Kasse erneut und löscht, sobald alles erfüllt ist. Nach einer gescheiterten Sicherung wartet sie 5 Minuten. Der Sendeweg der Sicherung ist dieselbe Funktion wie beim Knopf „An den Mini-PC senden“ (`kcVollsicherungAnPc`). „Gerät verloren“ bleibt bewusst sofort (Diebstahl). **Wiederherstellen** (`app.js`): die Rückfrage nennt Anzahl und letzten Verkauf auf dem Gerät und in der Sicherung. Fehlen Verkäufe des Geräts in der Sicherung, heißt sie „Ältere Sicherung wiederherstellen?“ und sagt, wie viele verloren gingen. Verkäufe und Übungsverkäufe werden verbindlich gespeichert und abgewartet. Erst danach kommt die Meldung. Die Bonnummer wird nie kleiner. |
+
+## Angepasste ältere Tests (bewusste Verhaltensänderung)
+
+- `tests/restpunkte-e.test.cjs` (E10) und `tests/sicherheit-f.test.cjs` (F2): Sie erwarteten, dass „Datenbank leeren“ sofort löscht.
+  Jetzt stellen sie die Voraussetzungen bereit: Kassen-PC nimmt Buchungen an, Mini-PC bestätigt die Sicherung, kein Fenster offen.
+  Was sie prüfen (alle Ablagen weg, Vorgemerktes nicht zurückgeschrieben, Zugänge bleiben, Quittung), ist unverändert.
+- `tests/kasse-pruefung-08-10.test.cjs`: Die Wiederherstellung ersetzt weiterhin mit Löschen, jetzt über das abgewartete
+  `kcSpeichern` statt `saveTransactions`.
+
+## Grenzen (bewusst)
+
+- Ein Ersatz-Tablet, das seinen ersten Bon kassiert, **bevor** es den Kassen-PC je erreicht hat, kennt die höchste Nummer noch
+  nicht. Sobald die erste Buchung ankommt, hebt die Antwort die Nummer an. Bis dahin vergebene Doppelte zeigt der Export als
+  `BON-NR-DOPPELT`. Der Doku-Hinweis „vor dem ersten Bon kurz warten“ steht in `TABLET_UND_MANAGER_KOPPELN.md` und
+  `EINRICHTUNG_SCHRITT_FUER_SCHRITT.md`.
+- Der Kassen-Dienst merkt sich die Nummer je Mini-PC. Bei zwei Mini-PCs (Notfall-PC) kennt der zweite die Nummern des ersten nicht.
+- Der PC-Manager fragt beim Leeren weiterhin nur den Bestätigungstext ab. „Zugestellt“ heißt dort: Die Kasse hat das Löschen
+  vorgemerkt. Ob schon gelöscht wurde, zeigt die Kasse. Eine Vormerkung lässt sich nicht zurücknehmen (wie bisher der Befehl).
+
+## Definition of Done (r144)
+
+- [x] Korrektur an der Quelle, Kasse und Schulung gleich, Rechner neu gebaut (`node tools/rechner-bauen.cjs --pruefen`)
+- [x] Build und Modulversionen angehoben (Live-Meldung 0.9.6, Fernbefehl 1.8.1, Export-Kern 1.4.4), Manifeste und Testpins nachgezogen
+- [x] `tests/pruefung-fuenf-bonnr.test.cjs` grün, Gegenprobe rot, in der CI-Liste
+- [ ] am Stand: Ersatz-Tablet mit einem Kassenzettel koppeln und prüfen, dass die Bonnummer weiterzählt
