@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r147)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r148)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -156,3 +156,28 @@ Browser). Gegenprobe gegen r146: 32 FEHLER, darunter „Speicher voll: eingelese
 - [x] Build angehoben (r147, app.js-Kennung, Verzehraufstellung 1.0.1, neues Modul 1.0.0), Manifeste und Testpins nachgezogen
 - [x] `tests/pruefung-fuenf-manager-speichern.test.cjs` grün, Gegenprobe rot, in der CI-Liste
 - [ ] am Stand: PC-Manager zweimal öffnen, das zweite Fenster zeigt die Sperre
+
+# r148 – Gutschein-Vollzahlung im Finanzamt-Export (M11)
+
+Befund: Wurde ein Bon komplett mit Gutschein bezahlt (Zahlart `voucher`), fehlte im DSFinV-K-Export die Zeile `MehrzweckgutscheinEinloesung` samt Gutscheinnummer. Die Kasse hatte die Nummer auch gar nicht im Bon gespeichert. Gutschein-Teilzahlungen waren schon richtig.
+
+Korrektur an der Quelle:
+
+- Kasse (`pos/app.js`, Schulung gleich): `completeSale` bekommt die Gutscheinnummer und schreibt sie als `voucherCode` in den Bon. Die Nummer bleibt im schlanken Bon erhalten, und ein Storno übernimmt sie.
+- `kc-gutschein.js` 0.3.0 gibt die Nummer bei der Vollzahlung weiter.
+- Export-Kern `dsfinvk-export-core.js` 1.4.5: Ein Vollzahlungs-Bon bekommt die Zeile `MehrzweckgutscheinEinloesung` (Schlüssel 5, Betrag mit umgekehrtem Vorzeichen, `GUTSCHEIN_NR` aus `voucherCode`). Er bekommt keine Zahlung. Damit taucht der Gutschein nicht mehr als unbekannte Zahlart auf.
+- `DSFINVK_EXPORT.md` beschreibt Teil- und Vollzahlung.
+
+Prüfung: `tests/pruefung-fuenf-gutschein-export.test.cjs` mit 29 Prüfungen. Gegen r147 schlagen 24 davon fehl.
+
+## Grenzen (bewusst)
+
+- Bons von vor r148 haben keine Nummer, `GUTSCHEIN_NR` bleibt dort leer. Die Zeile selbst erscheint trotzdem.
+- Die steuerliche Einordnung des Gutscheins (M12) ist nicht verändert, sie wartet auf den Steuerberater.
+
+## Definition of Done (r148)
+
+- [x] Korrektur an der Quelle, Kasse, Schulung und Kern gleich
+- [x] Build angehoben (r148, Kern 1.4.5, Gutschein 0.3.0), Manifeste und Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+- [ ] am Stand: Gutschein-Vollzahlung buchen und im Export die Gutscheinzeile sehen

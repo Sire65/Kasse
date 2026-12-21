@@ -118,7 +118,7 @@ Was dafür noch außerhalb des Exports fehlt (jeweils als Befund sichtbar, solan
 | Pfand am Getränk / Pfandartikel | eigene Position `Pfand` |
 | Pfand-/Glasrückgabe | `PfandRueckzahlung` |
 | Rabatt (Bon oder Position) | eigene Position `Rabatt`; Steuerschlüssel der rabattierten Ware |
-| Gutschein eingelöst | `MehrzweckgutscheinEinloesung` mit `GUTSCHEIN_NR` |
+| Gutschein eingelöst | `MehrzweckgutscheinEinloesung` mit `GUTSCHEIN_NR`. Teilzahlung: Gutscheinzeile im Bon, Rest normal bezahlt. Vollzahlung (Zahlart `voucher`, ab r148 / Kern 1.4.5): eigene Zeile, Nummer aus `voucherCode` im Bon, keine Zahlung. Bons von vor r148 haben keine Nummer, `GUTSCHEIN_NR` bleibt dann leer. |
 | Auf Kundenkonto | Gegenposition `Forderungsentstehung`, Zahlart `Keine` |
 | Personal / Helfer | `AVSachbezug`, Zahlart `Keine`, nicht im Kassenabschluss |
 | Storno | negative Gegenbuchung mit Verweis in `references.csv` (`BON_STORNO` bleibt 0, wie für Gegenbuchungen vorgesehen) |
