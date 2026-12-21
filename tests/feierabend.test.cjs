@@ -170,8 +170,10 @@ const prot = (ordner) => fs.readFileSync(path.join(ordner, 'feierabend-protokoll
     const d2 = Object.create(DeviceCompanion.prototype); Object.defineProperty(d2, 'pinned', { value: {} });
     ok((await d2._feierabendAnManager('starten', 'K')).reason === 'not_paired', 'Kassen-Dienst ohne Kopplung: „nicht gekoppelt“');
     const quelle = fs.readFileSync(path.join(B, 'device-companion', 'index.js'), 'utf8');
-    const posRoute = quelle.indexOf("'/kc-sync-feierabend'"), posToken = quelle.indexOf('kasse_token_required');
-    ok(posToken > 0 && posRoute > posToken, 'Kassen-Dienst: Route liegt hinter der Schlüssel-Prüfung (fremde Geräte im WLAN abgewiesen)');
+    // r143 (PRUEFUNG_FUENF H1): die Schlüssel-Prüfung sitzt im gemeinsamen Tor KassenHerkunft.kassenTor (manager-companion/herkunft.js)
+    const posRoute = quelle.indexOf("'/kc-sync-feierabend'"), posToken = quelle.indexOf('KassenHerkunft.kassenTor(');
+    const torH = require(path.join(B, 'manager-companion', 'herkunft.js')).kassenTor({ method: 'POST', headers: { 'content-type': 'application/json' }, socket: { remoteAddress: '192.168.1.50' } }, { schluesselOk: false });
+    ok(posToken > 0 && posRoute > posToken && torH.ok === false && torH.fehler === 'kasse_token_required', 'Kassen-Dienst: Route liegt hinter der Schlüssel-Prüfung (fremde Geräte im WLAN abgewiesen)');
     ok(/pending: this\.pendingCount\(\)/.test(quelle), 'Kassen-Dienst: /kc-sync-status meldet offene Buchungen');
   }
 

@@ -32,7 +32,7 @@ const server = http.createServer((q, r) => { const p = path.join(W, decodeURICom
           return { ansicht: document.querySelector('.view.active')?.dataset.viewPanel, version: KCDsfinvkExport.VERSION, name: KCDsfinvkExport.dateiname({ unternehmen: { name: 'KC' }, von: '2026-12-01', bis: '2026-12-02' }),
             hinweis: !!document.querySelector('#kcDsfBericht .kc-dsf-schulung'), dateien: e ? e.dateien.length : -1, quelle: e?.bericht?.quelle || '' };
         });
-        pr(`${seite}: Ansicht „Finanzamt-Export“ öffnet, Modul 1.2.0`, r.ansicht === 'dsfinvk' && r.version === '1.2.0', JSON.stringify(r));
+        pr(`${seite}: Ansicht „Finanzamt-Export“ öffnet, Modul 1.2.1`, r.ansicht === 'dsfinvk' && r.version === '1.2.1', JSON.stringify(r));
         if (schulung) {
           pr(`${seite}: fragt den Manager-Dienst nie (keine echten Verkäufe)`, dienst.length === vorPruefung && !dienst.some((u) => /verkaeufe-abholen/.test(u)), dienst.join(' '));
           pr(`${seite}: Dateiname beginnt mit SCHULUNG_`, /^SCHULUNG_DSFinV-K_KC_/.test(r.name), r.name);

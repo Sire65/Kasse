@@ -757,7 +757,7 @@ class ManagerCompanion {
         res.writeHead(tor.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' });
         res.end(JSON.stringify({ error: tor.fehler })); return;
       }
-      if (req.method === 'OPTIONS' && !url.pathname.startsWith('/zentral/') && url.pathname !== '/geraete/neustart-harmlos') return KassenHerkunft.vorabfrage(req, res);
+      if (req.method === 'OPTIONS' && url.pathname !== '/geraete/neustart-harmlos') return KassenHerkunft.vorabfrage(req, res);
       if (req.method === 'POST' && url.pathname === '/master-data/push') {
         const addr = req.socket.remoteAddress || '';
         const isLoopback = addr === '127.0.0.1' || addr === '::1' || addr === '::ffff:127.0.0.1';
@@ -1087,21 +1087,17 @@ class ManagerCompanion {
       // Rechner und geht nie in den Browser.
       if (url.pathname.startsWith('/zentral/')) {
         // KC-SEC-ZENTRAL-HERKUNFT (17.12.2026): bisher bekam JEDE im Browser dieses PCs offene Webseite die Antworten
-        // (Herkunft wurde ungeprueft zurueckgespiegelt) - darunter die Personenliste. Jetzt nur noch der PC-Manager
-        // selbst: Seite von diesem PC (127.0.0.1/localhost, beliebiger Port), per Doppelklick geoeffnet ("null") oder
-        // ein Aufruf ohne Browser-Herkunft. Fremde Herkunft: 403, ohne CORS-Freigabe und ohne die Cloud zu fragen.
+        // (Herkunft wurde ungeprueft zurueckgespiegelt) - darunter die Personenliste.
+        // r143 (PRUEFUNG_FUENF H2): seitdem steht /zentral/* unter dem F1-Tor oben (KassenHerkunft.tor): nur Seiten
+        // dieses PCs (127.0.0.1/localhost/[::1], beliebiger Port) oder Aufrufe ohne Browser-Herkunft; "null" (Sandbox-
+        // Rahmen einer fremden Seite) ist fremd; Schreiben nur mit X-KC-Aktion: 1 und JSON; Vorabfrage ueber vorabfrage().
+        // Hier bleibt nur die Freigabe der Antwort fuer die gepruefte Herkunft (doppelt gesichert ueber amPc).
         const zHerkunft = req.headers.origin;
-        if (!KassenHerkunft.lokal(zHerkunft)) {
+        if (zHerkunft !== undefined && !KassenHerkunft.amPc(zHerkunft)) {
           res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' });
           res.end(JSON.stringify({ fehler: 'nur_am_pc_selbst' })); return;
         }
         if (zHerkunft) { res.setHeader('Access-Control-Allow-Origin', zHerkunft); res.setHeader('Vary', 'Origin'); }
-        if (req.method === 'OPTIONS') {
-          res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-          // r141 (F1): der PC-Manager schickt bei POST an diesen Kanal immer X-KC-Aktion mit (kc-fernmodus.js)
-          res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-KC-Aktion');
-          res.writeHead(204); res.end(); return;
-        }
         const zentral = require('./zentral-sync.js');
         const konfig = zentral.ladeKonfig();
         const orgId = (konfig && konfig.orgId) || 'KC_WERNE';

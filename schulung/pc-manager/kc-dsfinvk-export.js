@@ -11,7 +11,7 @@
 // „Unvollständig exportieren“ und der Prüfbericht liegt als KC_Pruefbericht.txt im ZIP.
 (function (global) {
   'use strict';
-  const VERSION = '1.2.0';
+  const VERSION = '1.2.1';
   const DIENST = 'http://127.0.0.1:47392';
   // 1.2.0 KC-DSFINVK-SCHULUNG (19.12.2026, zweite Prüfung): auch im Schulungs-Manager – dort zum Üben. Die Schulung fragt den
   // Manager-Dienst NIE (der liefert die echten Verkäufe), nimmt nur ihren eigenen Speicher, und jede Datei ist als SCHULUNG
@@ -27,6 +27,13 @@
   let letztes = null, laeuft = false;
 
   /* global sales, closings, articles, settings, managerTips, cashWithdrawals */
+  // 1.2.1 KC-DSFINVK-OHNE-DEMO (r143, PRUEFUNG_FUENF H6): Demodaten (kc-demo-daten.js, demo:true bzw. source "demodaten")
+  // tragen echte Kassen-IDs und Abschluesse - ungefiltert standen Demo-Bons und Demo-Abschluesse in der ZIP und verschoben die
+  // Z-Nummern. Jetzt fliegen sie VOR dem Kern heraus (Bons, Abschluesse, Trinkgeld, Entnahmen); die Zahl steht sichtbar in der
+  // Datenquelle und damit auch im Pruefbericht (Regel 11).
+  const istDemo = (x) => !!(x && (x.demo === true || x.source === 'demodaten' || global.KCDemoDaten?.istDemo?.(x)));
+  let demoWeg = 0;
+  const ohneDemo = (liste) => { const l = Array.isArray(liste) ? liste : []; const r = l.filter((x) => !istDemo(x)); demoWeg += l.length - r.length; return r.length === l.length ? l : r; }; // ohne Demodaten: dieselbe Liste wie bisher
   function managerDaten() {
     return {
       sales: lies(() => sales, []), closings: lies(() => closings, []), articles: lies(() => articles, []), settings: lies(() => settings, {}),
@@ -58,6 +65,10 @@
   function eingabe(m, dienst, von, bis) {
     const nachId = (a, b, id) => { const map = new Map(); for (const x of [...a, ...b]) { const k = x && x[id]; if (k && !map.has(k)) map.set(k, x); } return [...map.values()]; };
     const voll = !!dienst;
+    demoWeg = 0;
+    m = { ...m, sales: ohneDemo(m.sales), closings: ohneDemo(m.closings), trinkgeld: ohneDemo(m.trinkgeld), entnahmen: ohneDemo(m.entnahmen) };
+    if (dienst) dienst = { ...dienst, bons: ohneDemo(dienst.bons), trinkgeld: ohneDemo(dienst.trinkgeld), entnahmen: ohneDemo(dienst.entnahmen) };
+    const demoText = demoWeg ? ` · ${demoWeg} Demodatensatz/-sätze nicht exportiert` : '';
     return {
       vorgabe: global.KCDsfinvkVorgabe,
       // Erst die vollständigen Bons des Dienstes, dann – nur für dort fehlende – der Speicher des PC-Managers
@@ -67,7 +78,7 @@
       tse: voll ? dienst.tse : null,
       abschluesse: m.closings, artikel: m.articles, unternehmen: unternehmen(m.settings), von, bis,
       software: { marke: 'KC MarktKasse', version: lies(() => global.KC_CENTRAL_RELEASE_MANIFEST.stand.kasseBuild, '') },
-      quelle: voll ? 'Manager-Dienst am Stand-PC (vollständige Bons)' : 'Speicher des PC-Managers (gekürzte Bons – Manager-Dienst nicht erreichbar)'
+      quelle: (voll ? 'Manager-Dienst am Stand-PC (vollständige Bons)' : 'Speicher des PC-Managers (gekürzte Bons – Manager-Dienst nicht erreichbar)') + demoText
     };
   }
 
