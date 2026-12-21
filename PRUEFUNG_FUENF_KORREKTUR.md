@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r146)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -96,3 +96,33 @@ gibt es die Abschlüsse (über das Internet), aber nicht die einzelnen Bons (nur
 ganz oben ein roter Hinweis mit Ursache und Schritten. Er erscheint, wenn gar keine Bons da sind („keine Bons“) oder wenn die
 Abschluss-Anzahl abweicht („fehlen Bons“). Am Stand-PC und in der Schulung erscheint er nicht. Ergebnis, Befunde und ZIP sind unverändert.
 Test `tests/dsfinvk-zuhause.test.cjs` 13/13, Gegenprobe gegen r144: 6 FEHLER.
+
+---
+
+# r146 – Zweitfenster und verstellte Geräteuhr (M6, M7)
+
+Build **0.31.3.6-r146-uhrzeit**, Stand 21.12.2026. Baut auf r145 (`8f5d0fb`) auf. Behoben: **M6, M7**.
+
+Neuer Test: `tests/pruefung-fuenf-uhr-fenster.test.cjs` mit 44 Prüfungen, alle bestanden (Kasse und Schulung im Browser).
+Gegenprobe gegen r145: 35 FEHLER, darunter „Bon 3 und 4 fallen aus dem Abschluss“ und „gesperrtes Fenster schließt ab“.
+
+| Punkt | Befund | Behebung (Quelle) |
+|---|---|---|
+| M6 | Ein gesperrtes Zweitfenster derselben Kasse (KC-KASSE-EIN-FENSTER) holte weiter Fernbefehle ab und führte sie aus, auch den Fern-Abschluss, mit veraltetem Stand. | `kc-sync-remote-command.js` 1.8.2: `pruefeAufBefehl()` kehrt in einem gesperrten Fenster sofort zurück. Es holt nichts ab, schließt nicht ab und leert nicht. Die Befehle bleiben beim Kassen-PC liegen, bis das Fenster mit der Kasse sie abholt oder jemand „Hier weiterarbeiten“ drückt. Zusätzlich lehnt `createClosing()` (`app.js`) in einem gesperrten Fenster ab, mit demselben Hinweis wie beim Verkauf. Der Fern-Abschluss meldet dann „nicht möglich“. |
+| M7 | Die Abschlussgrenze war nur die Uhrzeit des letzten Abschlusses. Ging die Geräteuhr vor und wurde sie danach zurückgestellt, lag dieser Abschluss „in der Zukunft“. Alle späteren Verkäufe, Trinkgelder, Entnahmen und Wechselgelder hatten eine frühere Uhrzeit und fielen aus jedem Abschluss heraus. | `app.js` (KC-ABSCHLUSS-UHRZEIT): Jeder neue Abschluss merkt sich unabhängig von der Uhr, was er enthält: Bonnummern-Bereiche und die Kennungen von Wechselgeld, Entnahmen und Trinkgeld. Das steht in `kc_abschluss_abdeckung_v1`, nicht im Abschlusscode und nicht im QR-Code. Es gehört zur Vollsicherung und wird bei „Datenbank leeren“ mitgelöscht. **Normalfall unverändert:** Zugeordnet wird nach Uhrzeit. Erst wenn die Uhrzeiten nicht mehr passen, wird nach dieser Abdeckung zugeordnet. Das ist der Fall, wenn der letzte Abschluss in der Zukunft liegt oder ein älterer Abschluss später endet als der letzte. Dann fällt nichts heraus und nichts wird doppelt gezählt. Die Abschluss-Prüfung (`kc-abschluss-pruefung.js` 1.1.0) warnt sichtbar (`uhr_zurueck`). Der Abschluss trägt `uhrKonflikt: true`. |
+
+## Grenzen (bewusst)
+
+- Abschlüsse von **vor r146** haben keine Abdeckung. Liegt so ein alter Abschluss in der Zukunft, gilt für ihn weiter die Uhrzeit.
+  Die Warnung sagt dann deutlich: „Verkäufe … können fehlen – bitte Geräteuhr prüfen und den Betreiber informieren.“
+- In einem Abschluss mit `uhrKonflikt` ist „Beginn“ (`periodStart`) die Grenze des letzten Abschlusses ohne Abdeckung. Die Zeitspanne
+  im Bericht ist dann länger als der Markttag. Die Summen stimmen. Der Finanzamt-Export ordnet nicht nach dieser Zeitspanne.
+- Ein gesperrtes Fenster führt auch „Sperren“ und „Gerät verloren“ nicht aus. Das macht das Fenster mit der Kasse. Ist es zu,
+  geschieht es, sobald jemand in einem Fenster „Hier weiterarbeiten“ drückt. Ein gesperrtes Fenster kann ohnehin nicht kassieren.
+
+## Definition of Done (r146)
+
+- [x] Korrektur an der Quelle, Kasse und Schulung gleich, Rechner neu gebaut (`node tools/rechner-bauen.cjs --pruefen`)
+- [x] Build und Modulversionen angehoben (Fernbefehl 1.8.2, Abschluss-Prüfung 1.1.0), Manifeste und Testpins nachgezogen
+- [x] `tests/pruefung-fuenf-uhr-fenster.test.cjs` grün, Gegenprobe rot, in der CI-Liste
+- [ ] am Stand: Datum/Uhrzeit der Tablets auf „automatisch“ prüfen

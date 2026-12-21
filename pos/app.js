@@ -3698,7 +3698,7 @@ el("importKCExchangeFile").onchange=async e=>{
 // KC-KASSE-SICHERUNG-RUNDLAUF Teil 2 (18.12.2026): Geld, das NICHT in den Bons steht, fehlte in der Sicherung - nach dem
 // Zurueckspielen stimmte das Bargeld-Soll nicht mehr, Gutscheine und Kontobuchungen waren weg. Diese Ablagen gehen jetzt
 // unveraendert (als Text, so wie sie im Speicher liegen) mit. Ablagen, die es auf dem Geraet nicht gibt, stehen nicht drin.
-const SICHERUNG_GELD_ABLAGEN=["kc_cash_movements","kc_cash_import_audit","kc_cash_used_transfers","kc_bargeld_uebergaben_v1","kc_tip_records","kc_donation_records","kc_vouchers_v1","kc_voucher_zaehler_v1","kc_account_events_v029","kc_account_invoices_v029","kc_closings_gemeldet_v1","kc_pos_exchange_used"];
+const SICHERUNG_GELD_ABLAGEN=["kc_abschluss_abdeckung_v1","kc_cash_movements","kc_cash_import_audit","kc_cash_used_transfers","kc_bargeld_uebergaben_v1","kc_tip_records","kc_donation_records","kc_vouchers_v1","kc_voucher_zaehler_v1","kc_account_events_v029","kc_account_invoices_v029","kc_closings_gemeldet_v1","kc_pos_exchange_used"];
 function leseGeldAblagen(){
   const ablagen={};
   SICHERUNG_GELD_ABLAGEN.forEach(schluessel=>{const wert=localStorage.getItem(schluessel);if(wert!==null)ablagen[schluessel]=wert});
@@ -4471,17 +4471,60 @@ function drawRealQr(canvas,text){
   if(!ergebnis.ok)console.warn("QR-Code konnte nicht erzeugt werden:",ergebnis.grund);
   return ergebnis;
 }
+// KC-ABSCHLUSS-UHRZEIT (r146, PRUEFUNG_FUENF M7): Die Abschlussgrenze war allein die Uhrzeit des letzten Abschlusses.
+// Ging die Geräteuhr vor und wurde danach zurückgestellt, lag der letzte Abschluss "in der Zukunft": alle späteren Verkäufe
+// hatten eine frühere Uhrzeit und fielen aus JEDEM Abschluss heraus. Jetzt merkt sich jeder Abschluss uhrunabhängig, was er
+// enthält (Bonnummern-Bereiche und die Kennungen von Wechselgeld, Entnahmen, Trinkgeld) in kc_abschluss_abdeckung_v1.
+// Normalfall unverändert (Uhrzeit). Nur wenn die Uhrzeiten nicht mehr passen (letzter Abschluss liegt in der Zukunft oder ein
+// älterer Abschluss endet später als der letzte), wird nach dieser Abdeckung zugeordnet - nichts fällt heraus, nichts doppelt.
+function kcAbschlussGrenze(c){return (c?.periodEnd&&String(c.periodEnd)<=String(c.createdAt)?c.periodEnd:c?.createdAt)||null}
+function kcAbdeckungLesen(){try{const o=JSON.parse(localStorage.getItem("kc_abschluss_abdeckung_v1")||"{}");return o&&typeof o==="object"&&!Array.isArray(o)?o:{}}catch(e){return {}}}
+function kcBonVon(t){const n=Number(t?.bonNumber??t?.bon);return Number.isInteger(n)&&n>0?n:null}
+function kcAbdeckungAus(s){
+  const bons=[...new Set((s.tx||[]).map(kcBonVon).filter(n=>n!==null))].sort((a,b)=>a-b),bereiche=[];
+  bons.forEach(n=>{const l=bereiche[bereiche.length-1];if(l&&n===l[1]+1)l[1]=n;else bereiche.push([n,n])});
+  const ids=(liste,feld)=>(liste||[]).map(x=>x&&x[feld]).filter(Boolean);
+  return {v:1,bons:bereiche,tx:(s.tx||[]).filter(t=>kcBonVon(t)===null).map(t=>t.transactionId).filter(Boolean),wg:ids(s.movements,"transferId"),en:ids(s.withdrawals,"withdrawalId"),tg:ids(s.tips,"id")};
+}
+function kcAbdeckungSpeichern(closingId,abdeckung){
+  try{const o=kcAbdeckungLesen();o[closingId]=abdeckung;localStorage.setItem("kc_abschluss_abdeckung_v1",JSON.stringify(o));return true}
+  catch(err){console.error("Abschluss-Abdeckung nicht gespeichert",err);return false}
+}
+// Liefert null (Normalfall) oder {neueGrenze, abgedeckt(art,rec), info} für den Uhrzeit-Konflikt.
+function kcUhrKonflikt(alle,prior,startAt,jetzt){
+  if(!startAt)return null;
+  const spaeter=alle.some(c=>c!==prior&&String(kcAbschlussGrenze(c)||"")>startAt);
+  if(!(startAt>jetzt)&&!spaeter)return null;
+  const abd=kcAbdeckungLesen(),mit=alle.filter(c=>abd[c.closingId]&&abd[c.closingId].v===1),ohne=alle.filter(c=>!(abd[c.closingId]&&abd[c.closingId].v===1));
+  // Abschlüsse ohne Abdeckung (vor r146) bleiben bei der Uhrzeit: alles bis zu ihrer spätesten Grenze gilt als abgeschlossen.
+  const altGrenze=ohne.map(kcAbschlussGrenze).filter(Boolean).sort().pop()||null;
+  const bereiche=[],mengen={tx:new Set(),wg:new Set(),en:new Set(),tg:new Set()};
+  mit.forEach(c=>{const a=abd[c.closingId];(a.bons||[]).forEach(b=>{if(Array.isArray(b))bereiche.push([Number(b[0]),Number(b[1])])});Object.keys(mengen).forEach(k=>(a[k]||[]).forEach(id=>mengen[k].add(String(id))))});
+  const bonDrin=n=>bereiche.some(([a,b])=>n>=a&&n<=b);
+  const feld={tx:"transactionId",wg:"transferId",en:"withdrawalId",tg:"id"};
+  // abgedeckt: true = steckt schon in einem Abschluss. Ohne Bonnummer/Kennung bleibt es bei der alten Uhrzeit-Regel.
+  const abgedeckt=(art,rec,zeit)=>{
+    if(art==="tx"){const n=kcBonVon(rec);if(n!==null)return bonDrin(n)}
+    const id=rec&&rec[feld[art]];if(id)return mengen[art].has(String(id));
+    return !(String(zeit)>startAt);
+  };
+  return {neueGrenze:altGrenze,abgedeckt,info:{letzterAbschluss:startAt,jetzt,altGrenze,altInZukunft:!!altGrenze&&altGrenze>jetzt,ohneAbdeckung:mit.length===0}};
+}
 function closingSnapshot(endAt=null){
   const prior=safeArray(CLOSING_KEY).filter(c=>c.registerId===state.master.registerId).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0];
   // KC-KASSE-ABSCHLUSS-PRUEFUNG (12.12.2026): Ein Abschluss „nur bis zum Markttagwechsel“ endet VOR seinem Erstellzeitpunkt
   // (periodEnd < createdAt). Der nächste Abschluss beginnt deshalb bei periodEnd. Bei allen bisherigen Abschlüssen ist
   // periodEnd = createdAt – für sie bleibt alles wie bisher. endAt (optional) begrenzt den Stand nach oben.
   const startAt=(prior?.periodEnd&&String(prior.periodEnd)<=String(prior.createdAt)?prior.periodEnd:prior?.createdAt)||null;
-  const inRange=time=>(!startAt||String(time)>startAt)&&(!endAt||String(time)<=endAt);
-  const tx=readTransactions().filter(t=>(!t.registerId||t.registerId===state.master.registerId)&&inRange(t.time));
-  const movements=safeArray("kc_cash_movements").filter(m=>m.registerId===state.master.registerId&&inRange(m.importedAt||m.time));
-  const withdrawals=safeArray(WITHDRAWAL_KEY).filter(m=>m.registerId===state.master.registerId&&!m.training&&inRange(m.time));
-  const tips=tipRecords().filter(t=>t.registerId===state.master.registerId&&!t.training&&inRange(t.time));
+  // KC-ABSCHLUSS-UHRZEIT (r146, M7): siehe kcUhrKonflikt - im Normalfall null, dann alles wie bisher (ab = startAt)
+  let konflikt=null;try{konflikt=kcUhrKonflikt(safeArray(CLOSING_KEY).filter(c=>c.registerId===state.master.registerId),prior,startAt,new Date().toISOString())}catch(e){konflikt=null}
+  const ab=konflikt?konflikt.neueGrenze:startAt;
+  const inRange=time=>(!ab||String(time)>ab)&&(!endAt||String(time)<=endAt);
+  const drin=(art,rec,time)=>inRange(time)&&!(konflikt&&konflikt.abgedeckt(art,rec,time));
+  const tx=readTransactions().filter(t=>(!t.registerId||t.registerId===state.master.registerId)&&drin("tx",t,t.time));
+  const movements=safeArray("kc_cash_movements").filter(m=>m.registerId===state.master.registerId&&drin("wg",m,m.importedAt||m.time));
+  const withdrawals=safeArray(WITHDRAWAL_KEY).filter(m=>m.registerId===state.master.registerId&&!m.training&&drin("en",m,m.time));
+  const tips=tipRecords().filter(t=>t.registerId===state.master.registerId&&!t.training&&drin("tg",t,t.time));
   // Personalverbrauch: Ware geht raus, aber KEIN Geld in die Kasse. Wird deshalb bewusst
   // aus allen Bargeld-Summen herausgehalten (siehe cashSales unten) und stattdessen als
   // eigenes Konto ausgewiesen - vorher tauchte er in keiner einzigen Auswertung auf.
@@ -4513,7 +4556,7 @@ function closingSnapshot(endAt=null){
   const voucherRedeemed=tx.filter(t=>t.type!=="personal"&&t.type!=="helfer").reduce((sum,t)=>sum+(String(t.method||t.payment)==="voucher"?Number(t.due??t.total??0):0)+(t.voucherPayments||[]).reduce((s2,v)=>s2+Number(v.amount||0),0),0);
   const totalSales=tx.filter(t=>t.type!=="personal"&&t.type!=="helfer"&&t.originalType!=="personal"&&t.originalType!=="helfer").reduce((sum,t)=>sum+Number(t.due??t.total??0)+(t.voucherPayments||[]).reduce((s,v)=>s+Number(v.amount||0),0),0);
   const receiptExpected=withdrawals.filter(w=>w.receiptAvailable===true).length;
-  return {startAt,endAt,tx,movements,withdrawals,tips,staffCount:staffTx.reduce((n,t)=>n+stornoZahl(t),0),staffTotal:+staffTotal.toFixed(2),helperCount:helperTx.reduce((n,t)=>n+stornoZahl(t),0),helperTotal:+helperTotal.toFixed(2),helperBreakdown,cashIn:+cashIn.toFixed(2),cashSales:+cashSales.toFixed(2),accountSales:+accountSales.toFixed(2),accountBreakdown,totalSales:+totalSales.toFixed(2),cashTips:+cashTipsDrawer.toFixed(2),tipTotal:+cashTips.toFixed(2),cashOut:+cashOut.toFixed(2),expectedCash:+(cashIn+cashSales+cashTipsDrawer-cashOut+voucherSalesCash).toFixed(2),voucherSalesCash:+voucherSalesCash.toFixed(2),voucherRedeemed:+voucherRedeemed.toFixed(2),receiptExpected};
+  return {startAt:ab,endAt,...(konflikt?{uhrKonflikt:konflikt.info}:{}),tx,movements,withdrawals,tips,staffCount:staffTx.reduce((n,t)=>n+stornoZahl(t),0),staffTotal:+staffTotal.toFixed(2),helperCount:helperTx.reduce((n,t)=>n+stornoZahl(t),0),helperTotal:+helperTotal.toFixed(2),helperBreakdown,cashIn:+cashIn.toFixed(2),cashSales:+cashSales.toFixed(2),accountSales:+accountSales.toFixed(2),accountBreakdown,totalSales:+totalSales.toFixed(2),cashTips:+cashTipsDrawer.toFixed(2),tipTotal:+cashTips.toFixed(2),cashOut:+cashOut.toFixed(2),expectedCash:+(cashIn+cashSales+cashTipsDrawer-cashOut+voucherSalesCash).toFixed(2),voucherSalesCash:+voucherSalesCash.toFixed(2),voucherRedeemed:+voucherRedeemed.toFixed(2),receiptExpected};
 }
 // Ruhiger Hinweis im Abschluss, wenn fuer heute kein Anfangsbestand eingelesen wurde. Der
 // Uebergabecode gilt den ganzen Tag - er kann an dieser Stelle also noch nachgeholt werden,
@@ -4671,6 +4714,8 @@ function openClosingDialog(){
 let letzterAbschlussFehler="";
 function createClosing(opts={}){
   letzterAbschlussFehler="";
+  // KC-KASSE-EIN-FENSTER (r146, PRUEFUNG_FUENF M6): ein gesperrtes Zweitfenster hat einen veralteten Stand - es schließt nie ab
+  if(window.KCKasseFenster?.gesperrt?.()){letzterAbschlussFehler="Diese Kasse ist in einem anderen Fenster geöffnet – der Abschluss wird dort gemacht.";setSystemHint(letzterAbschlussFehler,"warn");return null}
   // KC-KASSE-ABSCHLUSS-PRUEFUNG: opts.bisZeit = nur bis zum Markttagwechsel abschließen (Rest bleibt für den nächsten Abschluss)
   const bisZeit=opts&&typeof opts.bisZeit==="string"&&!Number.isNaN(Date.parse(opts.bisZeit))&&opts.bisZeit<new Date().toISOString()?opts.bisZeit:null;
   // KC-KASSE-ABSCHLUSS-MARKTTAG (06.12.2026): nachgeholter Abschluss -> gewaehlter Markttag (Tag der Verkaeufe), sonst heute wie bisher
@@ -4685,11 +4730,15 @@ function createClosing(opts={}){
   if(businessDate!==heute){payload.closedOn=heute;payload.businessDateSource="markttag-wahl"}
   // KC-KASSE-ABSCHLUSS-PRUEFUNG: nur bei Auffälligkeiten zusätzlich vermerkt (sonst Feld für Feld wie bisher)
   if(bisZeit)payload.bisMarkttagwechsel=true;
+  if(s.uhrKonflikt)payload.uhrKonflikt=true;   // KC-ABSCHLUSS-UHRZEIT (r146, M7): nach Abdeckung statt Uhrzeit zugeordnet
   if(Array.isArray(opts?.warnungen)&&opts.warnungen.length)payload.pruefungTrotzdem=opts.warnungen.map(w=>String(w.code||w)).slice(0,10);
   // KC-KASSE-ABSCHLUSS-FERN (08.12.2026): von zu Hause ausgelöst -> ausgeloest:"fern". Ohne Feld = am Gerät (wie bisher, Feld für Feld unverändert)
   try{if(window.KCAbschlussFern?.ausloeser?.()==="fern")payload.ausgeloest="fern"}catch(e){}
   payload.checksum=checksumObject(payload);const code=encodePayload("KCLOSE1:",payload);
-  const closings=safeArray(CLOSING_KEY);closings.push(payload);localStorage.setItem(CLOSING_KEY,JSON.stringify(closings));el("closingPayload").value=code;
+  const closings=safeArray(CLOSING_KEY);closings.push(payload);localStorage.setItem(CLOSING_KEY,JSON.stringify(closings));
+  // KC-ABSCHLUSS-UHRZEIT (r146, M7): uhrunabhängig merken, was dieser Abschluss enthält (Zusatz - der Abschluss scheitert nie daran)
+  try{kcAbdeckungSpeichern(closingId,kcAbdeckungAus(s))}catch(err){console.error("Abschluss-Abdeckung",err)}
+  el("closingPayload").value=code;
   try{drawRealQr(el("closingQrCanvas"),code);el("closingQrCanvas").classList.add("ready")}catch(err){setSystemHint(`Abschluss gespeichert, QR nicht darstellbar: ${err.message}`,"warn")}
   // Fertigen Abschluss unsichtbar sichern.
   //
