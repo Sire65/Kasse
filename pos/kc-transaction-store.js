@@ -32,7 +32,14 @@
         if (!db.objectStoreNames.contains(STORE_SALES)) db.createObjectStore(STORE_SALES, { keyPath: 'transactionId' });
         if (!db.objectStoreNames.contains(STORE_TRAINING)) db.createObjectStore(STORE_TRAINING, { keyPath: 'transactionId' });
       };
-      req.onsuccess = () => resolve(req.result);
+      // KC-KASSE-FERNLOESCHEN-HAUPTDB (r141, Paket F4): Ohne onversionchange blieb indexedDB.deleteDatabase(DB_NAME) beim
+      // Fern-Löschen („Datenbank leeren“, „Gerät verloren“) blockiert, solange die Kasse die Datenbank offen hatte – die
+      // Verkäufe blieben liegen. Wie bei kc_belegfotos_v1 (r140, E10): Verbindung schließen, beim nächsten Zugriff neu öffnen.
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onversionchange = () => { try { db.close(); } catch (e) { /* schon zu */ } dbPromise = null; };
+        resolve(db);
+      };
       req.onerror = () => reject(req.error);
     });
     return dbPromise;

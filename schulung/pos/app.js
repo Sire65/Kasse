@@ -1633,6 +1633,9 @@ async function openProductInfo(id){
 }
 function infoSection(title,text,cls){return `<section class="info-section ${cls}"><h3>${escapeHtml(title)}</h3><p>${escapeHtml(text)}</p></section>`}
 function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+// KC-KASSE-STAMMDATEN-MASKIEREN (r141, Paket F5): Farbe aus den Stammdaten nur als echter Farbwert in ein style-Attribut
+// (#rgb/#rrggbb/#rrggbbaa, rgb()/rgba()/hsl()/hsla() mit Zahlen oder ein Farbname). Alles andere wird nicht eingesetzt.
+function kcFarbeSicher(value){const v=String(value??'').trim();return /^#[0-9a-f]{3,8}$/i.test(v)||/^(rgb|hsl)a?\(\s*[\d.%]+(\s*,\s*[\d.%]+){2,3}\s*\)$/i.test(v)||/^[a-z]{3,20}$/i.test(v)?v:''}
 function openFullProductInfo(){const p=currentInfoProduct;if(!p)return;const r=productInfoRecord(p);el('productInfoTitle')?.closest('dialog')?.close();el('productDetailsTitle').textContent=p.name;const approved=r.status==='approved';el('productDetailsStatus').className=`product-data-status ${approved?'approved':'incomplete'}`;el('productDetailsStatus').textContent=approved?`✓ Freigegebene Produktinformation · Stand ${r.approvedAt||'unbekannt'}`:'⚠ Nicht vollständig geprüft – bitte Marktleitung fragen';
   const allergenRows=Object.keys(ALLERGEN_LABELS).map(id=>{const status=r.allergens?.[id]||'not-checked';return `<tr><td>${ALLERGEN_LABELS[id]}</td><td class="allergen-status ${status}">${ALLERGEN_STATUS[status]}</td></tr>`}).join('');
   const n=r.nutrition||{},num=(v,unit)=>Number.isFinite(Number(v))?`${Number(v).toLocaleString('de-DE',{maximumFractionDigits:2})} ${unit}`:'–';
@@ -2975,7 +2978,7 @@ function readGroupForm(){
 function renderGroupTable(){
   el("groupTableBody").innerHTML=GROUPS.map((g,i)=>`<tr data-index="${i}" class="${i===state.groupIndex?"selected":""}">
     <td>${escapeHtml(g.id)}</td><td>${escapeHtml(g.name)}</td><td>${escapeHtml(g.shortName||"")}</td><td>${escapeHtml(g.sortOrder)}</td>
-    <td><span class="color-swatch" style="background:${g.color}"></span> ${g.color}</td>
+    <td><span class="color-swatch" style="background:${kcFarbeSicher(g.color)}"></span> ${escapeHtml(g.color)}</td>
     <td class="${isActiveRecord(g)?"status-active":"status-inactive"}">${isActiveRecord(g)?"Aktiv":"Inaktiv"}</td></tr>`).join("");
   el("groupTableBody").querySelectorAll("tr").forEach(r=>r.onclick=()=>loadGroup(+r.dataset.index));
 }
@@ -6235,7 +6238,7 @@ function openSonder(){
   el("sonderGratis").disabled=gesperrt.length>0;
   el("sonderGratisHinweis").hidden=!gesperrt.length;
   el("sonderGratisHinweis").textContent=gesperrt.length?`Nicht gratis buchbar: ${gesperrt.join(", ")}. Bitte diese Position${gesperrt.length>1?"en":""} entfernen oder normal abrechnen.`:"";
-  el("helferGruppen").innerHTML=helferGruppen().map(g=>`<button type="button" data-helfer-gruppe="${String(g).replace(/"/g,"&quot;")}">${g}</button>`).join("");
+  el("helferGruppen").innerHTML=helferGruppen().map(g=>`<button type="button" data-helfer-gruppe="${escapeHtml(g)}">${escapeHtml(g)}</button>`).join(""); // r141 (F5): Gruppenname kommt aus den Stammdaten
   const rabattMoeglich=eligibleDiscountItems().length>0,rabattAktiv=globalDiscountAmount()>0;
   el("sonderRabatt").disabled=!rabattMoeglich;
   el("sonderRabattHinweis").hidden=rabattMoeglich&&!rabattAktiv;
@@ -6789,7 +6792,7 @@ function kcSelectAccount(id){
   kcSelectedAccountId=id;const a=kcAccounts().find(x=>x.id===id),v=kcValidateAccountCart(a),p=el("accountSelectedPanel");p.hidden=false;
   el("accountSelectedName").textContent=a.name;
   el("accountBalanceInfo").innerHTML=`<p><b>Bisher offen: ${money(v.bal.total)}</b><br><small>${escapeHtml(v.bal.quality)}${v.bal.asOf?` · Zentralstand ${new Date(v.bal.asOf).toLocaleString("de-DE")}`:""}</small></p>`;
-  el("accountRuleInfo").innerHTML=`<p>Erlaubt: ${(a.allowedGroups||[]).join(", ")||"nur Einzelartikel"} · Höchstbetrag: ${a.limit?money(a.limit):"unbegrenzt"}</p>`;
+  el("accountRuleInfo").innerHTML=`<p>Erlaubt: ${(a.allowedGroups||[]).map(escapeHtml).join(", ")||"nur Einzelartikel"} · Höchstbetrag: ${a.limit?money(a.limit):"unbegrenzt"}</p>`; // r141 (F5): maskiert
   el("accountCartValidation").innerHTML=v.denied.length?`<div class="validation-error">${v.denied.map(x=>escapeHtml(x.reason)).join("<br>")}</div>`:`<div class="validation-ok">Alle Positionen freigegeben · neuer Stand ${money(v.newAmount)}</div>`;
   el("postToAccountBtn").disabled=!v.allOk;
 }

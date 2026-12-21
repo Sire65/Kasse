@@ -186,8 +186,12 @@
   // nicht angekommen ist; ausgerechnet die Verkaeufe taten es nicht.
   //
   // Jetzt wandert jede nicht bestaetigte Buchung in diese Warteschlange und wird weiter
-  // nachgereicht, bis der Companion sie ausdruecklich bestaetigt. Der Companion erkennt
-  // Dubletten an der Ereigniskennung, mehrfaches Melden ist also ungefaehrlich.
+  // nachgereicht, bis der Companion sie ausdruecklich bestaetigt.
+  // r141 (Paket F7) - Korrektur: Der Companion erkennt Dubletten NICHT. Jede Meldung bekommt dort
+  // eine neue Ereigniskennung; kam die Bestaetigung nicht an und wurde nachgereicht, lag derselbe
+  // Bon zweimal im Manager. Deshalb zaehlen die Auswertungen (Bargeld-Tagesstand im Manager,
+  // Kassen-Statistik) jeden Bon jetzt nur einmal - erkannt an transactionId bzw. id/withdrawalId.
+  // Mehrfaches Melden bleibt damit ungefaehrlich; nachreichen laeuft zudem nur in einem Durchgang.
   const WARTESCHLANGE_KEY = 'kc_sync_offene_buchungen_v1';
   const liesWarteschlange = () => { try { return JSON.parse(localStorage.getItem(WARTESCHLANGE_KEY) || '[]'); } catch (e) { return []; } };
   const schreibWarteschlange = (liste) => {
@@ -197,8 +201,9 @@
     // Hinweis. Die Bons bleiben auf der Kasse; jetzt wird es aber sichtbar gemeldet.
     const verworfen = Math.max(0, liste.length - 500);
     try { localStorage.setItem(WARTESCHLANGE_KEY, JSON.stringify(liste.slice(-500))); }
-    catch (e) { meldeLuecke('Speicher voll – neue Buchungen können nicht an den Manager nachgemeldet werden'); return; }
+    catch (e) { meldeLuecke('Speicher voll – neue Buchungen können nicht an den Manager nachgemeldet werden'); return false; }
     if (verworfen) meldeLuecke(`${verworfen} ältere Buchungen konnten nicht an den Manager nachgemeldet werden (lange ohne Verbindung)`);
+    return true;
   };
   function meldeLuecke(text) {
     try { localStorage.setItem('kc_sync_nachmeldung_luecke_v1', JSON.stringify({zeit: new Date().toISOString(), text})); } catch (e) { /* egal */ }
@@ -213,12 +218,13 @@
     return payload?.transactionId || payload?.id || payload?.bonNumber || payload?.bon || JSON.stringify(payload).slice(0, 60);
   }
   const istDerselbe = (eintrag, type, kennung) => eintrag.type === type && kennungVon(eintrag.payload) === kennung;
+  // Rückgabe (r141, F6): true = die Buchung steht in der Warteschlange (schon vorher oder jetzt), false = Speicher voll.
   function merkeOffen(type, payload) {
     const liste = liesWarteschlange();
     const kennung = kennungVon(payload);
-    if (liste.some((x) => istDerselbe(x, type, kennung))) return;
+    if (liste.some((x) => istDerselbe(x, type, kennung))) return true;
     liste.push({ kennung, type, payload, seit: new Date().toISOString() });
-    schreibWarteschlange(liste);
+    return schreibWarteschlange(liste);
   }
   function hakeAb(type, payload) {
     const kennung = kennungVon(payload);
@@ -270,7 +276,15 @@
     }
     return geschafft;
   }
-  async function reicheNach() {
+  // KC-NACHREICHEN-EIN-DURCHLAUF (r141, Paket F7): Takt (30 s), Startversuch und Aufrufe von außen liefen bisher
+  // gleichzeitig, wenn ein Durchgang lange dauerte (5 s Zeitlimit je Buchung) – dieselbe Buchung ging dann mehrfach
+  // hinaus. Jetzt läuft immer nur ein Durchgang; wer währenddessen ruft, bekommt dessen Ergebnis.
+  let nachreichenLaeuft = null;
+  function reicheNach() {
+    if (!nachreichenLaeuft) nachreichenLaeuft = reicheNachDurchlauf().finally(() => { nachreichenLaeuft = null; });
+    return nachreichenLaeuft;
+  }
+  async function reicheNachDurchlauf() {
     const liste = liesWarteschlange();
     let erfolgreich = 0;
     for (const eintrag of liste.slice(0, 20)) {
@@ -323,23 +337,21 @@
     // feuert für denselben Vorgang bereits und würde sonst ein zweites, dicht aufeinander
     // folgendes Aufblitzen erzeugen - für den Bediener nicht als zwei unterschiedliche
     // Ereignisse erkennbar, wirkt dann wieder wie ein künstliches Doppel-Blinken.
-    const token = global.KCSyncConnection?.config?.token;
-    let body;
-    try {
-      body = token ? JSON.stringify(await encryptPayload({ type, payload }, token)) : JSON.stringify({ type, payload });
-    } catch (e) {
-      body = JSON.stringify({ type, payload }); // Verschlüsselung fehlgeschlagen - lieber unverschlüsselt senden als die Buchung ganz zu verlieren
-    }
     // Sofort in die Warteschlange, DANN senden. Reihenfolge ist wichtig: bricht der Browser
     // mitten im Senden ab (Tablet gesperrt, Seite neu geladen), ist die Buchung trotzdem
     // vorgemerkt und wird nachgereicht.
-    merkeOffen(type, payload);
-    if (await sendeEinmal(type, payload)) { hakeAb(type, payload); return; }
+    // KC-KASSE-MELDEFENSTER (r141, Paket F6): Hier wurde vorher ZUERST verschlüsselt (await) und erst danach vorgemerkt –
+    // in dieser Lücke konnte ein Neuladen die Buchung verlieren. Das Ergebnis der Verschlüsselung wurde nicht einmal
+    // benutzt (sendeErgebnis verschlüsselt selbst). Jetzt wird vor dem ersten await vorgemerkt: wer recordReliable aufruft,
+    // weiß beim Rücksprung, dass die Buchung gesichert ist.
+    // Rückgabe: true = angekommen oder sicher vorgemerkt; false = weder angekommen noch vormerkbar (Speicher voll).
+    const vorgemerkt = merkeOffen(type, payload);
+    if (await sendeEinmal(type, payload)) { hakeAb(type, payload); return true; }
 
     // Zwei schnelle Wiederholungen fuer den haeufigen Fall einer kurzen Stoerung.
     for (const wartezeit of [1000, 2000]) {
       await new Promise((f) => setTimeout(f, wartezeit));
-      if (await sendeEinmal(type, payload)) { hakeAb(type, payload); return; }
+      if (await sendeEinmal(type, payload)) { hakeAb(type, payload); return true; }
     }
 
     // Weiterhin nicht durchgekommen: die Buchung BLEIBT in der Warteschlange und wird alle
@@ -352,6 +364,7 @@
     if (typeof window.notify === 'function') {
       window.notify('warn', `Sicherung nicht erreichbar - ${offen} Buchung(en) warten und werden automatisch nachgereicht`, 'kc-sync-record-warteschlange', 12000);
     }
+    return vorgemerkt;
   }
   global.KCSyncLiveEvent.recordReliable = recordReliableEvent;
 

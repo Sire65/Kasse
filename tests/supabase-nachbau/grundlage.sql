@@ -14,3 +14,6 @@ create or replace function auth.uid() returns uuid language sql stable as $$
 grant usage on schema auth, extensions, public to anon, authenticated;
 grant execute on all functions in schema auth to anon, authenticated;
 create table if not exists public.kc_manager_memberships (user_id uuid, org_id text, role text, active boolean);
+-- r141 (Paket F9, AGENTS.md Regel 20): auch im Test-Nachbau hat jede Tabelle RLS. Zugriff nur über die
+-- security-definer-Funktionen der Migrationen (wie in Supabase) - die Tests müssen damit genauso laufen.
+alter table public.kc_manager_memberships enable row level security;

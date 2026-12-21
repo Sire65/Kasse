@@ -26,7 +26,7 @@
  */
 (function (g) {
   'use strict';
-  var VERSION = '1.0.1';
+  var VERSION = '1.0.2'; // r141 (F8): an den ?build-Stand angeglichen, keine Verhaltensänderung
 
   var WARENGRUPPEN = [
     { code: '01', gruppenId: 'WG01',  name: 'Getränke' },

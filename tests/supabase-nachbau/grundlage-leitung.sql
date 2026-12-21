@@ -15,3 +15,10 @@ create table if not exists public.kc_security_reviewed_exceptions (object_schema
   decision text, reason text, reviewed_at timestamptz, review_after timestamptz, active boolean);
 create table if not exists public.kc_dp_memberships (user_id uuid, org_id text, role text, active boolean);
 create table if not exists public.kc_dp_stempel (id bigserial primary key, org_id text not null, member_no text, art text, zeit timestamptz default now());
+-- r141 (Paket F9, AGENTS.md Regel 20): auch im Test-Nachbau hat jede Tabelle RLS (Zugriff nur über die
+-- security-definer-Funktionen der Migrationen, wie in Supabase).
+alter table vault.decrypted_secrets enable row level security;
+alter table public.kc_club_rt_zaehler enable row level security;
+alter table public.kc_security_reviewed_exceptions enable row level security;
+alter table public.kc_dp_memberships enable row level security;
+alter table public.kc_dp_stempel enable row level security;

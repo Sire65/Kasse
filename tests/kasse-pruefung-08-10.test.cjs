@@ -40,7 +40,7 @@ for (const pfad of ['pos/app.js', 'schulung/pos/app.js']) {
   const s = fs.readFileSync(pfad, 'utf8');
   assert(s.includes('saveTransactions(pendingBackupImport.transactions||[],false,{loeschen:true});'), pfad + ': Backup ersetzt nicht mehr');
   assert(s.includes('let _autoFavMerker='), pfad + ': Auto-Favoriten werden wieder bei jedem Tipp neu gezaehlt');
-  for (const d of ['pos/index.html', 'pos/service-worker.js']) assert(fs.readFileSync(pfad.replace('app.js', d.split('/')[1]), 'utf8').includes('kc-transaction-store.js?build=0.3.0'), pfad + ': Build Speicher fehlt');
+  for (const d of ['pos/index.html', 'pos/service-worker.js']) assert(fs.readFileSync(pfad.replace('app.js', d.split('/')[1]), 'utf8').includes('kc-transaction-store.js?build=0.3.1'), pfad + ': Build Speicher fehlt');
 }
 console.log('kasse-pruefung-08-10 (Speicher): ok');
 // Zweite Runde (Betreiber: "nur Abstuerze, falsche Berechnungen, Fehlbedienung") - jeweils im Browser durchgespielt

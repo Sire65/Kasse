@@ -98,7 +98,7 @@
     lokalMerken(beleg);
     try {
       const antwort = await fetch(`http://127.0.0.1:${DIENST_PORT}/bargeld/protokoll`, {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-KC-Aktion': '1'}, // r141 (F1): Dienst nimmt Browser-Schreibaufträge nur mit diesem Kopf
         body: JSON.stringify({beleg, quelle: quelle || 'money-butler'}),
         signal: AbortSignal.timeout(3000),
       });

@@ -35,7 +35,7 @@
  */
 'use strict';
 (function (global) {
-  const VERSION = '0.2.0';
+  const VERSION = '0.2.1';
   const LAGER_SIGNATUREN = 'kc_tse_signaturen_v1';
   const LAGER_OFFEN = 'kc_tse_offen_v1';
   const LAGER_TOKEN = 'kc_tse_relay_token_v1';
@@ -106,29 +106,44 @@
       alle[serie] = { ...neu, gemeldet: false }; schreiben(LAGER_STAMM, alle);
     } catch (e) { /* nur Zusatzangaben */ }
   }
+  // KC-KASSE-MELDEFENSTER (r141, Paket F6): Bisher wurde 'gemeldet' sofort nach dem Anstoßen gesetzt, noch bevor
+  // recordReliable die Meldung vorgemerkt hatte. Schlug das Vormerken fehl (Speicher voll) oder wurde die Seite in
+  // dieser Lücke neu geladen, galt die Signatur als gemeldet und kam nie beim PC-Manager an. Jetzt wird 'gemeldet' erst
+  // gesetzt, wenn recordReliable ausdrücklich true liefert (angekommen oder sicher vorgemerkt). Bis dahin merkt sich
+  // 'inMeldung', was schon unterwegs ist, damit der nächste Takt dieselbe Signatur nicht ein zweites Mal schickt.
+  const inMeldung = new Set();
+  function melden(sender, kennung, nutzlast, wennGesichert) {
+    if (inMeldung.has(kennung)) return false;
+    inMeldung.add(kennung);
+    let lauf;
+    try { lauf = Promise.resolve(sender('sale', nutzlast)); } catch (e) { lauf = Promise.resolve(false); }
+    lauf.then((ok) => { if (ok === true) wennGesichert(); }, () => {}).finally(() => { inMeldung.delete(kennung); });
+    return true;
+  }
   function signaturenMelden() {
     try {
       const sender = global.KCSyncLiveEvent && global.KCSyncLiveEvent.recordReliable;
       if (!aktiv() || typeof sender !== 'function') return 0;
       const kasse = (master() && master().registerId) || '';
-      const stamm = lesen(LAGER_STAMM, {}); let stammNeu = false;
+      const stamm = lesen(LAGER_STAMM, {});
       for (const serie of Object.keys(stamm)) {
         const e = stamm[serie]; if (!e || e.gemeldet) continue;
         const { gemeldet, ...p } = e;
-        Promise.resolve(sender('sale', { kcArt: 'tse-stamm', id: 'tse-stamm:' + serie, registerId: kasse, time: new Date().toISOString(), ...p })).catch(() => {});
-        e.gemeldet = true; stammNeu = true;
+        melden(sender, 'tse-stamm:' + serie, { kcArt: 'tse-stamm', id: 'tse-stamm:' + serie, registerId: kasse, time: new Date().toISOString(), ...p }, () => {
+          const alle = lesen(LAGER_STAMM, {}); if (alle[serie]) { alle[serie].gemeldet = true; schreiben(LAGER_STAMM, alle); }
+        });
       }
-      if (stammNeu) schreiben(LAGER_STAMM, stamm);
       const s = signaturen(); let n = 0;
       for (const id of Object.keys(s)) {
         const e = s[id]; if (!e || e.status !== 'signiert' || e.gemeldet) continue;
         if (n >= MAX_PRO_RUNDE) break;
         const p = { kcArt: 'tse', id: 'tse:' + id, transactionId: id, registerId: e.kasseId || kasse, time: e.signiertAm, signatur: e.signatur, signaturzaehler: e.signaturzaehler, transaktionsnummer: e.transaktionsnummer, tseSeriennummer: e.tseSeriennummer, vorgangsart: e.vorgangsart || VORGANGSART, startzeit: e.startzeit || '', endzeit: e.endzeit || '' };
         if (e.vorgangsdaten) p.vorgangsdaten = e.vorgangsdaten;
-        Promise.resolve(sender('sale', p)).catch(() => {});
-        e.gemeldet = true; n++;
+        if (!melden(sender, 'tse:' + id, p, () => {
+          const alle = signaturen(); if (alle[id]) { alle[id].gemeldet = true; schreiben(LAGER_SIGNATUREN, alle); }
+        })) continue;
+        n++;
       }
-      if (n) schreiben(LAGER_SIGNATUREN, s);
       return n;
     } catch (e) { console.warn('TSE-Relay: Melden an den PC-Manager fehlgeschlagen', e); return 0; }
   }
