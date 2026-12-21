@@ -739,6 +739,15 @@ function kcNachtragSchritt(was,f,tx){try{f();return true}catch(err){console.erro
 function kcNachtragFuerBon(tx){tx=String(tx||"");if(!tx)return 0;const offen=kcSchrittNachtrag.filter(s=>s.tx===tx);
   offen.forEach(s=>{try{s.f();const i=kcSchrittNachtrag.indexOf(s);if(i>=0)kcSchrittNachtrag.splice(i,1)}catch(err){console.error("Speicher voll",s.was,err)}});
   return kcSchrittNachtrag.filter(s=>s.tx===tx).length}
+// KC-F-M10 (21.12.2026, Prüfung fünf): Protokolle mit Hash-Kette (verworfene Bons, Rabatte) über die Warteschlange des
+// Kerns (KCHashChain.anhaengenGespeichert). Scheitert das Schreiben (Speicher voll), wird der Eintrag wie andere Nachträge
+// gemerkt, alle 20 s und vor dem Schließen erneut versucht, und oben steht eine rote Meldung – nie mehr still verloren.
+function kcKettenProtokoll(key,entry,idFeld,was,max=0){
+  const nochmal=()=>{if(!kcSchrittNachtrag.some(s=>s.was===was))kcSchrittNachtrag.push({was,f:()=>kcKettenProtokoll(key,entry,idFeld,was,max),tx:""})};
+  if(!window.KCHashChain?.anhaengenGespeichert){try{const rows=safeArray(key);if(!rows.some(r=>r&&r[idFeld]===entry[idFeld]))rows.push(entry);localStorage.setItem(key,JSON.stringify(max>0?rows.slice(-max):rows))}catch(err){console.error("Speicher voll",was,err);nochmal();kcSpeicherVollMelden(was)}return Promise.resolve()}
+  return window.KCHashChain.anhaengenGespeichert(key,entry,{idFeld,max}).catch(err=>{console.error("Speicher voll",was,err);nochmal();kcSpeicherVollMelden(was)});
+}
+window.kcKettenProtokoll=kcKettenProtokoll;
 function kcNachtragOffen(){return kcNichtGespeichert.kc_tip_records.length+kcNichtGespeichert.kc_donation_records.length+kcSchrittNachtrag.length}
 function kcNachtragVersuchen(){Object.keys(kcNichtGespeichert).forEach(key=>{if(kcNichtGespeichert[key].length)kcListeSpeichern(key,null)});kcSchrittNachtrag.splice(0).forEach(s=>kcNachtragSchritt(s.was,s.f,s.tx));return kcNachtragOffen()}
 // KC-KASSE-FERNLOESCHEN-NACHTRAG (r140, E10): Beim Fern-Löschen alles Vorgemerkte verwerfen - sonst schrieb die
@@ -2100,7 +2109,7 @@ function openPositionDiscount(index){
   el("discountDialog").showModal();
 }
 function recordDiscountAudit(operation){const entry={haendlerausweis:haendlerBeleg(),discountId:crypto.randomUUID(),time:new Date().toISOString(),operation,registerId:state.master.registerId,operator:state.master.operatorName,percent:Number(state.discount.percent||0),amount:discountAmount(),reason:state.discount.reason||null,note:state.discount.note||null,keys:Array.isArray(state.discount.keys)?state.discount.keys:[],cartItems:state.cart.map(item=>({id:item.id,name:item.name,qty:item.qty}))};
-  if(window.KCHashChain){const rows=safeArray("kc_discount_audit_v020");window.KCHashChain.appendChained(rows,entry).then(()=>localStorage.setItem("kc_discount_audit_v020",JSON.stringify(rows.slice(-2000))))}else{const rows=safeArray("kc_discount_audit_v020");rows.push(entry);localStorage.setItem("kc_discount_audit_v020",JSON.stringify(rows.slice(-2000)))}}
+  kcKettenProtokoll("kc_discount_audit_v020",entry,"discountId",`Rabattprotokoll (${entry.operation})`,2000)}
 // KC-KASSE-SONDER (15.12.2026): RABATT im Warenkorb oeffnet dasselbe Sonder-Fenster. Ausnahme:
 // mit gescanntem Haendler-Ausweis bleibt es beim Rabattfenster (Prozentsatz aendern/entfernen).
 el("discountBtn").onclick=()=>{positionDiscountTargetKey=null;if(state.discount.haendlerausweis||!state.cart.length)return openDiscountDialog();openSonder()};
@@ -2644,7 +2653,7 @@ function renderMoney(){const notes=[5,10,20,50,100,200];/* 22.09.2026: 200 EUR m
 function voidBon(){if(!state.cart.length){resetDiscount();renderCart();return;}askConfirm("Offenen Bon verwerfen",`Den noch nicht gebuchten Bon ${bonText()} mit allen Positionen verwerfen?`,()=>{const entry={voidId:crypto.randomUUID(),bon:bonText(),time:new Date().toISOString(),registerId:state.master.registerId,operator:state.master.operatorName,training:!!state.master.trainingMode,reason:"unbooked-cart-discarded",items:cloneData(state.cart)};
   // Sicherheitsebene 4: hash-verkettetes Protokoll, falls verfügbar - läuft im Hintergrund,
   // blockiert die eigentliche (sofortige) Bon-Löschung für den Bediener nicht.
-  if(window.KCHashChain){const log=safeArray("kc_voids_v040");window.KCHashChain.appendChained(log,entry).then(()=>localStorage.setItem("kc_voids_v040",JSON.stringify(log)))}else{const log=safeArray("kc_voids_v040");log.push(entry);localStorage.setItem("kc_voids_v040",JSON.stringify(log))}
+  kcKettenProtokoll("kc_voids_v040",entry,"voidId",`Protokoll zum verworfenen Bon ${entry.bon}`)
   resetDiscount();state.cart=[];state.cartStartedAt=null;state.lastAdded=null;state.selectedCartKey=null;state.given=0;state.cashSelections=[];state.keypadBuffer="";quantityUndoStack.length=0;updateQuantityUndoButton();renderCart();
   // KC-KASSE-BON-GELOESCHT (17.12.2026, Wunsch Betreiber): oben in der Meldungszeile steht, dass der Bon geloescht wurde.
   bonGeloeschtMelden()})}

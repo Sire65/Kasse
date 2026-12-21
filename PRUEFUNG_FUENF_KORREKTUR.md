@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r151)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r152)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -270,3 +270,26 @@ Bis die neue Fassung eingespielt ist, gilt das alte Verhalten. Die Kasse und der
 - [x] Build angehoben (r151)
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
 - [ ] Server-Funktion nach Marktschluss in Supabase einspielen (Betreiber)
+
+# r152 – Protokoll verworfener Bons geht nicht mehr verloren (M10)
+
+Befund: Ein verworfener Bon wird ins Protokoll `kc_voids_v040` geschrieben (Hash-Kette, GoBD). Das Schreiben lief im Hintergrund ohne Fehlerbehandlung. Bei vollem Speicher ging der Eintrag still verloren, der Warenkorb wurde trotzdem geleert. Wurden zwei Bons schnell hintereinander verworfen, lasen beide denselben Stand, und der zweite Eintrag überschrieb den ersten. Die Gegenprobe zeigt das: Von zwei Bons steht nur einer im Protokoll. Dasselbe Muster hatten verworfene geparkte Bons und das Rabattprotokoll.
+
+Korrektur an der Quelle:
+
+- `kc-hash-chain.js` 0.2.0 bietet `anhaengenGespeichert` an: eine Warteschlange je Liste, die die Liste erst in der Warteschlange frisch liest. Ein Eintrag mit derselben ID wird nie doppelt angehängt. Fehler kommen beim Aufrufer an.
+- `app.js` hat den gemeinsamen Weg `kcKettenProtokoll`. Scheitert das Schreiben, erscheint eine rote Meldung, und der Eintrag wird über den bestehenden Nachtrag (`kcSchrittNachtrag`) alle 20 s und vor dem Schließen erneut versucht.
+- Diesen Weg nutzen der verworfene offene Bon, der verworfene geparkte Bon (`kc-oberflaechen-anwenden.js` 0.9.28) und das Rabattprotokoll, weiter mit höchstens 2000 Einträgen.
+
+Prüfung: `tests/pruefung-fuenf-void-protokoll.test.cjs` mit 34 Prüfungen, im Browser für Kasse und Schulung. Gegen r151 schlagen 25 Prüfungen fehl.
+
+## Grenzen (bewusst)
+
+- Verwerfen bleibt auch bei vollem Speicher möglich. Der Bon war noch nicht gebucht, und der Protokolleintrag wird nachgetragen.
+- Das Rabattprotokoll schneidet weiter nach 2000 Einträgen ab, wie bisher. Damit beginnt die Kette dann nicht mehr bei GENESIS. Das ist unverändert und nicht Teil von M10.
+
+## Definition of Done (r152)
+
+- [x] Korrektur an der Quelle, Kasse und Schulung gleich
+- [x] Build angehoben (r152, Hash-Kette 0.2.0, Oberflächen 0.9.28), Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste

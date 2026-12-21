@@ -42,5 +42,25 @@
     return { valid: true };
   }
 
-  global.KCHashChain = { appendChained, verifyChain };
+  // KC-F-M10 (21.12.2026, Prüfung fünf): Anhängen an eine in localStorage gespeicherte Kette – NACHEINANDER je Liste.
+  // Vorher las jeder Aufrufer die Liste selbst, rechnete die Prüfsumme (asynchron) und schrieb danach: Zwei schnelle
+  // Vorgänge (z. B. zwei verworfene Bons) lasen denselben Stand, der zweite überschrieb den ersten, und Fehler beim
+  // Schreiben (Speicher voll) gingen still verloren. Jetzt: eine Warteschlange je Schlüssel, die Liste wird erst in der
+  // Warteschlange frisch gelesen, ein Eintrag mit derselben ID wird nie doppelt angehängt (Nachtrag ist gefahrlos),
+  // und ein Fehler kommt als abgelehntes Promise beim Aufrufer an.
+  const warteschlangen = {};
+  function anhaengenGespeichert(key, entry, { idFeld = '', max = 0 } = {}) {
+    const lauf = (warteschlangen[key] || Promise.resolve()).catch(() => {}).then(async () => {
+      let list = [];
+      try { const v = JSON.parse(global.localStorage.getItem(key) || '[]'); list = Array.isArray(v) ? v : []; } catch (e) { list = []; }
+      if (idFeld && entry && entry[idFeld] && list.some((r) => r && r[idFeld] === entry[idFeld])) return { neu: false };
+      await appendChained(list, entry);
+      global.localStorage.setItem(key, JSON.stringify(max > 0 ? list.slice(-max) : list));
+      return { neu: true };
+    });
+    warteschlangen[key] = lauf;
+    return lauf;
+  }
+
+  global.KCHashChain = { appendChained, verifyChain, anhaengenGespeichert };
 })(window);
