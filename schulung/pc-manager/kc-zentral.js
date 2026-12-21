@@ -79,7 +79,7 @@
       personen.forEach((p) => { if (p.credential) personZuId[p.id] = personZuId[p.credential] = p.credential; });
       const mitNummer = ereignisse.map((e) => ({...e, credential: personen.find((p) => p.id === e.personId)?.credential || ''}));
       const antwort = await (await fetch(`${DIENST}/zentral/zeiten`, {method: 'POST',
-        headers: {'Content-Type': 'application/json'},
+        headers: {'Content-Type': 'application/json', 'X-KC-Aktion': '1'},
         body: JSON.stringify({ereignisse: mitNummer, personZuId: zuordnungUeberNummer(personen)}),
         signal: AbortSignal.timeout(20000)})).json();
       if (antwort.fehler) { melde(`Melden fehlgeschlagen: ${antwort.fehler}`, 'warn'); return; }
@@ -102,7 +102,7 @@
     try {
       const pseudonyme = JSON.parse(localStorage.getItem('kcm_pseudonyms_v1') || '{}');
       const antwort = await (await fetch(`${DIENST}/zentral/pseudonyme`, {method: 'POST',
-        headers: {'Content-Type': 'application/json'}, body: JSON.stringify({pseudonyme}),
+        headers: {'Content-Type': 'application/json', 'X-KC-Aktion': '1'}, body: JSON.stringify({pseudonyme}),
         signal: AbortSignal.timeout(15000)})).json();
       if (antwort.fehler) { melde(`Fehlgeschlagen: ${antwort.fehler}`, 'warn'); return; }
       melde(`${antwort.geschrieben} Pseudonym(e) zentral hinterlegt.`, 'gut');
@@ -120,7 +120,7 @@
     melde('Wird eingerichtet …', '');
     try {
       const antwort = await (await fetch(`${DIENST}/zentral/einrichten`, {method: 'POST',
-        headers: {'Content-Type': 'application/json'}, body: JSON.stringify({zugangswort: wort}),
+        headers: {'Content-Type': 'application/json', 'X-KC-Aktion': '1'}, body: JSON.stringify({zugangswort: wort}),
         signal: AbortSignal.timeout(10000)})).json();
       if (antwort.fehler) { melde(`Einrichten fehlgeschlagen: ${antwort.fehler}`, 'warn'); return; }
       if (el('zdZugangswort')) el('zdZugangswort').value = '';

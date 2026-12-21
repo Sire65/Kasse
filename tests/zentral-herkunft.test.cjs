@@ -21,11 +21,16 @@ const frage = (methode, pfad, origin, koerper) => new Promise((res) => {
   const fremd = 'https://boese.example';
   for (const [m, pfad, k] of [['GET', '/zentral/zustand'], ['GET', '/zentral/personen'], ['POST', '/zentral/zeiten', '{}'], ['POST', '/zentral/pseudonyme', '{}'], ['POST', '/zentral/einrichten', '{}'], ['OPTIONS', '/zentral/personen']]) {
     const a = await frage(m, pfad, fremd, k);
-    p(`fremde Webseite: ${m} ${pfad} → 403 ohne Freigabe`, a.status === 403 && a.acao === undefined && /nur_am_pc_selbst/.test(a.text), JSON.stringify(a));
+    p(`fremde Webseite: ${m} ${pfad} → 403 ohne Freigabe`, a.status === 403 && a.acao === undefined && /nur_am_pc_selbst|fremde_herkunft/.test(a.text), JSON.stringify(a));
   }
   const stand = await frage('GET', '/zentral/zustand', 'http://192.168.1.20:8090');
   p('Seite von einem anderen Gerät im Stand-Netz: 403', stand.status === 403 && stand.acao === undefined);
-  for (const o of ['http://127.0.0.1:8090', 'http://localhost:8090', 'null', undefined]) {
+  // r143 (PRUEFUNG_FUENF H2): "null" (Sandbox-Rahmen einer fremden Seite) ist für /zentral/* jetzt fremd - F1-Tor
+  for (const m of ['GET /zentral/zustand', 'GET /zentral/personen', 'POST /zentral/zeiten']) {
+    const [mm, pf] = m.split(' '); const a = await frage(mm, pf, 'null', mm === 'POST' ? '{}' : undefined);
+    p(`Herkunft "null": ${m} → 403 ohne Freigabe`, a.status === 403 && a.acao === undefined, JSON.stringify(a));
+  }
+  for (const o of ['http://127.0.0.1:8090', 'http://localhost:8090', undefined]) {
     const a = await frage('GET', '/zentral/zustand', o);
     p(`PC-Manager (${o === undefined ? 'ohne Herkunft' : o}): Zustand wird beantwortet`, a.status === 200 && (o === undefined ? a.acao === undefined : a.acao === o) && a.text.startsWith('{'), JSON.stringify(a).slice(0, 200));
   }

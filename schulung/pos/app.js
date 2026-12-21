@@ -5071,19 +5071,28 @@ async function recordComplaintRefund(amount){
   await _txHydrated;
   const embeddedTraining=new URLSearchParams(location.search).get("embeddedTraining")==="1";
   if(state.master.trainingMode&&!embeddedTraining)throw new Error("Reale Reklamationsauszahlungen sind im Testmodus gesperrt.");
+  // r143 (PRUEFUNG_FUENF H3): wie Verkauf und Storno - in einem zweiten Fenster derselben Kasse wird nicht ausgezahlt.
+  if(window.KCKasseFenster?.gesperrt?.())throw new Error("Diese Kasse ist in einem anderen Fenster geöffnet. Bitte dort weiterarbeiten oder hier „Hier weiterarbeiten“ wählen.");
   const selected=[...complaintArticles.entries()].filter(([,qty])=>qty>0).map(([id,qty])=>({product:PRODUCTS.find(item=>item.id===id),qty})).filter(item=>item.product);
   if(!selected.length)throw new Error("Bitte mindestens einen zurückgegebenen Artikel auswählen.");
   if(!complaintReason)throw new Error("Bitte einen Reklamationsgrund über die großen Tasten auswählen.");
   const articleTotal=fromCents(selected.reduce((sum,item)=>sum+toCents(Number(item.product.price||0)*item.qty),0)),adjustment=fromCents(toCents(amount)-toCents(articleTotal));
   const items=selected.map(({product,qty})=>kcMitSteuersatz({id:product.id,name:product.name,category:product.category,price:Number(product.price||0),qty:-qty,unitTotal:Number(product.price||0),lineTotal:fromCents(-toCents(Number(product.price||0)*qty)),refund:true}));
   if(toCents(adjustment)!==0)items.push({id:"REFUND-ADJUSTMENT",name:"Reklamationsausgleich",category:"Reklamation",price:adjustment,qty:-1,unitTotal:adjustment,lineTotal:-adjustment,refund:true});
-  const training=!!state.master.trainingMode,rows=training?readTrainingTransactions():readTransactions(),current=training?`T-REK-${String(rows.length+1).padStart(5,"0")}`:bonText(),endTime=new Date().toISOString(),previousHash=rows[rows.length-1]?.recordHash||null,reference=safeText(el("complaintBonReference").value,40),original=reference?rows.find(row=>String(row.bon||row.bonNumber)===reference||row.transactionId===reference):null,due=-Math.abs(Number(amount));
+  // r143 (PRUEFUNG_FUENF H3, wie G8 beim Storno): Arbeitskopie. readTransactions() ist der Zwischenspeicher selbst - ohne Kopie
+  // stand der Reklamationsbon schon VOR dem verbindlichen Speichern darin: scheiterte das Speichern (Speicher voll), zaehlte
+  // die Auszahlung trotzdem in X-Bericht und Abschluss, die Bonnummer blieb stehen (doppelt) und der naechste Verkauf
+  // schrieb den Phantom-Bon dauerhaft mit.
+  const training=!!state.master.trainingMode,start=training?readTrainingTransactions():readTransactions(),rows=[...start],current=training?`T-REK-${String(rows.length+1).padStart(5,"0")}`:bonText(),endTime=new Date().toISOString(),previousHash=rows[rows.length-1]?.recordHash||null,reference=safeText(el("complaintBonReference").value,40),original=reference?rows.find(row=>String(row.bon||row.bonNumber)===reference||row.transactionId===reference):null,due=-Math.abs(Number(amount));
   const rec={transactionId:crypto.randomUUID(),formatVersion:5,bon:current,bonNumber:current,startTime:endTime,time:endTime,endTime,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,type:"refund",training,method:"complaint-refund",payment:"complaint-refund",grossDue:due,grossDueCents:toCents(due),discount:{percent:0,amount:0,amountCents:0,base:0,reason:null,note:null},due,total:due,dueCents:toCents(due),given:0,givenCents:0,change:0,changeCents:0,depositRule:state.master.depositRule,items,reason:`Reklamation: ${complaintReason}`,complaint:{reason:complaintReason,reference:reference||null,articleTotal,adjustment,note:safeText(el("withdrawNote").value,300)},originalTransactionId:original?.transactionId||null,originalBon:original?.bon||original?.bonNumber||reference||null,previousHash};
   rec.recordHash=await sha256Hex(canonicalTransaction(rec));rows.push(rec);
     // Erst die lokale, dauerhafte Speicherung bestätigen. Kein Warten auf Netz/Manager.
     if(!window.KCTransactionStore)throw new Error("Dauerhafter Umsatzspeicher fehlt");
     await window.KCTransactionStore.replaceAll(training?window.KCTransactionStore.STORE_TRAINING:window.KCTransactionStore.STORE_SALES,rows,{verbindlich:true});
-    if(training)_trainingTxCache=rows;else _txCache=rows;
+    // r143 (H3): kam waehrend des Wartens etwas dazu (Nachladen nach der PIN), zusammenfuehren statt ueberschreiben - wie beim Storno.
+    {const aktuell=training?_trainingTxCache:_txCache,T=window.KCTransactionStore;
+     if(aktuell===start){if(training)_trainingTxCache=rows;else _txCache=rows}
+     else saveTransactions(T.inBuchungsreihenfolge(T.mergeRows(rows,aktuell)),training)}
     // KC-KASSE-REKLAMATION-BONNUMMER (r140): Scheiterte saveMaster() (Speicher voll), warf das NACH dem gebuchten Bon - die
     // Kasse meldete „nicht gebucht“, obwohl Bon und Auszahlung gebucht waren (Gefahr: zweite Auszahlung). Jetzt wie beim Storno:
     // Bonnummer weiterzählen, Speichern vorgemerkt und nachgetragen, sichtbare Meldung über kcReklamationBonNrOffen.
@@ -6752,7 +6761,12 @@ if("serviceWorker" in navigator&&location.protocol!=="file:"){
   navigator.serviceWorker.addEventListener("controllerchange",()=>{
     if(kcSwReloadDone||!hatteBereitsController)return;
     kcSwReloadDone=true;
-    window.location.reload();
+    // r143 (PRUEFUNG_FUENF M8, Regel 16): NICHT mehr sofort neu laden - das warf einen offenen Bon weg und umging die
+    // Ruhepausen-Logik. Neu geladen wird ueber KCProgrammVersion erst in der Ruhepause (Bon leer, kein Fenster offen,
+    // Kassen-PC erreichbar bzw. offline-faehig). Ohne dieses Modul (Schulung) wird gewartet, bis der Warenkorb leer ist.
+    if(window.KCProgrammVersion?.neuLadenAnfordern){window.KCProgrammVersion.neuLadenAnfordern();return}
+    const kcSwNeuWennLeer=()=>{if(!state.cart.length&&!document.querySelector("dialog[open]"))window.location.reload();else setTimeout(kcSwNeuWennLeer,5000)};
+    kcSwNeuWennLeer();
   });
 }
 
@@ -6821,8 +6835,9 @@ function kcAccounts(){kcSeedAccounts();return kcRead(KC_ACCOUNT_KEY)}
 function kcEvents(){return kcRead(KC_ACCOUNT_EVENTS_KEY)}
 function kcInvoices(){return kcRead(KC_ACCOUNT_INVOICES_KEY)}
 function kcAccountEvents(id){return kcEvents().filter(x=>x.accountId===id&&x.status!=="void")}
+// r143 (PRUEFUNG_FUENF H5): Uebungsbuchungen (training:true) sind kein offener Betrag - wie X-Bericht und PC-Manager.
 function kcAccountOpenAmount(id){
-  return +kcAccountEvents(id).filter(x=>["open","invoiced"].includes(x.status)).reduce((s,x)=>s+Number(x.amount||0),0).toFixed(2)
+  return +kcAccountEvents(id).filter(x=>!x.training&&["open","invoiced"].includes(x.status)).reduce((s,x)=>s+Number(x.amount||0),0).toFixed(2)
 }
 // 10.09.2026: Trainingsbuchungen (siehe kcPostAccount) zaehlen bewusst NICHT gegen das echte,
 // lokal ungemeldete Guthaben - sonst wuerde jede Uebungsbuchung das reale Limit verbrauchen.
@@ -6944,8 +6959,9 @@ function kcSaveAccountControl(){
   if(old)rows[rows.findIndex(x=>x.id===id)]=a;else rows.push(a);kcWrite(KC_ACCOUNT_KEY,rows);recordAdminChange("account",old?"update":"create",id,old||null,a);kcRenderAccountControl();setSystemHint("Konto freigegeben und für Synchronisation vorgemerkt");
 }
 function kcCreateInvoice(){
+  // r143 (PRUEFUNG_FUENF H5): Uebungsbuchungen „Auf Konto“ kommen nie in eine echte Sammelrechnung (nicht stornierbar).
   const accountId=el("invoiceAccount").value,from=el("invoiceFrom").value,until=el("invoiceUntil").value,a=kcAccounts().find(x=>x.id===accountId);
-  const events=kcEvents(),selected=events.filter(e=>e.accountId===accountId&&e.status==="open"&&(!from||e.date.slice(0,10)>=from)&&(!until||e.date.slice(0,10)<=until));
+  const events=kcEvents(),selected=events.filter(e=>e.accountId===accountId&&!e.training&&e.status==="open"&&(!from||e.date.slice(0,10)>=from)&&(!until||e.date.slice(0,10)<=until));
   if(!selected.length)return el("invoiceResult").textContent="Keine offenen Buchungen im Zeitraum.";
   const inv=kcInvoices(),invoiceNo=`RG-${new Date().getFullYear()}-${String(inv.length+1).padStart(4,"0")}`,invoiceId=crypto.randomUUID(),sum=+selected.reduce((s,e)=>s+e.amount,0).toFixed(2);
   selected.forEach(e=>{e.status="invoiced";e.invoiceId=invoiceId});kcWrite(KC_ACCOUNT_EVENTS_KEY,events);

@@ -18,15 +18,22 @@ gefragt wird.
 Nichts am PC-Manager, an den Kassen oder an der Cloud ändert sich. Zu Hause (Fernmodus) wird `/zentral/*` wie bisher
 gar nicht an einen Dienst geschickt.
 
-## Rest-Risiko (bewusst)
+## Rest-Risiko geschlossen (r143, PRUEFUNG_FUENF H2)
 
-`null` bleibt erlaubt, damit ein per Doppelklick geöffneter PC-Manager weiter funktioniert. Eine gezielt gebaute Seite
-könnte sich als `null` ausgeben. Schließen lässt sich das, sobald feststeht, dass der PC-Manager überall über
-`http://127.0.0.1:8090` geöffnet wird.
+Bis r142 blieb `null` erlaubt (Doppelklick-Start), und Schreiben brauchte keinen eigenen Kopf. Eine gezielt gebaute Seite
+konnte sich über einen Sandbox-Rahmen als `null` ausgeben, die Personenliste lesen und Arbeitszeiten/Pseudonyme mit dem
+Zugang des PCs in die Cloud schreiben.
+
+Seit r143 steht `/zentral/*` unter demselben Tor wie der übrige Kanal 47392 (`KassenHerkunft.tor`, Paket F1):
+- nur Seiten dieses PCs (`127.0.0.1`, `localhost`, `[::1]`, beliebiger Port) oder Aufrufe ohne Browser-Herkunft;
+- `null` gilt als fremd (403 `fremde_herkunft`). Der PC-Manager wird immer über `http://127.0.0.1:<port>` geöffnet
+  (`run-manager-service.js`); ein Doppelklick-Start der Datei bekommt keine zentralen Daten mehr;
+- Schreiben (`/zentral/zeiten`, `/zentral/pseudonyme`, `/zentral/einrichten`) nur mit `X-KC-Aktion: 1` und JSON.
+  `pc-manager/kc-zentral.js` 0.1.1 schickt den Kopf mit.
 
 ## Definition of Done
 
 - [x] fremde Herkunft 403 auf allen fünf Wegen und der Vorabfrage; PC-Manager-Herkünfte weiter 200/204
 - [x] andere Wege des Dienstes unverändert
-- [x] Test `tests/zentral-herkunft.test.cjs` (35 Prüfungen) in CI
+- [x] Test `tests/zentral-herkunft.test.cjs` (37 Prüfungen) in CI, dazu `tests/pruefung-fuenf.test.cjs` (H2)
 - [ ] am Stand-PC: „Zentrale Datenhaltung“ im PC-Manager einmal öffnen (nach Aktualisierung des Mini-PC-Dienstes)

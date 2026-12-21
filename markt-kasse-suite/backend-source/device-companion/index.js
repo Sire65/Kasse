@@ -9,6 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const { Bonjour } = require('bonjour-service');
 const { openDeviceDb } = require('./db');
+const KassenHerkunft = require('../manager-companion/herkunft.js'); // r143 (H1): dasselbe Herkunfts-Tor wie 47392
 
 const SERVICE_TYPE = 'kcsync';
 const API_VERSION = '1.0';
@@ -685,7 +686,11 @@ class DeviceCompanion {
   // der Origin der anfragenden Seite gegen eine Positivliste geprüft - nur bei Übereinstimmung
   // wird genau dieser eine Origin zurückgegeben, sonst gar kein CORS-Header (der Browser
   // blockiert den Zugriff für fremde Seiten dann selbst).
-  startLocalStatusServer(port = 47391, { allowedOrigins = ['null', 'http://127.0.0.1', 'http://localhost'], bindAddress = '127.0.0.1' } = {}) {
+  startLocalStatusServer(port = 47391, { allowedOrigins = ['http://127.0.0.1', 'http://localhost'], bindAddress = '127.0.0.1' } = {}) {
+    // r143 (PRUEFUNG_FUENF H1): "null" steht nicht mehr in der Liste und wird auch aus einer uebergebenen Liste
+    // nicht angenommen (KassenHerkunft.kassenTor). Die Eintraege zaehlen nur noch als zusaetzliche bekannte Rechnernamen.
+    const zusatzHosts = [];
+    for (const a of allowedOrigins || []) { try { if (a !== 'null') zusatzHosts.push(new URL(a).hostname); } catch (_) { /* kein gueltiger Eintrag */ } }
     if (this._statusServer) return Promise.resolve(this._statusServer);
     const http = require('http');
     const server = http.createServer(async (req, res) => {
@@ -697,53 +702,41 @@ class DeviceCompanion {
       // keine ausreichende Vertrauensgrenze mehr, sobald der Server im Netzwerk erreichbar ist.
       // Loopback-Zugriffe (die bisherige, unveränderte Windows-Kasse) bleiben ohne Schlüssel
       // möglich.
-      let tokenOk = isLoopback;
-      if (!tokenOk) {
-        const provided = req.headers['x-kc-kasse-token'] || new URL(req.url, 'http://x').searchParams.get('token');
-        tokenOk = provided && provided === this.kasseAccessToken;
-      }
-
-      const origin = req.headers.origin;
-      // Bei gültigem Schlüssel wird der anfragende Origin akzeptiert (die genaue WLAN-Adresse
-      // eines Tablets kann nicht im Voraus in eine feste Liste eingetragen werden) - ohne
-      // Schlüssel (Loopback-Fall) gilt weiterhin die bisherige feste Positivliste.
-      // BEFUND aus dem Betrieb: die Bedingung verlangte zusaetzlich, dass die Anfrage aus dem
-      // NETZWERK kommt. Ruft jemand die Kasse auf DEMSELBEN Rechner ueber die WLAN-Adresse auf
-      // (http://192.168.x.x:8090), ist die Anfrage aber Loopback - dann griff die feste Liste,
-      // die nur 127.0.0.1 kennt, und der Browser blockierte die Antwort. Ergebnis: die Kasse
-      // wirkte verbunden, meldete aber nichts.
-      // LOESUNG: die eigenen Netzwerkadressen dieses Rechners gelten ebenfalls als bekannt.
-      // Bewusst NICHT "bei gueltigem Schluessel jede Herkunft" - dann koennte eine beliebige
-      // fremde Webseite den Kassenstatus auslesen, sobald sie den Schluessel kennt.
-      const eigeneAdressen = [];
+      // r143 (PRUEFUNG_FUENF H1, KC-SEC-KASSE-HERKUNFT): bis r142 galt "tokenOk = isLoopback" - vom selben Rechner
+      // ohne Schluessel, dazu die Herkunft "null" in der Positivliste. Jetzt EIN Tor aus manager-companion/herkunft.js
+      // (Begruendung dort): Tablets mit Schluessel unveraendert; ohne Schluessel nur Seiten dieses PCs, kein "null",
+      // Schreiben nur mit JSON, Browser-Aufrufe ohne Origin (Bild, Link einer fremden Seite) abgelehnt.
+      const provided = req.headers['x-kc-kasse-token'] || new URL(req.url, 'http://x').searchParams.get('token');
+      const schluesselOk = !!provided && !!this.kasseAccessToken && provided === this.kasseAccessToken;
+      // Eigene Netzwerkadressen dieses Rechners gelten als bekannt (Kasse auf DEMSELBEN Rechner ueber die WLAN-Adresse
+      // aufgerufen, http://192.168.x.x:8090 - Befund aus dem Betrieb, siehe Verlauf).
+      const eigeneHosts = ['127.0.0.1', 'localhost', ...zusatzHosts];
       try {
         const netze = require('os').networkInterfaces();
         for (const name of Object.keys(netze)) {
           for (const eintrag of netze[name] || []) {
-            if (eintrag.family === 'IPv4' && !eintrag.internal) eigeneAdressen.push(`http://${eintrag.address}`);
+            if (eintrag.family === 'IPv4' && !eintrag.internal) eigeneHosts.push(eintrag.address);
           }
         }
-      } catch (e) { /* Netzwerkliste nicht lesbar - dann gilt nur die feste Positivliste */ }
-      const bekannteHerkunft = [...allowedOrigins, ...eigeneAdressen];
-      const originAllowed = tokenOk && !isLoopback
-        ? !!origin
-        : (origin && bekannteHerkunft.some((allowed) => origin === allowed || origin.startsWith(allowed + ':')));
-      if (originAllowed) res.setHeader('Access-Control-Allow-Origin', origin);
+      } catch (e) { /* Netzwerkliste nicht lesbar - dann gelten nur die festen Namen */ }
+      const tor = KassenHerkunft.kassenTor(req, { schluesselOk, eigeneHosts });
+      const origin = req.headers.origin;
+      if (tor.ok && tor.freigabe) { res.setHeader('Access-Control-Allow-Origin', origin); res.setHeader('Vary', 'Origin'); }
 
       if (req.method === 'OPTIONS') {
         // Vorabanfrage des Browsers für POST mit JSON-Körper (CORS-Preflight).
-        if (originAllowed) {
+        if (tor.ok && tor.freigabe) {
           res.setHeader('Access-Control-Allow-Methods', 'GET, POST');
-          res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-KC-Kasse-Token');
+          res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-KC-Kasse-Token, X-KC-Aktion');
         }
         res.writeHead(204);
         res.end();
         return;
       }
 
-      if (!tokenOk) {
-        res.writeHead(403, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ error: 'kasse_token_required' }));
+      if (!tor.ok) {
+        res.writeHead(tor.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' });
+        res.end(JSON.stringify({ error: tor.fehler }));
         return;
       }
 

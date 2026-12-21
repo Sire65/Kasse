@@ -131,7 +131,7 @@
     document.body.insertBefore(conflictBanner, document.body.firstChild);
     document.getElementById('kcSyncReleaseSession').addEventListener('click', async () => {
       const releaseUrl = (global.KC_SYNC_RELEASE_URL) || (global.KCSyncConnection?.buildUrl('/kc-sync-release-session')) || 'http://127.0.0.1:47391/kc-sync-release-session';
-      try { await fetch(releaseUrl, { method: 'POST' }); } catch (e) { /* egal - Banner blendet sich beim naechsten eigenen Poll ohnehin wieder aus */ }
+      try { await fetch(releaseUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } /* r143 (H1): Kassen-Dienst nimmt Browser-Schreiben nur als JSON */ catch (e) { /* egal - Banner blendet sich beim naechsten eigenen Poll ohnehin wieder aus */ }
       conflictBanner.style.display = 'none';
     });
 

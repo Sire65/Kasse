@@ -21,7 +21,7 @@
  */
 'use strict';
 (function (global) {
-  const VERSION = '0.9.26'; // r141 (F8): an den ?build-Stand angeglichen, keine Verhaltensänderung
+  const VERSION = '0.9.27'; // r143 (PRUEFUNG_FUENF M1/M2): Parken merkt den Modus, Holen prüft das Schreiben
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 
@@ -480,7 +480,10 @@
     const st = kasseState(); if (!st || !st.cart || !st.cart.length) return false;
     const eintrag = { id: 'p' + Date.now().toString(36), zeit: new Date().toISOString(), bon: (() => { try { return bonText(); } catch (e) { return ''; } })(),
       cart: JSON.parse(JSON.stringify(st.cart)), discount: JSON.parse(JSON.stringify(st.discount || {})), summe: (() => { try { return total(); } catch (e) { return 0; } })(),
-      bediener: (st.master && st.master.operatorName) || '' };
+      bediener: (st.master && st.master.operatorName) || '',
+      // r143 (PRUEFUNG_FUENF M1): Modus merken - ein Bon wird nur im selben Modus zurueckgeholt (sonst echter Bon im Training
+      // bar kassiert = Geld ohne Umsatz, oder Uebungsbon als echter Verkauf).
+      training: !!(st.master && st.master.trainingMode) };
     const liste = geparkte(); liste.push(eintrag);
     if (!geparkteSchreiben(liste)) {
       try { notify && notify('error', 'Bon NICHT geparkt – der Speicher ist voll. Der Bon bleibt im Warenkorb.'); } catch (e) { /* egal */ }
@@ -495,7 +498,21 @@
     const st = kasseState(); if (!st) return false;
     const liste = geparkte(); const i = liste.findIndex((x) => x.id === id); if (i < 0) return false;
     const e = liste[i];
+    // r143 (PRUEFUNG_FUENF M1): Training und echter Betrieb nicht mischen. Geparkte Bons von vor r143 tragen keinen Modus -
+    // sie gelten als echte Bons (wie bisher im echten Betrieb holbar), im Training werden sie nicht geholt.
+    const imTraining = !!(st.master && st.master.trainingMode);
+    if (!!e.training !== imTraining) {
+      try { notify && notify('error', e.training ? 'Das ist ein geparkter ÜBUNGSBON – er lässt sich nur im Training zurückholen.' : 'Das ist ein geparkter ECHTER Bon – erst das Training ausschalten, dann zurückholen.'); } catch (e2) { /* egal */ }
+      return false;
+    }
     if (st.cart.length && !anhaengen) return 'voll';
+    // r143 (PRUEFUNG_FUENF M2): ERST den Bon aus der Parkliste austragen, dann in den Warenkorb holen. Scheitert das Schreiben
+    // (Speicher voll), bleibt alles wie es war - sonst lag der Bon im Warenkorb UND weiter geparkt und liess sich zweimal buchen.
+    const rest = liste.slice(); rest.splice(i, 1);
+    if (!geparkteSchreiben(gruppenBereinigen(rest))) {
+      try { notify && notify('error', 'Bon NICHT zurückgeholt – der Speicher ist voll. Der Bon bleibt geparkt.'); } catch (e2) { /* egal */ }
+      return false;
+    }
     // 08.10.2026 (Gesamtpruefung): Beim ANHAENGEN ging der Rabatt des geparkten Bons verloren, und ein
     // Rabatt auf den ganzen aktuellen Bon galt danach auch fuer die angehaengten Zeilen. Jetzt gilt jeder
     // Rabatt nur fuer die Zeilen, zu denen er gehoerte; zwei verschiedene Rabatte gehen nicht -> Hinweis.
@@ -511,7 +528,7 @@
     st.cart = anhaengen ? st.cart.concat(e.cart) : e.cart;
     if (!anhaengen && e.discount) st.discount = e.discount;
     if (!st.cart.length) { /* nichts */ } else if (!st.cartStartedAt) st.cartStartedAt = e.zeit;
-    liste.splice(i, 1); geparkteSchreiben(gruppenBereinigen(liste)); parkMarkiert.delete(id);
+    parkMarkiert.delete(id); // r143 (M2): aus der Liste ausgetragen ist er schon (oben, mit Pruefung)
     neuZeichnen(); parkSeite(false);
     try { notify && notify(rabattHinweis ? 'warn' : 'success', rabattHinweis ? 'Geparkter Bon angehängt – die Bons hatten verschiedene Rabatte, bitte Rabatt prüfen' : 'Geparkter Bon zurückgeholt'); } catch (e2) { /* egal */ }
     return true;
