@@ -18,7 +18,7 @@
 // Große Bons kommen nur in schlanker Form an (ohne Pfand-/Portionsangabe): Ihre Anzahl wird als Hinweis genannt.
 (function (global) {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   const DIENST = 'http://127.0.0.1:47392';
   const AB_KEY = 'kcm_verkaeufe_ab'; // dieselbe Einstellung wie „Verkäufe zählen ab“ (kc-verkaeufe-abholen.js)
   const VORGABE_AB = global.KC_WM2026_PROGRAMM?.ZEITRAUM?.von || '2026-12-04';
@@ -59,7 +59,9 @@
       if (!tag) { ohneZeit++; continue; }
       if (ab && tag < ab) continue;
       tage.add(tag); anzahl++;
-      if (b.kcSchlank) schlank++;
+      // r142 (G11a, Nachprüfung): gekürzte Bons ab r142 tragen kcSchlank: 2 und haben Pfand-Kennung und ½-Angabe. Ältere gekürzte
+      // Bons (kcSchlank: true) haben beides nicht - sie werden weiter genannt, auch wenn kein Pfand darauf zu sehen ist.
+      if (b.kcSchlank && b.kcSchlank !== 2) schlank++;
       for (const i of b.items) {
         if (!i || typeof i !== 'object') continue;
         const qty = zahl(i.qty);

@@ -18,7 +18,7 @@ let f = 0; const pr = (n, b, z = '') => { console.log(`${b ? '  OK  ' : 'FEHLER'
 // ---------------- Teil 1: Rechnung ----------------
 require(path.join(W, 'pc-manager', 'kc-verkaufstafel.js'));
 const VT = globalThis.KCVerkaufstafel;
-pr('Modul lädt ohne Bildschirm, Version 1.0.0', !!VT && VT.VERSION === '1.0.0');
+pr('Modul lädt ohne Bildschirm, Version 1.0.1', !!VT && VT.VERSION === '1.0.1');
 const glas = { id: 'glass', name: 'Glaspfand', price: 2 }, zange = { id: 'tong', name: 'Feuerzangenpfand', price: 2 };
 const SA = '2026-12-05T11:00:00Z', SO = '2026-12-06T15:00:00Z', NACH_MITTERNACHT = '2026-12-06T23:30:00Z'; // = Mo 07.12. 00:30 in Berlin
 const bon = (id, time, items, extra = {}) => ({ transactionId: id, time, type: 'sale', items, ...extra });
@@ -69,6 +69,12 @@ pr('Feuerzange getrennt: 1 raus, 1 zurück, 0 draußen', pf('zange').aus.gesamt 
 pr('Leihpfand Personal: 1 Glas, nicht als ausgegeben gezählt', pf('glas').leih.gesamt === 1);
 pr('kein „Sonstiges Pfand“, wenn es keins gibt', !pf('sonstiges'));
 pr('Bons: 10 gezählt (ohne Doppelten, Training, vor „ab“, Trinkgeld), 1 schlank, 1 ohne Uhrzeit', e.bons === 10 && e.schlank === 1 && e.ohneZeit === 1, `${e.bons}/${e.schlank}/${e.ohneZeit}`);
+{ // r142 (G11a): gekürzte Bons ab r142 (kcSchlank: 2) tragen Pfand-Kennung und ½ - kein Hinweis, Pfand wird gezählt
+  const neu = VT.berechne([bon('S2', SO, [{ id: 'grot', name: 'Glühwein rot', category: 'Getränke', price: 3.5, qty: 2, deposits: [{ price: 2, id: 'glass', name: 'Glaspfand' }] }], { kcSchlank: 2 })], { ab: '2026-12-04' });
+  pr('gekürzter Bon ab r142 (kcSchlank 2): kein Hinweis, 2 Gläser ausgegeben', neu.schlank === 0 && neu.pfand.find((p) => p.id === 'glas')?.aus.gesamt === 2, JSON.stringify(neu.pfand));
+  const alt = VT.berechne([bon('S1', SO, [{ id: 'grot', name: 'Glühwein rot', category: 'Getränke', price: 3.5, qty: 2, deposits: [{ price: 2 }] }], { kcSchlank: true })], { ab: '2026-12-04' });
+  pr('älterer gekürzter Bon (kcSchlank true): Hinweis', alt.schlank === 1, JSON.stringify(alt.schlank));
+}
 pr('Warengruppe aus den Stammdaten, wenn die Bonzeile keine trägt; „Packages“ heißt „Kombi“',
   (() => { const r = VT.berechne([bon('K', SA, [{ id: 'x1', name: 'Ohne', price: 1, qty: 2 }, { id: 'p1', name: 'Paket', category: 'Packages', price: 9, qty: 1 }])], { artikel: [{ id: 'x1', name: 'Kinderpunsch', category: 'Getränke' }] });
     return r.abschnitte.map((a) => `${a.name}:${a.zeilen.map((z) => z.name + '=' + z.gesamt).join(',')}`).join('|') === 'Getränke:Kinderpunsch=2|Kombi:Paket=1'; })());

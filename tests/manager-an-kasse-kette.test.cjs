@@ -55,9 +55,11 @@ for(const [mgr,kasse] of [['pc-manager','pos'],['schulung/pc-manager','schulung/
  pr(`${n}: Pfand wird beim Buchen sofort draufgerechnet (Glas 2,00, Feuerzangenbowle 4,00)`,['grot','gweiss','eier','apfel','roterfeger'].every(id=>pfand[id]===2)&&pfand.feuer===4,JSON.stringify(pfand));
  // 26.11.2026 (KC-KASSE-KACHEL-INKL-PFAND): Kachel zeigt den Preis MIT Pfand, Warenkorb netto + Pfand extra, Summe gesamt
  const kachel=await p.evaluate(async()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.querySelector('#categories button[data-cat="Getränke"]')?.click();await new Promise(r=>setTimeout(r,300));
-   const t=id=>{const b=document.querySelector(`#productGrid .product-tile[data-id="${id}"]`);return b?b.querySelector('.product-price-tag').textContent.trim()+' | '+(b.querySelector('.deposit-tag')?.textContent||''):'fehlt'};
+   // r142 (G12): seit dem Altersabzeichen (kc-alter-ecke „16“/„18“) steht es im Preisfeld - Preis ohne Abzeichen lesen, Abzeichen getrennt prüfen.
+   const t=id=>{const b=document.querySelector(`#productGrid .product-tile[data-id="${id}"]`);if(!b)return 'fehlt';const preis=b.querySelector('.product-price-tag').cloneNode(true);const ecke=preis.querySelector('.kc-alter-ecke');ecke&&ecke.remove();return preis.textContent.trim()+' | '+(b.querySelector('.deposit-tag')?.textContent||'')+(ecke?' | ab '+ecke.textContent.trim():'')};
    state.cart=[];addConfiguredProduct(PRODUCTS.find(x=>x.id==='grot'),null);const netto=lineUnit(state.cart[0]),summe=grossTotal();state.cart=[];renderCart();
    return {grot:t('grot'),feuer:t('feuer'),netto,summe}});
+ pr(`${n}: Altersabzeichen Glühwein ab 16, Feuerzangenbowle ab 18 (getrennt vom Preis)`,/\| ab 16$/.test(kachel.grot)&&/\| ab 18$/.test(kachel.feuer),JSON.stringify(kachel));
  pr(`${n}: Kachel Glühwein rot 5,70 inkl. Pfand, Feuerzangenbowle 9,00; Warenkorb netto 3,70, Summe 5,70`,(kachel.feuer.startsWith('9,00')&&(kasse==='pos'?/^5,70 \| inkl\. Pfand/:/^5,70/).test(kachel.grot)&&kachel.netto===3.7&&kachel.summe===5.7),JSON.stringify(kachel));
  pr(`${n}: im Manager geänderter Preis kommt an (3,70)`,preis===3.7,String(preis));
  pr(`${n}: keine JS-Fehler`,!ohneLaerm(js).length,js.join('|').slice(0,200));

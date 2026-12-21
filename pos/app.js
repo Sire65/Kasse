@@ -732,9 +732,15 @@ function kcListeSpeichern(key,record){
 // Reklamationsauszahlung, Kontobuchung auf „storniert“), merkt sich die Kasse als wiederholbaren Schritt. Jeder Schritt
 // ist so gebaut, dass zweimal ausführen nichts doppelt bucht. Sie zählen beim Nachtrag mit (Warnung beim Schließen).
 const kcSchrittNachtrag=[];
-function kcNachtragSchritt(was,f){try{f();return true}catch(err){console.error("Speicher voll",was,err);if(!kcSchrittNachtrag.some(s=>s.was===was))kcSchrittNachtrag.push({was,f});return false}}
+function kcNachtragSchritt(was,f,tx){try{f();return true}catch(err){console.error("Speicher voll",was,err);if(!kcSchrittNachtrag.some(s=>s.was===was))kcSchrittNachtrag.push({was,f,tx:tx?String(tx):""});return false}}
+// r142 (Nachpruefung G, Punkt 1): Schritte, die zu einem Bon gehoeren (Gutschein-Abzug, Kontobelastung), tragen dessen
+// transactionId. Vor einem Storno werden sie zuerst nachgetragen; klappt das nicht, ist der Storno gesperrt - sonst kaeme der
+// Abzug/die Belastung erst NACH dem Storno an (Storno fand keine Einloesung bzw. Kontobuchung, das Geld war doppelt weg).
+function kcNachtragFuerBon(tx){tx=String(tx||"");if(!tx)return 0;const offen=kcSchrittNachtrag.filter(s=>s.tx===tx);
+  offen.forEach(s=>{try{s.f();const i=kcSchrittNachtrag.indexOf(s);if(i>=0)kcSchrittNachtrag.splice(i,1)}catch(err){console.error("Speicher voll",s.was,err)}});
+  return kcSchrittNachtrag.filter(s=>s.tx===tx).length}
 function kcNachtragOffen(){return kcNichtGespeichert.kc_tip_records.length+kcNichtGespeichert.kc_donation_records.length+kcSchrittNachtrag.length}
-function kcNachtragVersuchen(){Object.keys(kcNichtGespeichert).forEach(key=>{if(kcNichtGespeichert[key].length)kcListeSpeichern(key,null)});kcSchrittNachtrag.splice(0).forEach(s=>kcNachtragSchritt(s.was,s.f));return kcNachtragOffen()}
+function kcNachtragVersuchen(){Object.keys(kcNichtGespeichert).forEach(key=>{if(kcNichtGespeichert[key].length)kcListeSpeichern(key,null)});kcSchrittNachtrag.splice(0).forEach(s=>kcNachtragSchritt(s.was,s.f,s.tx));return kcNachtragOffen()}
 // KC-KASSE-FERNLOESCHEN-NACHTRAG (r140, E10): Beim Fern-Löschen alles Vorgemerkte verwerfen - sonst schrieb die
 // 20-s-Wiederholung gelöschte Trinkgelder/Spenden wieder hinein.
 function kcNachtragVerwerfen(){Object.keys(kcNichtGespeichert).forEach(key=>{kcNichtGespeichert[key].length=0});kcSchrittNachtrag.length=0}
@@ -1028,6 +1034,8 @@ function applyWorkspace(){
     node.dataset.workspaceSize=c.size||"md";node.dataset.workspaceText=c.textScale||"normal";
     if(def.id!=="payBtn") node.hidden=c.visible===false;
     const text=`${c.symbol||""}${c.symbol?" ":""}${c.label||def.label}`;
+    // r142 (G12): eigene Beschriftung kennzeichnen - das neue Layout kürzt dann nicht (kc-layout-neu.js 0.1.5).
+    if(c.image||(c.label&&c.label!==def.label)||(c.symbol||"")!==(def.symbol||""))node.dataset.kcEigeneBeschriftung="1";else delete node.dataset.kcEigeneBeschriftung;
     if(def.id==="payBtn"){
       const span=node.querySelector("span");if(span)span.textContent=text;
     }else node.innerHTML=c.image?`<img class="workspace-button-image" src="${escapeHtml(c.image)}" alt=""><span>${escapeHtml(text)}</span>`:escapeHtml(text);
@@ -2457,7 +2465,10 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
     // derselbe Bon koennte ein zweites Mal abgerechnet werden.
     const sicher=(f,was)=>{try{f()}catch(err){console.error(`Nach dem Speichern von Bon ${current}: ${was}`,err)}};
     let bonNummerNachtrag=false;
-    sicher(()=>{if(!training&&rec.voucherPayments&&window.KCGutschein)rec.voucherPayments.forEach(v=>{const r=window.KCGutschein.einloesen(v.code,v.amount,{bon:current});if(!r.ok)console.warn("Gutschein",v.code,r.grund)});},"Gutschein")
+    // KC-GUTSCHEIN-SPEICHER-VOLL (r142, G4): bei vollem Speicher blieb der alte Saldo stehen (nur console.warn) - der Gutschein war
+    // doppelt einloesbar. Jetzt wiederholbarer Nachtrag-Schritt (Einloesungs-id aus Bon und Code) mit sichtbarer Meldung.
+    sicher(()=>{if(!training&&rec.voucherPayments&&window.KCGutschein)rec.voucherPayments.forEach(v=>{const angaben={bon:current,id:`${rec.transactionId}:${v.code}`};
+      if(!kcNachtragSchritt(`Gutschein ${v.code} Bon ${current}`,()=>{const r=window.KCGutschein.einloesen(v.code,v.amount,angaben);if(r.nichtGespeichert)throw new Error(r.grund);if(!r.ok)console.warn("Gutschein",v.code,r.grund)},rec.transactionId))kcSpeicherVollMelden(`Bon ${current} ist gebucht. Abzug vom Gutschein ${v.code}`)});},"Gutschein")
     // KC Sync Live-Monitor: rein zur Anzeige im PC Manager, kein Archiv, keine Auswirkung auf
     // die Buchung selbst (siehe kc-sync-live-event.js für die Begründung). NICHT awaited.
     sicher(()=>{if(!training&&window.KCSyncLiveEvent)window.KCSyncLiveEvent.send("sale",{registerId:rec.registerId,registerName:rec.registerName,operator:rec.operator,bon:rec.bon,type:rec.type,method:rec.method,due:rec.due,given:rec.given,change:rec.change,isPayout:rec.isPayout,payout:rec.payout,itemCount:rec.items.filter(i=>!i.discountLine).length,time:rec.time});},"Live-Monitor")
@@ -4010,19 +4021,32 @@ function kcMitSteuersatz(item){try{if(!item||item.discountLine||item.voucherCred
   const t=kcSteuersatz(item.id);if(t!==null){item.taxRate=t;
     // Pfand folgt dem Steuersatz der Ware, zu der es gehoert (Glühwein 19 % -> Glaspfand 19 %, Speise 7 % -> Geschirrpfand 7 %).
     if(Array.isArray(item.deposits))item.deposits=item.deposits.map(d=>({...d,taxRate:t}))}}catch(e){console.warn("Steuersatz am Bon",e)}return item}
-function kcSchlankerBon(rec){const o={kcSchlank:true};for(const k of ["transactionId","bon","bonNumber","time","endTime","startTime","registerId","registerName","operator","type","training","method","payment","helperGroup","due","total","grossDue","originalTransactionId","originalBon","originalType"])if(rec[k]!==undefined&&rec[k]!==null)o[k]=rec[k];
+function kcSchlankerBon(rec){const o={kcSchlank:2};for(const k of ["transactionId","bon","bonNumber","time","endTime","startTime","registerId","registerName","operator","type","training","method","payment","helperGroup","due","total","grossDue","originalTransactionId","originalBon","originalType"])if(rec[k]!==undefined&&rec[k]!==null)o[k]=rec[k];
   o.items=(Array.isArray(rec.items)?rec.items:[]).map(i=>{const x={id:i.id,name:i.name,qty:i.qty,price:i.price};if(i.category)x.category=i.category;const leih=Array.isArray(i.leihPfand)?i.leihPfand.length:Number(i.leih||0);if(leih)x.leih=leih;if(i.discountLine)x.discountLine=true;if(Number.isFinite(i.taxRate))x.taxRate=i.taxRate;
     // KC-STEUERSATZ-PFAND-KOMBI (19.12.2026, zweite Prüfung Paket 4): Zeilenbetrag, Pfand mit Steuersatz und das Kennzeichen
     // "Kombi mit verschiedenen Sätzen" fielen im schlanken Bon weg - der Finanzamt-Export nahm dann den heutigen Artikelstamm.
     if(Number.isFinite(Number(i.lineTotal))&&i.lineTotal!==null&&i.lineTotal!=="")x.lineTotal=Number(i.lineTotal);
-    if(Array.isArray(i.deposits)){const d=i.deposits.filter(e=>Number(e?.price)).map(e=>{const y={price:Number(e.price)};if(Number.isFinite(e.taxRate))y.taxRate=e.taxRate;return y});if(d.length)x.deposits=d}
+    // KC-SCHLANK-GUTSCHEIN-PFAND (r142, G6): Gutschein-Kennzeichen, Reklamation und die Kennung/den Namen des Pfandteils mitgeben.
+    // Ohne sie zählte der PC-Manager eine Gutschein-Zeile als Ware (Umsatz 0, Export −6,00 Schlüssel 7) und Pfand unter „Sonstiges“.
+    if(i.voucherCredit)x.voucherCredit={code:String(i.voucherCredit.code||"").slice(0,40)};if(i.gutschein)x.gutschein=true;if(i.refund)x.refund=true;
+    if(Array.isArray(i.deposits)){const d=i.deposits.filter(e=>Number(e?.price)).map(e=>{const y={price:Number(e.price)};if(Number.isFinite(e.taxRate))y.taxRate=e.taxRate;if(e.id)y.id=String(e.id).slice(0,30);if(e.name)y.name=String(e.name).slice(0,30);return y});if(d.length)x.deposits=d}
     if(!Number.isFinite(i.taxRate)&&Array.isArray(i.components)&&i.components.length&&i.components.every(c=>Number.isFinite(c?.taxRate))&&new Set(i.components.map(c=>c.taxRate)).size>1)x.mischsatz=true;
     if(i.portionFactor===0.5)x.portionFactor=0.5;
     // KC-MWST-PAKET: Kombi mit verschiedenen Sätzen wird nach den Einzelpreisen aufgeteilt - die Gewichte reisen mit;
     // Rabatt-Bezug (key/sourceItemKey), damit ein Positionsrabatt die richtige Ware mindert.
     const gw=globalThis.KCMwstCore?.satzGewichte?.(i);if(!Number.isFinite(i.taxRate)&&gw&&gw.length>1)x.satzGewichte=gw;
-    if(i.key)x.key=String(i.key).slice(0,60);if(i.sourceItemKey)x.sourceItemKey=String(i.sourceItemKey).slice(0,60);return x});return o}
-function kcSicherMelden(rec){try{if(rec&&!rec.training&&window.KCSyncLiveEvent?.recordReliable){const p=!rec.kcArt&&JSON.stringify(rec).length>7500?kcSchlankerBon(rec):rec;Promise.resolve(window.KCSyncLiveEvent.recordReliable("sale",p)).catch(err=>console.error("Nachreichen",err))}}catch(err){console.error("Nachreichen",err)}}
+    if(i.key)x.key=String(i.key).slice(0,60);if(i.sourceItemKey)x.sourceItemKey=String(i.sourceItemKey).slice(0,60);return x});
+  if(Array.isArray(rec.voucherPayments)&&rec.voucherPayments.length)o.voucherPayments=rec.voucherPayments.map(v=>({code:String(v?.code||"").slice(0,40),amount:Number(v?.amount||0)}));
+  // Grenze der Meldung (8 KB): wird es zu groß, zuerst die Pfand-Namen weglassen (die Kennung reicht zur Zuordnung).
+  if(JSON.stringify(o).length>7800)o.items.forEach(x=>(x.deposits||[]).forEach(y=>{if(y.id)delete y.name}));
+  // r142 (Nachprüfung G): harte Grenze. Reicht das nicht, werden die Artikeltexte gekürzt (die Kennung bleibt). Ist es dann
+  // immer noch zu groß, sendet kcSicherMelden den Bon nicht (der Kassen-PC lehnt über 8 KB ab) und meldet es sichtbar.
+  if(JSON.stringify(o).length>7800)o.items.forEach(x=>{if(x.name!==undefined)x.name=String(x.name??"").slice(0,24)});
+  // kcSchlank 2 = gekürzt ab r142, mit Pfand-Kennung und ½-Angabe (alte gekürzte Bons: true, ohne diese Angaben).
+  return o}
+function kcSicherMelden(rec){try{if(rec&&!rec.training&&window.KCSyncLiveEvent?.recordReliable){const p=!rec.kcArt&&JSON.stringify(rec).length>7500?kcSchlankerBon(rec):rec;
+  if(p.kcSchlank&&JSON.stringify(p).length>7800){console.error("Nachreichen: Bon zu groß",rec.bon);try{setSystemHint(`Bon ${rec.bon} ist zu groß für die Meldung an den Kassen-PC (über 8 KB). Er ist in der Kasse gespeichert und kommt nur mit der Sicherung an den Kassen-PC.`,"warn")}catch(err){}return}
+  Promise.resolve(window.KCSyncLiveEvent.recordReliable("sale",p)).catch(err=>console.error("Nachreichen",err))}}catch(err){console.error("Nachreichen",err)}}
 // 26.11.2026 KC-MANAGER-TRINKGELD-ENTNAHME (Betreiber: „Ja aber vorsichtig“): Trinkgeld und Entnahmen ebenfalls über den sicheren Weg.
 // Bewusst als bekannte Meldungsart "sale" mit Kennzeichen kcArt - jeder Manager-Dienst nimmt sie an (unbekannte Arten lehnt er
 // dauerhaft ab), der Mini-PC braucht kein Update. Ältere PC-Manager übergehen sie (keine Bon-Positionen). Belegfoto nie mitsenden
@@ -4032,12 +4056,27 @@ function kcSicherMeldenBeleg(art,record){try{if(!record||record.training)return;
   if(JSON.stringify(p).length>7000){p.note=String(p.note||"").slice(0,80);if(p.complaint)p.complaint={...p.complaint,articles:(p.complaint.articles||[]).slice(0,10)};}
   if(JSON.stringify(p).length>7800)return console.error("Nachreichen: Beleg zu groß",art,p.id);
   kcSicherMelden(p)}catch(err){console.error("Nachreichen",err)}}
+// r142 (G8): seit der Gegenbon verbindlich (mit await) gespeichert wird, schuetzt eine Sperre je Bon vor einem zweiten Storno
+// desselben Bons waehrend des Speicherns (Doppeltipp) - die Pruefung "bereits storniert" saehe den Gegenbon sonst noch nicht.
+const kcStornoLaeuft=new Set();
 async function reverseCompletedTransaction(original,reason){
+  const sperre=String(original?.transactionId||original?.bon||"");
+  // r142 (Nachpruefung G): wie completeSale - in einem zweiten Fenster derselben Kasse wird nicht storniert (die Sperre je Bon
+  // gilt nur innerhalb eines Fensters; zwei Fenster haetten denselben Bon zweimal storniert).
+  if(window.KCKasseFenster?.gesperrt?.())throw new Error("Diese Kasse ist in einem anderen Fenster geöffnet. Bitte dort weiterarbeiten oder hier „Hier weiterarbeiten“ wählen.");
+  if(kcStornoLaeuft.has(sperre))throw new Error("Dieser Bon wird gerade storniert.");
+  kcStornoLaeuft.add(sperre);
+  try{return await kcStornoBuchen(original,reason)}finally{kcStornoLaeuft.delete(sperre)}
+}
+async function kcStornoBuchen(original,reason){
   await _txHydrated;
   // KC-KASSE-STORNO-TRAINING (18.12.2026): Ein Trainingsbon (T-Nummer) darf nie einen echten Gegenbon erzeugen - der stand sonst
   // mit echter Bonnummer als Minus-Umsatz im Abschluss. Trainingsbons zaehlen ohnehin nicht; sie werden nicht storniert.
   if(original?.training||/^T-/.test(String(original?.bon||original?.bonNumber||"")))throw new Error("Das ist ein Trainingsbon. Trainingsbons zählen nicht zum Umsatz und werden nicht storniert.");
-  const rows=readTransactions();if(rows.some(row=>row.type==="reversal"&&row.originalTransactionId===original.transactionId))throw new Error("Dieser Bon wurde bereits vollständig storniert.");
+  // r142 (G8): Kopie - readTransactions() ist der Zwischenspeicher selbst; ohne Kopie stand der Gegenbon schon vor dem verbindlichen Speichern darin.
+  const start=readTransactions(),rows=[...start];if(rows.some(row=>row.type==="reversal"&&row.originalTransactionId===original.transactionId))throw new Error("Dieser Bon wurde bereits vollständig storniert.");
+  // r142 (Nachpruefung G, Punkt 1): erst die offenen Schritte dieses Bons nachtragen (Gutschein-Abzug, Kontobelastung).
+  if(kcNachtragFuerBon(original.transactionId))throw new Error("Zu diesem Bon ist noch nicht alles gespeichert (Speicher voll: Gutschein-Abzug oder Kontobuchung). Erst Platz schaffen, dann noch einmal stornieren – es wurde nichts storniert.");
   const originalMethod=String(original.method||original.payment||"");
   let linkedAccountEvent=null;
   if(originalMethod==="account-charge"){
@@ -4055,7 +4094,15 @@ async function reverseCompletedTransaction(original,reason){
   // wieder auf den Gutschein buchen - bei Teilzahlung (voucherPayments) und bei Vollzahlung (method voucher).
   if(Array.isArray(original.voucherPayments)&&original.voucherPayments.length)rec.voucherPayments=original.voucherPayments.map(v=>({code:v.code,amount:-Math.abs(Number(v.amount||0))}));
   if(original.type)rec.originalType=original.type;
-  rec.recordHash=await sha256Hex(canonicalTransaction(rec));rows.push(rec);saveTransactions(rows);
+  rec.recordHash=await sha256Hex(canonicalTransaction(rec));rows.push(rec);
+  // KC-KASSE-STORNO-VERBINDLICH (r142, G8): der Gegenbon wurde nur im Hintergrund gespeichert, die Gegenbuchungen liefen sofort.
+  // Schlug das Speichern fehl, fehlte nach dem Neuladen der Gegenbon, die Gegenbuchungen blieben - das Soll war zu niedrig.
+  // Jetzt wie bei Verkauf und Reklamation: erst verbindlich speichern, dann alles Weitere. Wirft es, ist nichts gebucht.
+  if(!window.KCTransactionStore)throw new Error("Dauerhafter Umsatzspeicher fehlt");
+  await window.KCTransactionStore.replaceAll(window.KCTransactionStore.STORE_SALES,rows,{verbindlich:true});
+  // r142 (Nachpruefung G): kam waehrend des Wartens etwas dazu (Nachladen nach der PIN), wird es zusammengefuehrt statt
+  // ueberschrieben - wie beim Nachladen selbst - und der zusammengefuehrte Stand nachgespeichert.
+  if(_txCache===start)_txCache=rows;else{const T=window.KCTransactionStore;saveTransactions(T.inBuchungsreihenfolge(T.mergeRows(rows,_txCache)))}
   // KC-KASSE-STORNO-SPEICHER-VOLL (r140, E3): Bisher kam die Bonnummer erst ganz am Ende, davor ungeschützte Schreibzugriffe.
   // Bei vollem Speicher brach der Storno nach dem Gegenbon ab: Trinkgeld-Gegenbuchung fehlte (Überschuss im Abschluss),
   // die Reklamationsauszahlung blieb stehen, das Mitglied blieb belastet und der nächste Bon bekam die Nummer des Gegenbons.
@@ -4063,12 +4110,14 @@ async function reverseCompletedTransaction(original,reason){
   state.master.nextBon++;
   const probleme=[],schritt=(was,f)=>{if(!kcNachtragSchritt(`Storno ${rec.bon}: ${was}`,f))probleme.push(was)},still=(was,f)=>{try{f()}catch(err){console.error(`Storno ${rec.bon}: ${was}`,err)}};
   schritt("Bonnummer",()=>saveMaster());
-  // Gutschrift nicht wiederholbar (sonst doppelt): bei Fehler nur sichtbar melden
-  try{if(!original.training&&window.KCGutschein?.gutschreiben){
-    const ob=String(original.bon||original.bonNumber||"");
-    (original.voucherPayments||[]).forEach(v=>window.KCGutschein.gutschreiben(v.code,Number(v.amount||0),{bon:rec.bon,originalBon:ob}));
-    if(originalMethod==="voucher")window.KCGutschein.gutschreibenFuerBon(ob,{bon:rec.bon});
-  }}catch(err){console.error(`Storno ${rec.bon}: Gutschein`,err);probleme.push("Gutschein-Gutschrift (wird NICHT nachgetragen – Gutschein bitte prüfen)")}
+  // KC-GUTSCHEIN-STORNO (r142, G1+G4): Gutschriften tragen jetzt eine feste id (Gegenbon + Code bzw. Einloesung) und sind damit
+  // wiederholbar wie die anderen Schritte - bei vollem Speicher wird nachgetragen statt nur gemeldet. Teilzahlungen, die schon
+  // ueber voucherPayments gutgeschrieben sind, nimmt gutschreibenFuerBon aus (vorher doppelte Gutschrift).
+  if(!original.training&&window.KCGutschein?.gutschreiben){
+    const ob=String(original.bon||original.bonNumber||""),G=window.KCGutschein,fehler=r=>{if(r&&r.nichtGespeichert)throw new Error(r.grund)};
+    (original.voucherPayments||[]).forEach(v=>schritt(`Gutschein-Gutschrift ${v.code}`,()=>fehler(G.gutschreiben(v.code,Number(v.amount||0),{bon:rec.bon,originalBon:ob,id:`${rec.transactionId}:${v.code}`}))));
+    if(originalMethod==="voucher")schritt("Gutschein-Gutschrift",()=>(G.gutschreibenFuerBon(ob,{bon:rec.bon,id:rec.transactionId,registerId:original.registerId||"",ohne:original.voucherPayments||[]})||[]).forEach(fehler));
+  }
   // Zu einem vollstaendig stornierten Bon gehoerende Trinkgeld-/Spendendatensaetze werden
   // nicht geloescht, sondern mit einer negativen Gegenbuchung neutralisiert. So bleibt die
   // Historie pruefbar und Tages-/Bargeldsummen werden exakt zurueckgedreht.
@@ -4390,11 +4439,15 @@ function closingSnapshot(endAt=null){
   // Personalverbrauch: Ware geht raus, aber KEIN Geld in die Kasse. Wird deshalb bewusst
   // aus allen Bargeld-Summen herausgehalten (siehe cashSales unten) und stattdessen als
   // eigenes Konto ausgewiesen - vorher tauchte er in keiner einzigen Auswertung auf.
-  const staffTx=tx.filter(t=>t.type==="personal");
+  // KC-SONDER-STORNO (r142, G7): der Storno eines Personal-/Helferbons (type reversal, originalType personal/helfer) zählte hier
+  // nicht mit - Summe und Anzahl sanken nicht. Jetzt gehört er dazu: Betrag mit Vorzeichen (Gegenbon negativ), Anzahl = Bons − Stornos.
+  const alleTx=readTransactions(),originalVon=t=>t.type==="reversal"?alleTx.find(o=>o.transactionId===t.originalTransactionId)||null:null;
+  const sonderArt=t=>t.type==="reversal"?t.originalType:t.type,stornoZahl=t=>t.type==="reversal"?-1:1;
+  const staffTx=tx.filter(t=>sonderArt(t)==="personal");
   const staffTotal=staffTx.reduce((sum,t)=>sum+Number(t.due??t.total??0),0);
-  const helperTx=tx.filter(t=>t.type==="helfer");
+  const helperTx=tx.filter(t=>sonderArt(t)==="helfer");
   const helperTotal=helperTx.reduce((sum,t)=>sum+Number(t.due??t.total??0),0);
-  const helperBreakdown=(()=>{const je={};helperTx.forEach(t=>{const k=t.helperGroup||"Helfer";je[k]=(je[k]||0)+Number(t.due??t.total??0)});return Object.entries(je).map(([name,amount])=>({name,amount:+amount.toFixed(2)}))})();
+  const helperBreakdown=(()=>{const je={};helperTx.forEach(t=>{const k=t.helperGroup||originalVon(t)?.helperGroup||"Helfer";je[k]=(je[k]||0)+Number(t.due??t.total??0)});return Object.entries(je).map(([name,amount])=>({name,amount:+amount.toFixed(2)}))})();
   const cashIn=movements.reduce((sum,m)=>sum+Number(m.total||0),0);
   const cashSales=tx.filter(t=>t.type!=="personal"&&t.type!=="helfer"&&String(t.method||t.payment).startsWith("cash")).reduce((sum,t)=>sum+Number(t.due??t.total??0),0);
   const cashTips=tips.reduce((sum,t)=>sum+Number(t.amount||0),0);
@@ -4414,7 +4467,7 @@ function closingSnapshot(endAt=null){
   const voucherRedeemed=tx.filter(t=>t.type!=="personal"&&t.type!=="helfer").reduce((sum,t)=>sum+(String(t.method||t.payment)==="voucher"?Number(t.due??t.total??0):0)+(t.voucherPayments||[]).reduce((s2,v)=>s2+Number(v.amount||0),0),0);
   const totalSales=tx.filter(t=>t.type!=="personal"&&t.type!=="helfer"&&t.originalType!=="personal"&&t.originalType!=="helfer").reduce((sum,t)=>sum+Number(t.due??t.total??0)+(t.voucherPayments||[]).reduce((s,v)=>s+Number(v.amount||0),0),0);
   const receiptExpected=withdrawals.filter(w=>w.receiptAvailable===true).length;
-  return {startAt,endAt,tx,movements,withdrawals,tips,staffCount:staffTx.length,staffTotal:+staffTotal.toFixed(2),helperCount:helperTx.length,helperTotal:+helperTotal.toFixed(2),helperBreakdown,cashIn:+cashIn.toFixed(2),cashSales:+cashSales.toFixed(2),accountSales:+accountSales.toFixed(2),accountBreakdown,totalSales:+totalSales.toFixed(2),cashTips:+cashTipsDrawer.toFixed(2),tipTotal:+cashTips.toFixed(2),cashOut:+cashOut.toFixed(2),expectedCash:+(cashIn+cashSales+cashTipsDrawer-cashOut+voucherSalesCash).toFixed(2),voucherSalesCash:+voucherSalesCash.toFixed(2),voucherRedeemed:+voucherRedeemed.toFixed(2),receiptExpected};
+  return {startAt,endAt,tx,movements,withdrawals,tips,staffCount:staffTx.reduce((n,t)=>n+stornoZahl(t),0),staffTotal:+staffTotal.toFixed(2),helperCount:helperTx.reduce((n,t)=>n+stornoZahl(t),0),helperTotal:+helperTotal.toFixed(2),helperBreakdown,cashIn:+cashIn.toFixed(2),cashSales:+cashSales.toFixed(2),accountSales:+accountSales.toFixed(2),accountBreakdown,totalSales:+totalSales.toFixed(2),cashTips:+cashTipsDrawer.toFixed(2),tipTotal:+cashTips.toFixed(2),cashOut:+cashOut.toFixed(2),expectedCash:+(cashIn+cashSales+cashTipsDrawer-cashOut+voucherSalesCash).toFixed(2),voucherSalesCash:+voucherSalesCash.toFixed(2),voucherRedeemed:+voucherRedeemed.toFixed(2),receiptExpected};
 }
 // Ruhiger Hinweis im Abschluss, wenn fuer heute kein Anfangsbestand eingelesen wurde. Der
 // Uebergabecode gilt den ganzen Tag - er kann an dieser Stelle also noch nachgeholt werden,
@@ -4467,7 +4520,10 @@ function xBerichtAbschnitte(s){
     // (Math.abs). Jetzt mit Vorzeichen: der Storno nimmt die Rückgabe wieder heraus.
     if(i.category==="Pfand"&&Number(i.price)<0){pfandZurueckStk+=qty;pfandZurueckBetrag+=-Number(i.price)*qty}
   }));
-  const rabatt=verkauf.reduce((sum,t)=>sum+Number(t.discount?.amount||0),0);
+  // r142 (G7): der Gegenbon trägt keinen Rabatt - beim Storno wird der Rabatt des Originals wieder abgezogen.
+  const alleBons=s.tx.some(t=>t.type==="reversal")?readTransactions():[];
+  const rabatt=verkauf.reduce((sum,t)=>{if(t.type!=="reversal")return sum+Number(t.discount?.amount||0);
+    const o=alleBons.find(x=>x.transactionId===t.originalTransactionId);return sum-(o&&o.type!=="personal"&&o.type!=="helfer"?Number(o.discount?.amount||0):0)},0);
   // KC-XBERICHT-REKLAMATION (r137, dritte Prüfung Paket B): gezählt wurden nur die Zahlarten „complaint-refund“ und
   // „ersatz-reklamation“. Der heutige Weg (Reklamation als Minus-Zeile im Warenkorb, normal bar abgerechnet) fehlte ganz,
   // und der Storno einer Reklamation zählte als weitere Reklamation (Betrag ohne Vorzeichen). Jetzt: Erstattung = Summe der
@@ -4824,7 +4880,10 @@ async function kcReklamationBuchenPosten(posten,grund,ergebnis,bonReferenz){
     let rec=null;
     try{rec=await completeSale("ersatz-reklamation",{silent:true})}
     finally{state.cart=gesichert.cart;state.cartStartedAt=gesichert.cartStartedAt;state.given=gesichert.given;state.discount=gesichert.discount;state.selectedCartKey=gesichert.selectedCartKey;state.cashSelections=gesichert.cashSelections;renderCart()}
-    if(rec){transactionId=rec.transactionId;bon=rec.bon}
+    // KC-REKLAMATION-ERSATZ-OHNE-BON (r142, G2): lieferte completeSale keinen Bon (z. B. Kasse gesperrt, Fenster doppelt), stand
+    // trotzdem „als Ersatz gebucht“ mit grünem Haken da und ein Protokoll ohne Bon wurde geschrieben. Jetzt: abbrechen, nichts protokollieren.
+    if(!rec)throw new Error("Ersatz-Bon konnte nicht gebucht werden – es wurde nichts gebucht und nichts protokolliert. Bitte noch einmal versuchen.");
+    transactionId=rec.transactionId;bon=rec.bon;
   }
   // Protokoll fuer alle drei Ergebnisse; Bargeldbetrag 0 - das Geld laeuft ueber die Minus-Zeilen im Bon.
   const articles=liste.map(({produkt,opt,qty,preis,name})=>({id:produkt.id,name,optionId:opt?.id||null,qty,unitPrice:preis,total:+(preis*qty).toFixed(2)}));
@@ -4840,16 +4899,27 @@ async function kcReklamationBuchenPosten(posten,grund,ergebnis,bonReferenz){
   }
   // Ersatz: der Ersatz-Bon ist hier schon gespeichert. Scheitert nur das Protokoll (Speicher voll), darf das nicht wie ein
   // Fehlschlag aussehen – sonst wird derselbe Ersatz ein zweites Mal gebucht.
-  try{rows.push(eintrag);localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(rows))}
-  catch(err){if(ergebnis!=="ersatz"||!transactionId)throw err;console.error("Reklamationsprotokoll",err);try{notify("warning","Ersatz ist gebucht. Das Protokoll dazu konnte nicht gespeichert werden (Speicher voll).","reklamation-protokoll",9000)}catch(e){}}
+  // r142 (G9): und es geht nicht mehr verloren - wiederholbarer Nachtrag (über withdrawalId) mit sichtbarer Meldung.
+  if(ergebnis==="ersatz"&&transactionId)kcReklamationProtokollSichern([eintrag],`Ersatz-Bon ${bon}`);
+  else{rows.push(eintrag);localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(rows))}
   kcSicherMeldenBeleg("entnahme",eintrag);
   return eintrag;
 }
+// KC-REKLAMATION-PROTOKOLL-SPEICHER-VOLL (r142, G9): Protokolleinträge, deren Bon schon gebucht ist, werden über kcNachtragSchritt
+// geschrieben - wiederholbar (jeder Eintrag nur einmal, über withdrawalId) und bei vollem Speicher sichtbar gemeldet und nachgetragen.
+function kcReklamationProtokollSichern(eintraege,wofuer){
+  const ids=eintraege.map(e=>e.withdrawalId).join(",");
+  const ok=kcNachtragSchritt(`Reklamationsprotokoll ${ids}`,()=>{const rows=safeArray(WITHDRAWAL_KEY);let neu=false;
+    eintraege.forEach(e=>{if(!rows.some(w=>w&&w.withdrawalId===e.withdrawalId)){rows.push(e);neu=true}});
+    if(neu)localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(rows))});
+  if(!ok)kcSpeicherVollMelden(`${wofuer} ist gebucht. Reklamationsprotokoll`);
+  return ok;
+}
 function kcReklamationProtokollSchreiben(liste,rec){
   if(!liste||!liste.length)return;
-  const rows=safeArray(WITHDRAWAL_KEY);
-  liste.forEach(e=>{const eintrag={...e,time:rec.time,training:!!rec.training,complaint:{...e.complaint,refundTransactionId:rec.transactionId,refundBon:rec.bon}};rows.push(eintrag);kcSicherMeldenBeleg("entnahme",eintrag)});
-  localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(rows));
+  const eintraege=liste.map(e=>({...e,time:rec.time,training:!!rec.training,complaint:{...e.complaint,refundTransactionId:rec.transactionId,refundBon:rec.bon}}));
+  kcReklamationProtokollSichern(eintraege,`Bon ${rec.bon}`);   // r142 (G9): vorher ungeschützt, bei vollem Speicher still verloren
+  eintraege.forEach(e=>kcSicherMeldenBeleg("entnahme",e));
 }
 async function kcReklamationBuchen(produktId,grund,ergebnis,bonReferenz){
   const produkt=PRODUCTS.find(p=>p.id===produktId);
@@ -4881,13 +4951,18 @@ async function kcReklamationBuchen(produktId,grund,ergebnis,bonReferenz){
     let rec=null;
     try{rec=await completeSale("ersatz-reklamation",{silent:true})}
     finally{state.cart=gesichert.cart;state.cartStartedAt=gesichert.cartStartedAt;state.given=gesichert.given;state.discount=gesichert.discount;state.selectedCartKey=gesichert.selectedCartKey;state.cashSelections=gesichert.cashSelections;renderCart()}
-    if(rec){transactionId=rec.transactionId;bon=rec.bon}
+    // KC-REKLAMATION-ERSATZ-OHNE-BON (r142, G2): lieferte completeSale keinen Bon (z. B. Kasse gesperrt, Fenster doppelt), stand
+    // trotzdem „als Ersatz gebucht“ mit grünem Haken da und ein Protokoll ohne Bon wurde geschrieben. Jetzt: abbrechen, nichts protokollieren.
+    if(!rec)throw new Error("Ersatz-Bon konnte nicht gebucht werden – es wurde nichts gebucht und nichts protokolliert. Bitte noch einmal versuchen.");
+    transactionId=rec.transactionId;bon=rec.bon;
   }
   // Protokoll fuer ALLE drei Ergebnisse (auch "Nichts") - im vorhandenen Entnahme-Speicher, damit
   // es dieselbe Auswertung findet wie die bisherigen Reklamationsauszahlungen.
   const rows=safeArray(WITHDRAWAL_KEY);
   const eintrag={withdrawalId:crypto.randomUUID(),time:new Date().toISOString(),registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,amount:0,amountCents:0,erstattungImBon:+betrag.toFixed(2),reason:"Reklamation",note:"",receiptAvailable:false,receiptAttachment:null,training:!!state.master.trainingMode,complaint:{reason:grund,outcome:ergebnis,reference:bonReferenz||null,articles:[{id:produkt.id,name:produkt.name,qty:1,unitPrice:preis,total:preis}],articleTotal:preis,adjustment:0,refundTransactionId:transactionId,refundBon:bon}};
-  rows.push(eintrag);localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(rows));kcSicherMeldenBeleg("entnahme",eintrag);
+  if(ergebnis==="ersatz"&&transactionId)kcReklamationProtokollSichern([eintrag],`Ersatz-Bon ${bon}`);   // r142 (G9)
+  else{rows.push(eintrag);localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(rows))}
+  kcSicherMeldenBeleg("entnahme",eintrag);
   return eintrag;
 }
 function addComplaintToCurrentCart(amount){
@@ -6448,7 +6523,12 @@ async function kcPostAccount(){
   const cartCopy=cloneData(state.cart),amount=+total().toFixed(2);
   const rec=await completeSale("account-charge",{silent:true});
   if(!rec)return;
-  const events=kcEvents();events.push({eventId:crypto.randomUUID(),accountId:a.id,accountName:a.name,transactionId:rec.transactionId,bon:rec.bon,amount,date:rec.endTime,registerId:rec.registerId,operator:rec.operator,items:cartCopy.map(i=>({id:i.id,name:i.name,category:i.category,qty:i.qty,price:i.price})),status:"open",syncStatus:"pending",configVersion:a.version||1,training:!!state.master.trainingMode});kcWrite(KC_ACCOUNT_EVENTS_KEY,events);
+  // KC-KONTO-SPEICHER-VOLL (r142, G3): die Kontobuchung wurde nach dem gebuchten Bon ungeschützt geschrieben und ging bei vollem
+  // Speicher still verloren (Bon gebucht, Mitglied nicht belastet). Jetzt wiederholbarer Nachtrag (über eventId) mit Meldung.
+  const ereignis={eventId:crypto.randomUUID(),accountId:a.id,accountName:a.name,transactionId:rec.transactionId,bon:rec.bon,amount,date:rec.endTime,registerId:rec.registerId,operator:rec.operator,items:cartCopy.map(i=>({id:i.id,name:i.name,category:i.category,qty:i.qty,price:i.price})),status:"open",syncStatus:"pending",configVersion:a.version||1,training:!!state.master.trainingMode};
+  if(!kcNachtragSchritt(`Kontobuchung ${ereignis.eventId}`,()=>{const events=kcEvents();if(!events.some(e=>e&&e.eventId===ereignis.eventId)){events.push(ereignis);kcWrite(KC_ACCOUNT_EVENTS_KEY,events)}},rec.transactionId)){
+    el("accountChargeDialog").close();kcSpeicherVollMelden(`Bon ${rec.bon} ist gebucht. Kontobuchung ${money(amount)} für ${a.name}`);return;
+  }
   el("accountChargeDialog").close();showMessageAuto("Auf Konto gebucht",money(amount),`${a.name} · neuer lokaler Gesamtstand ${money(kcBalanceView(a.id).total)}`);
 }
 function kcRenderBalanceOverview(){

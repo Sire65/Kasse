@@ -31,11 +31,11 @@ const an = A.analyze([{ transactionId: 'x', bon: '1', time: '2026-12-11T12:00:00
 const artikel = an.byArticleRevenue.map(([k]) => k);
 pr('Analyse: Kakao-Becher in den Top-Artikeln, „Glas zurück“ nicht', artikel.includes('Rückgabe-Becher Kakao') && !artikel.includes('Glas zurück'), artikel.join(','));
 const K = require('../cores/dsfinvk-export-core/dsfinvk-export-core.js');
-pr('Export-Kern 1.4.1 mit gleicher Regel', K.VERSION === '1.4.1' && /istPfandName=it=>it\?\.category\?it\.category==="Pfand"/.test(lies('cores/dsfinvk-export-core/dsfinvk-export-core.js')));
+pr('Export-Kern 1.4.3 mit gleicher Regel', K.VERSION === '1.4.3' && /istPfandName=it=>it\?\.category\?it\.category==="Pfand"/.test(lies('cores/dsfinvk-export-core/dsfinvk-export-core.js')));
 for (const c of ['sales-import-core', 'sales-inventory-analysis-core']) pr(`Schulung: ${c} gleich`, lies(`cores/${c}/${c}.js`) === lies(`schulung/cores/${c}/${c}.js`));
 for (const d of ['pc-manager', 'schulung/pc-manager']) {
   const h = lies(d + '/index.html'), a = lies(d + '/app.js');
-  pr(`${d}: lädt Kerne 0.5.5 / 0.1.4, Sonderbuchungen 1.0.4`, h.includes('sales-import-core.js?build=0.5.5') && h.includes('sales-inventory-analysis-core.js?build=0.1.4') && h.includes('kc-sonderbuchungen.js?build=1.0.4'));
+  pr(`${d}: lädt Kerne 0.5.5 / 0.1.4, Sonderbuchungen 1.0.6`, h.includes('sales-import-core.js?build=0.5.5') && h.includes('sales-inventory-analysis-core.js?build=0.1.4') && h.includes('kc-sonderbuchungen.js?build=1.0.6'));
   pr(`${d}: Berichte nutzen keinen UTC-Tag mehr`, !/String\((t|item)\.time\)\.slice\(0,10\)/.test(a), (a.match(/String\((t|item)\.time\)\.slice\(0,10\)/g) || []).length + ' Stellen');
   pr(`${d}: Sonderbuchungen mit deutschem Tag`, !/String\(x\.time \|\| ''\)\.slice\(0, 10\)/.test(lies(d + '/kc-sonderbuchungen.js')));
 }

@@ -47,15 +47,23 @@
   const istStorno = (t) => t.type === 'reversal';
   const artVon = (t) => (istStorno(t) ? t.originalType : t.type);
   const wert = (t) => (istStorno(t) ? -1 : 1) * Math.abs(Number(t.total ?? t.due ?? 0));
-  const stueck = (t) => (t.items || []).reduce((n, i) => n + Math.max(0, Number(i.qty || 0)), 0);
-  const leih = (t) => (t.items || []).reduce((n, i) => n + Math.max(0, Number(i.qty || 0)) * Number(i.leih || 0), 0);
+  /* 1.0.5 (r142, G7): Stück, Leihgläser und Vorgänge mit Vorzeichen - der Gegenbon hat Menge −n, vorher zählte er 0 (Math.max) und
+     ein stornierter Personal-/Helferbon blieb mit Stück, Leihglas und Vorgang stehen. Der Storno trägt die Gruppe des Originals. */
+  const stueck = (t) => (t.items || []).reduce((n, i) => n + Number(i.qty || 0), 0);
+  const leih = (t) => (t.items || []).reduce((n, i) => n + Number(i.qty || 0) * Number(i.leih || 0), 0);
+  const anzahl = (l) => l.reduce((n, t) => n + (istStorno(t) ? -1 : 1), 0);
+  const originalVon = (t) => (istStorno(t) ? alleVorgaenge().find((o) => o.transactionId === t.originalTransactionId) || {} : {});
+  const gruppeVon = (t) => t.helperGroup || originalVon(t).helperGroup || 'ohne Gruppe';
+  /* 1.0.6 (r142, Nachprüfung G): ein Personal-Storno zählt bei der Person des Originals - sonst stand der Verzehr bei Anna (+1)
+     und der Storno bei Ben, der storniert hat (−1), statt beides bei Anna. */
+  const personVon = (t) => (istStorno(t) ? originalVon(t).operator : '') || t.operator || 'Team';
 
   function gruppiere(liste, schluessel) {
     const m = new Map();
     liste.forEach((t) => {
       const k = schluessel(t);
       const g = m.get(k) || { name: k, vorgaenge: 0, stueck: 0, wert: 0, leih: 0, artikel: {} };
-      g.vorgaenge++; g.stueck += stueck(t); g.wert += wert(t); g.leih += leih(t);
+      g.vorgaenge += istStorno(t) ? -1 : 1; g.stueck += stueck(t); g.wert += wert(t); g.leih += leih(t);
       (t.items || []).forEach((i) => { g.artikel[i.name] = (g.artikel[i.name] || 0) + Number(i.qty || 0); });
       m.set(k, g);
     });
@@ -88,8 +96,8 @@
     const d = daten();
     const kachel = (titel, betrag, zusatz, art) => `<article class="kc-sonder-kachel ${art}"><span>${titel}</span><strong>${betrag}</strong><small>${zusatz}</small></article>`;
     const vorg = (n) => `${n} ${n === 1 ? 'Vorgang' : 'Vorgänge'}`;
-    const helferZeilen = gruppiere(d.helfer, (t) => t.helperGroup || 'ohne Gruppe');
-    const personalZeilen = gruppiere(d.personal, (t) => t.operator || 'Team');
+    const helferZeilen = gruppiere(d.helfer, gruppeVon);
+    const personalZeilen = gruppiere(d.personal, personVon);
     const tippZeilen = (() => {
       const m = {};
       d.tipps.forEach((t) => {
@@ -103,11 +111,11 @@
     ziel.innerHTML = `
       <div class="kc-sonder-kopf"><h2>Ohne Umsatz gebucht</h2><p>Helfer, Personal, Trinkgeld, Spenden und Konto – zählt nicht als Verkauf. Folgt den Filtern oben.</p></div>
       <div class="kc-sonder-kacheln">
-        ${kachel('🤝 Helfer-Verpflegung', geld(d.helferWert), vorg(d.helfer.length), 'helfer')}
-        ${kachel('👥 Personalverbrauch', geld(d.personalWert), vorg(d.personal.length), 'personal')}
+        ${kachel('🤝 Helfer-Verpflegung', geld(d.helferWert), vorg(anzahl(d.helfer)), 'helfer')}
+        ${kachel('👥 Personalverbrauch', geld(d.personalWert), vorg(anzahl(d.personal)), 'personal')}
         ${kachel('💝 Trinkgeld', geld(d.tippWert), vorg(d.tipps.length), 'trinkgeld')}
         ${kachel('♥ Spenden', geld(d.spendenWert), vorg(d.spenden.length), 'spende')}
-        ${kachel('📄 Auf Konto', geld(d.kontoWert), vorg(d.konto.length), 'konto')}
+        ${kachel('📄 Auf Konto', geld(d.kontoWert), vorg(anzahl(d.konto)), 'konto')}
         ${kachel('🍷 Leihgläser', `${d.leihglaeser} Stk.`, 'Personal + Helfer, ohne Pfand', 'leih')}
       </div>
       <div class="kc-sonder-raster">
@@ -141,6 +149,6 @@
   }
 
   // 1.0.4 (r140, E8): herkunft() auch für die Trinkgeld-Einzelliste und den CSV-/Excel-Export (statt „aufrunden-storno“).
-  global.KCSonderbuchungen = { zeichnen, tabelle, daten, herkunft };
+  global.KCSonderbuchungen = { VERSION: '1.0.6', zeichnen, tabelle, daten, herkunft, gruppiere, gruppeVon, personVon, anzahl };
   document.addEventListener('DOMContentLoaded', () => { try { zeichnen(); } catch (e) { /* app.js noch nicht bereit */ } });
 })(window);

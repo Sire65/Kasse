@@ -9,7 +9,7 @@
    Die MwSt-Darstellung auf dem Bon wird in der Bonvorlage gewählt (rVat) und an die Kassen gegeben. */
 (function (global) {
   'use strict';
-  const VERSION = '1.0.1';
+  const VERSION = '1.0.3';
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const geld = (v) => Number(v || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
@@ -109,15 +109,22 @@
     if (!box) { box = document.createElement('div'); box.id = 'kcMwstAuswertung'; box.className = 'kc-mwst-box'; kopf.insertAdjacentElement('beforebegin', box); }
     const K = global.KCMwstCore;
     if (!K) { box.innerHTML = '<h3>🧮 Umsatz nach Steuersatz</h3><p class="kc-mwst-warn">MwSt-Rechenkern nicht geladen – bitte den PC-Manager neu laden.</p>'; return; }
-    const rid = $('rRegister')?.value || '', von = $('rFrom')?.value || '', bis = $('rTo')?.value || '', zahl = $('rPayment')?.value || '';
-    const bons = (lies(() => sales, []) || []).filter((t) => !t.training && (!rid || t.registerId === rid) && (!von || tagLokal(t.time) >= von) && (!bis || tagLokal(t.time) <= bis) && (!zahl || String(t.method || t.payment || '').startsWith(zahl)));
+    // 1.0.2 (r142, G11e): der Bediener-Filter der Auswertung galt hier nicht - die Steuersumme passte nicht zu den übrigen Zahlen.
+    // Gleiche Regel wie die Sonderbuchungen: Teil des Namens, Groß/klein egal.
+    const rid = $('rRegister')?.value || '', von = $('rFrom')?.value || '', bis = $('rTo')?.value || '', zahl = $('rPayment')?.value || '', bediener = String($('rOperator')?.value || '').trim().toLowerCase();
+    const bons = (lies(() => sales, []) || []).filter((t) => !t.training && (!rid || t.registerId === rid) && (!von || tagLokal(t.time) >= von) && (!bis || tagLokal(t.time) <= bis) && (!zahl || String(t.method || t.payment || '').startsWith(zahl)) && (!bediener || String(t.operator || '').toLowerCase().includes(bediener)));
     const m = K.bons(bons);
+    // 1.0.3 (r142, Nachprüfung G): die aktiven Filter stehen sichtbar über der Tabelle (sonst hielt man eine gefilterte Summe
+    // leicht für den ganzen Umsatz).
+    const wahl = (id) => { const s = $(id); return s && s.value ? (s.options?.[s.selectedIndex]?.text || s.value) : ''; };
+    const filter = [rid && `Kasse ${wahl('rRegister')}`, (von || bis) && `Zeitraum ${von || '…'} bis ${bis || '…'}`, zahl && `Zahlart ${wahl('rPayment')}`, bediener && `Bediener enthält „${$('rOperator').value.trim()}“`].filter(Boolean);
     box.innerHTML = `<h3>🧮 Umsatz nach Steuersatz</h3>
+      <p class="kc-mwst-filter" id="kcMwstFilter">${filter.length ? `<b>Aktive Filter:</b> ${filter.map(esc).join(' · ')}` : 'Keine Filter: alle Kassen, ganzer Zeitraum, alle Zahlarten, alle Bediener.'}</p>
       <table class="kc-mwst-tab"><thead><tr><th>Steuersatz</th><th>Brutto</th><th>Netto</th><th>MwSt</th></tr></thead><tbody>
       ${m.saetze.map((x) => `<tr><td>${pct(x.satz)}</td><td>${geld(x.brutto)}</td><td>${geld(x.netto)}</td><td>${geld(x.steuer)}</td></tr>`).join('') || '<tr><td colspan="4">Keine Umsätze im gewählten Zeitraum.</td></tr>'}
       ${m.ohneSteuersatz ? `<tr class="abw"><td>ohne Steuersatz-Angabe</td><td>${geld(m.ohneSteuersatz)}</td><td colspan="2">nicht zuordenbar (alte Bons oder Artikel ohne Satz)</td></tr>` : ''}
       </tbody><tfoot><tr><th>Summe</th><th>${geld(m.brutto)}</th><th>${geld(m.netto)}</th><th>${geld(m.steuer)}</th></tr></tfoot></table>
-      <p class="kc-mwst-hinweis">${m.bons} Bons · ohne Übung, Personal und Helfer (kein Entgelt) · Stornos und Rabatte mindern · Gutschein-Einlösung ist Zahlung, kein Umsatz · Tage nach deutscher Uhrzeit · der Filter „Warengruppe“ gilt hier nicht (MwSt wird je Bon gerechnet).</p>`;
+      <p class="kc-mwst-hinweis">${m.bons} Bons · ohne Übung, Personal und Helfer (kein Entgelt) · Stornos und Rabatte mindern · Gutschein-Einlösung ist Zahlung, kein Umsatz · Tage nach deutscher Uhrzeit · Kasse, Zeitraum, Zahlart und Bediener werden berücksichtigt · der Filter „Warengruppe“ gilt hier nicht (MwSt wird je Bon gerechnet).</p>`;
   }
   function stil() {
     if ($('kcMwstStil')) return;
@@ -134,7 +141,12 @@
     const alt2 = global.loadReceipt;
     if (typeof alt2 === 'function' && !alt2.__kcMwst) { const neu2 = function () { const r = alt2.apply(this, arguments); try { zeichneEinstellungen(); } catch (e) { console.warn('MwSt-Einstellungen', e); } return r; }; neu2.__kcMwst = true; global.loadReceipt = neu2; }
     try { zeichneEinstellungen(); zeichneAuswertung(); } catch (e) { console.warn('MwSt', e); }
-    ['rRegister', 'rFrom', 'rTo', 'rPayment'].forEach((id) => $(id)?.addEventListener('change', () => { try { zeichneAuswertung(); } catch (e) { /* egal */ } }));
+    // 1.0.3 (r142, Nachprüfung G): app.js bindet seine eigene renderReport-Funktion direkt an die Filter (nicht window.renderReport),
+    // deshalb hängt sich die Auswertung selbst an alle Filter - auch an den Bediener (Tippen) und an „Anzeigen“.
+    const neu = () => { try { zeichneAuswertung(); } catch (e) { /* egal */ } };
+    ['rRegister', 'rFrom', 'rTo', 'rPayment', 'rGroup', 'rDataType'].forEach((id) => $(id)?.addEventListener('change', neu));
+    $('rOperator')?.addEventListener('input', neu); $('rOperator')?.addEventListener('change', neu);
+    $('applyReport')?.addEventListener('click', neu);
   }
   global.KCMwstManager = { VERSION, saetze, steuerfeld, pfandLage, zeichneEinstellungen, zeichneAuswertung, tagLokal };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', einhaengen); else einhaengen();

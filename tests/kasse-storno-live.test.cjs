@@ -11,17 +11,17 @@ for (const dir of ['pos', 'schulung/pos']) {
   const app = fs.readFileSync(path.join(root, dir, 'app.js'), 'utf8');
   const html = fs.readFileSync(path.join(root, dir, 'index.html'), 'utf8');
   const sw = fs.readFileSync(path.join(root, dir, 'service-worker.js'), 'utf8');
-  const start = app.indexOf('async function reverseCompletedTransaction(');
+  const start = app.indexOf('async function reverseCompletedTransaction(');   // r142 (G8): enthält jetzt Sperre + kcStornoBuchen
   const ende = app.indexOf('\nfunction requestCompletedReversal(', start);
   const fn = app.slice(start, ende);
   check(dir + ': Storno-Funktion gefunden', () => assert.ok(start > 0 && ende > start));
   check(dir + ': zuverlässige Meldung bleibt (kcSicherMelden)', () => assert.ok(fn.includes('if(!original.training)still("Nachreichen",()=>kcSicherMelden(rec));')   /* r140 E3: geschützt, bricht den Storno nicht mehr ab */));
   const zeile = fn.split('\n').find(l => l.includes('KCSyncLiveEvent.send("sale"'));
   check(dir + ': Live-Meldung vorhanden', () => assert.ok(zeile));
-  check(dir + ': Live-Meldung erst nach dem Speichern', () => assert.ok(fn.indexOf(zeile) > fn.indexOf('saveTransactions(rows)') && fn.indexOf(zeile) < fn.indexOf('return rec;')));
+  check(dir + ': Live-Meldung erst nach dem Speichern', () => assert.ok(fn.indexOf('saveTransactions(rows)') < 0 && fn.includes('STORE_SALES,rows,{verbindlich:true});') && fn.indexOf(zeile) > fn.indexOf('await window.KCTransactionStore.replaceAll(window.KCTransactionStore.STORE_SALES,rows,{verbindlich:true});') && fn.indexOf(zeile) < fn.indexOf('return rec;')));
   check(dir + ': keine Schulungs-Stornos, Fehler abgefangen', () => assert.ok(/try\{if\(!original\.training&&window\.KCSyncLiveEvent\)/.test(zeile) && /catch\(err\)/.test(zeile)));
   check(dir + ': nicht abgewartet', () => assert.ok(!/await[^;]*KCSyncLiveEvent/.test(zeile)));
-  check(dir + ': neue Fassung geladen', () => assert.ok(html.includes("'app.js?build=0.31.3.6-r141-sicherheit'") && sw.includes('"./app.js?build=0.31.3.6-r141-sicherheit"')));
+  check(dir + ': neue Fassung geladen', () => assert.ok(html.includes("'app.js?build=0.31.3.6-r142-geld'") && sw.includes('"./app.js?build=0.31.3.6-r142-geld"')));
 
   // Verhalten der eingefügten Zeile mit nachgebauter Umgebung
   const lauf = (training, sendWirft) => {
