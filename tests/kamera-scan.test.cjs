@@ -23,7 +23,13 @@ const foto=(pg,text)=>pg.evaluate(t=>{const q=document.createElement('canvas');q
   if(t)window.KCQrCode.zeichne(q,t);
   const c=document.createElement('canvas');c.width=1600;c.height=1200;const g=c.getContext('2d');g.fillStyle='#b9b4aa';g.fillRect(0,0,1600,1200);
   g.fillStyle='#fff';g.fillRect(560,360,480,480);if(t)g.drawImage(q,600,400,400,400);return c.toDataURL('image/jpeg',0.85).split(',')[1]},text);
+// r145: Die PIN-Sperre kann beim Start auch nach mehr als 6 s erscheinen (langsamer Rechner, CI). Sie lag dann über
+// „Kamera öffnen“ und der Dateidialog kam nie. Vor jedem Kamera-Schritt: ist die Sperre offen, PIN eingeben (wie oben).
+async function pinWeg(pg){
+  for(let i=0;i<3&&await pg.locator('#kcPinLockOverlay').count();i++){if(i)await pg.waitForTimeout(300);for(const z of '1234')await pg.click(`[data-pin-taste="${z}"]`);await pg.click('#kcPinSubmit');await pg.waitForTimeout(300)}
+}
 async function kamera(pg,bild){
+  await pinWeg(pg);
   await pg.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.getElementById('moreDialog').showModal()});
   await pg.click('#kcKameraBtn');await pg.waitForSelector('#kcKameraAnleitung');
   const [wahl]=await Promise.all([pg.waitForEvent('filechooser'),pg.click('#kcKameraLos')]);
@@ -60,7 +66,7 @@ async function kamera(pg,bild){
     m=await meldung(pg);
     pruefe(seite+': Anmeldecode per Kamera → derselbe Hinweis wie beim Scanner',m?.t==='Das ist der Anmeldecode',JSON.stringify(m));
     // 3b. 1.1.0: Kurzanleitung vor der Kamera („Auslöser drücken“), Abbrechen öffnet keine Kamera
-    await pg.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.getElementById('moreDialog').showModal()});
+    await pinWeg(pg);await pg.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.getElementById('moreDialog').showModal()});
     await pg.click('#kcKameraBtn');
     const anl=await pg.evaluate(()=>document.getElementById('kcKameraAnleitung')?.textContent||'');
     pruefe(seite+': Kurzanleitung „Auslöser drücken … mit ✓ / OK bestätigen“, ohne Hinweis auf den Tagesabschluss',/Auslöser drücken/.test(anl)&&/OK/.test(anl)&&/Nur drüberhalten reicht nicht/.test(anl)&&!/abschluss/i.test(anl),anl);
@@ -79,7 +85,7 @@ async function kamera(pg,bild){
     // 5. „🖼️ Foto wählen“: ohne Kamera-Zwang (Galerie), gleiche Erkennung
     const gk=await pg.evaluate(()=>{const b=document.getElementById('kcKameraGalerieBtn');return b?{t:b.textContent.trim(),nachKamera:b.previousElementSibling?.id==='kcKameraBtn'}:null});
     pruefe(seite+': Knopf „🖼️ Foto wählen“ direkt hinter „📷 Kamera“',gk&&gk.t==='\u{1F5BC}\u{FE0F} Foto wählen'&&gk.nachKamera,JSON.stringify(gk));
-    await pg.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.getElementById('moreDialog').showModal()});
+    await pinWeg(pg);await pg.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.getElementById('moreDialog').showModal()});
     const [wahl2]=await Promise.all([pg.waitForEvent('filechooser'),pg.click('#kcKameraGalerieBtn')]);
     await wahl2.setFiles({name:'foto.jpg',mimeType:'image/jpeg',buffer:Buffer.from(await foto(pg,'CMD-TAGESABSCHLUSS'),'base64')});await pg.waitForTimeout(1800);
     pruefe(seite+': Foto aus der Galerie öffnet den Tagesabschluss, ohne Kamera-Zwang',await pg.evaluate(()=>!!document.getElementById('closingDialog')?.open&&!document.getElementById('kcKameraGalerie').hasAttribute('capture')));
