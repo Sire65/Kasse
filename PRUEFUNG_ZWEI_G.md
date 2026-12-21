@@ -49,6 +49,25 @@ Alle sechs stehen jetzt in `kassen-marktbetrieb.yml` (beide paths-Listen und Lau
 | artikelinfo-allergene | `openProductInfo` ist asynchron (wartet auf den Umsatzspeicher). Der Test tippte „Datenblatt“ vor dem Öffnen und bekam den zuvor geöffneten Grünkohl. Am Gerät ist der Knopf erst nach dem Öffnen sichtbar. | Der Test wartet auf das Öffnen. Sulfite „Enthalten“ und die Nährwerte erscheinen. |
 | pin-sperre-tablet | Chromium 158 meldet `align-items: flex-start` als `flow-start` (gleiche Bedeutung). Die Kasse ist unverändert richtig. | Der Test nimmt beide Schreibweisen an. Die Lage des Eingabefelds (obere Hälfte) prüft er weiterhin. |
 
+## Nachprüfung von PR #241 (21.12.2026)
+
+Nach der Nachprüfung vor dem Einspielen behoben. Neuer Test `tests/geld-g-nachpruefung.test.cjs`: 38/38. Gegenprobe auf dem vorherigen G-Stand: 29 FEHLER.
+
+| Punkt | Befund | Lösung |
+|---|---|---|
+| N1 | Ein wartender Nachtrag-Schritt des Bons (Gutschein-Abzug, Kontobelastung) kam erst nach einem Storno an. Der Gutschein war dann leer, das Mitglied blieb belastet. | Diese Schritte tragen die `transactionId` des Bons. Vor dem Storno werden sie zuerst nachgetragen (`kcNachtragFuerBon`). Klappt das nicht, ist der Storno gesperrt und es wird nichts gebucht. Die Zuordnung zum Bon bleibt auch bei der 20-Sekunden-Wiederholung erhalten. |
+| N2 | `gutschreibenFuerBon` verglich nur die Bonnummer. Bei gleicher Nummer auf zwei Kassen gab es eine doppelte Gutschrift. | Es wird auch die Kasse verglichen (`registerId` des Original-Bons). |
+| N3 | Die MwSt-Auswertung folgte dem Bediener-Feld nicht. `app.js` bindet seine eigene `renderReport`-Funktion direkt. | `kc-mwst-manager.js` 1.0.3 hängt sich selbst an alle Filter, an „Anzeigen“ und ans Tippen im Bediener-Feld. Die aktiven Filter stehen sichtbar über der Tabelle. |
+| N4 | Die Verkaufstafel meldete alte gekürzte Bons (ohne Pfand- und ½-Angabe) nicht mehr. | Gekürzte Bons ab r142 tragen `kcSchlank: 2`. Ältere (`kcSchlank: true`) werden wie in 1.0.0 gemeldet. Der Test `manager-verkaufstafel` ist wieder streng, wie im F-Stand, plus zwei Prüfungen für die Kennung. |
+| N5 | Ein Doppel-Storno war über zwei Fenster möglich. | Fenstersperre wie bei `completeSale`. |
+| N6 | Für gekürzte Bons gab es keine harte 8-KB-Grenze. | Erst fallen die Pfandnamen weg, dann werden die Artikeltexte gekürzt. Ist der Bon dann immer noch über 7,8 KB, wird er nicht gesendet (der Kassen-PC lehnt über 8 KB ab), und die Kasse meldet es sichtbar. Der Bon ist in der Kasse gespeichert und kommt mit der Sicherung an den Kassen-PC. |
+| N7 | Ein mehrdeutiger Abschluss fehlte unter „offene Abschlüsse“. | Er steht dort jetzt mit dem Hinweis „mehrere Abschlüsse … kein Vergleich“. |
+| N8 | Ein Personal-Storno zählte bei der Person, die storniert hat. | Er zählt bei der Person des Original-Bons. `kc-sonderbuchungen.js` 1.0.6. |
+| N9 | Der Export-Kern nahm bei einem Abschluss ohne Geschäftstag den UTC-Tag. | Er nimmt den deutschen Kalendertag. `dsfinvk-export-core` 1.4.3, Schulung byte-gleich. |
+| N10 | Nach dem `await` beim Storno konnte `_txCache` überschrieben werden. | Wie beim Nachladen wird zusammengeführt und der zusammengeführte Stand nachgespeichert. |
+
+Ladekennungen: Kasse/Schulung `app.js` bleibt 0.31.3.6-r142-geld, weil r142 noch nicht eingespielt war. Neu sind `kc-mwst-manager.js` 1.0.3, `kc-sonderbuchungen.js` 1.0.6 und `dsfinvk-export-core.js` 1.4.3. Pin-Tests angepasst: `geld-g`, `tagesgrenze-pfand`, `rechnen-mwst-b`, `steuersatz-pfand-kombi`, `dsfinvk-weitere-saetze`, `kasse-pruefung-08-10`.
+
 ## Neue Ladekennungen und Versionen
 
 - Kasse und Schulung: `app.js` 0.31.3.6-r142-geld, `kc-gutschein.js` 0.2.9, `kc-reklamation.js` 0.3.3, `kc-layout-neu.js` 0.1.5. Jeweils in index.html und Service-Worker.

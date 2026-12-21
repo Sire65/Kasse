@@ -44,7 +44,7 @@ const bons = [
   // Personal: Ware zählt, Pfand nur als Leihpfand
   bon('G', SO, [{ id: 'grot', name: 'Glühwein rot', category: 'Getränke', price: 3.5, qty: 1, deposits: [], leihPfand: [glas] }], { type: 'personal' }),
   bon('H', NACH_MITTERNACHT, [{ id: 'mettwurst', name: 'Mettwurst', category: 'Speisen', price: 1.5, qty: 4 }]),
-  // Großer Bon in schlanker Form (ohne Pfand). r142 (G11a): ohne Pfand fehlt nichts - er wird nicht mehr als unvollständig gezählt.
+  // Großer Bon in schlanker Form (ohne Pfand-/Portionsangabe)
   bon('I', SO, [{ id: 'gruenkohl', name: 'Grünkohl', price: 5.5, qty: 1, category: 'Speisen' }], { kcSchlank: true }),
   // zählen nicht:
   bon('A', SA, [{ id: 'gruenkohl', name: 'Grünkohl', category: 'Speisen', price: 5.5, qty: 99 }]), // doppelt
@@ -68,12 +68,12 @@ pr('Glas noch draußen: Sa 1, So 4, gesamt 5', pf('glas').offen.tage['2026-12-05
 pr('Feuerzange getrennt: 1 raus, 1 zurück, 0 draußen', pf('zange').aus.gesamt === 1 && pf('zange').zurueck.gesamt === 1 && pf('zange').offen.gesamt === 0);
 pr('Leihpfand Personal: 1 Glas, nicht als ausgegeben gezählt', pf('glas').leih.gesamt === 1);
 pr('kein „Sonstiges Pfand“, wenn es keins gibt', !pf('sonstiges'));
-pr('Bons: 10 gezählt (ohne Doppelten, Training, vor „ab“, Trinkgeld), schlank ohne Pfand kein Hinweis, 1 ohne Uhrzeit', e.bons === 10 && e.schlank === 0 && e.ohneZeit === 1, `${e.bons}/${e.schlank}/${e.ohneZeit}`);
-{ // r142 (G11a): gekürzter Bon mit Pfand - alt (ohne Kennung) wird genannt, neu (mit Kennung) zählt als Glas
+pr('Bons: 10 gezählt (ohne Doppelten, Training, vor „ab“, Trinkgeld), 1 schlank, 1 ohne Uhrzeit', e.bons === 10 && e.schlank === 1 && e.ohneZeit === 1, `${e.bons}/${e.schlank}/${e.ohneZeit}`);
+{ // r142 (G11a): gekürzte Bons ab r142 (kcSchlank: 2) tragen Pfand-Kennung und ½ - kein Hinweis, Pfand wird gezählt
+  const neu = VT.berechne([bon('S2', SO, [{ id: 'grot', name: 'Glühwein rot', category: 'Getränke', price: 3.5, qty: 2, deposits: [{ price: 2, id: 'glass', name: 'Glaspfand' }] }], { kcSchlank: 2 })], { ab: '2026-12-04' });
+  pr('gekürzter Bon ab r142 (kcSchlank 2): kein Hinweis, 2 Gläser ausgegeben', neu.schlank === 0 && neu.pfand.find((p) => p.id === 'glas')?.aus.gesamt === 2, JSON.stringify(neu.pfand));
   const alt = VT.berechne([bon('S1', SO, [{ id: 'grot', name: 'Glühwein rot', category: 'Getränke', price: 3.5, qty: 2, deposits: [{ price: 2 }] }], { kcSchlank: true })], { ab: '2026-12-04' });
-  const neu = VT.berechne([bon('S2', SO, [{ id: 'grot', name: 'Glühwein rot', category: 'Getränke', price: 3.5, qty: 2, deposits: [{ price: 2, id: 'glass', name: 'Glaspfand' }] }], { kcSchlank: true })], { ab: '2026-12-04' });
-  pr('gekürzter alter Bon mit Pfand ohne Kennung: Hinweis', alt.schlank === 1, JSON.stringify(alt.schlank));
-  pr('gekürzter neuer Bon mit Pfand-Kennung: kein Hinweis, 2 Gläser ausgegeben', neu.schlank === 0 && neu.pfand.find((p) => p.id === 'glas')?.aus.gesamt === 2, JSON.stringify(neu.pfand));
+  pr('älterer gekürzter Bon (kcSchlank true): Hinweis', alt.schlank === 1, JSON.stringify(alt.schlank));
 }
 pr('Warengruppe aus den Stammdaten, wenn die Bonzeile keine trägt; „Packages“ heißt „Kombi“',
   (() => { const r = VT.berechne([bon('K', SA, [{ id: 'x1', name: 'Ohne', price: 1, qty: 2 }, { id: 'p1', name: 'Paket', category: 'Packages', price: 9, qty: 1 }])], { artikel: [{ id: 'x1', name: 'Kinderpunsch', category: 'Getränke' }] });

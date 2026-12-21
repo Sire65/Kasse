@@ -209,11 +209,14 @@
   // A 20 EUR, frueher 5 EUR genutzt, auf dem Bon 15 EUR Teilzahlung, Rest Gutschein B -> nach Storno hatte A 20 statt 15 EUR.
   // angaben.ohne = die schon gutgeschriebenen Teilzahlungen [{code, amount}]; jede nimmt genau eine passende Einloesung aus.
   // angaben.id macht jede Gutschrift wiederholbar (id je Einloesung). Rueckgabe: Liste der Ergebnisse.
+  // r142 (Nachpruefung G): Bonnummern sind nur je Kasse eindeutig. angaben.registerId = Kasse des Original-Bons; eine
+  // Einloesung mit anderer Kasse gehoert zu einem fremden Bon gleicher Nummer und wird nicht gutgeschrieben (sonst doppelt).
   function gutschreibenFuerBon(bon, angaben) {
     if (!bon) return [];
+    const kasse = String(angaben?.registerId || '');
     const ohne = (Array.isArray(angaben?.ohne) ? angaben.ohne : []).map((v) => ({code: String(v.code || '').toUpperCase(), betrag: Math.abs(Number(v.amount || 0))}));
     const ergebnisse = [];
-    lies().forEach((g) => g.redemptions.filter((r) => r.bon === bon && r.amount > 0 && !r.storno).forEach((r) => {
+    lies().forEach((g) => g.redemptions.filter((r) => r.bon === bon && r.amount > 0 && !r.storno && (!kasse || !r.registerId || String(r.registerId) === kasse)).forEach((r) => {
       const i = ohne.findIndex((v) => v.code === g.code.toUpperCase() && Math.abs(v.betrag - Number(r.amount)) < 0.005);
       if (i >= 0) { ohne.splice(i, 1); return; }
       ergebnisse.push(gutschreiben(g.code, r.amount, {bon: angaben?.bon || '', originalBon: bon, ...(angaben?.id ? {id: `${angaben.id}:${r.id}`} : {})}));
@@ -621,7 +624,7 @@
       const angaben = {bon: beleg.bon || '', id: `${beleg.transactionId || beleg.bon}:${g.code}`};
       let ergebnis = K.einloesen(g.code, offen, angaben);
       if (ergebnis.nichtGespeichert && typeof global.kcNachtragSchritt === 'function') {
-        if (!global.kcNachtragSchritt(`Gutschein ${g.code} Bon ${beleg.bon}`, () => { ergebnis = K.einloesen(g.code, offen, angaben); if (ergebnis.nichtGespeichert) throw new Error(ergebnis.grund); })) {
+        if (!global.kcNachtragSchritt(`Gutschein ${g.code} Bon ${beleg.bon}`, () => { ergebnis = K.einloesen(g.code, offen, angaben); if (ergebnis.nichtGespeichert) throw new Error(ergebnis.grund); }, beleg.transactionId)) {
           global.kcSpeicherVollMelden?.(`Bon ${beleg.bon} ist gebucht. Abzug vom Gutschein ${g.code}`);
           el('gutscheinDialog').close();
           return;

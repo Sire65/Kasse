@@ -31,8 +31,8 @@ console.log('— Quelltext und Kerne —');
   const neujahr = { ...F.BONS[F.BONS.length - 1], transactionId: 'G11F', id: 'G11F', bon: '000099', bonNumber: '000099', time: '2026-12-31T23:30:00.000Z', endTime: '2026-12-31T23:30:00.000Z', startTime: '2026-12-31T23:30:00.000Z' };
   const mit = anzahl(K.baue({ ...basis, bons: [...F.BONS, neujahr] }));
   pr('G11f Beleg am 01.01. 00:30 (deutsche Zeit) zählt nicht als „ohne Abschluss“ im Zeitraum bis 31.12.', mit === ohne, `vorher ${ohne}, mit Neujahrsbeleg ${mit}`);
-  pr('G11f Export-Kern 1.4.2, Schulung byte-gleich, PC-Manager laden 1.4.2', K.VERSION === '1.4.2' && lies('schulung/cores/dsfinvk-export-core/dsfinvk-export-core.js') === lies('cores/dsfinvk-export-core/dsfinvk-export-core.js')
-    && ['pc-manager', 'schulung/pc-manager'].every((d) => lies(d + '/index.html').includes('dsfinvk-export-core.js?build=1.4.2')), K.VERSION);
+  pr('G11f Export-Kern 1.4.3, Schulung byte-gleich, PC-Manager laden 1.4.3', K.VERSION === '1.4.3' && lies('schulung/cores/dsfinvk-export-core/dsfinvk-export-core.js') === lies('cores/dsfinvk-export-core/dsfinvk-export-core.js')
+    && ['pc-manager', 'schulung/pc-manager'].every((d) => lies(d + '/index.html').includes('dsfinvk-export-core.js?build=1.4.3')), K.VERSION);
 
   // G7 PC-Manager Sonderbuchungen (ohne Bildschirm)
   const kontext = { console, Map, Set, Math, Number, String, Object, Array, JSON, Date };
@@ -49,20 +49,22 @@ console.log('— Quelltext und Kerne —');
     pr('G7 PC-Manager: Helferbon + Storno → Wert 0, Vorgänge 0, Leihgläser 0', d.helferWert === 0 && S.anzahl(d.helfer) === 0 && d.leihglaeser === 0, JSON.stringify({ wert: d.helferWert, vorg: S.anzahl(d.helfer), leih: d.leihglaeser }));
     pr('G7 PC-Manager: Storno zählt bei der Gruppe des Originals (Aufbau: 0 Stück, 0 Vorgänge)', g.length === 1 && g[0].name === 'Aufbau' && g[0].stueck === 0 && g[0].vorgaenge === 0, JSON.stringify(g.map((x) => [x.name, x.stueck, x.vorgaenge])));
   } catch (e) { pr('G7 PC-Manager: Sonderbuchungen mit Storno auswertbar', false, e.message); }
-  pr('G7 Sonderbuchungen 1.0.5 eingebunden, Schulung gleich', S.VERSION === '1.0.5' && lies('schulung/pc-manager/kc-sonderbuchungen.js') === lies('pc-manager/kc-sonderbuchungen.js')
-    && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('kc-sonderbuchungen.js?build=1.0.5')));
+  pr('G7 Sonderbuchungen 1.0.6 eingebunden, Schulung gleich', S.VERSION === '1.0.6' && lies('schulung/pc-manager/kc-sonderbuchungen.js') === lies('pc-manager/kc-sonderbuchungen.js')
+    && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('kc-sonderbuchungen.js?build=1.0.6')));
 
   // G11a Verkaufstafel: gekürzter Bon mit Pfand-Kennung zählt als Glas
   require('../pc-manager/kc-verkaufstafel.js'); const VT = globalThis.KCVerkaufstafel;
-  pr('G11a Verkaufstafel 1.0.1, Hinweis ohne „½ zählt als ganze“', VT && VT.VERSION === '1.0.1' && !/½ zählt|halbe Portionen zählen dort als ganze/.test(lies('pc-manager/kc-verkaufstafel.js')) && lies('pc-manager/index.html').includes('kc-verkaufstafel.js?build=1.0.1'));
+  // Nachprüfung: gekürzte Bons ab r142 tragen kcSchlank 2 (kein Hinweis), ältere (true) weiter mit Hinweis
+  { const gekuerzt = (k) => VT.berechne([{ transactionId: 'VT' + k, time: '2026-12-20T12:00:00Z', type: 'sale', kcSchlank: k, items: [{ id: 'grot', name: 'Glühwein rot', category: 'Getränke', price: 3.5, qty: 1, deposits: [{ id: 'glass', name: 'Glaspfand', price: 2 }] }] }], { ab: '2026-12-04' }).schlank;
+    pr('G11a Verkaufstafel 1.0.1: gekürzter Bon ab r142 ohne Hinweis, älterer mit Hinweis', VT && VT.VERSION === '1.0.1' && gekuerzt(2) === 0 && gekuerzt(true) === 1 && lies('pc-manager/index.html').includes('kc-verkaufstafel.js?build=1.0.1'), `${gekuerzt(2)}/${gekuerzt(true)}`); }
 
   // Versionen und Einbindung
   pr('G11b Dashboard 0.1.2 = Manifest (kein REL-005), Schulung gleich', ['latest-release-manifest.json', 'schulung/latest-release-manifest.json'].every((m) => JSON.parse(lies(m)).components.managerSalesInventoryDashboard.requiredVersion === '0.1.2')
     && ['latest-release-manifest.js', 'schulung/latest-release-manifest.js'].every((m) => lies(m).includes("managerSalesInventoryDashboard: Object.freeze({ requiredVersion: '0.1.2'"))
     && lies('pc-manager/manager-sales-inventory-dashboard.js').includes('const VERSION="0.1.2"') && lies('schulung/pc-manager/manager-sales-inventory-dashboard.js') === lies('pc-manager/manager-sales-inventory-dashboard.js')
     && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('manager-sales-inventory-dashboard.js?build=0.1.2')));
-  pr('G11e MwSt-Manager 1.0.2 mit Bediener-Filter, Schulung gleich', lies('pc-manager/kc-mwst-manager.js').includes("const VERSION = '1.0.2'") && lies('schulung/pc-manager/kc-mwst-manager.js') === lies('pc-manager/kc-mwst-manager.js')
-    && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('kc-mwst-manager.js?build=1.0.2')));
+  pr('G11e MwSt-Manager 1.0.3 mit Bediener-Filter, Schulung gleich', lies('pc-manager/kc-mwst-manager.js').includes("const VERSION = '1.0.3'") && lies('schulung/pc-manager/kc-mwst-manager.js') === lies('pc-manager/kc-mwst-manager.js')
+    && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('kc-mwst-manager.js?build=1.0.3')));
   pr('G5 .kcpos-Datei (Kasse und Schulung) nutzt kassenArtikel', ['pc-manager/app.js', 'schulung/pc-manager/app.js'].every((x) => lies(x).includes('groups,articles:kassenArtikel(articles),accounts}')));
   for (const x of ['pos/kc-gutschein.js', 'pos/kc-reklamation.js', 'pos/kc-layout-neu.js']) pr(`Schulung: ${x} gleich`, lies('schulung/' + x) === lies(x));
 

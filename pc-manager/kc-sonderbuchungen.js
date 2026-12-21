@@ -52,7 +52,11 @@
   const stueck = (t) => (t.items || []).reduce((n, i) => n + Number(i.qty || 0), 0);
   const leih = (t) => (t.items || []).reduce((n, i) => n + Number(i.qty || 0) * Number(i.leih || 0), 0);
   const anzahl = (l) => l.reduce((n, t) => n + (istStorno(t) ? -1 : 1), 0);
-  const gruppeVon = (t) => t.helperGroup || (istStorno(t) ? (alleVorgaenge().find((o) => o.transactionId === t.originalTransactionId) || {}).helperGroup : '') || 'ohne Gruppe';
+  const originalVon = (t) => (istStorno(t) ? alleVorgaenge().find((o) => o.transactionId === t.originalTransactionId) || {} : {});
+  const gruppeVon = (t) => t.helperGroup || originalVon(t).helperGroup || 'ohne Gruppe';
+  /* 1.0.6 (r142, Nachprüfung G): ein Personal-Storno zählt bei der Person des Originals - sonst stand der Verzehr bei Anna (+1)
+     und der Storno bei Ben, der storniert hat (−1), statt beides bei Anna. */
+  const personVon = (t) => (istStorno(t) ? originalVon(t).operator : '') || t.operator || 'Team';
 
   function gruppiere(liste, schluessel) {
     const m = new Map();
@@ -93,7 +97,7 @@
     const kachel = (titel, betrag, zusatz, art) => `<article class="kc-sonder-kachel ${art}"><span>${titel}</span><strong>${betrag}</strong><small>${zusatz}</small></article>`;
     const vorg = (n) => `${n} ${n === 1 ? 'Vorgang' : 'Vorgänge'}`;
     const helferZeilen = gruppiere(d.helfer, gruppeVon);
-    const personalZeilen = gruppiere(d.personal, (t) => t.operator || 'Team');
+    const personalZeilen = gruppiere(d.personal, personVon);
     const tippZeilen = (() => {
       const m = {};
       d.tipps.forEach((t) => {
@@ -145,6 +149,6 @@
   }
 
   // 1.0.4 (r140, E8): herkunft() auch für die Trinkgeld-Einzelliste und den CSV-/Excel-Export (statt „aufrunden-storno“).
-  global.KCSonderbuchungen = { VERSION: '1.0.5', zeichnen, tabelle, daten, herkunft, gruppiere, gruppeVon, anzahl };
+  global.KCSonderbuchungen = { VERSION: '1.0.6', zeichnen, tabelle, daten, herkunft, gruppiere, gruppeVon, personVon, anzahl };
   document.addEventListener('DOMContentLoaded', () => { try { zeichnen(); } catch (e) { /* app.js noch nicht bereit */ } });
 })(window);

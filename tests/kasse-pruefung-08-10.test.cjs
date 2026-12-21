@@ -12,8 +12,8 @@ for (const pfad of ['pos/app.js', 'schulung/pos/app.js']) {
   assert(/const rec=await completeSale\("account-charge",\{silent:true\}\);\r?\n  if\(!rec\)return;/.test(s), pfad + ': Konto-Doppeltipp ungeschuetzt');
   // Storno: Gutschein-Anteil gegenbuchen und Guthaben zurueck; Storno von Personal/Helfer senkt den Umsatz nicht
   assert(s.includes('rec.voucherPayments=original.voucherPayments.map(v=>({code:v.code,amount:-Math.abs(Number(v.amount||0))}))'), pfad + ': Storno ohne Gutschein-Gegenbuchung');
-  // r142 (G1/G4): Gutschrift wiederholbar (id) und ohne die schon gutgeschriebenen Teilzahlungen
-  assert(s.includes('G.gutschreibenFuerBon(ob,{bon:rec.bon,id:rec.transactionId,ohne:original.voucherPayments||[]})'), pfad + ': Storno einer Gutschein-Vollzahlung gibt Guthaben nicht zurueck');
+  // r142 (G1/G4): Gutschrift wiederholbar (id) und ohne die schon gutgeschriebenen Teilzahlungen; Nachprüfung: mit der Kasse des Originals
+  assert(s.includes('G.gutschreibenFuerBon(ob,{bon:rec.bon,id:rec.transactionId,registerId:original.registerId||"",ohne:original.voucherPayments||[]})'), pfad + ': Storno einer Gutschein-Vollzahlung gibt Guthaben nicht zurueck');
   assert(s.includes('&&t.originalType!=="personal"&&t.originalType!=="helfer"'), pfad + ': Storno Personal/Helfer verfaelscht Umsatz');
 }
 for (const pfad of ['pos/kc-gutschein.js', 'schulung/pos/kc-gutschein.js']) {

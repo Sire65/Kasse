@@ -12,7 +12,7 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.4.2",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.4.3",TAXONOMIE="2.4",WAEHRUNG="EUR";
   // 1.4.2 (r142, G11f): Prüfbericht „Beleg ohne Abschluss“ nahm den UTC-Tag - ein Beleg zwischen 0 und 1 Uhr (Winter) bzw. 0 und 2 Uhr
   //   (Sommer) fiel in den Vortag und damit aus dem gewählten Zeitraum. Jetzt deutscher Kalendertag wie überall.
   // 1.4.1 (20.12.2026, dritte Prüfung Paket B):
@@ -186,7 +186,8 @@
     for(const c of [...alleAbschluesse].sort((a,b)=>ms(a.createdAt)-ms(b.createdAt))){
       const liste=jeKasse.get(String(c.registerId))||[];jeKasse.set(String(c.registerId),liste);
       const vorher=liste[liste.length-1];
-      liste.push({c,zNr:liste.length+1,kasse:String(c.registerId),erstellt:zeit(c.createdAt),tag:String(c.businessDate||"").slice(0,10)||zeit(c.createdAt).slice(0,10),
+      // 1.4.3 (r142, Nachprüfung G): ohne Geschäftstag zählt der deutsche Kalendertag der Erstellung, nicht der UTC-Tag.
+      liste.push({c,zNr:liste.length+1,kasse:String(c.registerId),erstellt:zeit(c.createdAt),tag:String(c.businessDate||"").slice(0,10)||new Date(ms(c.createdAt)).toLocaleDateString("sv-SE",{timeZone:"Europe/Berlin"}),
         ab:Number.isFinite(ms(c.periodStart))?ms(c.periodStart):vorher?vorher.bisMs:-Infinity,bisMs:Number.isFinite(ms(c.periodEnd))?ms(c.periodEnd):ms(c.createdAt),belege:[]});
     }
     const imZeitraum=tag=>(!von||tag>=von)&&(!bis||tag<=bis);

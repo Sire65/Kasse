@@ -59,9 +59,9 @@
       if (!tag) { ohneZeit++; continue; }
       if (ab && tag < ab) continue;
       tage.add(tag); anzahl++;
-      // r142 (G11a): seit r142 tragen auch gekürzte Bons Kennung/Namen des Pfands und ½ - gezählt werden nur noch ältere gekürzte
-      // Bons, deren Pfand keine Angabe hat (dann fällt es unter „Sonstiges“).
-      if (b.kcSchlank && (b.items || []).some((i) => (i?.deposits || []).some((d) => !d?.id && !d?.name))) schlank++;
+      // r142 (G11a, Nachprüfung): gekürzte Bons ab r142 tragen kcSchlank: 2 und haben Pfand-Kennung und ½-Angabe. Ältere gekürzte
+      // Bons (kcSchlank: true) haben beides nicht - sie werden weiter genannt, auch wenn kein Pfand darauf zu sehen ist.
+      if (b.kcSchlank && b.kcSchlank !== 2) schlank++;
       for (const i of b.items) {
         if (!i || typeof i !== 'object') continue;
         const qty = zahl(i.qty);
@@ -175,7 +175,7 @@
     else if (!zustand.vollstaendig) stand = 'Verkäufe werden geholt …';
     else stand = `${veraltet ? '<span class="kc-vt-veraltet">VERALTET</span> ' : '<span class="kc-vt-ok">●</span> '}Stand ${uhr(zustand.letzterErfolg)}${zustand.fehler ? ` · <span class="kc-vt-rot">${esc(zustand.fehler)}</span>` : ''}`;
     const hinweise = [];
-    if (e.schlank) hinweise.push(`${e.schlank} große${e.schlank === 1 ? 'r' : ''} Bon${e.schlank === 1 ? '' : 's'} kam${e.schlank === 1 ? '' : 'en'} ohne Angabe zum Pfand an (ältere Kasse): Pfand daraus steht unter „Sonstiges“.`);
+    if (e.schlank) hinweise.push(`${e.schlank} große${e.schlank === 1 ? 'r' : ''} Bon${e.schlank === 1 ? '' : 's'} kam${e.schlank === 1 ? '' : 'en'} ohne Pfand- und ½-Angabe an: Pfand daraus fehlt, halbe Portionen zählen dort als ganze.`);
     if (e.ohneZeit) hinweise.push(`${e.ohneZeit} Bon${e.ohneZeit === 1 ? '' : 's'} ohne Uhrzeit nicht gezählt.`);
     let inhalt;
     if (!zustand.vollstaendig) inhalt = `<p class="kc-vt-leer">${zustand.fehler ? 'Keine Zahlen – siehe Hinweis oben. Die Kasse bucht davon unabhängig weiter.' : 'Bitte warten …'}</p>`;
