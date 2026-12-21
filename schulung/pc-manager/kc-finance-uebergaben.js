@@ -63,22 +63,58 @@
   async function listeLaden(manuell = false) { const fb = bridge(); if (!fb) return meldung('KC-Communication-Bausteine nicht geladen.', 'fehler'); try { const antwort = await fb.listCashTransfers({ statuses: ['pending_manager', 'manager_received', 'handed_to_register'], limit: 100 }); if (!antwort?.ok) throw new Error(antwort?.error || 'Unbekannter Fehler'); zeichneListe(antwort.items || []); if (manuell) meldung(`${(antwort.items || []).length} Geldübergabe(n) geladen.`, 'ok'); await bestaetigungenAbholenUndMelden(); } catch (err) { const m = String(err?.message || err); meldung(/401|unauth/i.test(m) ? 'Bitte oben rechts bei Supabase anmelden – sonst können Geldübergaben nicht angezeigt und weitergegeben werden.' : `Konnte nicht geladen werden: ${m}`, 'fehler'); } }
   async function uebernehmen(id) { const fb = bridge(); try { const antwort = await fb.markCashTransfer(id, 'manager_received'); if (!antwort?.ok) throw new Error(antwort?.error || 'Unbekannter Fehler'); meldung('Übergabe übernommen.', 'ok'); await listeLaden(); } catch (err) { meldung(`Konnte nicht übernommen werden: ${err.message}`, 'fehler'); } }
   async function freigeben(id, transfer) { if (!transfer) return; try { const antwort = await fetch('http://127.0.0.1:47392/api/v1/finance-transfer/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ registerLabel: transfer.register_id, transferId: transfer.correlation_id || `finance-${transfer.id}`, payload: { registerId: transfer.register_id, amount: transfer.amount, businessDate: transfer.business_date, financeTransferId: transfer.id } }) }); if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`); merkeFreigegeben(id); meldung(`An ${transfer.register_id} freigegeben.`, 'ok'); await listeLaden(); } catch (err) { meldung(`Manager-Dienst gerade nicht erreichbar (läuft das schwarze Fenster?): ${err.message}`, 'fehler'); } }
-  async function bestaetigungenAbholenUndMelden() { const fb = bridge(); if (!fb) return; try { const seit = localStorage.getItem(LETZTE_BESTAETIGUNG_KEY) || ''; const antwort = await fetch(`http://127.0.0.1:47392/gelduebergaben-bestaetigungen-abholen${seit ? `?seit=${encodeURIComponent(seit)}` : ''}`); if (!antwort.ok) return; const daten = await antwort.json(); localStorage.setItem(LETZTE_BESTAETIGUNG_KEY, daten.abgefragtUm || new Date().toISOString()); const bestaetigungen = Array.isArray(daten.bestaetigungen) ? daten.bestaetigungen : []; for (const b of bestaetigungen) { const antwortListe = await fb.listCashTransfers({ statuses: ['manager_received'], limit: 100 }).catch(() => null); const passend = antwortListe?.items?.find((t) => (t.correlation_id || `finance-${t.id}`) === String(b.transferId || '').split('#')[0]); if (passend && await alleKassenBestaetigt(passend)) await fb.markCashTransfer(passend.id, 'handed_to_register').catch(() => {}); } } catch (e) {} }
+  // KC-F-M13 (21.12.2026, Prüfung fünf): Der Merker „zuletzt abgeholt“ wird erst NACH erfolgreicher Verarbeitung weitergesetzt.
+  // Vorher wurde er sofort gesetzt und Fehler verschluckt – war Supabase oder der Manager-Dienst kurz weg, ging die Bestätigung der
+  // Kasse für immer verloren und die Übergabe blieb auf „wartet auf Bestätigung“. Jetzt: Fehler → alter Merker bleibt, beim nächsten
+  // Abruf wird es erneut versucht, und oben steht ein roter Hinweis (Regel 11). Wiederholen ist gefahrlos: gesetzt wird nur, was noch
+  // auf „manager_received“ steht. „Noch nicht alle Kassen bestätigt“ ist kein Fehler – die nächste Bestätigung prüft erneut.
+  async function bestaetigungenAbholenUndMelden() {
+    const fb = bridge(); if (!fb) return;
+    try {
+      const seit = localStorage.getItem(LETZTE_BESTAETIGUNG_KEY) || '';
+      const antwort = await fetch(`http://127.0.0.1:47392/gelduebergaben-bestaetigungen-abholen${seit ? `?seit=${encodeURIComponent(seit)}` : ''}`);
+      if (!antwort.ok) return;
+      const daten = await antwort.json();
+      const bestaetigungen = Array.isArray(daten.bestaetigungen) ? daten.bestaetigungen : [];
+      let fehler = '';
+      if (bestaetigungen.length) {
+        const alsFehler = (e) => ({ ok: false, error: String(e?.message || e) });
+        const antwortListe = await fb.listCashTransfers({ statuses: ['manager_received'], limit: 100 }).catch(alsFehler);
+        if (!antwortListe?.ok) fehler = antwortListe?.error || 'Liste der Übergaben nicht abrufbar';
+        else {
+          const erledigt = new Set();
+          for (const b of bestaetigungen) {
+            const passend = (antwortListe.items || []).find((t) => (t.correlation_id || `finance-${t.id}`) === String(b?.transferId || '').split('#')[0]);
+            if (!passend || erledigt.has(passend.id)) continue;
+            const stand = await kassenStand(passend);
+            if (stand === 'unbekannt') { fehler = 'Manager-Dienst nicht abrufbar'; continue; }
+            if (stand !== 'ja') continue;
+            const r = await fb.markCashTransfer(passend.id, 'handed_to_register').catch(alsFehler);
+            if (r?.ok) erledigt.add(passend.id); else fehler = r?.error || 'Status nicht gesetzt';
+          }
+        }
+      }
+      if (fehler) { meldung(`⚠ Bestätigung der Kasse konnte noch nicht eingetragen werden (${fehler}). Wird beim nächsten Abruf automatisch erneut versucht.`, 'fehler'); return; }
+      localStorage.setItem(LETZTE_BESTAETIGUNG_KEY, daten.abgefragtUm || new Date().toISOString());
+    } catch (e) { /* Manager-Dienst aus: Merker bleibt, nächster Abruf versucht es erneut */ }
+  }
   // KC-FINANCE-ALLE-KASSEN-BESTAETIGT (10.12.2026, Fund Hansi: Kasse 1 hatte das Wechselgeld nicht bestätigt, die Übergabe stand trotzdem auf
   // „✅ Von der Kasse bestätigt“ – gesetzt von der Bestätigung der Kasse 2): Eine Geldkassette für mehrere Kassen (scope split/shared) gilt erst
   // als bestätigt, wenn JEDE Zielkasse bestätigt hat (Übergabe-ID „<id>#<Kasse>“). Geprüft an der vollständigen Bestätigungsliste des
   // Manager-Dienstes seit Anlage der Übergabe. Nicht abrufbar → nicht bestätigt (Regel 11: unbekannt nie als OK). Einzelne Kasse wie bisher.
   function zielKassen(t) { const p = t?.payload?.cashPayload || {}; return Array.isArray(p.registerIds) && (p.scope === 'split' || p.scope === 'shared') ? p.registerIds.map((k) => String(k).toUpperCase()) : []; }
-  async function alleKassenBestaetigt(t) {
-    const ziele = zielKassen(t); if (ziele.length < 2) return true;
+  // KC-F-M13: drei Zustände – 'ja', 'nein' (noch nicht alle Kassen) und 'unbekannt' (Manager-Dienst nicht abrufbar).
+  async function alleKassenBestaetigt(t) { return (await kassenStand(t)) === 'ja'; }
+  async function kassenStand(t) {
+    const ziele = zielKassen(t); if (ziele.length < 2) return 'ja';
     try {
       const seit = new Date(new Date(t.created_at || Date.now()).getTime() - 3600000).toISOString();
-      const antwort = await fetch(`http://127.0.0.1:47392/cash-transfer-confirmations?since=${encodeURIComponent(seit)}`); if (!antwort.ok) return false;
-      const liste = (await antwort.json())?.bestaetigungen; if (!Array.isArray(liste)) return false;
+      const antwort = await fetch(`http://127.0.0.1:47392/cash-transfer-confirmations?since=${encodeURIComponent(seit)}`); if (!antwort.ok) return 'unbekannt';
+      const liste = (await antwort.json())?.bestaetigungen; if (!Array.isArray(liste)) return 'unbekannt';
       const basis = t.correlation_id || `finance-${t.id}`;
       const bestaetigt = new Set(liste.filter((b) => String(b?.transferId || '').split('#')[0] === basis).map((b) => String(b.registerId || String(b.transferId).split('#')[1] || '').toUpperCase()));
-      return ziele.every((k) => bestaetigt.has(k));
-    } catch (e) { return false; }
+      return ziele.every((k) => bestaetigt.has(k)) ? 'ja' : 'nein';
+    } catch (e) { return 'unbekannt'; }
   }
   el('ftAktualisieren')?.addEventListener('click', () => listeLaden(true));
   document.querySelectorAll('[data-view="cashprep"]').forEach((b) => b.addEventListener('click', () => setTimeout(() => listeLaden(false), 150)));
