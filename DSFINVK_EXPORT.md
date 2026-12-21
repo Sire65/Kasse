@@ -41,6 +41,12 @@ unverändert – die Steuernummer steht nicht am Bon. Schulungs-Kasse und Schulu
 | Stand-PC | Manager-Dienst, `GET /verkaeufe-abholen` (nur lesen) | vollständige Bons mit Startzeit, gegeben/Rückgeld, Prüfsumme |
 | Dienst nicht erreichbar (z. B. zu Hause) | Speicher des PC-Managers | **gekürzte** Bons – steht gelb über der Prüfung und im Bericht |
 
+**Zu Hause (ab Adapter 1.2.2, r145, KC-DSFINVK-ZUHAUSE):** Die Tagesabschlüsse kommen über das Internet nach Hause, die einzelnen
+Bons nicht. Liegen für den Zeitraum Abschlüsse, aber keine (oder zu wenige) Bons vor, steht ganz oben rot: „Hier liegen für diesen
+Zeitraum keine Bons vor – bitte am Stand-PC exportieren“ bzw. „Hier fehlen Bons, die nur am Stand-PC liegen“, mit den Schritten
+(Mini-PC einschalten, `KC_Manager_Start.cmd`, dort exportieren; Notlösung „Verkäufe abholen“). Derselbe Satz steht in der Rückfrage
+beim Speichern. Am Ergebnis und an der ZIP ändert sich nichts. Nicht in der Schulung.
+
 Tagesabschlüsse, Artikelstamm, Trinkgeld und Entnahmen kommen aus dem PC-Manager. Es wird nichts geschrieben – weder
 in den Dienst noch in den Speicher.
 
