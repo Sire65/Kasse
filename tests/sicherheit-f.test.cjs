@@ -278,6 +278,12 @@ setTimeout(() => { console.log('FEHLER  Zeitlimit (8 Min.) überschritten – ei
           // Übrig = noch die Testdaten darin (was die Kasse nach dem Neuladen frisch anlegt, z. B. ihr neues Protokoll, zählt nicht).
       const reste = () => p.evaluate((ks) => ks.filter((k) => { const v = localStorage.getItem(k); return v !== null && (v === '["F2"]' || k === 'kc_sync_connection_v1'); }), [...NACHTRAG, ...ZUGANG, 'kc_sync_connection_v1']);
       const vorhanden = () => p.evaluate((ks) => ks.filter((k) => localStorage.getItem(k) !== null), [...ZUGANG, 'kc_sync_connection_v1']);
+      // r144 (PRUEFUNG_FUENF H8): „Datenbank leeren“ löscht erst in der Ruhe, wenn alle Buchungen beim Kassen-PC sind und eine
+      // Vollsicherung geprüft auf dem Mini-PC liegt. Der Test stellt beides bereit (spätere Routen haben Vorrang).
+      await ctx.route(/\/kc-sync-record-event(\?.*)?$/, (q) => q.fulfill({ status: 200, contentType: 'application/json', body: '{"recorded":true}' }));
+      await ctx.route(/\/kc-sync-sicherung(\?.*)?$/, (q) => q.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ ok: true, datei: 'test.json', ordner: 'Sicherungen', verkaeufe: 0, abschluesse: 0, sha256: require('crypto').createHash('sha256').update(q.request().postData() || '', 'utf8').digest('hex') }) }));
+      await p.evaluate(() => { state.cart = []; document.querySelectorAll('dialog[open]').forEach((d) => { try { d.close(); } catch (e) { /* */ } }); });
       await befuellen();
       befehlId = 41; befehl = 'datenbank_leeren';
       await p.waitForEvent('load', { timeout: 30000 }).catch(() => null); await p.waitForTimeout(1500);

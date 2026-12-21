@@ -178,6 +178,46 @@ class DeviceCompanion {
     return null;
   }
 
+  /* KC-BONNUMMER-JE-KASSE (r144, PRUEFUNG_FUENF H4): Die Bonnummer zaehlt das Tablet selbst (nextBon gehoert dem Geraet).
+     Ein Ersatz-Tablet, das den Zettel KASSE-03 scannt, begann deshalb wieder bei seinem eigenen Stand (ab Werk 123) und
+     vergab Bonnummern dieser Kasse doppelt. Der Kassen-Dienst merkt sich jetzt je Kassen-Kennung die hoechste gemeldete
+     Bonnummer (local_settings, bleibt beim Marktstart-Aufraeumen erhalten) und nennt sie dem Tablet: beim Start
+     (/kc-sync-hoechste-bon) und in jeder Antwort auf eine Buchung. Das Tablet zaehlt dann nie darunter weiter. */
+  _bonNummer(payload) {
+    if (!payload || typeof payload !== 'object' || payload.kcArt || payload.training) return null;
+    const nr = String(payload.bonNumber ?? payload.bon ?? '');
+    const id = String(payload.registerId || '');
+    return /^\d{1,12}$/.test(nr) && id ? { id, nr: Number(nr) } : null;
+  }
+  _hoechsteBonMerken(payload) {
+    const b = this._bonNummer(payload); if (!b) return;
+    const schluessel = 'hoechste_bon:' + b.id;
+    const alt = this.db.prepare('SELECT value FROM local_settings WHERE key = ?').get(schluessel);
+    if (alt && Number(alt.value) >= b.nr) return;
+    this.db.prepare('INSERT INTO local_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(schluessel, String(b.nr));
+  }
+  hoechsteBon(registerId) {
+    const id = String(registerId || ''); if (!id) return null;
+    const schluessel = 'hoechste_bon:' + id;
+    let zeile = this.db.prepare('SELECT value FROM local_settings WHERE key = ?').get(schluessel);
+    // Einmal nachtragen aus den Buchungen, die schon vor r144 in der Ablage lagen.
+    if (!this.db.prepare("SELECT value FROM local_settings WHERE key = 'hoechste_bon_nachgetragen'").get()) {
+      const vorhanden = {};
+      for (const r of this.db.prepare("SELECT payload FROM outbox WHERE type = 'sale'").all()) {
+        let p = null; try { p = JSON.parse(r.payload); } catch (e) { continue; }
+        const b = this._bonNummer(p); if (b) vorhanden[b.id] = Math.max(vorhanden[b.id] || 0, b.nr);
+      }
+      this.db.exec('BEGIN IMMEDIATE');
+      try {
+        for (const [k, nr] of Object.entries(vorhanden)) this._hoechsteBonMerken({ registerId: k, bon: String(nr) });
+        this.db.prepare("INSERT OR REPLACE INTO local_settings (key, value) VALUES ('hoechste_bon_nachgetragen', ?)").run(new Date().toISOString());
+        this.db.exec('COMMIT');
+      } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+      zeile = this.db.prepare('SELECT value FROM local_settings WHERE key = ?').get(schluessel);
+    }
+    return zeile && Number.isFinite(Number(zeile.value)) ? Number(zeile.value) : null;
+  }
+
   recordEvent(type, payload) {
     const nextSeq = this.sequenceNumber + 1;
     const event = {
@@ -195,6 +235,7 @@ class DeviceCompanion {
         'INSERT INTO outbox (event_id, sequence_number, type, payload, created_at_device, status) VALUES (?, ?, ?, ?, ?, ?)'
       ).run(event.eventId, event.sequenceNumber, type, JSON.stringify(payload), event.createdAtDeviceTime, 'pending');
       this.db.prepare('UPDATE device_identity SET sequence_number = ? WHERE id = 1').run(nextSeq);
+      if (type === 'sale') this._hoechsteBonMerken(payload); // r144 (PRUEFUNG_FUENF H4) - in derselben Transaktion
       this.db.exec('COMMIT');
     } catch (err) {
       this.db.exec('ROLLBACK');
@@ -845,6 +886,15 @@ class DeviceCompanion {
         this._sicherungEmpfangen(req, res);
         return;
       }
+      // r144 (H4, KC-BONNUMMER-JE-KASSE): hoechste diesem Kassen-PC gemeldete Bonnummer einer Kasse (nur lesen).
+      if (req.method === 'GET' && req.url.split('?')[0] === '/kc-sync-hoechste-bon') {
+        const id = new URL(req.url, 'http://x').searchParams.get('registerId') || '';
+        if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'registerId_fehlt' })); return; }
+        let n = null; try { n = this.hoechsteBon(id); } catch (e) { res.writeHead(500, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'nicht_lesbar' })); return; }
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ registerId: id, hoechsteBonNr: n }));
+        return;
+      }
       if (req.method === 'GET' && req.url.split('?')[0] === '/kc-sync-pending-command') {
         // r141 (F3): Warteschlange, mit Quittung nur für Kassen, die ?quittung=1 schicken (siehe _befehlAushaendigen)
         const mitQuittung = new URL(req.url, 'http://localhost').searchParams.get('quittung') === '1';
@@ -1038,8 +1088,11 @@ class DeviceCompanion {
             const parsed = this._decryptIfNeeded(raw);
             if (!parsed?.type) throw new Error('payload_invalid: type fehlt');
             const eventId = this.recordEvent(parsed.type, parsed.payload || {});
+            // r144 (H4): hoechste bekannte Bonnummer dieser Kasse mitgeben - das Tablet zaehlt nie darunter weiter.
+            const bonKasse = parsed.type === 'sale' && parsed.payload && parsed.payload.registerId ? String(parsed.payload.registerId) : null;
+            let hoechsteBonNr = null; try { hoechsteBonNr = bonKasse ? this.hoechsteBon(bonKasse) : null; } catch (e) { hoechsteBonNr = null; }
             res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ recorded: true, eventId }));
+            res.end(JSON.stringify({ recorded: true, eventId, ...(bonKasse ? { registerId: bonKasse, hoechsteBonNr } : {}) }));
           } catch (err) {
             const antwort = { recorded: false, error: String(err?.message || err) };
             if (antwort.error.includes('nachricht_zu_alt_oder_zeitstempel_fehlt')) { try { antwort.uhr = this._uhrNachweis(); } catch (e) { /* ohne Auskunft bleibt es bei der Ablehnung */ } }

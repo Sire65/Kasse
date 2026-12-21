@@ -940,6 +940,7 @@ async function hydrateTransactionCache(){
   if(letzteNummer>=Number(state.master.nextBon||0)){
     state.master.nextBon=letzteNummer+1;try{saveMaster()}catch{}
   }
+  kcBonNrVomKassenPc(); // r144 (PRUEFUNG_FUENF H4): nicht abwarten - der Abgleich laeuft auch mit jeder Buchungsantwort
 
   if(firstRun)localStorage.setItem(MIGRATION_DONE_KEY,"done");
   if(salesResult.recovered||trainingResult.recovered){
@@ -949,6 +950,27 @@ async function hydrateTransactionCache(){
   const gesperrteZeilen=window.KCTransactionStore.gesperrteAnzahl?.()||0;
   if(gesperrteZeilen)setSystemHint(`${gesperrteZeilen} ältere Verkäufe sind verschlüsselt und werden nach dem Einlesen der Startkarte angezeigt – es geht nichts verloren`,"warn");
   return true;
+}
+// KC-BONNUMMER-JE-KASSE (r144, PRUEFUNG_FUENF H4): nextBon gehoert dem Geraet. Ein Ersatz-Tablet mit dem Zettel einer Kasse
+// zaehlte deshalb von seinem eigenen Stand weiter und vergab Bonnummern dieser Kasse doppelt. Der Kassen-PC kennt die hoechste
+// gemeldete Nummer je Kasse (beim Start abgefragt und in jeder Buchungsantwort) - darunter wird nie weitergezaehlt.
+function kcBonNrMindestens(hoechste,registerId){
+  const n=Number(hoechste);if(!Number.isInteger(n)||n<1||n>999999999999)return false;
+  if(registerId!=null&&String(registerId)!==String(state.master.registerId))return false;
+  if(n<Number(state.master.nextBon||0))return false;
+  const alt=Number(state.master.nextBon||0);state.master.nextBon=n+1;
+  kcNachtragSchritt("Bonnummer",()=>saveMaster());
+  try{setSystemHint(`Bonnummer angehoben: Der Kassen-PC kennt für ${state.master.registerId} schon Bon ${String(n).padStart(6,"0")} – weiter mit ${bonText()} (vorher ${String(alt).padStart(6,"0")}).`,"warn")}catch(e){}
+  return true;
+}
+window.kcBonNrMindestens=kcBonNrMindestens;
+async function kcBonNrVomKassenPc(){
+  try{
+    const C=window.KCSyncConnection;if(!C||typeof C.buildUrl!=="function"||!state.master.registerId)return null;
+    const url=new URL(C.buildUrl("/kc-sync-hoechste-bon"));url.searchParams.set("registerId",state.master.registerId);
+    const a=await fetch(url.toString(),{cache:"no-store",signal:AbortSignal.timeout(3000)});if(!a.ok)return null;
+    const d=await a.json();kcBonNrMindestens(d&&d.hoechsteBonNr,d&&d.registerId);return d;
+  }catch(e){return null} // Kassen-PC nicht erreichbar oder aelter: Abgleich dann ueber die Buchungsantworten
 }
 function readTransactions(){return _txCache}
 function readTrainingTransactions(){return _trainingTxCache}
@@ -3451,7 +3473,12 @@ function normalizeIncomingConfig(raw){
 }
 function applyConfig(pkg){
   const incomingMaster=pkg.master||{},incomingReceipt=incomingMaster.receipt||{};
+  // r144 (PRUEFUNG_FUENF H8/H4): die Bonnummer dieser Kasse wird nie kleiner - eine aeltere Sicherung oder Konfiguration
+  // haette sonst schon gemeldete Nummern ein zweites Mal vergeben.
+  const kcAlteKasse=state.master.registerId,kcAlteBonNr=Number(state.master.nextBon)||0;
   state.master={...DEFAULTS,...incomingMaster,clubName:safeText(incomingMaster.clubName||DEFAULTS.clubName,100),clubLogo:safeImage(incomingMaster.clubLogo||"assets/kochmuetze-weiss.png"),eventName:safeText(incomingMaster.eventName||DEFAULTS.eventName,100),registerId:safeId(incomingMaster.registerId,DEFAULTS.registerId),registerName:safeText(incomingMaster.registerName||DEFAULTS.registerName,80),operatorName:safeText(incomingMaster.operatorName||DEFAULTS.operatorName,80),receipt:{...DEFAULTS.receipt,...incomingReceipt,head1:safeText(incomingReceipt.head1||DEFAULTS.receipt.head1,120),head2:safeText(incomingReceipt.head2||DEFAULTS.receipt.head2,120),foot1:safeText(incomingReceipt.foot1||DEFAULTS.receipt.foot1,200)}};
+  {const ausBons=_txCache.reduce((m,r)=>{const nr=String(r.bonNumber??r.bon??"");return r.registerId===state.master.registerId&&/^\d+$/.test(nr)?Math.max(m,Number(nr)):m},0);
+   state.master.nextBon=Math.max(Number(state.master.nextBon)||1,state.master.registerId===kcAlteKasse?kcAlteBonNr:0,ausBons+1)}
   normalizeOperatorProfiles();state.operatorConfirmedForSale=state.master.requireOperatorConfirmation!==true;GROUPS=pkg.groups.map(sanitizeGroup);
   PRODUCTS=pkg.products.map(sanitizeProduct);
   PACKAGES=Array.isArray(pkg.packages)?pkg.packages.map(sanitizePackage):PACKAGES;
@@ -3854,26 +3881,36 @@ function sendeAnPcMitFortschritt(url,text,beiFortschritt){
     x.send(text);
   });
 }
+// r144 (PRUEFUNG_FUENF H8): der Sendeweg als eigene Funktion - derselbe fuer den Knopf „An den Mini-PC senden“ und fuer den
+// Fernbefehl „Datenbank leeren“ (der loescht erst, wenn diese Sicherung geprueft auf dem Mini-PC liegt: Wiederherstellungspunkt).
+// Wirft bei jedem Fehler; Ergebnis = Antwort des Mini-PCs ({ok, datei, ordner, verkaeufe, abschluesse, sha256}) plus kasseId.
+async function kcVollsicherungAnPc(schritt=()=>{},mb=n=>(n/1048576).toFixed(1)){
+  schritt("Schritt 1 von 3: Sicherung wird zusammengestellt …",null);
+  if(!window.KCSyncConnection||typeof window.KCSyncConnection.buildUrl!=="function")throw new Error("Diese Kasse ist nicht mit dem Mini-PC verbunden.");
+  const kasseId=window.KCSyncConnection.kasseId?.()||state.master.registerId||"KASSE",kasseName=state.master.registerName||"";
+  const backup=await baueVollsicherung(),text=JSON.stringify(backup);
+  const url=new URL(window.KCSyncConnection.buildUrl("/kc-sync-sicherung"));
+  url.searchParams.set("registerId",kasseId);url.searchParams.set("registerName",kasseName);
+  schritt("Schritt 2 von 3: Sicherung wird gesendet … 0 %",0);
+  const antwort=await sendeAnPcMitFortschritt(url.toString(),text,(da,gesamt)=>{
+    if(da==null)schritt("Schritt 3 von 3: Der Mini-PC speichert und prüft …",null);
+    else schritt(`Schritt 2 von 3: Sicherung wird gesendet … ${Math.floor(da/gesamt*100)} % (${mb(da)} von ${mb(gesamt)} MB)`,da/gesamt);
+  });
+  const d=antwort.d;
+  if(!antwort.ok||!d.ok)throw new Error(d.text||(antwort.status===404?"Der Mini-PC kennt diese Funktion noch nicht – bitte das schwarze Fenster schließen und neu starten (Update).":`Der Mini-PC hat abgelehnt (Fehler ${antwort.status}).`));
+  if(d.sha256!==await sha256Hex(text))throw new Error("Die Datei auf dem Mini-PC stimmt nicht mit der Sicherung überein. Bitte noch einmal senden.");
+  return {...d,kasseId};
+}
+window.kcVollsicherungAnPc=kcVollsicherungAnPc;
 async function sendeVollsicherungAnPc(){
   const knopf=el("sendBackupToPc"),status=el("sendBackupToPcStatus"),balken=el("sendBackupToPcBalken");
   if(knopf.disabled)return;
   const mb=n=>(n/1048576).toLocaleString("de-DE",{minimumFractionDigits:1,maximumFractionDigits:1});
   const schritt=(text,anteil)=>{status.textContent=text;balken.hidden=false;if(anteil==null)balken.removeAttribute("value");else balken.value=Math.round(anteil*100)};
-  knopf.disabled=true;schritt("Schritt 1 von 3: Sicherung wird zusammengestellt …",null);
+  knopf.disabled=true;
   try{
-    if(!window.KCSyncConnection||typeof window.KCSyncConnection.buildUrl!=="function")throw new Error("Diese Kasse ist nicht mit dem Mini-PC verbunden.");
-    const kasseId=window.KCSyncConnection.kasseId?.()||state.master.registerId||"KASSE",kasseName=state.master.registerName||"";
-    const backup=await baueVollsicherung(),text=JSON.stringify(backup);
-    const url=new URL(window.KCSyncConnection.buildUrl("/kc-sync-sicherung"));
-    url.searchParams.set("registerId",kasseId);url.searchParams.set("registerName",kasseName);
-    schritt("Schritt 2 von 3: Sicherung wird gesendet … 0 %",0);
-    const antwort=await sendeAnPcMitFortschritt(url.toString(),text,(da,gesamt)=>{
-      if(da==null)schritt("Schritt 3 von 3: Der Mini-PC speichert und prüft …",null);
-      else schritt(`Schritt 2 von 3: Sicherung wird gesendet … ${Math.floor(da/gesamt*100)} % (${mb(da)} von ${mb(gesamt)} MB)`,da/gesamt);
-    });
-    const d=antwort.d;
-    if(!antwort.ok||!d.ok)throw new Error(d.text||(antwort.status===404?"Der Mini-PC kennt diese Funktion noch nicht – bitte das schwarze Fenster schließen und neu starten (Update).":`Der Mini-PC hat abgelehnt (Fehler ${antwort.status}).`));
-    if(d.sha256!==await sha256Hex(text))throw new Error("Die Datei auf dem Mini-PC stimmt nicht mit der Sicherung überein. Bitte noch einmal senden.");
+    const kasseName=state.master.registerName||"";
+    const d=await kcVollsicherungAnPc((text,anteil)=>schritt(text,anteil),mb),kasseId=d.kasseId;
     status.textContent=`Zuletzt gesendet: ${new Date().toLocaleString("de-DE")} · ${d.datei}`;
     showMessage("Sicherung liegt auf dem Mini-PC","✓",`${kasseId}${kasseName?` · ${kasseName}`:""} · Verkäufe: ${d.verkaeufe}, Abschlüsse: ${d.abschluesse} · Datei ${d.datei} im Ordner ${d.ordner} · geprüft.`);
   }catch(err){
@@ -3944,15 +3981,24 @@ function configOhneEingebetteteBilder(config){
 }
 el("applyBackupImport").onclick=()=>{
   if(!pendingBackupImport||state.role!=="superadmin")return showMessage("Nicht erlaubt","!","Backup-Wiederherstellung benötigt Hauptverwalter-Rechte.");
-  askConfirm("Backup wiederherstellen","Alle aktuellen lokalen Daten werden ersetzt.",async()=>{
+  // r144 (PRUEFUNG_FUENF H8, Regel 10): vor dem Ersetzen sichtbar machen, was verloren ginge (aeltere Sicherung).
+  const kcJetzt=readTransactions(),kcNeu=pendingBackupImport.transactions||[],kcLetzte=l=>l.reduce((m,r)=>{const t=String(r.endTime||r.time||"");return t>m?t:m},"");
+  const kcFehlen=kcJetzt.filter(r=>!kcNeu.some(x=>x.transactionId===r.transactionId)).length,kcLetzteJetzt=kcLetzte(kcJetzt),kcLetzteNeu=kcLetzte(kcNeu);
+  const kcFrage=`Alle aktuellen lokalen Daten werden ersetzt. Jetzt: ${kcJetzt.length} Verkäufe${kcLetzteJetzt?` (letzter ${new Date(kcLetzteJetzt).toLocaleString("de-DE")})`:""} · Sicherung: ${kcNeu.length} Verkäufe${kcLetzteNeu?` (letzter ${new Date(kcLetzteNeu).toLocaleString("de-DE")})`:""}.`
+    +(kcFehlen?` ACHTUNG: ${kcFehlen} Verkauf/Verkäufe auf diesem Gerät fehlen in der Sicherung und wären danach hier weg. Vorher „Sicherung an den Mini-PC senden“.`:"");
+  askConfirm(kcFehlen?"Ältere Sicherung wiederherstellen?":"Backup wiederherstellen",kcFrage,async()=>{
     // KC-KASSE-SICHERUNG-RUNDLAUF (18.12.2026): Die Sicherung traegt alle Artikelbilder eingebettet (rund 40 MB). Beim
     // Zurueckspielen liefen sie in den kleinen Browser-Speicher, der Vorgang brach OHNE Meldung ab - und zwar bevor die
     // Verkaeufe geschrieben waren (0 Bons, 0 Abschluesse). Jetzt: 1. Verkaeufe und Geldbelege ZUERST, 2. Artikelbilder
     // zeigen wieder auf die Programmdateien statt doppelt im Speicher zu liegen, 3. jeder Teil einzeln, Fehler sichtbar.
     const b=pendingBackupImport,fehler=[];
     const schritt=(name,fn)=>{try{fn()}catch(err){fehler.push(`${name} (${err&&err.message?err.message:err})`);console.error("Wiederherstellung",name,err)}};
-    schritt("Verkäufe",()=>{saveTransactions(pendingBackupImport.transactions||[],false,{loeschen:true});});
-    schritt("Trainingsverkäufe",()=>saveTransactions(b.trainingTransactions||[],true,{loeschen:true}));
+    // r144 (H8): auf das dauerhafte Speichern WARTEN - „vollständig ersetzt“ kam bisher, bevor die Verkäufe geschrieben waren.
+    const kcSpeichern=async(name,rows,training)=>{try{const T=window.KCTransactionStore;if(!T)throw new Error("Umsatzspeicher fehlt");
+      await T.replaceAll(training?T.STORE_TRAINING:T.STORE_SALES,rows,{loeschen:true,verbindlich:true});if(training)_trainingTxCache=rows;else _txCache=rows}
+      catch(err){fehler.push(`${name} (${err&&err.message?err.message:err})`);console.error("Wiederherstellung",name,err)}};
+    await kcSpeichern("Verkäufe",b.transactions||[],false);
+    await kcSpeichern("Trainingsverkäufe",b.trainingTransactions||[],true);
     schritt("Stornos",()=>localStorage.setItem("kc_voids_v040",JSON.stringify(b.voids||[])));
     // KC-KASSE-BELEGFOTO-WIEDERHERSTELLEN (r140, E6): Die Fotos wurden nicht abgewartet - „vollständig ersetzt“ kam auch,
     // wenn ein Foto nicht gespeichert werden konnte. Jetzt wird gewartet und jedes fehlende Foto gemeldet.

@@ -96,6 +96,8 @@
       'kc_vouchers_v1', 'kc_ausverkauft_v1', 'kc_bargeld_uebergaben_v1',
       ...NACHTRAG_R141,
     ].forEach((schluessel) => { try { localStorage.removeItem(schluessel); } catch (e) { /* ignorieren */ } });
+
+    leerenOffenFluechtig = false; try { localStorage.removeItem(LEEREN_OFFEN); } catch (e) { /* ignorieren */ }   // r144 (H8): Vormerkung erledigt
   }
 
   // Das Gerät unbrauchbar machen - für den Diebstahlfall.
@@ -110,6 +112,62 @@
       .forEach((schluessel) => { try { localStorage.removeItem(schluessel); } catch (e) { /* ignorieren */ } });
     try { sessionStorage.clear(); } catch (e) { /* ignorieren */ }
     localStorage.setItem(SPERR_SCHLUESSEL, '1');
+  }
+
+  function meldeNichtGeleert(grund) {
+    const text = `Fernbefehl „Datenbank leeren“: NICHT geleert – ${grund} Es wurde nichts gelöscht. Das Löschen bleibt vorgemerkt und geschieht erst, wenn alles erfüllt ist.`;
+    try { if (typeof setSystemHint === 'function') setSystemHint(text, 'warn'); } catch (e) { /* Anzeige */ }
+    try { console.warn(text); } catch (e) { /* */ }
+  }
+  // Leerer String = alles erfuellt; sonst der Grund (fuer Hinweis und Kassenprotokoll).
+  async function leerenVoraussetzung() {
+    if (kasseBeschaeftigt()) return 'an der Kasse ist gerade ein Bon offen oder ein Fenster geöffnet.';
+    const N = global.KCSyncNachreichen;
+    if (!N || typeof N.offene !== 'function') return 'die Melde-Warteschlange ist nicht lesbar.';
+    try { if (typeof N.reicheNach === 'function') await N.reicheNach(); } catch (e) { /* Zahl unten entscheidet */ }
+    const offen = Number(N.offene()) || 0, abgelehnt = typeof N.probleme === 'function' ? (Number(N.probleme()) || 0) : 0;
+    if (offen) return `${offen} Buchung(en) sind noch nicht beim Kassen-PC angekommen.`;
+    if (abgelehnt) return `${abgelehnt} Buchung(en) hat der Kassen-PC abgelehnt – sie liegen nur auf diesem Gerät. Bitte erst klären.`;
+    if (typeof global.kcVollsicherungAnPc !== 'function') return 'die Vollsicherung an den Mini-PC ist hier nicht verfügbar.';
+    const bons = () => { try { return typeof readTransactions === 'function' ? readTransactions().length : -1; } catch (e) { return -1; } };
+    const vorher = bons();
+    try { await global.kcVollsicherungAnPc(); } catch (e) { return `die Vollsicherung an den Mini-PC ist nicht gelungen (${e && e.message ? e.message : e}).`; }
+    // Waehrend der Sicherung verkauft? Dann stuende der neue Bon in keiner Sicherung - lieber spaeter noch einmal.
+    if (kasseBeschaeftigt() || bons() !== vorher || (Number(N.offene()) || 0)) return 'während der Sicherung wurde kassiert.';
+    return '';
+  }
+
+  // r144 (H8): Der Befehl wird beim Empfang quittiert (zugestellt) und hier dauerhaft vorgemerkt. So bleibt er nicht vorn in der
+  // Warteschlange des Kassen-PCs stehen und haelt keine spaeteren Befehle (sperren, Geraet verloren) auf. Ausgefuehrt wird er
+  // bei jeder Abfrage (20 s), sobald leerenVoraussetzung() erfuellt ist - wie der Stammdaten-Neustart in der Ruhepause.
+  const LEEREN_OFFEN = 'kc_fernloeschen_offen_v1';
+  let leerenOffenFluechtig = false, leerenLetzterGrund = '';
+  const leerenVorgemerkt = () => { try { return leerenOffenFluechtig || !!localStorage.getItem(LEEREN_OFFEN); } catch (e) { return leerenOffenFluechtig; } };
+  function leerenVormerken(befehlId) {
+    leerenLetzterGrund = '';
+    try { localStorage.setItem(LEEREN_OFFEN, JSON.stringify({ befehlId: befehlId ?? null, seit: new Date().toISOString(), naechsterVersuch: 0 })); }
+    catch (e) { leerenOffenFluechtig = true; }   // Speicher voll: bis zum Neuladen im Arbeitsspeicher vorgemerkt
+  }
+  // Nach einer gescheiterten Sicherung erst nach 5 Minuten wieder (die Sicherung ist gross).
+  function leerenSpaeter(ms) {
+    try { const v = JSON.parse(localStorage.getItem(LEEREN_OFFEN) || 'null'); if (v) localStorage.setItem(LEEREN_OFFEN, JSON.stringify({ ...v, naechsterVersuch: Date.now() + ms })); } catch (e) { /* */ }
+  }
+  const leerenFaellig = () => { try { const v = JSON.parse(localStorage.getItem(LEEREN_OFFEN) || 'null'); return !v || !(Number(v.naechsterVersuch) > Date.now()); } catch (e) { return true; } };
+  let leerenLaeuft = false;
+  async function leerenVersuchen() {
+    if (leerenLaeuft || !leerenVorgemerkt() || !leerenFaellig()) return false;
+    leerenLaeuft = true;
+    try {
+      const grund = await leerenVoraussetzung();
+      if (grund) {
+        if (grund !== leerenLetzterGrund) { meldeNichtGeleert(grund); leerenLetzterGrund = grund; }
+        if (/Vollsicherung/.test(grund)) leerenSpaeter(5 * 60000);
+        return false;
+      }
+      await leereVerkaufsdatenbank();
+      location.reload();
+      return true;
+    } finally { leerenLaeuft = false; }
   }
 
   let stammdatenNeustartOffen = false;
@@ -127,6 +185,7 @@
   }
   async function pruefeAufBefehl() {
     if (stammdatenNeustartOffen && !kasseBeschaeftigt()) { if (await ladeNeuWennMoeglich()) return; }
+    try { if (await leerenVersuchen()) return; } catch (e) { /* naechste Abfrage */ }
     try {
       const antwort = await fetch(mitQuittung(URL_BEFEHL), { signal: AbortSignal.timeout(2000) });
       if (!antwort.ok) return;
@@ -162,9 +221,14 @@
         await q();
         location.reload();
       } else if (daten.befehl === 'datenbank_leeren') {
-        await leereVerkaufsdatenbank();
+        // KC-FERNLOESCHEN-NACHWEIS (r144, PRUEFUNG_FUENF H8, Regel 10): Geloescht wurde bisher sofort - auch mitten im Bon und
+        // samt der noch NICHT beim Kassen-PC angekommenen Verkaeufe (kc_sync_offene_buchungen_v1), ohne Wiederherstellungspunkt.
+        // Jetzt erst, wenn 1. kein Bon offen und nichts in Arbeit ist, 2. alle Buchungen beim Kassen-PC sind (keine offenen,
+        // keine abgelehnten) und 3. eine Vollsicherung geprueft auf dem Mini-PC liegt. Sonst: nichts geloescht, sichtbarer
+        // Hinweis, das Loeschen bleibt vorgemerkt (leerenVersuchen bei jeder Abfrage). „Geraet verloren“ bleibt sofort (Diebstahl).
+        leerenVormerken(daten.befehlId);
         await q();
-        location.reload();
+        await leerenVersuchen();
       } else if (daten.befehl === 'geraet_verloren') {
         // Letzte Stufe: Gerät als verloren gemeldet. Alles löschen, was jemandem nützen könnte,
         // und sperren. Wirkt nur, wenn sich das Gerät noch einmal meldet - der eigentliche

@@ -247,7 +247,7 @@ Das kommt am Stand nach wenigen Sekunden an.
 | Tablet: „PC nicht erreichbar“ | Ist der Mini-PC an? Ist das schwarze Fenster offen? Ist das Tablet im Router-WLAN? **Kassieren geht trotzdem**, die Buchungen werden nachgereicht. |
 | Tablet: „Zugang ungültig – QR-Zettel neu scannen“ | Den Zettel dieser Kasse neu scannen. |
 | Warnung „PC-ADRESSE HAT SICH GEÄNDERT“ | Schritt **C3** fehlt oder ist falsch. Feste Adresse einstellen, Mini-PC neu starten. |
-| Tablet kaputt | Anderes Tablet nehmen, Zettel **KASSE-03** scannen, weiter kassieren. |
+| Tablet kaputt | Anderes Tablet nehmen, Zettel **KASSE-03** scannen, weiter kassieren. Ab r144 zählt es die Bonnummern nach der höchsten weiter, die der Kassen-PC von dieser Kasse kennt. Vor dem ersten Bon kurz warten, bis das Tablet den PC erreicht (grüne Anzeige). |
 | Tablet verloren | PC-Manager → Verwaltung → **„📵 Gerät verloren melden …“**. Neuen Zettel drucken. |
 | Zu Hause: „Stand zuletzt gemeldet vor … Minuten“ | Am Stand fehlt das Internet (SIM-Guthaben? Router an?). Die Kassen laufen trotzdem. |
 | Fernseher zeigt nichts | Mini-PC neu starten oder im PC-Manager „📺 An den Fernseher senden“. |

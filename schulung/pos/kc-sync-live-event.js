@@ -323,7 +323,11 @@
         signal: AbortSignal.timeout(5000),
       });
       const ergebnis = await antwort.json().catch(() => null);
-      if (ergebnis?.recorded === true) return { status: 'ok' };
+      if (ergebnis?.recorded === true) {
+        // r144 (PRUEFUNG_FUENF H4): der Kassen-PC nennt die hoechste Bonnummer dieser Kasse - darunter nie weiterzaehlen.
+        if (ergebnis.hoechsteBonNr != null) { try { global.kcBonNrMindestens?.(ergebnis.hoechsteBonNr, ergebnis.registerId); } catch (e) { /* Anzeige */ } }
+        return { status: 'ok' };
+      }
       // Abgelehnt wegen der Uhrzeit: Abstand uebernehmen und genau EINMAL sofort neu senden.
       if (token && !nachUhrAbgleich && ergebnis?.uhr && await uebernimmUhr(ergebnis.uhr, token)) return sendeErgebnis(type, payload, true);
       // Keine verwertbare Antwort (z. B. Proxy-Fehlerseite) gilt als „nicht erreichbar“, nicht als Ablehnung.
