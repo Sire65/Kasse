@@ -92,10 +92,10 @@ const frage = (port, methode, pfad, kopf = {}, koerper) => new Promise((res) => 
       pr(`H4 ${d}: dieselbe Bonnummer zweimal bei derselben Kasse → Fehler BON-NR-DOPPELT (1)`, !!doppelt && doppelt.stufe === 'fehler' && doppelt.anzahl === 1, JSON.stringify(doppelt || null).slice(0, 200));
       const andere = lauf(basis.concat([{ ...zwilling, registerId: 'KASSE-ANDERE' }])).find((x) => x.code === 'BON-NR-DOPPELT');
       pr(`H4 ${d}: gleiche Nummer an einer anderen Kasse ist kein Befund`, !andere, JSON.stringify(andere || null).slice(0, 160));
-      pr(`H4 ${d}: Kern 1.4.4`, K.VERSION === '1.4.4');
+      pr(`H4 ${d}: Kern 1.4.5`, K.VERSION === '1.4.5');
     } catch (err) { pr(`H4 ${d}: Export-Kern auswertbar`, false, err.message); }
   }
-  for (const d of ['pc-manager', 'schulung/pc-manager']) pr(`H4 ${d}: lädt Export-Kern 1.4.4`, lies(d + '/index.html').includes('dsfinvk-export-core.js?build=1.4.4'));
+  for (const d of ['pc-manager', 'schulung/pc-manager']) pr(`H4 ${d}: lädt Export-Kern 1.4.5`, lies(d + '/index.html').includes('dsfinvk-export-core.js?build=1.4.5'));
 
   console.log('— Kasse im Browser (H4, H8) —');
   let pw; try { pw = require('playwright'); } catch (e) { console.log('  Browser-Teil übersprungen: Playwright fehlt'); }
@@ -280,7 +280,7 @@ const frage = (port, methode, pfad, kopf = {}, koerper) => new Promise((res) => 
       }
     } finally { await b.close(); server.close(); }
   }
-  for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung r147 in Seite und Zwischenspeicher, Fernbefehl-Modul 1.8.2`, ['index.html', 'service-worker.js'].every((x) => lies(d + '/' + x).includes('app.js?build=0.31.3.6-r147-speichern')) && lies(d + '/index.html').includes('kc-sync-remote-command.js?build=1.8.2'));
+  for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung r148 in Seite und Zwischenspeicher, Fernbefehl-Modul 1.8.2`, ['index.html', 'service-worker.js'].every((x) => lies(d + '/' + x).includes('app.js?build=0.31.3.6-r148-gutschein')) && lies(d + '/index.html').includes('kc-sync-remote-command.js?build=1.8.2'));
   console.log(`\n${n - f}/${n} Prüfungen bestanden`);
   process.exit(f ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

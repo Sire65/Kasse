@@ -614,7 +614,9 @@
     }
     try {
       const knopf = el('gsBuchen'); if (knopf) knopf.disabled = true;   // Doppeltipp sperren
-      const beleg = await global.completeSale('voucher', {silent: true});
+      // 0.3.0 (r148, PRUEFUNG_FUENF M11): die Gutscheinnummer steht im Bon (voucherCode) - der Finanzamt-Export braucht sie
+      // für MehrzweckgutscheinEinloesung/GUTSCHEIN_NR. Vorher stand ein ganz mit Gutschein bezahlter Bon dort als „Unbar“.
+      const beleg = await global.completeSale('voucher', {silent: true, voucherCode: g.code});
       // 08.10.2026: nur abbuchen, wenn der Bon wirklich gespeichert wurde (Doppeltipp/Abbruch
       // zog sonst doppelt bzw. ohne Bon ab) - und Trainingsbons verbrauchen kein Guthaben.
       if (!beleg) { if (knopf) knopf.disabled = false; return; }
