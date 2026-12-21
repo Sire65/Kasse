@@ -12,7 +12,7 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.4.4",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.4.5",TAXONOMIE="2.4",WAEHRUNG="EUR";
   // 1.4.2 (r142, G11f): Prüfbericht „Beleg ohne Abschluss“ nahm den UTC-Tag - ein Beleg zwischen 0 und 1 Uhr (Winter) bzw. 0 und 2 Uhr
   //   (Sommer) fiel in den Vortag und damit aus dem gewählten Zeitraum. Jetzt deutscher Kalendertag wie überall.
   // 1.4.1 (20.12.2026, dritte Prüfung Paket B):
@@ -137,6 +137,9 @@
     else if(methode==="pfand-spende"){dazu({artNr:"",text:"Pfandspende",gruppe:"",menge:1,gv:"Einzahlung",schluessel:7,brutto:r2(-summe),ohneSteuerbezug:true});zahlTyp="Keine";zahlName="";zahlBetrag=0}
     else if(/^cash|^pfand-trinkgeld$|^bar$|^complaint-refund$/.test(methode)){/* Bar */}
     else if(Math.abs(summe)<0.005){zahlTyp="Keine";zahlName="";zahlBetrag=0}
+    // 1.4.5 (r148, PRUEFUNG_FUENF M11): ganz mit Gutschein bezahlt (method voucher) - wie die Teilzahlung eine Zeile
+    // MehrzweckgutscheinEinloesung (Schlüssel 5, Gutscheinnummer aus voucherCode), keine Zahlung. Vorher „Unbar“ + ZAHLART-UNBEKANNT.
+    else if(methode==="voucher"){dazu({artNr:"",text:"Gutschein-Einlösung",gruppe:"",menge:1,gv:"MehrzweckgutscheinEinloesung",schluessel:5,brutto:r2(-summe),gutscheinNr:String(bon.voucherCode||"")});zahlTyp="Keine";zahlName="";zahlBetrag=0}
     else if(typ==="reversal"&&!methode){/* Storno ohne Angabe: wie Original bar */}
     else {zahlTyp="Unbar";zahlName=methode||"unbekannt";unbekannteZahlart=methode||"(leer)"}
     if(zahlTyp==="Bar"&&Math.abs(zahlBetrag)<0.005){zahlTyp="Keine";zahlName="";zahlBetrag=0}

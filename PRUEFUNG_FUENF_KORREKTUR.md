@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r147)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r151)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -156,3 +156,117 @@ Browser). Gegenprobe gegen r146: 32 FEHLER, darunter „Speicher voll: eingelese
 - [x] Build angehoben (r147, app.js-Kennung, Verzehraufstellung 1.0.1, neues Modul 1.0.0), Manifeste und Testpins nachgezogen
 - [x] `tests/pruefung-fuenf-manager-speichern.test.cjs` grün, Gegenprobe rot, in der CI-Liste
 - [ ] am Stand: PC-Manager zweimal öffnen, das zweite Fenster zeigt die Sperre
+
+# r148 – Gutschein-Vollzahlung im Finanzamt-Export (M11)
+
+Befund: Wurde ein Bon komplett mit Gutschein bezahlt (Zahlart `voucher`), fehlte im DSFinV-K-Export die Zeile `MehrzweckgutscheinEinloesung` samt Gutscheinnummer. Die Kasse hatte die Nummer auch gar nicht im Bon gespeichert. Gutschein-Teilzahlungen waren schon richtig.
+
+Korrektur an der Quelle:
+
+- Kasse (`pos/app.js`, Schulung gleich): `completeSale` bekommt die Gutscheinnummer und schreibt sie als `voucherCode` in den Bon. Die Nummer bleibt im schlanken Bon erhalten, und ein Storno übernimmt sie.
+- `kc-gutschein.js` 0.3.0 gibt die Nummer bei der Vollzahlung weiter.
+- Export-Kern `dsfinvk-export-core.js` 1.4.5: Ein Vollzahlungs-Bon bekommt die Zeile `MehrzweckgutscheinEinloesung` (Schlüssel 5, Betrag mit umgekehrtem Vorzeichen, `GUTSCHEIN_NR` aus `voucherCode`). Er bekommt keine Zahlung. Damit taucht der Gutschein nicht mehr als unbekannte Zahlart auf.
+- `DSFINVK_EXPORT.md` beschreibt Teil- und Vollzahlung.
+
+Prüfung: `tests/pruefung-fuenf-gutschein-export.test.cjs` mit 29 Prüfungen. Gegen r147 schlagen 24 davon fehl.
+
+## Grenzen (bewusst)
+
+- Bons von vor r148 haben keine Nummer, `GUTSCHEIN_NR` bleibt dort leer. Die Zeile selbst erscheint trotzdem.
+- Die steuerliche Einordnung des Gutscheins (M12) ist nicht verändert, sie wartet auf den Steuerberater.
+
+## Definition of Done (r148)
+
+- [x] Korrektur an der Quelle, Kasse, Schulung und Kern gleich
+- [x] Build angehoben (r148, Kern 1.4.5, Gutschein 0.3.0), Manifeste und Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+- [ ] am Stand: Gutschein-Vollzahlung buchen und im Export die Gutscheinzeile sehen
+
+# r149 – Bestätigungen von Geldübergaben gehen nicht mehr verloren (M13)
+
+Befund: Der PC-Manager setzte den Merker „zuletzt abgeholt“ (`kcm_finance_letzte_bestaetigung_v1`), bevor er die Bestätigungen der Kassen verarbeitet hatte. Fehler wurden verschluckt. War Supabase oder der Manager-Dienst kurz nicht erreichbar, ging die Bestätigung für immer verloren. Die Übergabe blieb dann auf „An der Kasse – wartet auf Bestätigung“, obwohl die Kasse gebucht hatte.
+
+Korrektur an der Quelle (`pc-manager/kc-finance-uebergaben.js` 1.4.0, Schulung gleich):
+
+- Der Merker wird erst nach erfolgreicher Verarbeitung weitergesetzt.
+- Bei einem Fehler bleibt der alte Merker stehen, und beim nächsten Abruf (spätestens nach 30 s) wird es erneut versucht. Fehler sind z. B.: Liste nicht abrufbar, Status nicht gesetzt, oder bei geteilten Kassetten der Stand der anderen Kassen unbekannt.
+- Oben erscheint ein roter Hinweis (Regel 11).
+- Wiederholen ist gefahrlos: Gesetzt wird nur, was noch auf `manager_received` steht.
+- Jede Übergabe wird je Abruf nur einmal gesetzt.
+- „Noch nicht alle Kassen haben bestätigt“ ist kein Fehler. Die nächste Bestätigung prüft erneut.
+- `alleKassenBestaetigt` liefert weiter `true`/`false`. Intern unterscheidet `kassenStand` zusätzlich „unbekannt“.
+- Schnellzugang `dev-quick-access.js` 0.29.25 lädt die neue Fassung.
+
+Prüfung: `tests/pruefung-fuenf-finance-bestaetigung.test.cjs` mit 27 Prüfungen. Gegen r148 schlagen 13 davon fehl.
+
+## Grenzen (bewusst)
+
+- Lehnt der Server eine Übergabe dauerhaft ab, bleibt der rote Hinweis stehen, und der Abruf wiederholt sich. Das ist gewollt: lieber sichtbar als still verloren. Abhilfe am Folgetag ist „Erledigt“.
+- M14 („Erneut senden“) und M15 (Server) sind eigene Punkte.
+
+## Definition of Done (r149)
+
+- [x] Korrektur an der Quelle, PC-Manager und Schulung gleich
+- [x] Build angehoben (r149, Modul 1.4.0, Schnellzugang 0.29.25), Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r150 – „Erneut senden“ bucht nie doppelt (M14)
+
+Befund: Der Notknopf „Erneut senden“ bei Geldübergaben schickte ein Kurzpaket ohne Stückelung und ohne Aufteilung, und zwar mit der nackten `correlation_id`. Die automatische Weitergabe schickt dagegen das volle Money-Butler-Paket, bei geteilten Kassetten je Kasse mit der ID `correlation_id#KASSE`. Die Kasse erkennt eine Übergabe an dieser Buchungs-ID. Bei einer anderen ID hätte sie ein zweites Mal gebucht, bei geteilten Kassetten sogar den Gesamtbetrag an einer Kasse. Auch Übergaben für vergangene Tage gingen über den Knopf noch hinaus.
+
+Korrektur an der Quelle (Regel 3, kein eigener Nebenweg):
+
+- `kc-money-butler-cloud-intake.js` 1.5.2 bietet `erneutSenden(zeile)` an. Das ist derselbe Weg wie die Automatik: Prüfung des Pakets, Sperre für vergangene Tage, dieselben IDs, dasselbe versiegelte Paket.
+- `kc-finance-uebergaben.js` 1.4.1: Der Knopf ruft nur noch diesen Weg. Fehlt der Baustein, ist das Paket kaputt, der Tag vorbei oder der Manager-Dienst aus, kommt ein roter Hinweis, und es wird nichts gesendet.
+- Schnellzugang 0.29.26.
+
+Prüfung: `tests/pruefung-fuenf-erneut-senden.test.cjs` mit 19 Prüfungen. Der Test vergleicht, was der Knopf sendet, Zeichen für Zeichen mit dem, was die Automatik sendet. Geprüft wird das für eine Kasse und für eine geteilte Kassette. Gegen r149 schlagen 14 Prüfungen fehl. Für diesen Vergleich musste dort nur `freigeben` nach außen gereicht werden.
+
+## Grenzen (bewusst)
+
+- Welche `register_id` die Money-Butler-App vergibt, ist aus diesem Repo nicht feststellbar. Der Knopf nimmt jetzt die Ziele aus dem Paket, genau wie die Automatik.
+
+## Definition of Done (r150)
+
+- [x] Korrektur an der Quelle, PC-Manager und Schulung gleich
+- [x] Build angehoben (r150, Weitergabe 1.5.2, Übergaben 1.4.1, Schnellzugang 0.29.26), Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r151 – Server-Funktion überschreibt keine Geld-Datensätze mehr (M15)
+
+Befund: Die Server-Funktion `kc-finance-bridge` speicherte Geldübergaben (`cash_transfer_create`), Zählungen (`cash_count_create`) und Abschlussberichte (`closing_report_upsert`) per `upsert(onConflict: correlation_id)`. Dadurch sprang eine schon weitergegebene Übergabe auf „pending_manager“ zurück, wenn sie noch einmal gesendet wurde. Ein Abschluss, den die Verwaltung schon übernommen hatte, ließ sich nachträglich ändern. Gehörte die ID einer anderen Organisation, wäre deren Datensatz überschrieben worden. Die Gegenprobe zeigt alle drei Fälle.
+
+Korrektur an der Quelle (`supabase/functions/kc-finance-bridge/index.ts`):
+
+- Gehört die ID einer anderen Organisation: 409 `CORRELATION_ID_CONFLICT`, es wird nichts geschrieben.
+- Gleicher Inhalt (Wiederholung): Die Antwort ist OK und enthält den bestehenden Datensatz. Der Status bleibt.
+- Geänderter Inhalt ist nur erlaubt, solange der Datensatz noch nicht verarbeitet ist. So war es auch vorher möglich, eine Korrektur oder Nachzählung nachzureichen. Danach kommt 409: `CASH_TRANSFER_ALREADY_PROCESSED`, `CASH_COUNT_ALREADY_PROCESSED` oder `CLOSING_REPORT_ALREADY_IMPORTED`.
+- Status- und Verarbeitungsfelder werden nie zurückgesetzt.
+- Beträge werden als Zahl verglichen, „300.00“ aus der Datenbank gilt also als gleich 300.
+- Der PC-Manager meldet alle Abschlüsse bei jedem Abgleich erneut. Gleiche Beträge nach der Übernahme bleiben ohne Fehler. Bei einem anderen Betrag zeigt er wie bisher „Rest wird erneut versucht“.
+
+Prüfung: `tests/pruefung-fuenf-finance-bridge-schreiben.test.cjs` mit 18 Prüfungen. Dabei läuft der echte Funktionscode gegen eine nachgestellte Datenbank. Gegen r150 schlagen 11 Prüfungen fehl.
+
+## Einspielen (nicht automatisch)
+
+Die Server-Funktion wird nicht über GitHub Pages ausgeliefert. Sie muss von Hand in Supabase veröffentlicht werden, am besten nach Marktschluss:
+
+1. Die veröffentlichte Fassung mit der Fassung im Repo vor dieser Änderung vergleichen.
+2. `kc-finance-bridge` neu veröffentlichen.
+3. Prüfen: Eine Übergabe zweimal senden. Die zweite Antwort ist OK, und der Status bleibt.
+
+Rückweg: die vorige Fassung der Funktion wieder veröffentlichen. Die Datenbank ändert sich nicht.
+
+Bis die neue Fassung eingespielt ist, gilt das alte Verhalten. Die Kasse und der PC-Manager arbeiten mit beiden Fassungen.
+
+## Grenzen (bewusst)
+
+- Ob `correlation_id` in den Tabellen eindeutig ist, ist nicht feststellbar, weil die DDL nicht im Repo liegt. Die Funktion verlässt sich nicht darauf. Sie sucht zuerst nach der ID und meldet eine Doppelung beim Anlegen (23505) als 409.
+- Einen Abschluss, der sich nach der Übernahme durch die Verwaltung ändert, entscheidet ein Mensch. Er wird nicht still überschrieben.
+
+## Definition of Done (r151)
+
+- [x] Korrektur an der Quelle
+- [x] Build angehoben (r151)
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+- [ ] Server-Funktion nach Marktschluss in Supabase einspielen (Betreiber)
