@@ -60,7 +60,7 @@ const FREI = 'kcm_finance_transfers_freigegeben_v1';
     lies('pc-manager/index.html').includes('kc-money-butler-cloud-intake.js?build=1.5.2') && lies('schulung/pc-manager/index.html').includes('kc-money-butler-cloud-intake.js?build=1.5.2')
     && lies('pc-manager/dev-quick-access.js').includes('kc-finance-uebergaben.js?build=1.4.1') && lies('schulung/pc-manager/dev-quick-access.js').includes('kc-finance-uebergaben.js?build=1.4.1')
     && lies('pc-manager/index.html').includes('dev-quick-access.js?build=0.29.26'));
-  p('Buildkennung r150 in Seite', lies('pos/index.html').includes('0.31.3.6-r150-erneut-senden'));
+  p('Buildkennung r151 in Seite', lies('pos/index.html').includes('0.31.3.6-r151-server-schreiben'));
   p('Test steht in der CI-Liste', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-fuenf-erneut-senden.test.cjs'));
 
   // 1. Eine Kasse: Knopf schickt genau, was die Automatik schickt

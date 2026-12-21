@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r150)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r151)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -231,3 +231,42 @@ Prüfung: `tests/pruefung-fuenf-erneut-senden.test.cjs` mit 19 Prüfungen. Der T
 - [x] Korrektur an der Quelle, PC-Manager und Schulung gleich
 - [x] Build angehoben (r150, Weitergabe 1.5.2, Übergaben 1.4.1, Schnellzugang 0.29.26), Testpins nachgezogen
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r151 – Server-Funktion überschreibt keine Geld-Datensätze mehr (M15)
+
+Befund: Die Server-Funktion `kc-finance-bridge` speicherte Geldübergaben (`cash_transfer_create`), Zählungen (`cash_count_create`) und Abschlussberichte (`closing_report_upsert`) per `upsert(onConflict: correlation_id)`. Dadurch sprang eine schon weitergegebene Übergabe auf „pending_manager“ zurück, wenn sie noch einmal gesendet wurde. Ein Abschluss, den die Verwaltung schon übernommen hatte, ließ sich nachträglich ändern. Gehörte die ID einer anderen Organisation, wäre deren Datensatz überschrieben worden. Die Gegenprobe zeigt alle drei Fälle.
+
+Korrektur an der Quelle (`supabase/functions/kc-finance-bridge/index.ts`):
+
+- Gehört die ID einer anderen Organisation: 409 `CORRELATION_ID_CONFLICT`, es wird nichts geschrieben.
+- Gleicher Inhalt (Wiederholung): Die Antwort ist OK und enthält den bestehenden Datensatz. Der Status bleibt.
+- Geänderter Inhalt ist nur erlaubt, solange der Datensatz noch nicht verarbeitet ist. So war es auch vorher möglich, eine Korrektur oder Nachzählung nachzureichen. Danach kommt 409: `CASH_TRANSFER_ALREADY_PROCESSED`, `CASH_COUNT_ALREADY_PROCESSED` oder `CLOSING_REPORT_ALREADY_IMPORTED`.
+- Status- und Verarbeitungsfelder werden nie zurückgesetzt.
+- Beträge werden als Zahl verglichen, „300.00“ aus der Datenbank gilt also als gleich 300.
+- Der PC-Manager meldet alle Abschlüsse bei jedem Abgleich erneut. Gleiche Beträge nach der Übernahme bleiben ohne Fehler. Bei einem anderen Betrag zeigt er wie bisher „Rest wird erneut versucht“.
+
+Prüfung: `tests/pruefung-fuenf-finance-bridge-schreiben.test.cjs` mit 18 Prüfungen. Dabei läuft der echte Funktionscode gegen eine nachgestellte Datenbank. Gegen r150 schlagen 11 Prüfungen fehl.
+
+## Einspielen (nicht automatisch)
+
+Die Server-Funktion wird nicht über GitHub Pages ausgeliefert. Sie muss von Hand in Supabase veröffentlicht werden, am besten nach Marktschluss:
+
+1. Die veröffentlichte Fassung mit der Fassung im Repo vor dieser Änderung vergleichen.
+2. `kc-finance-bridge` neu veröffentlichen.
+3. Prüfen: Eine Übergabe zweimal senden. Die zweite Antwort ist OK, und der Status bleibt.
+
+Rückweg: die vorige Fassung der Funktion wieder veröffentlichen. Die Datenbank ändert sich nicht.
+
+Bis die neue Fassung eingespielt ist, gilt das alte Verhalten. Die Kasse und der PC-Manager arbeiten mit beiden Fassungen.
+
+## Grenzen (bewusst)
+
+- Ob `correlation_id` in den Tabellen eindeutig ist, ist nicht feststellbar, weil die DDL nicht im Repo liegt. Die Funktion verlässt sich nicht darauf. Sie sucht zuerst nach der ID und meldet eine Doppelung beim Anlegen (23505) als 409.
+- Einen Abschluss, der sich nach der Übernahme durch die Verwaltung ändert, entscheidet ein Mensch. Er wird nicht still überschrieben.
+
+## Definition of Done (r151)
+
+- [x] Korrektur an der Quelle
+- [x] Build angehoben (r151)
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+- [ ] Server-Funktion nach Marktschluss in Supabase einspielen (Betreiber)
