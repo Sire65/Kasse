@@ -16,7 +16,7 @@ p('Fernmodus richtet sich nach jedem Zeichnen neu aus', /el\.innerHTML = inhalt;
 p('Fernmodus hört auf das Hinweis-Signal', fern.includes("addEventListener('kc-hinweis-unten-rechts', bannerPlatz)"));
 // 18.12.2026 (KC-MANAGER-SPERRE-OHNE-HINTERTUER): der Entwicklungs-Schnellzugang ist entfernt - damit auch sein Hinweis.
 p('Entwicklungs-Hinweis gibt es nicht mehr (Schnellzugang entfernt)', !dev.includes('devQuickAccessBadge'));
-p('Build-Kennungen erhöht', html.includes('kc-fernmodus.js?build=1.0.7') && html.includes('dev-quick-access.js?build=0.29.24'));
+p('Build-Kennungen erhöht', html.includes('kc-fernmodus.js?build=1.0.7') && html.includes('dev-quick-access.js?build=0.29.25'));
 p('Kein Schnellzugang mehr: kein Doppelklick, keine Freischaltung ohne PIN', !/dblclick|managerUnlocked\s*=\s*true/.test(dev) && !/localStorage|sessionStorage/.test(dev.split('/* Zusatzmodule')[0]));
 
 // bannerPlatz im Nachbau ausführen

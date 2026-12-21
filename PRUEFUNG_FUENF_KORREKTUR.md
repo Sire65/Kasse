@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r148)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r149)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -181,3 +181,31 @@ Prüfung: `tests/pruefung-fuenf-gutschein-export.test.cjs` mit 29 Prüfungen. Ge
 - [x] Build angehoben (r148, Kern 1.4.5, Gutschein 0.3.0), Manifeste und Testpins nachgezogen
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
 - [ ] am Stand: Gutschein-Vollzahlung buchen und im Export die Gutscheinzeile sehen
+
+# r149 – Bestätigungen von Geldübergaben gehen nicht mehr verloren (M13)
+
+Befund: Der PC-Manager setzte den Merker „zuletzt abgeholt“ (`kcm_finance_letzte_bestaetigung_v1`), bevor er die Bestätigungen der Kassen verarbeitet hatte. Fehler wurden verschluckt. War Supabase oder der Manager-Dienst kurz nicht erreichbar, ging die Bestätigung für immer verloren. Die Übergabe blieb dann auf „An der Kasse – wartet auf Bestätigung“, obwohl die Kasse gebucht hatte.
+
+Korrektur an der Quelle (`pc-manager/kc-finance-uebergaben.js` 1.4.0, Schulung gleich):
+
+- Der Merker wird erst nach erfolgreicher Verarbeitung weitergesetzt.
+- Bei einem Fehler bleibt der alte Merker stehen, und beim nächsten Abruf (spätestens nach 30 s) wird es erneut versucht. Fehler sind z. B.: Liste nicht abrufbar, Status nicht gesetzt, oder bei geteilten Kassetten der Stand der anderen Kassen unbekannt.
+- Oben erscheint ein roter Hinweis (Regel 11).
+- Wiederholen ist gefahrlos: Gesetzt wird nur, was noch auf `manager_received` steht.
+- Jede Übergabe wird je Abruf nur einmal gesetzt.
+- „Noch nicht alle Kassen haben bestätigt“ ist kein Fehler. Die nächste Bestätigung prüft erneut.
+- `alleKassenBestaetigt` liefert weiter `true`/`false`. Intern unterscheidet `kassenStand` zusätzlich „unbekannt“.
+- Schnellzugang `dev-quick-access.js` 0.29.25 lädt die neue Fassung.
+
+Prüfung: `tests/pruefung-fuenf-finance-bestaetigung.test.cjs` mit 27 Prüfungen. Gegen r148 schlagen 13 davon fehl.
+
+## Grenzen (bewusst)
+
+- Lehnt der Server eine Übergabe dauerhaft ab, bleibt der rote Hinweis stehen, und der Abruf wiederholt sich. Das ist gewollt: lieber sichtbar als still verloren. Abhilfe am Folgetag ist „Erledigt“.
+- M14 („Erneut senden“) und M15 (Server) sind eigene Punkte.
+
+## Definition of Done (r149)
+
+- [x] Korrektur an der Quelle, PC-Manager und Schulung gleich
+- [x] Build angehoben (r149, Modul 1.4.0, Schnellzugang 0.29.25), Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
