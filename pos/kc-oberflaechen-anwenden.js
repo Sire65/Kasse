@@ -21,7 +21,7 @@
  */
 'use strict';
 (function (global) {
-  const VERSION = '0.9.27'; // r143 (PRUEFUNG_FUENF M1/M2): Parken merkt den Modus, Holen prüft das Schreiben
+  const VERSION = '0.9.28'; // r152 (PRUEFUNG_FUENF M10): verworfener geparkter Bon über kcKettenProtokoll
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 
