@@ -65,11 +65,11 @@ const b = (kasse, id) => ({ registerId: kasse, amount: 300, transferId: `${id}#$
 (async () => {
   const quelle = lies('pc-manager/kc-finance-uebergaben.js');
   p('PC-Manager und Schulung gleich', quelle && quelle === lies('schulung/pc-manager/kc-finance-uebergaben.js'));
-  p('PC-Manager lädt Fassung 1.4.0', lies('pc-manager/dev-quick-access.js').includes('kc-finance-uebergaben.js?build=1.4.0')
-    && lies('schulung/pc-manager/dev-quick-access.js').includes('kc-finance-uebergaben.js?build=1.4.0'));
-  p('Schnellzugang neu geladen (0.29.25)', lies('pc-manager/index.html').includes('dev-quick-access.js?build=0.29.25'));
+  p('PC-Manager lädt Fassung 1.4.1', lies('pc-manager/dev-quick-access.js').includes('kc-finance-uebergaben.js?build=1.4.1')
+    && lies('schulung/pc-manager/dev-quick-access.js').includes('kc-finance-uebergaben.js?build=1.4.1'));
+  p('Schnellzugang neu geladen (0.29.26)', lies('pc-manager/index.html').includes('dev-quick-access.js?build=0.29.26'));
   p('kein verschlucktes .catch(() => null) mehr', !/catch\(\(\)\s*=>\s*null\)/.test(quelle));
-  p('Buildkennung r149 in Seite', lies('pos/index.html').includes('0.31.3.6-r149-bestaetigung'));
+  p('Buildkennung r150 in Seite', lies('pos/index.html').includes('0.31.3.6-r150-erneut-senden'));
   p('Test steht in der CI-Liste', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-fuenf-finance-bestaetigung.test.cjs'));
 
   // 1. Supabase-Liste wirft → Merker bleibt, roter Hinweis, nächster Abruf holt nach

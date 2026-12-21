@@ -6,7 +6,6 @@
   const FREIGEGEBEN_KEY = 'kcm_finance_transfers_freigegeben_v1';
   const LETZTE_BESTAETIGUNG_KEY = 'kcm_finance_letzte_bestaetigung_v1';
   function freigegebeneIds() { try { return JSON.parse(localStorage.getItem(FREIGEGEBEN_KEY) || '{}'); } catch (e) { return {}; } }
-  function merkeFreigegeben(id) { const karte = freigegebeneIds(); karte[id] = new Date().toISOString(); localStorage.setItem(FREIGEGEBEN_KEY, JSON.stringify(karte)); }
   function client() { if (!global.KCCommunicationClient) return null; return new global.KCCommunicationClient({ sourceProgram: 'kc-money-butler', getAccessToken: async () => global.KCSupabase?.holeZugriffsToken?.() || null }); }
   function bridge() { const kc = client(); return kc && global.createKCFinanceBridge ? global.createKCFinanceBridge(kc) : null; }
   function meldung(text, art = 'info') { const feld = el('ftMeldung'); if (feld) { feld.textContent = text; feld.className = `tc-status tc-status-${art}`; } }
@@ -62,7 +61,21 @@
   }
   async function listeLaden(manuell = false) { const fb = bridge(); if (!fb) return meldung('KC-Communication-Bausteine nicht geladen.', 'fehler'); try { const antwort = await fb.listCashTransfers({ statuses: ['pending_manager', 'manager_received', 'handed_to_register'], limit: 100 }); if (!antwort?.ok) throw new Error(antwort?.error || 'Unbekannter Fehler'); zeichneListe(antwort.items || []); if (manuell) meldung(`${(antwort.items || []).length} Geldübergabe(n) geladen.`, 'ok'); await bestaetigungenAbholenUndMelden(); } catch (err) { const m = String(err?.message || err); meldung(/401|unauth/i.test(m) ? 'Bitte oben rechts bei Supabase anmelden – sonst können Geldübergaben nicht angezeigt und weitergegeben werden.' : `Konnte nicht geladen werden: ${m}`, 'fehler'); } }
   async function uebernehmen(id) { const fb = bridge(); try { const antwort = await fb.markCashTransfer(id, 'manager_received'); if (!antwort?.ok) throw new Error(antwort?.error || 'Unbekannter Fehler'); meldung('Übergabe übernommen.', 'ok'); await listeLaden(); } catch (err) { meldung(`Konnte nicht übernommen werden: ${err.message}`, 'fehler'); } }
-  async function freigeben(id, transfer) { if (!transfer) return; try { const antwort = await fetch('http://127.0.0.1:47392/api/v1/finance-transfer/queue', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ registerLabel: transfer.register_id, transferId: transfer.correlation_id || `finance-${transfer.id}`, payload: { registerId: transfer.register_id, amount: transfer.amount, businessDate: transfer.business_date, financeTransferId: transfer.id } }) }); if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`); merkeFreigegeben(id); meldung(`An ${transfer.register_id} freigegeben.`, 'ok'); await listeLaden(); } catch (err) { meldung(`Manager-Dienst gerade nicht erreichbar (läuft das schwarze Fenster?): ${err.message}`, 'fehler'); } }
+  // KC-F-M14 (21.12.2026): „Erneut senden“ = derselbe Weg wie die automatische Weitergabe (kc-money-butler-cloud-intake.js),
+  // damit die Kasse die Übergabe an ihrer Buchungs-ID wiedererkennt und nie doppelt bucht. Kein eigener Kurzweg mehr.
+  async function freigeben(id, transfer) {
+    if (!transfer) return;
+    const intake = global.KCMoneyButlerCloudIntake;
+    if (typeof intake?.erneutSenden !== 'function') { meldung('Erneut senden geht gerade nicht: Baustein für die Weitergabe ist nicht geladen. Bitte die Seite neu laden.', 'fehler'); return; }
+    try {
+      await intake.erneutSenden(transfer);
+      meldung(`An ${transfer.register_id} erneut gesendet.`, 'ok');
+      await listeLaden();
+    } catch (err) {
+      const m = String(err?.message || err);
+      meldung(/fetch|network/i.test(m) ? `Manager-Dienst gerade nicht erreichbar (läuft das schwarze Fenster?): ${m}` : `Nicht gesendet: ${m}`, 'fehler');
+    }
+  }
   // KC-F-M13 (21.12.2026, Prüfung fünf): Der Merker „zuletzt abgeholt“ wird erst NACH erfolgreicher Verarbeitung weitergesetzt.
   // Vorher wurde er sofort gesetzt und Fehler verschluckt – war Supabase oder der Manager-Dienst kurz weg, ging die Bestätigung der
   // Kasse für immer verloren und die Übergabe blieb auf „wartet auf Bestätigung“. Jetzt: Fehler → alter Merker bleibt, beim nächsten
@@ -123,5 +136,5 @@
   let zuletztGeladen = 0;
   const laden = (manuell) => { zuletztGeladen = Date.now(); return listeLaden(manuell); };
   setInterval(() => { if (global.KCDirekteLeitungManager?.steht?.() && Date.now() - zuletztGeladen < 120000) return; laden(false); }, 30000);
-  global.KCFinanceUebergaben = { listeLaden: laden, istErledigbar, zeichneListe, alleKassenBestaetigt, bestaetigungenAbholenUndMelden };
+  global.KCFinanceUebergaben = { listeLaden: laden, istErledigbar, zeichneListe, alleKassenBestaetigt, bestaetigungenAbholenUndMelden, freigeben };
 })(window);

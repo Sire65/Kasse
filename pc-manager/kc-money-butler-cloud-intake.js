@@ -160,6 +160,19 @@
     }finally{running=false;}
   }
 
+  // KC-F-M14 (21.12.2026, Prüfung fünf): „Erneut senden“ im PC-Manager (kc-finance-uebergaben.js) nimmt GENAU diesen Weg –
+  // gleiche Übergabe-ID je Kasse (correlation_id bzw. correlation_id#KASSE bei geteilten Kassetten) und das vollständige,
+  // geprüfte Money-Butler-Paket. Vorher schickte der Knopf ein Kurzpaket ohne Aufteilung mit der nackten correlation_id:
+  // Die Kasse erkannte die Übergabe nicht wieder (andere Buchungs-ID) und hätte doppelt gebucht, bei geteilten Kassetten
+  // sogar den Gesamtbetrag. Doppeltes Senden über diesen Weg erkennt die Kasse und bucht nicht zweimal.
+  async function erneutSenden(row){
+    const payload=decodeRow(row);
+    if(istVergangen(payload))throw new Error('Die Übergabe ist für einen vergangenen Tag – die Kasse nimmt sie nicht mehr an.');
+    await anKasseGeben(row,payload);
+    merkeFreigegeben(row.id);
+    return payload;
+  }
+
   // KC-RT-PROGRAMME (11.10.2026): Steht die direkte Leitung, meldet sich jede neue Übergabe/Zählung sofort
   // (kc-direkte-leitung-manager.js ruft poll() auf). Dann nur noch jede Minute zur Sicherheit nachfragen statt alle 15 s.
   let letzterPoll=0;
@@ -168,5 +181,5 @@
   setInterval(()=>{if((global.KCDirekteLeitungManager?.steht?.()||global.document?.hidden)&&Date.now()-letzterPoll<60000)return;pollGezaehlt();},POLL_MS);
   global.document?.addEventListener?.('visibilitychange',()=>{if(!global.document.hidden&&Date.now()-letzterPoll>POLL_MS)pollGezaehlt();});
   setTimeout(pollGezaehlt,5000);
-  global.KCMoneyButlerCloudIntake={poll:pollGezaehlt,istVergangen};
+  global.KCMoneyButlerCloudIntake={poll:pollGezaehlt,istVergangen,erneutSenden};
 })(window);

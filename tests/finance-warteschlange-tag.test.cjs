@@ -80,8 +80,8 @@ p('PC-Manager: Pruefung steht vor beiden Weitergabe-Wegen', iSperre > 0 && iSper
 
 // ---------- 5. Gleichstand und Laden ----------
 p('Schulungs-PC-Manager ist gleich', intake === lies('schulung/pc-manager/kc-money-butler-cloud-intake.js'));
-p('PC-Manager laedt die neue Fassung', /kc-money-butler-cloud-intake\.js\?build=1\.5\.1"/.test(lies('pc-manager/index.html')));
-p('Schulungs-PC-Manager laedt die neue Fassung', /kc-money-butler-cloud-intake\.js\?build=1\.5\.1"/.test(lies('schulung/pc-manager/index.html')));
+p('PC-Manager laedt die neue Fassung', /kc-money-butler-cloud-intake\.js\?build=1\.5\.2"/.test(lies('pc-manager/index.html')));
+p('Schulungs-PC-Manager laedt die neue Fassung', /kc-money-butler-cloud-intake\.js\?build=1\.5\.2"/.test(lies('schulung/pc-manager/index.html')));
 
 console.log(rot ? `\n${rot} FEHLER` : '\nKC-FINANCE-WARTESCHLANGE-TAG: alle Pruefungen OK');
 process.exit(rot ? 1 : 0);

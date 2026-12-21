@@ -42,7 +42,7 @@ const b = (kasse, id = 'money-butler-cash-abc') => ({ registerId: kasse, amount:
 
 (async () => {
   p('Neue Fassung in Kasse und Schulung gleich', lies('pc-manager/kc-finance-uebergaben.js') === lies('schulung/pc-manager/kc-finance-uebergaben.js'));
-  p('PC-Manager lädt die neue Fassung', lies('pc-manager/dev-quick-access.js').includes('kc-finance-uebergaben.js?build=1.4.0') && lies('schulung/pc-manager/dev-quick-access.js').includes('kc-finance-uebergaben.js?build=1.4.0'));
+  p('PC-Manager lädt die neue Fassung', lies('pc-manager/dev-quick-access.js').includes('kc-finance-uebergaben.js?build=1.4.1') && lies('schulung/pc-manager/dev-quick-access.js').includes('kc-finance-uebergaben.js?build=1.4.1'));
 
   // 1. Fall vom 10.12.: nur Kasse 2 bestätigt → nicht „bestätigt“
   let r = lade({ bestaetigungenNeu: [b('KASSE-02')], alleBestaetigungen: [b('KASSE-02')], transfers: [kassette] });
