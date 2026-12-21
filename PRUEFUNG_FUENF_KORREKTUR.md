@@ -83,3 +83,16 @@ prüft den Kassen-Dienst echt (SQLite und HTTP), den Export-Kern mit den Beispie
 - [x] Build und Modulversionen angehoben (Live-Meldung 0.9.6, Fernbefehl 1.8.1, Export-Kern 1.4.4), Manifeste und Testpins nachgezogen
 - [x] `tests/pruefung-fuenf-bonnr.test.cjs` grün, Gegenprobe rot, in der CI-Liste
 - [ ] am Stand: Ersatz-Tablet mit einem Kassenzettel koppeln und prüfen, dass die Bonnummer weiterzählt
+
+---
+
+# r145 – Klarere Meldung beim Finanzamt-Export zu Hause
+
+Build **0.31.3.6-r145-zuhause**. Anlass: Bild des Betreibers vom 21.12.2026: Export zu Hause mit 28 Tagesabschlüssen und
+0 Vorgängen. Die Prüfung meldete nur „Die Zahl der Bons weicht vom Tagesabschluss ab“. Ursache ist kein Fehler: Zu Hause
+gibt es die Abschlüsse (über das Internet), aber nicht die einzelnen Bons (nur am Stand).
+
+`pc-manager/kc-dsfinvk-export.js` 1.2.2 (Kasse und Schulung gleich): Ohne Manager-Dienst und mit Abschlüssen im Zeitraum steht
+ganz oben ein roter Hinweis mit Ursache und Schritten. Er erscheint, wenn gar keine Bons da sind („keine Bons“) oder wenn die
+Abschluss-Anzahl abweicht („fehlen Bons“). Am Stand-PC und in der Schulung erscheint er nicht. Ergebnis, Befunde und ZIP sind unverändert.
+Test `tests/dsfinvk-zuhause.test.cjs` 13/13, Gegenprobe gegen r144: 6 FEHLER.

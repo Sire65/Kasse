@@ -128,7 +128,7 @@ const frage = (port, methode, pfad, kopf = {}, koerper) => new Promise((res) => 
       const d2 = kontext.__eingabe(kontext.__managerDaten(), { bons: [demo, echt], trinkgeld: [], entnahmen: [], tse: null }, '2026-01-01', '2026-12-31');
       pr(`H6 ${d}: auch Demo-Bons aus dem Manager-Dienst fliegen heraus`, d2.bons.every((x) => !x.demo));
     } catch (err) { pr(`H6 ${d}: Export-Adapter auswertbar`, false, err.message); }
-    pr(`H6 ${d}: Modul 1.2.1 geladen`, /const VERSION = '1\.2\.1'/.test(quelle) && lies(d + '/index.html').includes('kc-dsfinvk-export.js?build=1.2.1'));
+    pr(`H6 ${d}: Modul 1.2.1 oder neuer geladen`, /const VERSION = '1\.2\.[1-9]'/.test(quelle) && /kc-dsfinvk-export\.js\?build=1\.2\.[1-9]/.test(lies(d + '/index.html')));
   }
 
   console.log('— M8 Neuladen nach Update —');
@@ -246,7 +246,7 @@ const frage = (port, methode, pfad, kopf = {}, koerper) => new Promise((res) => 
       }
     } finally { await b.close(); server.close(); }
   }
-  for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung r144 in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => lies(d + '/' + x).includes('app.js?build=0.31.3.6-r144-bonnr')) && lies(d + '/index.html').includes('kc-oberflaechen-anwenden.js?build=0.9.27'));
+  for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung r145 in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => lies(d + '/' + x).includes('app.js?build=0.31.3.6-r145-zuhause')) && lies(d + '/index.html').includes('kc-oberflaechen-anwenden.js?build=0.9.27'));
   console.log(`\n${n - f}/${n} Prüfungen bestanden`);
   process.exit(f ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

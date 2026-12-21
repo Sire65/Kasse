@@ -11,7 +11,7 @@
 // „Unvollständig exportieren“ und der Prüfbericht liegt als KC_Pruefbericht.txt im ZIP.
 (function (global) {
   'use strict';
-  const VERSION = '1.2.1';
+  const VERSION = '1.2.2';
   const DIENST = 'http://127.0.0.1:47392';
   // 1.2.0 KC-DSFINVK-SCHULUNG (19.12.2026, zweite Prüfung): auch im Schulungs-Manager – dort zum Üben. Die Schulung fragt den
   // Manager-Dienst NIE (der liefert die echten Verkäufe), nimmt nur ihren eigenen Speicher, und jede Datei ist als SCHULUNG
@@ -24,7 +24,7 @@
   const kern = () => global.KCDsfinvkExportCore;
   const tagDe = (iso) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); return m ? `${m[3]}.${m[2]}.${m[1]}` : ''; };
   const geld = (v) => Number(v || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
-  let letztes = null, laeuft = false;
+  let letztes = null, letztesVoll = false, laeuft = false;
 
   /* global sales, closings, articles, settings, managerTips, cashWithdrawals */
   // 1.2.1 KC-DSFINVK-OHNE-DEMO (r143, PRUEFUNG_FUENF H6): Demodaten (kc-demo-daten.js, demo:true bzw. source "demodaten")
@@ -89,10 +89,31 @@
     return `${SCHULUNG ? 'SCHULUNG_' : ''}DSFinV-K_${name}_${b.von || 'Anfang'}_bis_${b.bis || 'Ende'}.zip`;
   }
 
+  // 1.2.2 KC-DSFINVK-ZUHAUSE (21.12.2026, Betreiber-Bild: 28 Abschlüsse, 0 Vorgänge): Zu Hause kommen die Tagesabschlüsse über
+  // das Internet, die einzelnen Bons aber nur am Stand (Manager-Dienst, „Verkäufe abholen“). Die Prüfung meldete das nur als
+  // „Die Zahl der Bons weicht vom Tagesabschluss ab“ - jetzt steht oben ausdrücklich, woran es liegt und was zu tun ist.
+  // Gilt nur ohne Manager-Dienst und nicht in der Schulung. Am Ergebnis und an der ZIP ändert sich nichts.
+  function zuhauseHinweis(b, vollQuelle) {
+    if (vollQuelle || SCHULUNG || !b || !b.zahlen || !(b.zahlen.abschluesse > 0)) return null;
+    const fehlen = (b.befunde || []).some((x) => x.code === 'ABSCHLUSS-ANZAHL');
+    if (b.zahlen.belege === 0) return { art: 'keine', titel: 'Hier liegen für diesen Zeitraum keine Bons vor – bitte am Stand-PC exportieren.' };
+    if (fehlen) return { art: 'teil', titel: 'Hier fehlen Bons, die nur am Stand-PC liegen – bitte am Stand-PC exportieren.' };
+    return null;
+  }
+  function zuhauseHtml(z) {
+    if (!z) return '';
+    return `<div class="kc-dsf-status fehler kc-dsf-zuhause" data-art="${z.art}"><strong>${esc(z.titel)}</strong>`
+      + '<span>Die Tagesabschlüsse kommen über das Internet auch nach Hause, die einzelnen Bons nicht – die liegen auf dem Mini-PC am Stand. '
+      + 'So geht es: 1. Mini-PC einschalten und das schwarze Fenster starten (KC_Manager_Start.cmd). 2. Am Mini-PC den PC-Manager öffnen, '
+      + '„Finanzamt-Export“, denselben Zeitraum, „Daten prüfen“. Dort holt der Export die vollständigen Bons selbst. '
+      + 'Notlösung: am Stand „Verkäufe abholen“ – dann sind die Bons auch hier, aber nur gekürzt.</span></div>';
+  }
+
   function berichtHtml(b, vollQuelle) {
     const kopf = { leer: ['warn', 'Kein Export möglich'], unvollstaendig: ['fehler', 'Unvollständig – der Export erfüllt die DSFinV-K nicht vollständig'], 'mit-warnungen': ['warn', 'Export möglich – mit Warnungen'], vollstaendig: ['ok', 'Ohne Befund'] }[b.status];
     const titel = { fehler: '⛔ Fehlt / falsch', warnung: '⚠ Warnung', hinweis: 'ℹ Hinweis' };
     let h = `<div class="kc-dsf-status ${kopf[0]}"><strong>${esc(kopf[1])}</strong><span>${b.fehler} Fehler · ${b.warnungen} Warnung(en)</span></div>`;
+    h += zuhauseHtml(zuhauseHinweis(b, vollQuelle));
     if (SCHULUNG) h += `<div class="kc-dsf-status warn kc-dsf-schulung"><strong>${esc(SCHULUNG_TEXT)}</strong><span>Daten aus dem Speicher des Schulungs-Managers</span></div>`;
     h += `<p class="kc-dsf-quelle ${vollQuelle ? '' : 'warn'}">Datenquelle: ${esc(b.quelle)}</p>`;
     h += `<p>Zeitraum ${esc(tagDe(b.von))} bis ${esc(tagDe(b.bis))} · ${b.zahlen.abschluesse} Tagesabschlüsse · ${b.zahlen.belege} Vorgänge (${b.zahlen.signiert} mit TSE-Signatur) · ${b.zahlen.positionen} Positionen · Umsatz ${geld(b.zahlen.umsatz)} · Bar ${geld(b.zahlen.bar)}</p>`;
@@ -118,7 +139,7 @@
     try {
       const dienst = await vomDienst();
       const ergebnis = kern().baue(eingabe(managerDaten(), dienst, von, bis));
-      letztes = ergebnis;
+      letztes = ergebnis; letztesVoll = !!dienst;
       feld.innerHTML = berichtHtml(ergebnis.bericht, !!dienst);
       if (ergebnis.dateien.length) {
         knopf.hidden = false;
@@ -135,7 +156,8 @@
   function speichern() {
     if (!letztes || !letztes.dateien.length) return;
     const b = letztes.bericht;
-    if (b.fehler && !global.confirm(`Der Export ist UNVOLLSTÄNDIG (${b.fehler} Fehler, siehe Prüfung).\n\nEr erfüllt die DSFinV-K so nicht vollständig. Der Prüfbericht liegt im ZIP (KC_Pruefbericht.txt).\n\nTrotzdem speichern?`)) return;
+    const zh = zuhauseHinweis(b, letztesVoll);
+    if (b.fehler && !global.confirm(`${zh ? zh.titel + '\n\n' : ''}Der Export ist UNVOLLSTÄNDIG (${b.fehler} Fehler, siehe Prüfung).\n\nEr erfüllt die DSFinV-K so nicht vollständig. Der Prüfbericht liegt im ZIP (KC_Pruefbericht.txt).\n\nTrotzdem speichern?`)) return;
     const dateien = SCHULUNG ? [{ name: 'SCHULUNG_NICHT_FUER_DAS_FINANZAMT.txt', text: SCHULUNG_TEXT + '\r\nErstellt im Schulungs-Manager mit Übungsdaten.\r\n' }, ...letztes.dateien] : letztes.dateien;
     const blob = new Blob([kern().zip(dateien)], { type: 'application/zip' }), a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = dateiname(b); document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -164,7 +186,7 @@
     angaben();
   }
 
-  const api = { VERSION, eingabe, unternehmen, berichtHtml, dateiname, pruefen, speichern, start };
+  const api = { VERSION, eingabe, unternehmen, berichtHtml, zuhauseHinweis, dateiname, pruefen, speichern, start };
   global.KCDsfinvkExport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start(); }
