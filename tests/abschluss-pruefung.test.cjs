@@ -16,13 +16,13 @@ for(const d of ['pos','schulung/pos']){
     h.includes('<script src="kc-abschluss-pruefung.js?build=1.1.0"></script>')&&sw.includes('"./kc-abschluss-pruefung.js?build=1.1.0"')
     &&h.includes('kc-abschluss-fern.js?build=1.1.1')&&sw.includes('kc-abschluss-fern.js?build=1.1.1')
     &&h.includes('kc-sync-remote-command.js?build=1.8.2')&&sw.includes('kc-sync-remote-command.js?build=1.8.2')
-    &&h.includes("'app.js?build=0.31.3.6-r157-schulung-sperre'")&&sw.includes('app.js?build=0.31.3.6-r157-schulung-sperre')
+    &&h.includes("'app.js?build=0.31.3.6-r159-niedrig-b'")&&sw.includes('app.js?build=0.31.3.6-r159-niedrig-b')
     &&h.includes("'kc-abschluss-schnell.js?build=1.0.1'")&&sw.includes('kc-abschluss-schnell.js?build=1.0.1'));
   for(const f of ['kc-abschluss-pruefung.js','kc-abschluss-fern.js','kc-sync-remote-command.js','kc-abschluss-schnell.js'])
     pruefe(d+': '+f+' gleich wie Kasse',read(d+'/'+f)===read('pos/'+f));
 }
 pruefe('PC-Manager und Schulung: gleiche kc-abschluesse-manager.js 0.4.0',read('pc-manager/kc-abschluesse-manager.js')===read('schulung/pc-manager/kc-abschluesse-manager.js')
-  &&['pc-manager','schulung/pc-manager'].every(d=>read(d+'/index.html').includes('kc-abschluesse-manager.js?build=0.4.0')));
+  &&['pc-manager','schulung/pc-manager'].every(d=>read(d+'/index.html').includes('kc-abschluesse-manager.js?build=0.4.1')));
 const app=read('pos/app.js');
 pruefe('kein Parallel-Core: Prüfmodul baut keinen Abschluss',!/createClosing\(|KCLOSE1:|format:\s*['"]KC_CASH_CLOSING/.test(read('pos/kc-abschluss-pruefung.js')));
 pruefe('Kasse: geprüft wird VOR createClosing, „Trotzdem“ wird im Abschluss vermerkt',/function abschliessenMitRueckmeldung\(opts=\{\}\)\{\n  if\(!opts\.geprueft&&window\.KCAbschlussPruefung\?\.pruefe\)/.test(app)&&app.includes('payload.pruefungTrotzdem='));

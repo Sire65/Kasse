@@ -18,7 +18,11 @@
     const haengt = (t) => Date.now() - new Date(t.manager_received_at || t.created_at || Date.now()).getTime() > 5 * 60000;
     ziel.innerHTML = `<div class="table-card"><table><thead><tr><th>Datum</th><th>Kasse</th><th>Betrag</th><th>Status</th><th></th></tr></thead><tbody>${transfers.map((t) => {
       let statusText = '', aktion = '';
-      if (t.status === 'pending_manager') statusText = '⏳ Neu – wird automatisch an die Kasse gegeben';
+      // KC-F-N17 (22.12.2026, Prüfung fünf, Regel 11): Übergaben für vergangene Tage gibt der PC-Manager nicht mehr an die Kasse
+      // (KC-FINANCE-WARTESCHLANGE-TAG) – die Anzeige sagte trotzdem „wird an die Kasse gegeben“. Jetzt steht da, was wirklich gilt.
+      const nochNichtGegeben = t.status === 'pending_manager' || (t.status === 'manager_received' && !freigegeben[t.id]);
+      if (nochNichtGegeben && istErledigbar(t)) statusText = '⚠ Für einen vergangenen Tag – geht nicht mehr automatisch an die Kasse (an der Kasse per QR buchen, dann „Erledigt“)';
+      else if (t.status === 'pending_manager') statusText = '⏳ Neu – wird automatisch an die Kasse gegeben';
       else if (t.status === 'manager_received' && !freigegeben[t.id]) {
         statusText = '⏳ Wird an die Kasse gegeben …';
         if (haengt(t)) aktion = `<button type="button" data-ft-freigeben="${t.id}" title="Nur nötig, wenn die automatische Weitergabe hängt">Erneut senden</button>`;

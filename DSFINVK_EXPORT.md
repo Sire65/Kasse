@@ -1,8 +1,9 @@
 # Finanzamt-Export (DSFinV-K) im PC-Manager
 
-Feature-ID: **KC-PCM-DSFINVK** · Stand 18.12.2026 · Programmstand r122 (`0.31.3.6-r122-steuersatz-bon`) · Kern 1.2.0
-Kern `cores/dsfinvk-export-core/dsfinvk-export-core.js` 1.0.0 · amtliche Vorgabe `dsfinvk-vorgabe-2-4.js` (DSFinV-K 2.4) ·
-PC-Manager `kc-dsfinvk-export.js` 1.0.0 · Status: **DEV** – nicht steuerlich geprüft, keine Aussage zur Ordnungsmäßigkeit
+Feature-ID: **KC-PCM-DSFINVK** · Stand 22.12.2026 · Programmstand r159 (`0.31.3.6-r159-niedrig-b`)
+Kern `cores/dsfinvk-export-core/dsfinvk-export-core.js` 1.4.5 · amtliche Vorgabe `dsfinvk-vorgabe-2-4.js` (DSFinV-K 2.4) ·
+PC-Manager `kc-dsfinvk-export.js` 1.2.2 · Status: **DEV** – nicht steuerlich geprüft, keine Aussage zur Ordnungsmäßigkeit
+(Kopf nachgeführt mit KC-F-N26, Prüfung fünf: vorher standen hier Kern 1.0.0/1.2.0, r122 und „Schulung ohne Export“.)
 
 ## Wozu
 
@@ -59,7 +60,7 @@ Der Export ist formal richtig aufgebaut, aber **inhaltlich nicht vollständig**.
 | `TSE-FEHLT` | Fehler | Vorgänge ohne TSE-Signatur. Ohne TSE sind das alle; mit TSE nur die, deren Signatur fehlt (TSE nicht erreichbar, Signatur noch nicht angekommen, oder Vorgangsart wird an der Kasse noch nicht signiert) | TSE in Betrieb nehmen; siehe „TSE-Anschluss“ |
 | `TSE-STAMMDATEN-FEHLEN` | Fehler | Zu einer TSE-Seriennummer fehlen Angaben für `tse.csv` (Algorithmus, Zeitformat, Kodierung, öffentlicher Schlüssel, Zertifikat) | Der TSE-Dienst am Mini-PC muss sie mitliefern |
 | `STEUERSATZ-AUS-STAMMDATEN` | Warnung | Bons von vor r122 tragen keinen Steuersatz. Der Export nimmt dafür den heutigen Artikelstamm | Ab r122 schreibt die Kasse den Steuersatz in die Bonzeile (`KC-KASSE-STEUERSATZ-AM-BON`); alte Bons bleiben, wie sie sind |
-| `STEUERSATZ-UNBEKANNT` | Fehler | Artikel nicht (mehr) im Artikelstamm, Paket/Rabatt über verschiedene Steuersätze, Trinkgeld | wie oben; Trinkgeld steuerlich festlegen |
+| `STEUERSATZ-UNBEKANNT` | Fehler | Artikel nicht (mehr) im Artikelstamm, Paket/Rabatt über verschiedene Steuersätze | wie oben. Trinkgeld löst den Befund seit Kern 1.3.2 nicht mehr aus (`TrinkgeldAN`, Schlüssel 5, siehe unten) |
 | `BELEG-OHNE-ABSCHLUSS` | Fehler | Bons nach dem letzten Tagesabschluss | Tagesabschluss machen |
 | `BON-NR-DOPPELT` | Fehler | Dieselbe Bonnummer kommt bei derselben Kasse mehrfach vor (ab Kern 1.4.4). Ursache meist ein Ersatz-Tablet vor r144 oder eine zurückgespielte ältere Sicherung | Klären, welche Bons es sind, und in der Verfahrensdokumentation erläutern. Der Export ändert keine Nummer |
 | `ABSCHLUSS-ANZAHL` | Fehler | Der PC-Manager hat weniger/mehr Bons, als der Abschluss nennt | „Verkäufe abholen“, Stand-PC prüfen |
@@ -142,7 +143,8 @@ Was dafür noch außerhalb des Exports fehlt (jeweils als Befund sichtbar, solan
 
 - Kein Ersatz für die steuerliche Beurteilung; die Zuordnung oben ist eine Annahme.
 - Kasse unverändert bis auf das Feld „Steuernummer“: kein Eingriff in Verkauf, Bon oder Prüfsummen.
-- Schulungs-PC-Manager: nur die Einstellungsfelder, kein Export (Schulungsdaten sind keine Kassendaten).
+- Schulungs-PC-Manager: Export zum Üben mit den Übungsdaten (seit `kc-dsfinvk-export.js` 1.2.0, KC-DSFINVK-SCHULUNG). Die Datei heißt `SCHULUNG_…` und ist nicht für das Finanzamt bestimmt; Schulungsdaten sind keine Kassendaten.
+- `KASSE_SW_VERSION` in `cashregister.csv` ist der Programmstand des PC-Managers beim Export, nicht der Stand der Kasse beim Buchen – Bons und Abschlüsse tragen ihn bisher nicht (Prüfung fünf N14, offen).
 - Fremdwährung, Agenturgeschäft, Terminals (`slaves.csv`, `pa.csv`) kommen bei dieser Kasse nicht vor – die Dateien
   sind vorhanden und leer.
 

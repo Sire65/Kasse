@@ -1241,6 +1241,11 @@ function filteredSales(){
    Pfand am Getraenk als eigene Zeile "Pfand ausgegeben", Zusatz (Schuss) beim Getraenk, Gutschein wie im Tagesabschluss.
    Gemessen vorher: PC-Manager 16.263,35 EUR gegen "Umsatz laut Kasse" 22.891,35 EUR in der Club-App (Pfand fehlte,
    Rueckgaben zogen ab). Ohne Core (sehr alter Stand) bleibt es bei Preis x Menge. */
+// KC-F-N12 (22.12.2026, Prüfung fünf, Regel 11): Die Trinkgeld-Kachel im Dashboard zählte immer ALLES, auch wenn oben ein Filter
+// (Kasse, Datum, Bediener) stand – die Liste „Trinkgeld“ unter Berichte filterte dagegen. Jetzt eine Regel für beide.
+// Warengruppe und Zahlungsart gibt es beim Trinkgeld nicht; sie wirken hier wie bisher nicht.
+function kcTrinkgeldGefiltert(){const rid=el("rRegister")?.value||"",from=el("rFrom")?.value||"",to=el("rTo")?.value||"",operator=(el("rOperator")?.value||"").trim().toLowerCase();
+  return managerTips.filter(t=>!t.training&&(!rid||t.registerId===rid)&&(!from||kcTag(t.time)>=from)&&(!to||kcTag(t.time)<=to)&&(!operator||String(t.operator||"").toLowerCase().includes(operator)))}
 function bonZeilenFuerAuswertung(t){const core=window.KCSalesImportCore;return core?.bonZeilen?core.bonZeilen(t):(t.items||[]).map(i=>({...i,betrag:Number(i.price||0)*Number(i.qty||0)}))}
 // KC-MANAGER-WARENGRUPPE-GELOESCHT (r139, D7): Der Filter „Warengruppe“ verwarf Zeilen gelöschter Artikel (kein Stammsatz),
 // das Kreisdiagramm zählte sie über die Warengruppe am Bon. Jetzt eine Regel für beide.
@@ -1274,8 +1279,7 @@ function renderReport(){
     return;
   }
   if(el("rDataType").value==="tips"){
-    const rid=el("rRegister").value,from=el("rFrom").value,to=el("rTo").value,operator=(el("rOperator").value||"").trim().toLowerCase();
-    const tips=managerTips.filter(t=>!t.training&&(!rid||t.registerId===rid)&&(!from||kcTag(t.time)>=from)&&(!to||kcTag(t.time)<=to)&&(!operator||String(t.operator||"").toLowerCase().includes(operator)));
+    const tips=kcTrinkgeldGefiltert();
     el("reportBody").innerHTML=tips.map(t=>`<tr><td>${escAttr(t.registerName||t.registerId)}</td><td>${kcTag(t.time)}</td><td>${t.bonNumber||""}</td><td>Trinkgeld · ${escAttr(window.KCSonderbuchungen?.herkunft?window.KCSonderbuchungen.herkunft(t.source):t.source)}</td><td>1</td><td>${money(t.amount)}</td></tr>`).join("");
     return;
   }
@@ -1341,7 +1345,7 @@ function renderDashboard(){
      ?Object.entries(halfByArticle).sort((a,b)=>b[1]-a[1]).map(([name,qty])=>`<div><strong>${cleanText(name,100)}</strong> · ${qty.toLocaleString("de-DE")}× ½</div>`).join("")
      :"Noch keine ½-Portionen verkauft.";}
   el("kpiActiveRegisters").textContent=new Set(rows.map(r=>r.registerId)).size;
-  el("kpiTraining").textContent=sales.filter(t=>t.training).length;el("kpiTips").textContent=money(managerTips.filter(t=>!t.training).reduce((s,t)=>s+Number(t.amount||0),0));
+  el("kpiTraining").textContent=sales.filter(t=>t.training).length;el("kpiTips").textContent=money(kcTrinkgeldGefiltert().reduce((s,t)=>s+Number(t.amount||0),0));/* KC-F-N12 */
   drawBar(el("registerChart"),aggregate(rows,r=>r.registerName||r.registerId));
   drawPie(el("groupChart"),aggregate(rows,kcZeilenGruppe));
   /* Pfand ist kein Verkauf. Ohne diese Trennung stand "Glaspfand" mit 19.996 EUR als
@@ -2369,8 +2373,12 @@ el("runBusinessYearAssistant")?.addEventListener("click",()=>requireAuth(()=>{
   localStorage.setItem(BUSINESS_YEAR_KEY,JSON.stringify({year,nextBon:start,changedAt:new Date().toISOString(),changedBy:owner,reason}));
   // KC-GESCHAEFTSJAHR-EHRLICH (19.12.2026): Die beiden Schluessel "kc_bon_number_v040"/"kc_bon_counter" las kein Programm -
   // der Assistent hat nie eine Bonnummer an den Kassen geaendert. Die Kassen zaehlen fortlaufend weiter; das wird jetzt gesagt.
-  try{window.KCAuditCore?.record?.({action:"business-year.change",actor:owner,role:"manager",result:"success",reason,oldValue:current,newValue:{year,nextBon:start}})}catch{}
-  el("businessYearResult").textContent=`Geschäftsjahr ${year} wurde gestartet, der bisherige Stand ist archiviert und die Sicherungsdatei wurde erstellt. Die Bonnummern der Kassen laufen fortlaufend weiter – sie werden hier nicht zurückgesetzt.`;
+  // KC-F-N21 (22.12.2026, Prüfung fünf): Hier stand ein Aufruf von „record“ am Audit-Kern – die Funktion heißt append, und der Kern war im Manager
+  // nicht geladen. Der Jahreswechsel kam so NIE ins Protokoll, still. Jetzt geladen (index.html), richtig aufgerufen, und fehlt der
+  // Eintrag doch, steht es in der Meldung (Regel 11). Der Jahreswechsel selbst bleibt wie bisher.
+  let protokolliert=false;
+  try{protokolliert=!!window.KCAuditCore?.append?.({action:"business-year.change",entity:"business-year",entityId:String(year),actor:owner,role:"manager",result:"success",reason,oldValue:current,newValue:{year,nextBon:start}})}catch{protokolliert=false}
+  el("businessYearResult").textContent=`Geschäftsjahr ${year} wurde gestartet, der bisherige Stand ist archiviert und die Sicherungsdatei wurde erstellt. Die Bonnummern der Kassen laufen fortlaufend weiter – sie werden hier nicht zurückgesetzt.${protokolliert?"":" ⚠ Der Eintrag im Änderungsprotokoll konnte nicht geschrieben werden (Speicher voll?) – bitte Sicherung aufbewahren."}`;
   el("yearChangeConfirm").checked=false; renderBusinessYear();
 }));
 el("launchTrainingVideo")?.addEventListener("click",()=>{window.open("../training-video/index.html","_blank");el("trainingLaunchResult").textContent="Schulungsvideo wurde in einem neuen Fenster geöffnet."});

@@ -22,12 +22,15 @@
     : g.balance < g.amount - 0.004 ? 'teilweise' : 'offen';
   const TEXT = {offen: 'Offen', teilweise: 'Teilweise eingelöst', eingeloest: 'Vollständig eingelöst', abgelaufen: 'Abgelaufen', storniert: 'Storniert', ueberzogen: 'Überzogen – mehr eingelöst als drauf war'};
 
-  let daten = [];
+  let daten = [], geladenUm = null;
 
   async function laden() {
     try {
       const antwort = await fetch(`http://127.0.0.1:${DIENST}/gutscheine/liste`, {signal: AbortSignal.timeout(4000), cache: 'no-store'});
+      if (!antwort.ok) throw new Error(`HTTP ${antwort.status}`);
       daten = (await antwort.json()).gutscheine || [];
+      // KC-F-N16 (22.12.2026, Prüfung fünf, Regel 11): Die Liste hatte keinen Zeitstempel – man sah nicht, wie alt sie ist.
+      geladenUm = new Date();
       zeichne();
     } catch (fehler) {
       el('gsmListe').innerHTML = '<p class="gsm-leer">Die Gutscheine konnten nicht geladen werden. '
@@ -50,7 +53,7 @@
     const ueberzogen = gueltige.filter((g) => g.balance < -0.004);
     const verfallen = daten.filter((g) => abgelaufen(g) && g.balance > 0.004);
 
-    el('gsmZahlen').innerHTML = `
+    el('gsmZahlen').innerHTML = (geladenUm ? `<p class="gsm-stand" style="grid-column:1/-1;margin:0;color:#5b6572;font-size:.9rem;">Stand: ${geladenUm.toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'})} (vom Manager-Dienst)</p>` : '') + `
       <div class="gsm-zahl"><span>Ausgegeben insgesamt</span><strong>${geld(summeAusgegeben)}</strong><small>${gueltige.length} Gutschein(e)${stornierte.length ? ` \u00b7 ${stornierte.length} storniert` : ''}</small></div>
       <div class="gsm-zahl"><span>Davon eingelöst</span><strong>${geld(summeEingeloest)}</strong><small>bereits als Umsatz gebucht</small></div>
       <div class="gsm-zahl gsm-schuld"><span>Offenes Guthaben</span><strong>${geld(summeOffen)}</strong><small>${offen.length} Gutschein(e) \u2013 noch geschuldete Ware</small></div>
