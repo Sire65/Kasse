@@ -66,11 +66,31 @@ gibt es eine eigene Liste, zugeordnet über die `transactionId` (mit dem Betreib
   eingeschaltetem Schalter. Fehlen sie, zeigt der Export `TSE-STAMMDATEN-FEHLEN` – es wird nichts erfunden.
   Siehe `DSFINVK_EXPORT.md`, Abschnitt „TSE-Anschluss“.
 
+* **Vorgangsdaten in der Anfrage (ab Relay 0.3.0)**: Die Kasse schickt `vorgangsdaten` (processData nach DSFinV-K 2.4,
+  Anhang I) mit, zum Beispiel `Beleg^5.50_7.00_0.00_0.00_0.00^12.50:Bar`. Der Dienst soll genau diesen Text an die TSE
+  geben. Das Feld fehlt, wenn ein Steuersatz nicht bestimmbar ist (offene Entnahmegründe, „Divers“ ohne Satz). Was die TSE
+  dann bekommt, ist noch festzulegen.
+* **Vorgänge**: `/signieren` bekommt auch Storno, Reklamation, Trinkgeld und Entnahme. `betragCent` kann negativ sein.
+
+## Wenn die TSE da ist
+1. Mini-PC-Dienst an die echte TSE anschließen, Schnittstelle wie oben.
+2. Antwort um `tse: { … }`, `tseStartzeit` und `tseEndzeit` ergänzen. Erst mit Algorithmus, Zeitformat und öffentlichem
+   Schlüssel druckt die Kasse den Prüf-QR-Code.
+3. An jeder Kasse Adresse und Passwort eintragen und „TSE-Relay aktiv“ einschalten.
+4. Verkauf, Storno, Entnahme und Trinkgeld zur Probe buchen und den QR-Code auf dem Bon mit einer Prüf-App lesen.
+5. Finanzamt-Export erstellen: Für die Probebuchungen dürfen `TSE-FEHLT` und `TSE-STAMMDATEN-FEHLEN` nicht erscheinen.
+6. Kassen und TSE über ELSTER melden, Frist ein Monat.
+
+## TSE-Angaben am Bon (ab r170)
+`belegAngaben(rec)` liest sie aus der eigenen Liste. Mit TSE wartet der automatische Bondruck höchstens 2,3 s auf die
+Signatur, der Verkauf wartet nie. Fehlt sie, steht „TSE ausgefallen – Beleg ohne Signatur“ auf dem Bon. Bons von vor der TSE
+tragen beim Nachdruck „Beleg ohne TSE-Signatur“. Ist die TSE ausgeschaltet, erscheint nichts davon.
+
 ## Bekannte Grenzen
 * Die Signaturliste liegt im localStorage (~250 Byte pro Vorgang). Das reicht für die Entwicklung.
   Vor einem Echtbetrieb sollte sie in die IndexedDB wandern (localStorage ≈ 5 MB pro Gerät).
-* Storno (`requestCompletedReversal`) und Reklamation laufen nicht über `completeSale()` und werden
-  deshalb (noch) nicht signiert.
+* Die Signatur liegt an dem Gerät, das gebucht hat. Ein Nachdruck an einem anderen Gerät trägt sie nicht.
+* Mit einer echten TSE wurde noch nichts geprüft.
 
 ## Tests
 `tests/tse-relay.test.cjs` (mit Nachbau des Dienstes: `tests/tse-relay-mock.cjs`), 44 Prüfpunkte, echt im

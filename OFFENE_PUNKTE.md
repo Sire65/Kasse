@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 22.12.2026, live: r168** (`0.31.3.6-r168-zettel`). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 22.12.2026, Programmstand in diesem Repo: r170** (`0.31.3.6-r170-bonangaben`; r169 ist PR #260, noch offen). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -38,32 +38,38 @@ Behoben und eingespielt mit r168 (PR #257). Einzelheiten: `PRUEFUNG_FUENF_KORREK
 - [ ] Verzehraufstellung mit echten Daten prüfen
 
 **Am Tablet ausprobieren** (aus den Chats übernommen)
-- [ ] r163–r168: zuerst PC-Manager, dann Kassen aktualisieren. Die Prüfpunkte stehen je Build in `PRUEFUNG_FUENF_KORREKTUR.md`
+- [ ] r163–r170: zuerst PC-Manager, dann Kassen aktualisieren. Die Prüfpunkte stehen je Build in `PRUEFUNG_FUENF_KORREKTUR.md`
 - [ ] Schulungskasse am iPad: Scannen im Vollbild (Befund 09.09.2026)
 - [ ] Bon-Zeile, Favoriten, Warnung bei Ausfall des Kassen-PCs, Schulungssperre, persönliche Einstellungen
 
 **Entscheiden**
-- [ ] EC-Karte
-- [ ] Akku-Anzeige (braucht eine Android-App oder https)
+- nichts offen. Am 22.12. entschieden, siehe Abschnitte 5 und 6
 
 ## 4. Steuerberater
 
-- [ ] K1 (TSE) und K2 (Angaben auf dem Bon) – zuerst klären
-- [ ] M12 (Entnahmen im Abschluss)
+Mit dem Steuerberater ist noch nichts geklärt. Die folgenden Punkte stammen aus einer Netzrecherche vom 22.12. und sind keine Steuerberatung.
+- [ ] K1: TSE anschaffen. § 146a AO schreibt sie für elektronische Kassen vor, eine Ausnahme für Vereine wurde nicht gefunden. Die Kasse ist vorbereitet (r170), nächste Schritte in `TSE_RELAY_KASSE_ENTWICKLUNG.md`, „Wenn die TSE da ist“
+- [ ] K2: Anschrift, Beginn, Ende und Kassen-ID druckt die Kasse ab r170. Offen: Anschrift im PC-Manager eintragen (Abschnitt 3), TSE-Angaben kommen mit K1
+- [ ] M12: Entnahmegründe steuerlich einordnen. „Bank / Tresor“ ist ab r170 `Geldtransit`, alle anderen Gründe sind offen
 - [ ] Pfandspende
 
 ## 5. Noch zu bauen
 
-- [ ] H7: Gutscheinverkauf und Wechselgeld-Einlage als eigene Buchung (Konzept nötig)
-- [ ] M19: lückenlose Protokolle (Konzept nötig)
-- [ ] Signierung von Storno, Reklamation, Trinkgeld und Entnahme (nach K1)
+- [ ] H7: Gutscheinverkauf und Wechselgeld-Einlage als eigene Buchung – Betreiber 22.12.: bauen, zuerst kurzes Konzept
+- [ ] M19: lückenlose Protokolle – Betreiber 22.12.: bauen, zuerst kurzes Konzept
+- [x] Signierung von Storno, Reklamation, Trinkgeld und Entnahme vorbereitet (r170). Nur mit Nachbau geprüft, nicht mit echter TSE
+- [ ] Vor dem Echtbetrieb mit TSE: Signaturliste vom localStorage in die IndexedDB
+- [ ] Artikelseite im PC-Manager bei 1280 px Fensterbreite 25 px zu breit
+- [ ] Kurzanleitung als PDF neu bauen (Entnahmegrund „Bank / Tresor“ steht schon im Text)
 - [ ] N20, Teil Regel 3: Ausgabegefäß-Modul umhüllt den Rezept-Kern (Architekturentscheidung)
-- [ ] Tablet-Neustart ohne Kassen-PC: Bildschirm bleibt leer, bis der PC läuft (`SUPERGAU_PRUEFUNG.md`)
 - [ ] Statistik im PC-Manager zeigt den Warengruppen-Wechsel noch nicht
 - [ ] Handbuch: Kapitel Artikel, Etiketten, Sicherung; Rest-Texte „Admin“ im PC-Manager
 
 ## 6. Entschieden, nicht ändern
 
+- EC-Karte: nein, nur bar (22.12.2026)
+- Akku-Anzeige bleibt, wie sie ist (22.12.2026)
+- Tablet-Neustart ohne Kassen-PC bleibt so (22.12.2026). Am Stand: Ist der Mini-PC aus, Tablets anlassen und nicht neu laden
 - N24: Tippflächen bleiben, wie sie sind
 - PIN vierstellig, `KCManagerAppVersion` „V0.31.2.5“
 - Becher 7 %, Pfand 19 %, Trinkgeld = TrinkgeldAN mit Schlüssel 5

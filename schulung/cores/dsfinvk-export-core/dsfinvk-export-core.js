@@ -12,7 +12,10 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.4.6",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.5.0",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  // 1.5.0 (KC-KASSE-BON-PFLICHTANGABEN, r170): Entnahme „Bank / Tresor“ = GV_TYP Geldtransit, Schlüssel 5 (DSFinV-K 2.4: „hat aus
+  //   umsatzsteuerlicher Sicht keine Relevanz“). Alle anderen Gründe bleiben Auszahlung (Steuer je Sachverhalt, Steuerberater).
+  //   Neu: vorgangsdaten() = processData nach Anhang I aus derselben Aufbereitung - Signatur und Export nennen dieselben Beträge.
   // 1.4.6 (KC-KASSE-BON-BUILD, r166, PRUEFUNG_FUENF N14): KASSE_SW_VERSION war immer der Programmstand des PC-Managers beim Export.
   //   Jetzt der Stand, mit dem die Bons des Abschlusses gebucht wurden (kasseBuild am Bon). Bons ohne Angabe (vor r166): „unbekannt“.
   //   Mehrere Stände in einem Abschluss (Update am Markttag): alle genannt, gekürzt auf die amtlichen 50 Zeichen.
@@ -170,11 +173,27 @@
       pos:[{artNr:"",text:"Trinkgeld",gruppe:"",menge:1,gv:"TrinkgeldAN",schluessel:5,brutto:b}],brutto:b,zahlTyp:"Bar",zahlName:"Bargeld",zahlBetrag:b,unbekannteZahlart:null,
       hinweise:{stammdaten:0,unbekannt:0,rest:false,gekuerzt:false},referenz:null,notiz:t.bonNumber?`zu Bon ${t.bonNumber}`:""};
   }
+  const GELDTRANSIT_GRUENDE=new Set(["Bank / Tresor"]);
   function belegAusEntnahme(w){
+    const transit=GELDTRANSIT_GRUENDE.has(String(w.reason||""));
     const b=r2(-num(w.amount)); // Entnahme = Geld aus der Kasse (negativ); ihr Storno traegt schon das umgekehrte Vorzeichen
     return {id:String(w.withdrawalId),nr:null,bonText:"",bonTyp:"Beleg",name:"Entnahme",start:zeit(w.time),ende:zeit(w.time),t:ms(w.time),registerId:String(w.registerId||""),bediener:w.operator||"",kunde:"",kundeId:"",
-      pos:[{artNr:"",text:`Entnahme${w.reason?": "+w.reason:""}`,gruppe:"",menge:1,gv:"Auszahlung",schluessel:7,brutto:b,ohneSteuerbezug:true}],brutto:b,zahlTyp:"Bar",zahlName:"Bargeld",zahlBetrag:b,unbekannteZahlart:null,
+      pos:[{artNr:"",text:`Entnahme${w.reason?": "+w.reason:""}`,gruppe:"",menge:1,gv:transit?"Geldtransit":"Auszahlung",schluessel:transit?5:7,brutto:b,ohneSteuerbezug:true}],brutto:b,zahlTyp:"Bar",zahlName:"Bargeld",zahlBetrag:b,unbekannteZahlart:null,
       hinweise:{stammdaten:0,unbekannt:0,rest:false,gekuerzt:false},referenz:null,notiz:w.note||""};
+  }
+
+  // ---- processData der TSE (Anhang I): <Vorgangstyp>^<Brutto 19 %>_<7 %>_<10,7 %>_<5,5 %>_<0 %>^<Zahlungen> ------------
+  // null = Zuordnung nicht bestimmbar (Schlüssel 7). Dann wird nichts geraten, der Vorgang geht ohne Vorgangsdaten an den Dienst.
+  const STEUER_PLATZ={1:0,11:0,2:1,12:1,3:2,4:3,5:4,6:4};
+  function vorgangsdaten(art,satz){
+    const vorher=fremdeSaetze;fremdeSaetze=new Map();
+    try{
+      const b=art==="trinkgeld"?belegAusTrinkgeld(satz):art==="entnahme"?belegAusEntnahme(satz):bonAufbereiten(satz,new Map());
+      const c=[0,0,0,0,0];
+      for(const p of b.pos){const i=STEUER_PLATZ[p.schluessel];if(i===undefined)return null;c[i]+=Math.round(p.brutto*100)}
+      const zahl=v=>(v/100).toFixed(2),z=Math.round(b.zahlBetrag*100);
+      return `${b.bonTyp}^${c.map(zahl).join("_")}^${z?`${zahl(z)}:${b.zahlTyp}`:""}`;
+    }finally{fremdeSaetze=vorher}
   }
 
   // ---- Gesamter Export ------------------------------------------------------------------------------------------------
@@ -213,7 +232,8 @@
     // 19.12.2026 (zweite Prüfung): Auch das zurückgebuchte Trinkgeld eines stornierten Bons (Minus-Betrag) gehört in den Export -
     // vorher fehlte es, und die Barzahlungen des Abschlusses lagen um das Trinkgeld zu hoch.
     for(const t of e.trinkgeld||[]){if(!t||!t.id||t.training||gesehen.has(t.id)||Math.abs(num(t.amount))<0.005)continue;gesehen.add(t.id);belege.push(belegAusTrinkgeld(t))}
-    for(const w of e.entnahmen||[]){if(!w||!w.withdrawalId||w.training||gesehen.has(w.withdrawalId)||Math.abs(num(w.amount))<0.005)continue;gesehen.add(w.withdrawalId);belege.push(belegAusEntnahme(w))}
+    // 1.5.0: Eine Reklamationsauszahlung mit eigenem Rückerstattungs-Bon steht schon als Bon im Export - das Protokoll dazu nicht noch einmal zählen.
+    for(const w of e.entnahmen||[]){if(!w||!w.withdrawalId||w.training||gesehen.has(w.withdrawalId)||Math.abs(num(w.amount))<0.005||(w.complaint?.refundTransactionId&&gesehen.has(w.complaint.refundTransactionId)))continue;gesehen.add(w.withdrawalId);belege.push(belegAusEntnahme(w))}
     const ort=new Map();const ohneAbschluss=[];
     for(const b of belege){
       const liste=jeKasse.get(b.registerId)||[],a=liste.find(x=>b.t>x.ab&&b.t<=x.bisMs);
@@ -281,7 +301,7 @@
     if(!gewaehlt.length)befund("fehler","KEIN-ABSCHLUSS","Im gewählten Zeitraum gibt es keinen Tagesabschluss. Ohne Abschluss kann nichts exportiert werden.");
     if(fehlt.length)befund("fehler","UNTERNEHMEN-UNVOLLSTAENDIG",`Angaben zum Unternehmen fehlen: ${fehlt.join(", ")}. Bitte in den Einstellungen des PC-Managers eintragen.`);
     if(unsigniert&&!signiert)befund("fehler","TSE-FEHLT",`Kein Vorgang trägt eine TSE-Signatur (die Kasse wurde ohne TSE betrieben). Die Datei transactions_tse.csv nennt das je Vorgang, tse.csv ist leer.`,unsigniert);
-    else if(unsigniert)befund("fehler","TSE-FEHLT",`Vorgänge ohne TSE-Signatur (${signiert} sind signiert). Mögliche Ursachen: TSE war nicht erreichbar, die Signatur ist noch nicht beim PC-Manager angekommen, oder die Vorgangsart wird an der Kasse noch nicht signiert (Storno, Reklamation, Trinkgeld, Entnahme).`,unsigniert);
+    else if(unsigniert)befund("fehler","TSE-FEHLT",`Vorgänge ohne TSE-Signatur (${signiert} sind signiert). Mögliche Ursachen: TSE war nicht erreichbar, die Signatur ist noch nicht beim PC-Manager angekommen, oder der Vorgang stammt aus der Zeit vor Kassenstand r170 (Storno, Reklamation, Trinkgeld und Entnahme wurden vorher nicht signiert).`,unsigniert);
     for(const [serie,fehlt] of stammLuecken)befund("fehler","TSE-STAMMDATEN-FEHLEN",`TSE ${serie}: in tse.csv fehlen ${fehlt.join(", ")}. Der TSE-Dienst am Mini-PC muss diese Angaben mitliefern.`);
     if(ohneAbschluss.length)befund("fehler","BELEG-OHNE-ABSCHLUSS",`Vorgänge im Zeitraum gehören zu keinem Tagesabschluss und fehlen deshalb im Export (Summe ${geld(ohneAbschluss.reduce((s,b)=>s+b.brutto,0))}). Erst den Tagesabschluss der Kasse machen, dann neu exportieren.`,ohneAbschluss.length);
     if(zaehler.unbekannt)befund("fehler","STEUERSATZ-UNBEKANNT","Positionen ohne bestimmbaren Steuersatz (Artikel nicht im Artikelstamm, Paket oder Rabatt über verschiedene Steuersätze, Bon ohne Einzelbeträge). Sie stehen mit Umsatzsteuerschlüssel 7 „UmsatzsteuerNichtErmittelbar“ im Export.",zaehler.unbekannt);
@@ -306,7 +326,7 @@
     if(zaehler.ohneNr)befund("warnung","BON-NR","Bons ohne Zahl in der Bon-Nummer (BON_NR bleibt leer).",zaehler.ohneNr);
     if(gewaehlt.length){
       befund("hinweis","Z-NR","Die Nummer des Kassenabschlusses (Z_NR) vergibt der Export: fortlaufend je Kasse in der Reihenfolge der Abschlüsse, die der PC-Manager kennt. Die Kasse selbst führt keine solche Nummer.");
-      befund("hinweis","ANNAHMEN","Zuordnung: Personal/Helfer = AVSachbezug · Trinkgeld = TrinkgeldAN (an die Mitglieder, Schlüssel 5) · Entnahme = Auszahlung · Verkauf auf Kundenkonto = Forderungsentstehung · Gutschein-Einlösung = MehrzweckgutscheinEinloesung · Steuersatz 0 % = Schlüssel 5 „Nicht Steuerbar“. Bitte steuerlich prüfen lassen.");
+      befund("hinweis","ANNAHMEN","Zuordnung: Personal/Helfer = AVSachbezug · Trinkgeld = TrinkgeldAN (an die Mitglieder, Schlüssel 5) · Entnahme = Auszahlung, „Bank / Tresor“ = Geldtransit · Verkauf auf Kundenkonto = Forderungsentstehung · Gutschein-Einlösung = MehrzweckgutscheinEinloesung · Steuersatz 0 % = Schlüssel 5 „Nicht Steuerbar“. Bitte steuerlich prüfen lassen.");
       befund("hinweis","TRAINING",training?`${training} Übungsbon(s) lagen vor und wurden nicht exportiert.`:"Übungsbons bleiben auf der Kasse und sind nicht im Export (die DSFinV-K sieht dafür AVTraining vor).");
     }
     const fehler=befunde.filter(b=>b.stufe==="fehler").length,warnungen=befunde.filter(b=>b.stufe==="warnung").length;
@@ -355,6 +375,6 @@
     return out;
   }
 
-  const api={VERSION,TAXONOMIE,tabellen,baue,berichtText,zip,crc32};
+  const api={VERSION,TAXONOMIE,tabellen,baue,vorgangsdaten,berichtText,zip,crc32};
   global.KCDsfinvkExportCore=api;if(typeof module!=="undefined"&&module.exports)module.exports=api;
 })(typeof window!=="undefined"?window:globalThis);
