@@ -41,7 +41,7 @@ Der Prüfschritt schlägt fehl, solange ein Name nicht wörtlich im Programm ste
 1. Jede `<b class="ui">`-Beschriftung muss wörtlich in `pc-manager/`, `shared/`, `pos/`, `starter/`,
    `markt-kasse-suite/backend-source/` oder `cores/` stehen (ohne `vendor/`, `*.min.js`, Daten). Sonst Abbruch.
 2. Das Wort „Admin“ darf im Text nicht vorkommen (Wunsch Betreiber). Die Bildschirmfotos prüft das nicht –
-   dort steht derzeit noch „Admin-Bereich“ oben in der Seitenleiste (`pc-manager/manager-navigation-extras-v011.js`).
+   seit r169 steht dort „Verwaltungsbereich“; die Fotos im PDF sind noch vom 17.12. und zeigen den alten Namen.
 3. Alle Bilder müssen geladen sein, kein Platzhalter darf offen bleiben, Seitenzahlen müssen sich stabilisieren.
 
 ## Sicherheit bei den Fotos

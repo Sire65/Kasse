@@ -104,7 +104,7 @@
     const d = s.daten;
     if (!d.eingerichtet) {
       inhalt.innerHTML = 'Dieser PC sendet <strong>nichts</strong> nach Hause. Soll der PC-Manager zu Hause die Buchungen dieses Stands sehen, '
-        + 'einmal hier den PC als Stand anmelden (dazu oben bei Supabase als Admin angemeldet sein).';
+        + 'einmal hier den PC als Stand anmelden (dazu oben bei Supabase als Verwalter angemeldet sein).';
       knoepfe.innerHTML = '<button type="button" class="primary" id="kcSbAnmelden">🌐 Diesen PC als Stand anmelden</button>';
       el('kcSbAnmelden').onclick = anmelden;
       return;
@@ -176,13 +176,13 @@
 
   async function anmelden() {
     const sb = global.KCSupabase;
-    if (!sb || !sb.istAngemeldet || !sb.istAngemeldet()) { alert('Bitte zuerst oben im PC-Manager bei Supabase anmelden (Admin-Konto).'); return; }
+    if (!sb || !sb.istAngemeldet || !sb.istAngemeldet()) { alert('Bitte zuerst oben im PC-Manager bei Supabase anmelden (Verwalter-Konto).'); return; }
     const name = prompt('Name des Stands (erscheint zu Hause):', 'Weihnachtsmarkt');
     if (!name) return;
     let neu;
     try { neu = await sb.rufeFunktionAuf('kc_stand_anlegen', { p_name: name }); }
     catch (e) {
-      alert(/nur_fuer_admins/.test(e.message) ? 'Anmelden nicht möglich: Ihr Supabase-Konto ist kein Admin des Vereins.\n\nLösung: mit einem Admin-Konto anmelden.'
+      alert(/nur_fuer_admins/.test(e.message) ? 'Anmelden nicht möglich: Ihr Supabase-Konto ist kein Verwalter des Vereins.\n\nLösung: mit einem Verwalter-Konto anmelden.'
         : /kc_stand_anlegen|function|404/i.test(e.message) ? 'Supabase kennt die Stand-Brücke noch nicht.\n\nLösung (Betreuer): supabase/migrations/20261113_kc_stand_bruecke.sql einspielen.'
         : `Anmelden fehlgeschlagen: ${e.message}\n\nLösung: Internet prüfen und erneut versuchen.`);
       return;

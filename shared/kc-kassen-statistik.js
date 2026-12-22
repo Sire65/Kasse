@@ -23,6 +23,11 @@
 // Build 1.1.0 (KICC-F-118 KASSE-STATISTIK-AUSLASTUNG, 12.12.2026): wie Club-App 4.51.0 – Buchungen je 5 Min. als Balken im
 // Antwortzeit-Diagramm (nur die ANZAHL, vom Mini-PC gezählt, Feld buchungen), Liste „Langsame Momente“ und Tages-Fazit als Ampel.
 // Fehlt die Buchungszahl (älterer Mini-PC), bleibt sie null: Ampel grau „keine Aussage“, nie grün.
+//
+// Build 1.2.0 (KC-PCM-STATISTIK-BEDIENTEMPO, 22.12.2026): Abschnitt „Bedienung am Tablet“ – je Kasse und Tag der Wechsel der
+// Warengruppe (KC-KASSE-WECHSEL-MESSUNG), Hänger und Bon-Speicherung (KC-KASSE-HAENGER-MESSUNG). Die Zahlen misst das Tablet,
+// der Mini-PC fasst sie je 5 Minuten zusammen; bisher standen sie nur in der Tabelle. Nur im PC-Manager (unterhalb der Kopie).
+// Fehlt eine Messung (ältere Kasse, älterer Mini-PC, zu Hause ohne die Lese-Migration), steht „unbekannt“ da – nie 0.
 (function (global) {
   'use strict';
   // ==== KOPIE-ANFANG kc-clubapp teile/kassenlive.js (4.51.0, KICC-F-118) – nicht hier ändern ====
@@ -235,6 +240,10 @@ function kstFazitHtml(fz) {
   const berlinTag = (ms) => BERLIN_TAG.format(new Date(ms));
   const zahl = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
+  // KC-PCM-STATISTIK-BEDIENTEMPO: Feld der Ansicht ← Feld des Dienstes (wie in kassen-statistik.js des Mini-PCs).
+  const TEMPO_FELDER = [['wechsel_anzahl', 'wechselAnzahl'], ['wechsel_ms_max', 'wechselMaxMs'], ['haenger_anzahl', 'haengerAnzahl'],
+    ['haenger_ms_max', 'haengerMaxMs'], ['speichern_anzahl', 'speichernAnzahl'], ['speichern_ms_max', 'speichernMaxMs']];
+
   // Die EINE Stelle, an der camelCase (Dienst) zu den Spaltennamen der Club-App wird. Fehlende Werte bleiben
   // null (unbekannt) – nie 0, sonst sähe eine Lücke wie „0 ms“ oder „0 % Akku“ aus.
   function ausDienst(z) {
@@ -244,7 +253,10 @@ function kstFazitHtml(fz) {
       sek_verbunden: z.sekVerbunden || 0, sek_standby: z.sekStandby || 0, sek_weg: z.sekWeg || 0,
       abbrueche: z.abbrueche || 0, standby_wechsel: z.standbyWechsel || 0, akku_min: zahl(z.akkuMin), geaendert_am: z.geaendertUm || null,
     };
-    if (z.start !== undefined) { x.fenster_start = z.start; x.abgeschlossen = !!z.abgeschlossen; x.buchungen = zahl(z.buchungen); }
+    if (z.start !== undefined) {
+      x.fenster_start = z.start; x.abgeschlossen = !!z.abgeschlossen; x.buchungen = zahl(z.buchungen);
+      for (const [feld, quelle] of TEMPO_FELDER) x[feld] = zahl(z[quelle]);
+    }
     else { x.fenster = z.fenster || 0; x.erstes_fenster = z.erstesFenster || null; x.letztes_fenster = z.letztesFenster || null; }
     return x;
   }
@@ -302,6 +314,52 @@ function kstFazitHtml(fz) {
     return { heute, tag: t, schwellen: SCHWELLEN, fenster, tage, buchungen: {} };
   }
 
+  // ---------- KC-PCM-STATISTIK-BEDIENTEMPO: Wechsel der Warengruppe, Hänger, Bon-Speicherung ----------
+  // Je Kasse über den Tag: Anzahl = Summe der bekannten Fenster, längster Wert = Höchstwert. null = in keinem Fenster gemessen.
+  const TEMPO_ARTEN = [['wechsel', 'Wechsel der Warengruppe'], ['haenger', 'Hänger (Bildschirm über 1 s ohne Reaktion)'], ['speichern', 'Bon speichern']];
+  function tempoSumme(fenster) {
+    const s = {};
+    for (const f of fenster || []) {
+      const x = s[f.kasse || '?'] || (s[f.kasse || '?'] = { kasse: f.kasse || '?', fenster: 0, wechsel: null, wechselMax: null, haenger: null, haengerMax: null, speichern: null, speichernMax: null });
+      x.fenster++;
+      for (const [art] of TEMPO_ARTEN) {
+        const n = zahl(f[`${art}_anzahl`]), m = zahl(f[`${art}_ms_max`]);
+        if (n !== null) x[art] = (x[art] || 0) + n;
+        if (m !== null) x[`${art}Max`] = Math.max(x[`${art}Max`] ?? 0, m);
+      }
+    }
+    return Object.values(s).sort((a, b) => String(a.kasse).localeCompare(String(b.kasse)));
+  }
+  // Ein Fenster gilt als langsam bedient: Hänger gezählt, oder Wechsel/Bon-Speicherung ab der gelben Schwelle (1 s).
+  const tempoLangsam = (f, sw) => (zahl(f.haenger_anzahl) || 0) > 0 || (zahl(f.wechsel_ms_max) ?? -1) >= sw.gelbMs || (zahl(f.speichern_ms_max) ?? -1) >= sw.gelbMs;
+  const tempoMarke = (ms, sw) => { const st = kstAntwortStufe(ms, sw); return st === 'fehlt' ? ' ❌' : st === 'warn' ? ' ⚠️' : ''; };
+  const TEMPO_LISTE_MAX = 40;
+  function tempoHtml(fenster, sw) {
+    const summen = tempoSumme(fenster);
+    if (!summen.length) return '';
+    const zelle = (n, max, mitMarke = true) => (n === null ? '<span data-kstempo-unbekannt="1">unbekannt</span>'
+      : n === 0 ? '0×' : `${n}× · längster ${kstMs(max)}${mitMarke ? tempoMarke(max, sw) : ''}`);
+    const nichts = summen.every((s) => s.wechsel === null && s.haenger === null && s.speichern === null);
+    // Ein Hänger ist schon ab 1 s gezählt – dort sagt die Marke nichts Neues, darum nur ab Rot (3 s).
+    const tabelle = `<div class="ks-tab"><table data-kstempo="${summen.length}"><thead><tr><th>Kasse</th><th>Wechsel der Warengruppe</th><th>Hänger (über 1 s ohne Reaktion)</th><th>Bon speichern</th></tr></thead><tbody>
+      ${summen.map((s) => `<tr data-kstempo-kasse="${esc(s.kasse)}"><td>${esc(klKasseName(s.kasse))}</td><td>${zelle(s.wechsel, s.wechselMax)}</td>
+        <td>${s.haenger === null ? zelle(null) : s.haenger === 0 ? '0×' : `${s.haenger}× · längster ${kstMs(s.haengerMax)}${kstAntwortStufe(s.haengerMax, sw) === 'fehlt' ? ' ❌' : ' ⚠️'}`}</td><td>${zelle(s.speichern, s.speichernMax)}</td></tr>`).join('')}
+    </tbody></table></div>`;
+    const langsam = (fenster || []).filter((f) => tempoLangsam(f, sw)).sort((x, y) => String(x.fenster_start).localeCompare(String(y.fenster_start)) || String(x.kasse).localeCompare(String(y.kasse)));
+    const wert = (n, max) => (n === null ? 'unbekannt' : n === 0 ? '–' : `${n}× · ${kstMs(max)}${tempoMarke(max, sw)}`);
+    const liste = nichts ? '' : !langsam.length
+      ? `<p class="hinweis ks-hinweis" data-kstempo-ruhig="1">Keine langsame Bedienung gemessen (kein Hänger, kein Wechsel und keine Bon-Speicherung ab ${kstMs(sw.gelbMs)}).</p>`
+      : `<p class="ks-hinweis" style="margin-top:10px"><b>🐢 Zeiten mit langsamer Bedienung</b> (Hänger, oder Wechsel und Bon-Speicherung ab ${kstMs(sw.gelbMs)})</p><div class="ks-tab"><table data-kstempo-langsam="${langsam.length}"><thead><tr><th>Uhrzeit</th><th>Kasse</th><th>Wechsel</th><th>Hänger</th><th>Bon speichern</th><th>Buchungen</th></tr></thead><tbody>
+        ${langsam.slice(0, TEMPO_LISTE_MAX).map((f) => { const s0 = Date.parse(f.fenster_start), n = kstBuchZahl(f);
+          return `<tr><td>${kstUhr(s0)}–${kstUhr(s0 + KST_FENSTER_MS)}</td><td>${esc(klKasseName(f.kasse))}</td><td>${wert(zahl(f.wechsel_anzahl), zahl(f.wechsel_ms_max))}</td>
+            <td>${wert(zahl(f.haenger_anzahl), zahl(f.haenger_ms_max))}</td><td>${wert(zahl(f.speichern_anzahl), zahl(f.speichern_ms_max))}</td><td>${n === null ? 'unbekannt' : n}</td></tr>`; }).join('')}
+      </tbody></table></div>${langsam.length > TEMPO_LISTE_MAX ? `<p class="ks-hinweis"><small>Die ersten ${TEMPO_LISTE_MAX} von ${langsam.length} Zeiten.</small></p>` : ''}`;
+    const fuss = nichts
+      ? `<p class="ks-hinweis ks-warn" data-kstempo-fehlt="1"><small>⚠️ Für diesen Tag liegt keine Messung vor${Z.fern ? ' (zu Hause kommen diese Werte erst nach der Supabase-Migration zum Lesen an)' : ' (Kasse oder Mini-PC noch ohne die Messung)'}. Das heißt nicht, dass die Bedienung schnell war.</small></p>`
+      : `<p class="ks-hinweis"><small>Das Tablet misst selbst: Wechsel = vom Antippen einer Warengruppe bis die Artikel neu gezeichnet sind; Hänger = Bildschirm über 1 s ohne Reaktion; Bon speichern = Dauer der Speicherung. Je 5 Min. sieht man die Anzahl und den längsten Wert. ⚠️ ab ${kstMs(sw.gelbMs)}, ❌ ab ${kstMs(sw.rotMs)}. „unbekannt“ = die Kasse hat diese Zahl nicht geschickt.</small></p>`;
+    return `<h4 class="ks-h">👆 Bedienung am Tablet (Wechsel der Warengruppe, Hänger, Bon speichern)</h4>${tabelle}${liste}${fuss}`;
+  }
+
   // Seite wie kstHtml() der Club-App; Unterschiede: Kopfzeile nennt den Mini-PC-Dienst statt Server/Stand,
   // keine Buchungsstriche. Klassen mit Präfix ks- wie in der Club-App, Stil auf .kc-kst begrenzt.
   function html(tag) {
@@ -340,6 +398,7 @@ function kstFazitHtml(fz) {
       <h4 class="ks-h">🕒 Tagesleiste</h4>${legende}${zeilen((k) => kstLeisteSvg(nur(k), [], a))}
       <h4 class="ks-h">⏱️ Antwortzeit (Linie typisch, Punkte langsamste) und Buchungen (Balken je 5 Min.)</h4>${zeilen((k) => kstAntwortSvg(nur(k), a, sw, bMax))}
       <h4 class="ks-h">🐢 Langsame Momente (Spitze ab ${kstMs(sw.rotMs)} oder Zeit „weg“)</h4>${kstLangsamHtml(d.fenster, sw)}
+      ${tempoHtml(d.fenster, sw)}
       <h4 class="ks-h">🔴 Verbindung weg ↔ 🌙 Bildschirm dunkel</h4>${kstBalkenHtml(summen)}
       <h4 class="ks-h">🔋 Akku (niedrigster Stand je 5 Min.)</h4>${zeilen((k) => kstAkkuSvg(nur(k), a))}`) + `
       <h4 class="ks-h">📅 Markttage im Vergleich</h4>${kstTageHtml(d.tage, sw)}
@@ -347,7 +406,7 @@ function kstFazitHtml(fz) {
   }
 
   global.KCKassenStatistik = {
-    version: '1.1.0', DIENST, SCHWELLEN, ausDienst, laden, html, tagesDaten, tagPlus, berlinTag, zustand: Z,
+    version: '1.2.0', DIENST, SCHWELLEN, ausDienst, laden, html, tagesDaten, tagPlus, berlinTag, tempoSumme, tempoHtml, zustand: Z,
     // für den Gleichheitstest
     kst: { kstSumme, kstAchse, kstLeisteSvg, kstAntwortSvg, kstAkkuSvg, kstBalkenHtml, kstTabelleHtml, kstTageHtml, kstVerfuegbar, kstAntwortStufe, kstMs, kstDauer,
       kstBuchMax, kstVielGrenze, kstLangsamHtml, kstFazit, kstFazitHtml },

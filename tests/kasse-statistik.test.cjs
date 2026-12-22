@@ -211,8 +211,8 @@ function kasseLaufen() {
         && lies('pc-manager/kc-kassen-statistik.css') === lies('schulung/pc-manager/kc-kassen-statistik.css'));
       for (const d of ['pc-manager', 'schulung/pc-manager']) {
         const h = lies(d + '/index.html');
-        const iLive = h.indexOf('<script src="kc-live-monitor.js'), iMod = h.indexOf('../shared/kc-kassen-statistik.js?build=1.1.0'), iMgr = h.indexOf('kc-kassen-statistik-manager.js?build=1.0.0');
-        p(`${d}: laedt Modul 1.1.0 und Reiter 1.0.0 nach dem Live-Monitor, Stil dazu`, iLive > 0 && iMod > iLive && iMgr > iMod && h.includes('kc-kassen-statistik.css?build=1.0.0'));
+        const iLive = h.indexOf('<script src="kc-live-monitor.js'), iMod = h.indexOf('../shared/kc-kassen-statistik.js?build=1.2.0'), iMgr = h.indexOf('kc-kassen-statistik-manager.js?build=1.0.0');
+        p(`${d}: laedt Modul 1.2.0 und Reiter 1.0.0 nach dem Live-Monitor, Stil dazu`, iLive > 0 && iMod > iLive && iMgr > iMod && h.includes('kc-kassen-statistik.css?build=1.0.0'));
       }
       p('Stufe 4: kc-live-monitor.js unveraendert (Reiter kommt von aussen)', !/kassen-statistik|KCKassenStatistik/.test(lies('pc-manager/kc-live-monitor.js')));
 
@@ -510,7 +510,7 @@ function kasseLaufen() {
       fz.window = fz;
       vm.runInContext(lies('shared/kc-kassen-statistik.js'), vm.createContext(fz), { filename: 'kc-kassen-statistik.js' });
       const S = fz.KCKassenStatistik, C = club.k, M = S.kst, sw = S.SCHWELLEN;
-      p('Auslastung: Modul Build 1.1.0', S.version === '1.1.0');
+      p('Auslastung: Modul Build 1.2.0', S.version === '1.2.0');
       const d = (kasse, utc, x = {}) => ({ kasse, start: `2026-12-11T${utc}:00.000Z`, tag: '2026-12-11', lebenszeichen: 20, antwortTypischMs: 180, antwortMaxMs: 600, antwortAnzahl: 19,
         sekVerbunden: 300, sekStandby: 0, sekWeg: 0, abbrueche: 0, standbyWechsel: 0, akkuMin: 70, abgeschlossen: 1, geaendertUm: 'x', buchungen: 5, ...x });
       const dienst = [d('KASSE-01', '11:00', { antwortMaxMs: 90000, buchungen: 1 }), d('KASSE-02', '16:00', { antwortMaxMs: 105000, buchungen: 2 }),

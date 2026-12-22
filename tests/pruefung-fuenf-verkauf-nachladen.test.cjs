@@ -13,7 +13,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (5 min) übersc
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pos', 'schulung/pos']) {
     const a = lies(d + '/app.js'), h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r168-zettel')));
+    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r169-bedientempo')));
     { const s = a.slice(a.indexOf('async function completeSale('), a.indexOf('async function completeSale(') + 20000);
       pr(`${d}: completeSale führt zusammen statt zu überschreiben`, s.includes('const txStart=training?readTrainingTransactions():readTransactions();') && s.includes('if(aktuell===txStart){if(training)_trainingTxCache=rows;else _txCache=rows}') && s.includes('else saveTransactions(T.inBuchungsreihenfolge(T.mergeRows(rows,aktuell)),training)}')); }
   }

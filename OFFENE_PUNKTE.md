@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 22.12.2026, live: r168** (`0.31.3.6-r168-zettel`). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 22.12.2026, live: r168** (`0.31.3.6-r168-zettel`); r169 (`0.31.3.6-r169-bedientempo`) liegt auf dem Zweig `claude/fehler-22-12` und ist noch nicht eingespielt. Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -29,6 +29,7 @@ Behoben und eingespielt mit r168 (PR #257). Einzelheiten: `PRUEFUNG_FUENF_KORREK
 - [x] Migration `20261221_kc_pcm_tabellen_sperrliste.sql` (M16)
 - [x] Migration `20261222_kc_stand_auftrag_nachricht_entfernen.sql` (N10)
 - [ ] Im Betrieb ansehen: eine Geldübergabe zweimal senden – die zweite Antwort ist OK, der Status bleibt
+- [ ] Migration `20261222_kc_kassen_statistik_tempo_lesen.sql` (r169, Bedienung am Tablet zu Hause lesen)
 
 **Am Stand-PC** (aus den Chats übernommen, vor Ort nicht geprüft)
 - [ ] Sicherung auf USB und zweite Kopie, bevor Tablets geleert werden
@@ -38,7 +39,7 @@ Behoben und eingespielt mit r168 (PR #257). Einzelheiten: `PRUEFUNG_FUENF_KORREK
 - [ ] Verzehraufstellung mit echten Daten prüfen
 
 **Am Tablet ausprobieren** (aus den Chats übernommen)
-- [ ] r163–r168: zuerst PC-Manager, dann Kassen aktualisieren. Die Prüfpunkte stehen je Build in `PRUEFUNG_FUENF_KORREKTUR.md`
+- [ ] r163–r169: zuerst PC-Manager, dann Kassen aktualisieren. Die Prüfpunkte stehen je Build in `PRUEFUNG_FUENF_KORREKTUR.md`
 - [ ] Schulungskasse am iPad: Scannen im Vollbild (Befund 09.09.2026)
 - [ ] Bon-Zeile, Favoriten, Warnung bei Ausfall des Kassen-PCs, Schulungssperre, persönliche Einstellungen
 
@@ -59,8 +60,10 @@ Behoben und eingespielt mit r168 (PR #257). Einzelheiten: `PRUEFUNG_FUENF_KORREK
 - [ ] Signierung von Storno, Reklamation, Trinkgeld und Entnahme (nach K1)
 - [ ] N20, Teil Regel 3: Ausgabegefäß-Modul umhüllt den Rezept-Kern (Architekturentscheidung)
 - [ ] Tablet-Neustart ohne Kassen-PC: Bildschirm bleibt leer, bis der PC läuft (`SUPERGAU_PRUEFUNG.md`)
-- [ ] Statistik im PC-Manager zeigt den Warengruppen-Wechsel noch nicht
-- [ ] Handbuch: Kapitel Artikel, Etiketten, Sicherung; Rest-Texte „Admin“ im PC-Manager
+- [x] r169: Statistik im PC-Manager zeigt die Bedienung am Tablet (Wechsel der Warengruppe, Hänger, Bon-Speicherung)
+- [ ] Club-App zeigt die Bedienung am Tablet noch nicht (anderes Repo)
+- [x] r169: Rest-Texte „Admin“ im PC-Manager ersetzt (Verwalter, Hauptverwalter, Verwaltungsbereich)
+- [ ] Handbuch: Kapitel Artikel, Etiketten, Sicherung; Bildschirmfotos neu aufnehmen (zeigen noch „Admin-Bereich“)
 
 ## 6. Entschieden, nicht ändern
 

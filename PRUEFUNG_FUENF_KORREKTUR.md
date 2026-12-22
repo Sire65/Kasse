@@ -664,3 +664,32 @@ Grenze: Verkäufe eines Tablets mit altem Zettel melden weiterhin „Sicherung n
 - [x] `tests/zettel-ungueltig.test.cjs` (20 Prüfungen) und `tests/dashboard-breite.test.cjs` (16) grün, Gegenprobe gegen r167 rot, in der CI-Liste
 - [x] `kassen-start-datenwege` 31/31, `kassen-start-dauerhaft` 55/55, `park-verbinden` grün
 - [ ] am Stand ein Tablet mit altem Zettel öffnen und die Meldung ansehen
+
+# r169 – Bedienung am Tablet in der Statistik, Texte ohne „Admin“
+
+Feature-IDs: **KC-PCM-STATISTIK-BEDIENTEMPO**, **KC-PCM-TEXTE-VERWALTER**. Quelle: `OFFENE_PUNKTE.md`, Abschnitt 5.
+
+| Befund | Korrektur |
+|---|---|
+| Die Tablets messen seit dem 13.12. Hänger und Bon-Speicherung und seit dem 15.12. den Wechsel der Warengruppe. Der Mini-PC speichert die Zahlen, aber kein Bildschirm zeigte sie. | `shared/kc-kassen-statistik.js` 1.2.0: neuer Abschnitt „Bedienung am Tablet“ im Statistik-Reiter des PC-Managers. Je Kasse und Tag stehen die Anzahl und der längste Wert für Wechsel, Hänger und Bon-Speicherung da. Darunter folgt eine Liste der 5-Minuten-Fenster mit langsamer Bedienung. Der Teil steht unterhalb der Kopie aus der Club-App, die Kopie bleibt unverändert. |
+| Zu Hause (Fernmodus) liefert die Lese-Funktion `kc_stand_statistik` die sechs Spalten nicht mit. | Migration `20261222_kc_kassen_statistik_tempo_lesen.sql`: dieselbe Funktion wie am 12.12., dazu sechs Felder je Fenster. Rechte und Admin-Prüfung unverändert, keine Tabelle geändert. |
+| Im PC-Manager standen noch zehn sichtbare Texte mit „Admin“ (Wunsch Betreiber seit r118: „Verwaltung“ und „Hauptverwalter“). | „Verwaltungsbereich“ in der Seitenleiste, „Verwalter“ und „Verwalter-Konto“ bei Personenänderungen und der Stand-Anmeldung, „Hauptverwalter“ beim Übertragungsschlüssel. Namen im Code (Klassen, Funktionen) bleiben. |
+
+**Unbekannt ist nie 0 (Regel 11):** Schickt eine Kasse eine Zahl nicht, steht „unbekannt“ da. Liegt für den Tag gar keine Messung vor, steht ein roter Hinweis da und nicht „keine langsame Bedienung“.
+
+Grenzen (bewusst):
+
+- Die Club-App zeigt die Bedienung noch nicht. Ihre Ansicht liegt in einem anderen Repo.
+- Die Tagessummen der ganzen Saison („Markttage im Vergleich“) enthalten die Bedienung nicht. Der Mini-PC fasst diese Werte nur je 5 Minuten zusammen, sie sind 90 Tage sichtbar.
+- Gemessen werden nur Wechsel über die Knöpfe der Gruppenleiste, nicht über Pfand-Knopf oder Scanner (wie in `KASSE_HAENGER_MESSUNG.md`).
+- In den Prüfdaten der Etiketten steht bei „freigegeben von“ weiter das Wort „Admin“. Das ist ein festgehaltener Nachweis und kein Bedientext.
+- Die Bildschirmfotos im Handbuch (17.12.) zeigen noch „Admin-Bereich“.
+
+## Definition of Done (r169)
+
+- [x] Änderung an der Quelle, Schulung gleich, Rechner neu gebaut, Build angehoben (r169; Statistik-Modul 1.2.0)
+- [x] `tests/kasse-statistik-bedientempo.test.cjs` (31 Prüfungen, mit echtem Mini-PC-Baustein) grün, Gegenprobe gegen r168 bricht ab, in der CI-Liste
+- [x] `tests/pcm-texte-ohne-admin.test.cjs` (18 Prüfungen) grün, in der CI-Liste
+- [x] Sichtprüfung der neuen Tabelle im Browser (1280 px), kein Überlauf
+- [ ] Migration zum Lesen in Supabase ausführen (bis dahin steht zu Hause „unbekannt“)
+- [ ] am Stand nach dem Update im PC-Manager unter Live-Monitor → Statistik den Abschnitt „Bedienung am Tablet“ ansehen
