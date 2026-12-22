@@ -4,6 +4,7 @@
    - echter Verkauf, dann Trainingsverkauf; Storno des Trainingsbons wird abgelehnt (auch über den Knopf-Weg des Hauptverwalters)
    - echte Verkäufe, nächste Bonnummer und Soll-Bargeld bleiben unverändert
    - Storno eines echten Bons geht weiter wie bisher */
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const pw = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const W = path.join(__dirname, '..');
 const OHNE_ECHTSERVER = ['--no-proxy-server', '--host-resolver-rules=MAP *.supabase.co 0.0.0.0, MAP *.supabase.com 0.0.0.0, MAP *.workers.dev 0.0.0.0, MAP speed.cloudflare.com 0.0.0.0, MAP api.github.com 0.0.0.0'];
@@ -15,7 +16,7 @@ let f = 0; const pr = (n, b, z = '') => { console.log(`${b ? '  OK  ' : 'FEHLER'
   const b = await pw.chromium.launch({ args: OHNE_ECHTSERVER });
   try {
     for (const seite of ['pos', 'schulung/pos']) {
-      const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
+      const c = await ohneUebungszwang(b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } }));
       await c.route('**/*', (r) => (r.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? r.continue() : r.abort()));
       await c.routeWebSocket(/.*/, (ws) => ws.close());
       const p = await c.newPage(); const js = []; p.on('pageerror', (e) => js.push(e.message));

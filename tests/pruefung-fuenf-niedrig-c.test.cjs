@@ -3,6 +3,7 @@
    N13 Einzellisten Helfer/Personal: Storno bei der falschen Gruppe/Person, Wert Preis × Menge statt gebuchtem Betrag.
    N18 Import-Kern verwarf Storno-Verweis, Grund, Kunde, Gutscheinnummer → leere references.csv aus dem Manager-Speicher. */
 'use strict';
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const fs = require('fs'), path = require('path'), http = require('http');
 const W = path.join(__dirname, '..');
 let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  OK  ' : 'FEHLER'}  ${name}${z ? '  [' + z + ']' : ''}`); if (!b) f++; };
@@ -14,7 +15,7 @@ const zeilen = (text) => String(text || '').split(/\r?\n/).filter((z) => z.trim(
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pos', 'schulung/pos']) {
     const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Buildkennung r166 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r166-buildkennung')));
+    pr(`${d}: Buildkennung r167 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r167-schulung')));
   }
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const h = lies(d + '/index.html');
@@ -53,7 +54,7 @@ const zeilen = (text) => String(text || '').split(/\r?\n/).filter((z) => z.trim(
     try {
       for (const seite of ['pos', 'schulung/pos']) {
         console.log(`— ${seite}: N3 Bon-Druck —`);
-        const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 }, timezoneId: 'Europe/Berlin' });
+        const ctx = await ohneUebungszwang(b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 }, timezoneId: 'Europe/Berlin' }));
         await ctx.route('**/*', (q) => (q.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? q.continue() : q.abort()));
         await ctx.route(/\/kc-sync-master-data(\?.*)?$/, (q) => q.fulfill({ status: 200, contentType: 'application/json', body: '{"vorhanden":false}' }));
         await ctx.route(/\/kc-sync-(record-event|hoechste-bon|sicherung|pending-command)(\?.*)?$/, (q) => q.abort());
@@ -99,7 +100,7 @@ const zeilen = (text) => String(text || '').split(/\r?\n/).filter((z) => z.trim(
       }
       for (const seite of ['pc-manager', 'schulung/pc-manager']) {
         console.log(`— ${seite}: N13 Einzellisten —`);
-        const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1400, height: 900 }, timezoneId: 'Europe/Berlin' });
+        const ctx = await ohneUebungszwang(b.newContext({ serviceWorkers: 'block', viewport: { width: 1400, height: 900 }, timezoneId: 'Europe/Berlin' }));
         await ctx.route('**/*', (q) => (q.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? q.continue() : q.abort()));
         await ctx.routeWebSocket(/.*/, (ws) => ws.close());
         const p = await ctx.newPage(); const js = []; p.on('pageerror', (e) => js.push(e.message));

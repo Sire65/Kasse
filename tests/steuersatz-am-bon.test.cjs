@@ -1,6 +1,7 @@
 /* KC-KASSE-STEUERSATZ-AM-BON: Der Steuersatz des Artikels steht nach dem Verkauf in der Bonzeile (Feld taxRate).
    Echt im Browser, Kasse und Schulungskopie. Ohne hinterlegten Steuersatz bleibt das Feld weg - es wird nichts geraten. */
 try { require.resolve('playwright'); } catch (e) { console.log('  ueberspringen: Playwright nicht installiert'); process.exit(0); }
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const { chromium } = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const W = path.join(__dirname, '..'), PORT = 8767;
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml' };
@@ -22,7 +23,7 @@ async function verkaufe(p, id) {
   const b = await chromium.launch();
   try {
     for (const seite of ['pos', 'schulung/pos']) {
-      const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' }), p = await ctx.newPage(), js = [];
+      const ctx = await ohneUebungszwang(b.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' })), p = await ctx.newPage(), js = [];
       p.on('pageerror', (e) => js.push(e.message));
       await p.addInitScript(() => { if (!sessionStorage.getItem('kc_test_init')) { sessionStorage.setItem('kc_test_init', '1'); localStorage.setItem('kc_master_v040', JSON.stringify({ registerId: 'KASSE-01', pinLockEnabled: false })); localStorage.setItem('kc_offers_v100', '[]'); } });
       await p.goto(`http://127.0.0.1:${PORT}/${seite}/index.html`); await p.waitForTimeout(1400);

@@ -1,5 +1,7 @@
 /* KC SCHULUNG - beliebig viele Uebungstablets ueber einen QR.                          08.09.2026
  * Aufruf: pos/index.html?schulung=1 (Schulungs-QR aus der Markttag-Uebersicht).
+ * 0.1.2 (KC-SCHULUNG-FEST, r167): In der Schulungskasse (schulung/pos/, KC_SCHULUNG_FEST) laeuft die Schulung immer, auch ohne
+ *   ?schulung=1; ?schulung=0 hat dort keine Wirkung. In der echten Kasse bleibt ?schulung=0 der Rueckweg.
  * - eigene Kennung je Tablet (SCHULUNG-nn, vom Webserver vergeben, danach gemerkt)
  * - Trainingsmodus fest an und nicht abschaltbar: alle Bons in der T-Liste, nie im Umsatz
  * - keine Kopplung an einen Kassendienst (Kassenkonflikt-Sperre bleibt fuer Kasse 1/2)
@@ -8,10 +10,10 @@
 (function (global) {
   'use strict';
   const q = new URLSearchParams(location.search);
-  const LAGER = 'kc.schulung.v1';
+  const LAGER = 'kc.schulung.v1', FEST = global.KC_SCHULUNG_FEST === true;
   let st; try { st = JSON.parse(localStorage.getItem(LAGER) || 'null'); } catch (e) { st = null; }
-  if (q.get('schulung') === '1' && !st) { st = { aktiv: true, kennung: '', name: '', seit: new Date().toISOString() }; localStorage.setItem(LAGER, JSON.stringify(st)); }
-  if (q.get('schulung') === '0' && st) { localStorage.removeItem(LAGER); st = null; }
+  if ((q.get('schulung') === '1' || FEST) && !(st && st.aktiv)) { st = { aktiv: true, kennung: '', name: '', seit: new Date().toISOString() }; localStorage.setItem(LAGER, JSON.stringify(st)); }
+  if (q.get('schulung') === '0' && st && !FEST) { localStorage.removeItem(LAGER); st = null; }
   if (!st || !st.aktiv) return;
   const speichern = () => { try { localStorage.setItem(LAGER, JSON.stringify(st)); } catch (e) { /* voll */ } };
   const basis = location.origin;
@@ -51,7 +53,19 @@
       if (j && j.kennung && !st.kennung) { st.kennung = j.kennung; speichern(); trainingFest(); const b = document.getElementById('kcSchulungBand'); if (b) b.title = bandTitel(); }
     } catch (e) { /* Webserver nicht erreichbar - Schulung laeuft trotzdem, nur ohne Liste */ }
   }
-  function start() { trainingFest(); schalterSperren(); band(); lebenszeichen(); setInterval(lebenszeichen, 30000); setInterval(schalterSperren, 3000); }
+  /* Uebungskonten (bisher in der Schulungs-app.js): KONTO ueben, ohne das Limit eines echten Kontos zu brauchen.
+     Nur in der Schulungskasse - ein Uebungskonto gehoert nie in die echte Kasse. Vorhandene Konten bleiben unberuehrt. */
+  function uebungskonten() {
+    if (!FEST) return;
+    try {
+      const alle = kcAccounts(), neu = [
+        { id: 'ACC-BAUHOF', name: 'Bauhof Werne', status: 'active', validFrom: '2026-09-01', validUntil: '2027-01-31', limit: 500, allowedGroups: ['Speisen', 'Getränke'], allowProducts: [], blockProducts: [], version: 1 },
+        { id: 'ACC-TESTFIRMA', name: 'Testfirma (nur Übung)', status: 'active', validFrom: '2020-01-01', validUntil: '2099-12-31', limit: 99999, allowedGroups: ['Speisen', 'Getränke', 'Pfand', 'Favoriten', 'Kombi', 'Sonstiges'], allowProducts: [], blockProducts: [], version: 1 }
+      ].filter((k) => !alle.some((x) => x.id === k.id)).map((k) => ({ ...k, approvedAt: new Date().toISOString() }));
+      if (neu.length) kcWrite(KC_ACCOUNT_KEY, [...alle, ...neu]);
+    } catch (e) { console.warn('Schulung: Übungskonten', e); }
+  }
+  function start() { trainingFest(); uebungskonten(); schalterSperren(); band(); lebenszeichen(); setInterval(lebenszeichen, 30000); setInterval(schalterSperren, 3000); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   global.KCSchulung = { stand: () => st };
 })(window);

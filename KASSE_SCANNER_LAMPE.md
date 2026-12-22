@@ -19,8 +19,7 @@
 
 ## Nicht geändert
 - Scan-Erkennung, Test-Fenster und Grenzwerte (kc-scanner-status.js) sind unverändert.
-- Schulungskasse: sie hat keine Scanner-Anzeige (das Modul wird dort nicht geladen) – dort gibt es weiterhin
-  drei Lampen. Nur die breitere kleine Kopfzeile gilt auch dort.
+- Schulungskasse: seit r167 dieselbe Scanner-Anzeige wie an der Kasse (KC-SCHULUNG-ANGLEICHEN), vorher nur drei Lampen.
 
 ## Dateien
 - `pos/kc-scanner-status.js` 1.3.0 (Lampe), `pos|schulung/pos/kc-kopf-klein.js` 1.0.1 (Breite),

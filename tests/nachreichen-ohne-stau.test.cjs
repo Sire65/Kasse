@@ -5,6 +5,7 @@
    3. Problemliste zählt bei Feierabend und Startklar mit und wird beim Löschen aus der Ferne mitgelöscht.
    4. Gutscheine werden nur geändert und in Paketen zu höchstens 40 gemeldet; einmal am Tag alles.
    Ohne echten Server (Netzsperre). */
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const pw = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const W = path.join(__dirname, '..');
 const lies = (d) => fs.readFileSync(path.join(W, d), 'utf8');
@@ -29,7 +30,7 @@ let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  O
   const b = await pw.chromium.launch({ args: ['--no-proxy-server'] });
   try {
     for (const seite of ['pos', 'schulung/pos']) {
-      const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
+      const c = await ohneUebungszwang(b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } }));
       await c.route('**/*', (r) => (r.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? r.continue() : r.abort()));
       // Nachgestellter Kassen-Companion: Verhalten je Lauf umschaltbar.
       let modus = 'normal'; const gutscheinPakete = [];

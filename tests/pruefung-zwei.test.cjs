@@ -5,6 +5,7 @@
    4. KC-MANAGER-STORNO-URSPRUNG: Storno eines Personal-/Helferbons verändert Umsatz und Bestand der Analyse nicht.
    5. KC-GESCHAEFTSJAHR-EHRLICH: Der Jahreswechsel-Assistent verspricht keine neue Bonnummer mehr, die es nie gab.
    Ohne echten Server (Netzsperre). */
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const pw = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm');
 const W = path.join(__dirname, '..');
 const lies = (d) => fs.readFileSync(path.join(W, d), 'utf8');
@@ -78,7 +79,7 @@ async function swLauf(datei, { frueher, fehlschlag }) {
   const b = await pw.chromium.launch({ args: OHNE_ECHTSERVER });
   try {
     for (const seite of ['pos', 'schulung/pos']) {
-      const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
+      const c = await ohneUebungszwang(b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } }));
       await c.route('**/*', (r) => (r.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? r.continue() : r.abort()));
       await c.routeWebSocket(/.*/, (ws) => ws.close());
       const p = await c.newPage(); const js = []; p.on('pageerror', (e) => js.push(e.message));

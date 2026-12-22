@@ -4,6 +4,7 @@
    Ersatz wird bei vollem Speicher nicht doppelt gebucht.
    PC-Manager: stornierte Gutscheine zählen weder als ausgegeben noch als eingelöst.
    Ohne echten Server (Netzsperre). */
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const pw = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path'), vm = require('vm');
 const W = path.join(__dirname, '..');
 const lies = (d) => fs.readFileSync(path.join(W, d), 'utf8');
@@ -25,7 +26,7 @@ let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  O
 
   const PORT = Number(process.env.P || 8970); await new Promise((r) => s.listen(PORT, r));
   const b = await pw.chromium.launch({ args: OHNE_ECHTSERVER });
-  const kontext = async (pinSperre) => { const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
+  const kontext = async (pinSperre) => { const c = await ohneUebungszwang(b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } }));
     await c.route('**/*', (r) => (r.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? r.continue() : r.abort())); await c.routeWebSocket(/.*/, (ws) => ws.close());
     await c.addInitScript((sperre) => { if (!localStorage.getItem('kc_master_v040')) localStorage.setItem('kc_master_v040', JSON.stringify({ registerId: 'KASSE-01', registerName: 'Kasse 1', pinLockEnabled: sperre })); }, pinSperre); return c; };
   const seiteAuf = async (c, adresse, start = true) => { const p = await c.newPage(); const js = []; p.on('pageerror', (e) => js.push(e.message)); p.on('dialog', (d) => d.accept().catch(() => {}));

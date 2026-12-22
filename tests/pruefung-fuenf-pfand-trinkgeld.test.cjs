@@ -2,6 +2,7 @@
    Pfand-Bon (Auszahlung) + TRINKGELD bucht nicht mehr still: erst eine Rückfrage wie bei SONDER. Abbrechen → nichts gebucht,
    Bon bleibt offen. Bestätigen → wie bisher (Zahlart pfand-trinkgeld, Trinkgeld „pfand-behalten“). Andere TRINKGELD-Wege unverändert. */
 'use strict';
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const fs = require('fs'), path = require('path'), http = require('http');
 const W = path.join(__dirname, '..');
 let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  OK  ' : 'FEHLER'}  ${name}${z ? '  [' + z + ']' : ''}`); if (!b) f++; };
@@ -12,7 +13,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (5 min) übersc
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pos', 'schulung/pos']) {
     const a = lies(d + '/app.js'), h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Buildkennung r166 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r166-buildkennung')));
+    pr(`${d}: Buildkennung r167 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r167-schulung')));
     pr(`${d}: TRINKGELD bei Pfand-Bon fragt nach`, /if\(state\.cart\.length&&toCents\(due\)<0\)return askConfirm\("Pfand als Trinkgeld buchen\?"[^\n]*\(\)=>pfandAlsTrinkgeldVerbuchen\(\)\);/.test(a));
   }
   pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-fuenf-pfand-trinkgeld.test.cjs'));
@@ -26,7 +27,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (5 min) übersc
     try {
       for (const seite of ['pos', 'schulung/pos']) {
         console.log(`— ${seite} —`);
-        const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 }, timezoneId: 'Europe/Berlin' });
+        const ctx = await ohneUebungszwang(b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 }, timezoneId: 'Europe/Berlin' }));
         await ctx.route('**/*', (q) => (q.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? q.continue() : q.abort()));
         await ctx.route(/\/kc-sync-master-data(\?.*)?$/, (q) => q.fulfill({ status: 200, contentType: 'application/json', body: '{"vorhanden":false}' }));
         await ctx.route(/\/kc-sync-(record-event|hoechste-bon|sicherung|pending-command)(\?.*)?$/, (q) => q.abort());

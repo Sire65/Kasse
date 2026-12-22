@@ -1,3 +1,4 @@
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const assert=require('node:assert/strict');
 const fs=require('fs'),path=require('path'),http=require('http'),vm=require('vm');
 const {chromium}=require('playwright');
@@ -49,7 +50,7 @@ async function close(page){await page.evaluate(()=>{document.querySelectorAll('d
  try{
  for(const prefix of ['', 'schulung/']){
   // Echte Manageroberfläche: Club-Abfrage ersetzen, dann den echten Sendeknopf betätigen.
-  const mc=await browser.newContext({serviceWorkers:'block'}),mp=await mc.newPage();let paket=null;
+  const mc=await ohneUebungszwang(browser.newContext({serviceWorkers:'block'})),mp=await mc.newPage();let paket=null;
   await mc.route('**/*',route=>{const u=new URL(route.request().url());
    if(u.pathname==='/master-data/push'){paket=JSON.parse(route.request().postData());return route.fulfill({status:200,contentType:'application/json',body:'{"revision":9}'});}
    if(u.hostname==='127.0.0.1'&&u.port===String(port))return route.continue();return route.abort();
@@ -60,7 +61,7 @@ async function close(page){await page.evaluate(()=>{document.querySelectorAll('d
   await mp.waitForFunction(()=>document.getElementById('masterDataPushStatus').textContent.includes('Gesendet'));
   test((prefix||'Produktion/')+' Manager sendet vollständige Ausweisliste im Stammdatenpaket',paket?.settings?.haendlerausweise?.ausweise?.length===2&&paket.settings.haendlerausweise.ausweise[1].gesperrt===true);
   await mc.close();
-  const ctx=await browser.newContext({viewport:{width:1366,height:900},serviceWorkers:'block'}),page=await ctx.newPage(),errors=[];
+  const ctx=await ohneUebungszwang(browser.newContext({viewport:{width:1366,height:900},serviceWorkers:'block'})),page=await ctx.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await ctx.route('**/*',route=>{const u=new URL(route.request().url());
    if(u.pathname==='/kc-sync-master-data')return route.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({vorhanden:true,...paket})});

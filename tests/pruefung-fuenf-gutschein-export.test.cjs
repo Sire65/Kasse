@@ -4,6 +4,7 @@
        Zeile MehrzweckgutscheinEinloesung (Schlüssel 5) mit Gutscheinnummer, keine Zahlung, kein ZAHLART-UNBEKANNT.
        Die Kasse schreibt die Gutscheinnummer in den Bon (voucherCode), auch in den schlanken Bon und in den Storno. */
 'use strict';
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const fs = require('fs'), path = require('path'), http = require('http');
 const W = path.join(__dirname, '..');
 let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  OK  ' : 'FEHLER'}  ${name}${z ? '  [' + z + ']' : ''}`); if (!b) f++; };
@@ -55,7 +56,7 @@ function csv(text) {
     try {
       for (const seite of ['pos', 'schulung/pos']) {
         console.log(`— ${seite}: Kasse —`);
-        const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
+        const ctx = await ohneUebungszwang(b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } }));
         await ctx.route('**/*', (q) => (q.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? q.continue() : q.abort()));
         await ctx.route(/\/kc-sync-master-data(\?.*)?$/, (q) => q.fulfill({ status: 200, contentType: 'application/json', body: '{"vorhanden":false}' }));
         await ctx.routeWebSocket(/.*/, (ws) => ws.close());

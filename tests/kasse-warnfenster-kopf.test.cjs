@@ -8,6 +8,7 @@
       Erscheinen tut nichts; BAR schließt den Verkauf über die echte BAR-Taste ab.
    B) Kopfzeile: Voreinstellung wie bisher; „Klein“ über MEHR → Einstellungen; Lämpchen bleiben sichtbar; Meldung groß;
       Leiste groß mit allen Knöpfen, „Zu“, Tipp daneben bucht nichts, geht von selbst zu; Warenkorb bleibt gleich groß. */
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const pw = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const W = path.join(__dirname, '..');
 const OHNE_ECHTSERVER = ['--no-proxy-server', '--host-resolver-rules=MAP *.supabase.co 0.0.0.0, MAP *.supabase.com 0.0.0.0, MAP *.workers.dev 0.0.0.0, MAP speed.cloudflare.com 0.0.0.0, MAP api.github.com 0.0.0.0'];
@@ -19,7 +20,7 @@ const BILD = process.env.BILD || '';
   const PORT = Number(process.env.P || 8994); await new Promise((r) => s.listen(PORT, r));
   const b = await pw.chromium.launch({ args: OHNE_ECHTSERVER });
   const oeffnen = async (seite, touch) => {
-    const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 }, hasTouch: touch, deviceScaleFactor: BILD ? 2 : 1 });
+    const c = await ohneUebungszwang(b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 }, hasTouch: touch, deviceScaleFactor: BILD ? 2 : 1 }));
     await c.route('**/*', (r) => (r.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? r.continue() : r.abort()));
     await c.routeWebSocket(/.*/, (ws) => ws.close());
     const p = await c.newPage(); const js = []; p.on('pageerror', (e) => js.push(e.message));
@@ -154,7 +155,7 @@ const BILD = process.env.BILD || '';
       await c.close();
     }
     for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennungen in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => { const t = fs.readFileSync(path.join(W, d, x), 'utf8');
-      return ['app.js?build=0.31.3.6-r166-buildkennung', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-abschluss-erinnerung.css?build=1.4.0', 'kc-kopf-klein.js?build=1.0.1', 'kc-bedienung-farbig.js?build=0.2.0'].every((k) => t.includes(k)); }));
+      return ['app.js?build=0.31.3.6-r167-schulung', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-abschluss-erinnerung.css?build=1.4.0', 'kc-kopf-klein.js?build=1.0.1', 'kc-bedienung-farbig.js?build=0.2.0'].every((k) => t.includes(k)); }));
     pr('Kasse und Schulungskasse: kc-kopf-klein.js und kc-abschluss-erinnerung.js gleich', ['kc-kopf-klein.js', 'kc-abschluss-erinnerung.js', 'kc-abschluss-erinnerung.css'].every((x) => fs.readFileSync(path.join(W, 'pos', x), 'utf8') === fs.readFileSync(path.join(W, 'schulung/pos', x), 'utf8')));
   } finally { await b.close(); s.close(); }
   console.log(f ? `FEHLER: ${f}` : 'PASS kasse-warnfenster-kopf'); process.exit(f ? 1 : 0);

@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r166)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r167)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -501,7 +501,7 @@ Prüfung: `tests/pruefung-fuenf-sicherheit.test.cjs` mit 39 Prüfungen (Manager-
 
 **Noch offen (größere Pakete, nicht in r162):**
 - **N24:** Tippflächen unter 44 px, Warengruppen nur als Symbol (Paket 7). → Am 22.12.2026 vom Betreiber entschieden: bleibt so, siehe Abschnitt r166.
-- **N25:** Die Schulung an den Echtbetrieb angleichen (fehlende Module, Entnahme, Abschluss-QR mit PIN, `?schulung=0`).
+- **N25:** Die Schulung an den Echtbetrieb angleichen (fehlende Module, Entnahme, Abschluss-QR mit PIN, `?schulung=0`). → Erledigt mit r167.
 - **N20, Teil Regel 3:** Das Ausgabegefäß-Modul umhüllt weiterhin den Rezept-Kern. Das gehört in eine Architekturentscheidung.
 
 `kasse-ein-fenster` (Nachstellung „Abgleich verpasst“) schaltet jetzt beide Wege stumm, also Speicher und BroadcastChannel. Sonst greift N6 und nicht das geprüfte Sicherheitsnetz über die Bonnummer.
@@ -609,3 +609,37 @@ Grenzen: Alte Bons werden nicht nachträglich ergänzt, ihr Stand ist nicht beka
 - [x] Build angehoben (r166), Import-Kern 0.5.7, Export-Kern 1.4.6
 - [x] `tests/kasse-build-am-bon.test.cjs` (31 Prüfungen) grün, Gegenprobe gegen r165 rot (25 Fehler), in der CI-Liste
 - [ ] nach dem ersten Markttag: `KASSE_SW_VERSION` im Export ansehen
+
+# r167 – Schulungskasse wie die echte Kasse, Übungsmodus fest (N25)
+
+Feature-IDs: **KC-SCHULUNG-ANGLEICHEN**, **KC-SCHULUNG-FEST**. Entscheidung Betreiber (22.12.2026): angleichen, Feierabend weglassen, Übungsmodus fest.
+
+**Befund:** `schulung/pos/` war eine von Hand nachgezogene Kopie und wich an vielen Stellen ab: fehlende Module, andere Entnahme, Tagesabschluss-Code ohne PIN, andere Bilder und Kacheln. `?schulung=0`, der Trainings-Knopf und die Stoßzeiten schalteten die Übung ab, danach zählten Übungsverkäufe als echter Umsatz.
+
+**Korrektur an der Quelle:**
+- `tools/schulung-angleichen.cjs` baut `schulung/pos/` aus `pos/`. Alle erlaubten Unterschiede stehen in diesem Werkzeug. `--pruefen` meldet jede andere Abweichung, der Test ruft das in der CI auf.
+- `app.js` und `styles.css` sind in beiden Kassen byte-gleich. Kassenprotokoll, Programm-Version und Scanner-Status sind jetzt dabei. Das Kassenprotokoll zeichnet in der Schulung weiterhin nichts auf.
+- Der Übungsmodus ist in der Schulungskasse immer an, auch ohne `?schulung=1`. Knöpfe, Stoßzeiten, Stammdaten, Sicherung und `?schulung=0` ändern daran nichts. Stoßzeiten lassen sich jetzt üben, die Verkäufe bleiben Übungsbons.
+- In der echten Kasse bleibt der Testmodus schaltbar wie bisher.
+
+**Bewusst anders als die echte Kasse:** kein Feierabend, kein Knopf „Marktstart vorbereiten“, eigenes Symbol und eigener App-Name, TRAINING-Band, Sperre nach dem Markt, Beispiel-Dienstplan mit erfundenen Namen, Übungskonten „Testfirma“ und „Bauhof“.
+
+**Weggefallen (nur in der Schulung vorhanden):** Schnellbeträge und Ziffernblock bei der Entnahme, eigenes Ergebnisfenster beim Geldübergabe-Code, Tagesabschluss-Code ohne PIN, eigene Kachelgestaltung und Bilder der „Version 2“, der Hinweis „Tablet ins Querformat drehen“, der Verzicht auf den echten Vollbildmodus.
+
+## Grenzen (bewusst)
+
+- Artikel, Reihenfolge und Einstellungen, die ein Übungstablet schon gespeichert hat, bleiben erhalten. Wer genau den Grundstand der Kasse will, setzt die Daten auf dem Tablet einmal zurück.
+- Hat ein Übungstablet Artikel mit eigenen Fotos importiert, zeigt es diese Fotos, genau wie die echte Kasse. Vorher erzwang die Schulung dort die Standardbilder.
+- Echter Vollbildmodus: Am iPad kam im Vollbild einmal kein Scan an (Befund 09.09.2026). Die Schulung verhält sich jetzt auch hier wie die Kasse.
+- Der Schulungs-PC-Manager ist nicht Teil von N25.
+
+## Tests
+
+29 vorhandene Tests prüfen Buchungen auch in `schulung/pos`. Sie halten den festen Übungsmodus über `ohneUebungszwang` (`tests/hilfe-kasse-browser.cjs`) aus dem Test heraus. Im Programm gibt es dafür keinen Schalter. Die Prüfungen selbst sind unverändert.
+
+## Definition of Done (r167)
+
+- [x] Korrektur an der Quelle, Schulungskasse aus der Kasse gebaut, Rechner neu gebaut
+- [x] Build angehoben (r167), `kc-schulung.js` 0.1.2
+- [x] `tests/schulung-angleichen.test.cjs` (41 Prüfungen) grün, Gegenprobe gegen r166 rot, in der CI-Liste
+- [ ] ein Übungstablet aktualisieren und einmal Verkauf, Entnahme und Stoßzeiten üben
