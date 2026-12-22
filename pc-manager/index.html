@@ -763,7 +763,7 @@
   <div class="secure-card">
     <label>Zielkasse<select id="configRegister"></select></label>
     <label>Passwort für Datei<input id="configPassword" type="password"></label>
-    <label>Admincode<input id="configCode" type="password" inputmode="numeric"></label>
+    <label>Verwaltungscode<input id="configCode" type="password" inputmode="numeric"></label>
     <label>Erster Buchstabe des Namens<input id="configInitial" maxlength="1"></label>
     <label class="check">Bilder einbetten<input id="configImages" type="checkbox" checked></label>
     <button id="createConfig" class="primary">Verschlüsselte .kcpos-Datei erstellen</button>
@@ -776,7 +776,7 @@
   <div class="secure-card">
     <input id="salesFile" type="file" multiple accept=".kcsales">
     <label>Dateipasswort<input id="salesPassword" type="password"></label>
-    <label>Admincode<input id="salesCode" type="password" inputmode="numeric"></label>
+    <label>Verwaltungscode<input id="salesCode" type="password" inputmode="numeric"></label>
     <label>Erster Buchstabe des Namens<input id="salesInitial" maxlength="1"></label>
     <button id="importSales" class="primary">Umsatzdatei entschlüsseln und importieren</button>
     <div id="salesImportResult" class="result"></div>
@@ -1059,7 +1059,7 @@
       <label>Öffentlicher API-Schlüssel
         <input id="syncPublicKey" type="password" placeholder="Nur öffentlicher Client-Schlüssel">
       </label>
-      <p class="hint">Kein Service-Role- oder Admin-Schlüssel im Browser speichern.</p>
+      <p class="hint">Keinen geheimen Supabase-Schlüssel (Service-Role) im Browser speichern.</p>
     </article>
 
     <article class="secure-card">
@@ -1096,7 +1096,7 @@
       <input id="syncEncryption" type="checkbox">
     </label>
     <label>Gemeinsamer Übertragungsschlüssel
-      <input id="syncSecret" type="password" autocomplete="new-password" placeholder="Mindestens 16 Zeichen; nur Admin kennt ihn">
+      <input id="syncSecret" type="password" autocomplete="new-password" placeholder="Mindestens 16 Zeichen; nur der Hauptverwalter kennt ihn">
     </label>
     <p class="help">Der Schlüssel wird nicht in Diagnoseexporte geschrieben. Sender und Empfänger müssen denselben Schlüssel verwenden. Ohne passenden Serveradapter bleibt die Option deaktiviert.</p>
     <div><span id="syncCryptoBadge" class="sync-badge offline">Standardschutz</span></div>
@@ -1268,7 +1268,7 @@
 <script src="kc-kassenprotokoll-manager.js?build=1.0.0"></script>
 <!-- 18.12.2026 KC-PCM-DSFINVK: Finanzamt-Export (amtliche Vorgabe, Rechen-Kern, Ansicht) -->
 <script src="../cores/mwst-core/mwst-core.js?build=1.0.1"></script><script src="../cores/dsfinvk-export-core/dsfinvk-vorgabe-2-4.js?build=2.4"></script><script src="../cores/dsfinvk-export-core/dsfinvk-export-core.js?build=1.5.0"></script><script src="kc-dsfinvk-export.js?build=1.2.2"></script>
-<script src="kc-person-change-intake.js?build=1.1.0"></script>
+<script src="kc-person-change-intake.js?build=1.1.1"></script>
 <!-- 26.11.2026 KC-MANAGER-VERKAEUFE-ABHOLEN: Verkäufe vom Manager-Dienst automatisch in die Auswertungen (Dashboard/Analyse) -->
 <script src="kc-verkaeufe-abholen.js?build=0.3.0"></script>
 <script src="kc-folien-takt.js?build=0.1.0"></script>
@@ -1297,10 +1297,10 @@
 <script src="kc-geraete-leiste.js?build=1.4.0"></script>
 <script src="kc-geraete-info.js?build=1.3.1"></script>
 <!-- KASSE-STATISTIK Stufe 4: Reiter „📈 Statistik“ im Live-Monitor, Darstellung wie Club-App (shared/kc-kassen-statistik.js) -->
-<script src="../shared/kc-kassen-statistik.js?build=1.1.0"></script>
+<script src="../shared/kc-kassen-statistik.js?build=1.3.0"></script>
 <script src="kc-kassen-statistik-manager.js?build=1.0.0"></script>
 <script src="kc-verbindungsdiagnose.js"></script>
-<script src="kc-stand-bruecke-manager.js?build=1.3.1"></script>
+<script src="kc-stand-bruecke-manager.js?build=1.3.2"></script>
 <script src="kc-feierabend-manager.js?build=1.0.0"></script>
 <script src="kc-fernseher-manager.js?build=1.0.0"></script>
 <script src="vendor/pdfjs/pdf.min.js"></script>

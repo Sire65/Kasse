@@ -18,7 +18,7 @@
     <div>
       <p class="verein">Köcheclub Werne · KC MarktKasse</p>
       <h1>PC-Manager – Handbuch</h1>
-      <p class="unter">Version 1 · {{VERSION}} · Stand {{STAND}}</p>
+      <p class="unter">Version 1.1 · {{VERSION}} · Stand {{STAND}}</p>
     </div>
   </div>
   <div class="titeltext">
@@ -228,7 +228,7 @@
     </table>
   </div>
 </div>
-<p>Die übrigen Punkte (Warengruppen, Bonlayout, Geschäftsjahr, Datenaustausch …) richtet der Betreiber ein. Am Markttag lässt du sie in Ruhe.</p>
+<p>Artikel, Etiketten und Sicherung stehen in Kapitel 8. Die übrigen Punkte (Warengruppen, Bonlayout, Geschäftsjahr, Datenaustausch …) richtet der Betreiber ein. Am Markttag lässt du sie in Ruhe.</p>
 
 <h3 id="k3-4">3.4 Versionsanzeige: Kassen und PC-Manager auf demselben Stand</h3>
 <p>Oben links steht zum Beispiel <code>{{VERSIONSZEILE}}</code>. Wichtig ist die <b>Stand-Nummer</b> (hier „{{STANDNUMMER}}“).
@@ -363,9 +363,10 @@
   <figure><img src="bilder/17-dashboard.jpg" alt=""><figcaption>Dashboard mit Demodaten</figcaption></figure>
 </div>
 <ul>
-  <li><b class="ui">📈 Statistik</b> zeigt den Markttag (Umsatz, Bons, Stunden) wie in der Club-App. Ohne Mini-PC steht dort
-    <b class="ui">Mini-PC-Dienst nicht erreichbar</b> – das heißt ausdrücklich <em>nicht</em>, dass die Kassen in Ordnung sind.
-    Die Statistik gibt es nur am Stand-PC.</li>
+  <li><b class="ui">📈 Statistik</b> zeigt die <b>Technik</b> des Markttags: Verbindung, Antwortzeit und Akku je Kasse – keine Beträge. Ohne Mini-PC steht dort
+    <b class="ui">Mini-PC-Dienst nicht erreichbar</b> – das heißt ausdrücklich <em>nicht</em>, dass die Kassen in Ordnung sind.</li>
+  <li><b class="ui">👆 Bedienung am Tablet</b> (weiter unten in der Statistik): je Kasse, wie oft die Warengruppe gewechselt wurde, wie oft das Tablet
+    hängen blieb und wie lange das Speichern eines Bons dauerte. <b>„unbekannt“</b> heißt: nicht gemessen.</li>
   <li>Das <b class="ui">Dashboard</b> (rechtes Bild) zeigt Kennzahlen wie <b class="ui">Gesamtumsatz</b>, <b class="ui">Verkäufe</b>,
     <b class="ui">Ø Bon</b>, <b class="ui">Trinkgeld gesamt</b> (2) und darunter <b class="ui">So setzt sich der Gesamtumsatz zusammen</b>.
     Der gelbe Balken (1) <b class="ui">Achtung: Demodaten aktiv.</b> erscheint nur mit Demodaten – am Markttag darf er nicht da sein.</li>
@@ -610,17 +611,108 @@
   und der Text von <b class="ui">Bericht kopieren</b> aus dem Prüffenster (Abschnitt 4.2).</p>
 </section>
 
+<!-- ===================== 8 Daten pflegen ===================== -->
+<section class="kapitel" id="k8">
+<h2>8 Daten pflegen: Artikel, Etiketten, Sicherung</h2>
+<div class="kasten tipp"><strong>In Ruhe machen, nicht im Verkauf.</strong> Am besten zu Hause oder vor dem Markt. Und vor größeren
+  Änderungen eine Sicherung erstellen (Abschnitt 8.5).</div>
+
+<h3 id="k8-1">8.1 Artikel anlegen und ändern</h3>
+<figure><img src="bilder/22-artikel-grunddaten.jpg" alt=""><figcaption><b class="ui">▣ Stammdaten</b> → <b class="ui">Artikel</b>, Reiter <b class="ui">Grunddaten</b></figcaption></figure>
+<ol class="marken">
+  <li><b class="ui">＋ Neu</b> – leert Nummer und Namen für einen neuen Artikel. Zum Ändern stattdessen den Artikel in der Liste anklicken.</li>
+  <li><b class="ui">💾 Speichern</b> – ohne diesen Knopf ist die Änderung weg.</li>
+  <li><b class="ui">Artikel-Nr.</b> und <b class="ui">Artikelbezeichnung</b> – beides muss ausgefüllt sein.</li>
+  <li><b class="ui">Aktiv</b> – Häkchen weg = der Artikel ist stillgelegt.</li>
+  <li>Die übrigen Reiter: <b class="ui">Verkauf</b> (Preis, Steuersatz), <b class="ui">Pfand/Optionen</b>, <b class="ui">Informationen</b>
+    (Zutaten, Allergene), <b class="ui">Darstellung</b> (Farbe, Bild), <b class="ui">Preishistorie</b>.</li>
+</ol>
+<p><b>Neuer Artikel:</b> 1. <b class="ui">＋ Neu</b> → 2. Nummer, Bezeichnung und <b class="ui">Warengruppe</b> → 3. Reiter <b class="ui">Verkauf</b>:
+  Preis und <b class="ui">Steuersatz</b> wählen (den Satz nimmt das Programm nie von selbst an) → 4. <b class="ui">💾 Speichern</b> →
+  5. an alle Kassen senden (Abschnitt 4.4).</p>
+<div class="kasten achtung"><strong>Stilllegen statt löschen.</strong> <b class="ui">🗑 Löschen</b> lässt sich nicht rückgängig machen.
+  Ohne das Häkchen <b class="ui">Aktiv</b> bleiben alte Verkäufe dem Artikel zugeordnet. Ist etwas nur heute ausverkauft: Abschnitt 5.4.</div>
+
+<h3 id="k8-2">8.2 Preis ändern – sofort oder ab einem Tag</h3>
+<figure><img src="bilder/23-preishistorie.jpg" alt=""><figcaption><b class="ui">Artikel</b>, Reiter <b class="ui">Preishistorie</b></figcaption></figure>
+<ol class="marken">
+  <li><b class="ui">Neuer VK-Preis</b> eintragen.</li>
+  <li><b class="ui">Gültig ab Datum</b> und Uhrzeit wählen.</li>
+  <li><b class="ui">Preisanpassung speichern</b> – die Änderung steht danach in der Liste darunter.</li>
+</ol>
+<ul>
+  <li><b>Sofort:</b> Reiter <b class="ui">Verkauf</b> → <b class="ui">Verkaufspreis brutto</b> → <b class="ui">💾 Speichern</b> → an alle Kassen senden.</li>
+  <li><b>Ab einem Tag:</b> wie im Bild. Der neue Preis gilt nicht von allein an den Kassen: Am Stichtag den PC-Manager <b>neu öffnen</b>
+    (dabei übernimmt er den Preis) und dann <b>an alle Kassen senden</b>.</li>
+  <li><b>Typischer Fehler:</b> Ein Artikel hat schon einen Eintrag in der Preishistorie, und jemand ändert den Preis im Reiter Verkauf.
+    Beim nächsten Öffnen gilt wieder der Preis aus der Preishistorie. Bei diesen Artikeln den Preis immer hier ändern.</li>
+</ul>
+
+<h3 id="k8-3">8.3 Zutaten und Allergene</h3>
+<p><b>Wo:</b> <b class="ui">Artikel</b> → Reiter <b class="ui">Informationen</b>. Hier stehen Zutaten, Zusatzstoffe, Nährwerte und die 14 Allergene.</p>
+<ul>
+  <li>Je Allergen gibt es vier Angaben: <b class="ui">Nicht geprüft</b>, <b class="ui">Enthalten</b>, <b class="ui">Spuren möglich</b>,
+    <b class="ui">Nicht enthalten</b>.</li>
+  <li><b>Nur eintragen, was auf der Packung steht.</b> Weißt du es nicht, bleibt es bei „Nicht geprüft“. Nie raten.</li>
+  <li>Neue Marke gekauft? Dann die Packung neu vergleichen – auch bei gleichem Namen.</li>
+  <li>Danach <b class="ui">💾 Speichern</b> und an alle Kassen senden.</li>
+</ul>
+
+<h3 id="k8-4">8.4 Etiketten drucken</h3>
+<figure><img src="bilder/24-etiketten.jpg" alt=""><figcaption><b class="ui">▣ Stammdaten</b> → <b class="ui">Artikel-Etiketten</b></figcaption></figure>
+<ol class="marken">
+  <li><b class="ui">Artikel</b> und <b class="ui">Etikettengröße</b> wählen (<b class="ui">Klein</b>, <b class="ui">Mittel</b>, <b class="ui">Groß</b>).</li>
+  <li>Häkchen: was auf dem Etikett stehen soll – zum Beispiel <b class="ui">Preis</b>, <b class="ui">Allergene</b>, <b class="ui">Pfandhinweis</b>.</li>
+  <li>Die Vorschau zeigt das Etikett. Vor dem Drucken Preis und Allergene lesen.</li>
+  <li><b class="ui">Drucken / PDF</b> – öffnet das Druckfenster.</li>
+</ol>
+<ul>
+  <li>Fehlt die Zeile „Allergene“, ist beim Artikel nichts eingetragen. Das heißt <b>nicht</b>, dass keine drin sind – erst Abschnitt 8.3 erledigen.</li>
+  <li><b>Preisetiketten aus der Club-App:</b> Sie nehmen den Stand, den der PC-Manager veröffentlicht. Das geschieht beim Senden an die Kassen
+    oder mit <b class="ui">🏷️ Für Preisetiketten in der Club-App veröffentlichen</b> (Seite <b class="ui">Artikel</b>). Dafür musst du bei
+    Supabase angemeldet sein (Abschnitt 2.4).</li>
+  <li>Preis geändert? Dann auch das Etikett neu drucken.</li>
+</ul>
+
+<h3 id="k8-5">8.5 Sicherung erstellen</h3>
+<figure><img src="bilder/25-sicherung.jpg" alt=""><figcaption><b class="ui">⚙ System &amp; Sicherheit</b> → <b class="ui">Sicherung</b></figcaption></figure>
+<ol class="marken">
+  <li><b class="ui">Sicherung erstellen</b> – speichert eine Datei „KC_MarktKasse_Vollbackup_…“ im Ordner Downloads.</li>
+  <li>Datei für die Wiederherstellung auswählen.</li>
+  <li><b class="ui">Sicherung prüfen und wiederherstellen</b> – Abschnitt 8.6.</li>
+</ol>
+<ul>
+  <li><b>Wann:</b> nach jedem Markttag, vor größeren Änderungen und bevor ein Gerät geleert wird.</li>
+  <li><b>Danach auf einen USB-Stick kopieren</b> und den Stick nicht neben dem PC aufbewahren. Eine Datei nur auf demselben PC hilft nicht, wenn der PC kaputt ist.</li>
+  <li><b>Drin sind</b> Artikel, Preise, Kassen, Verkäufe, Abschlüsse, Konten, Bestand, Rezepte und Einstellungen <b>dieses</b> PC-Managers.
+    Nicht drin sind Sicherheitskarten, Pseudonyme und die Personenliste der Stempeluhr.</li>
+  <li>Verkäufe, die noch auf einem Tablet liegen und nicht gemeldet sind, stehen <b>nicht</b> in dieser Datei.</li>
+</ul>
+<div class="kasten achtung"><strong>Die Datei ist nicht verschlüsselt.</strong> Wer sie hat, kann sie lesen. Nicht per E-Mail oder WhatsApp verschicken.</div>
+
+<h3 id="k8-6">8.6 Sicherung zurückspielen</h3>
+<p><b>Nur nach Rücksprache mit dem Betreiber.</b> Alles, was jetzt im PC-Manager steht, wird durch den Stand der Datei ersetzt.</p>
+<ol>
+  <li>Datei auswählen (Bild oben, 2) und <b class="ui">Sicherung prüfen und wiederherstellen</b> drücken. Eine beschädigte Datei wird abgelehnt.</li>
+  <li>Die Rückfrage lesen: Sie nennt das Datum und wie viele Verkäufe und Abschlüsse jetzt da sind und wie viele in der Datei stehen.
+    <b>Stehen in der Datei weniger, gehen die neueren verloren</b> – dann abbrechen.</li>
+  <li>Mit OK bestätigen. Der jetzige Stand wird vorher von selbst als Datei gesichert, danach lädt die Seite neu.</li>
+</ol>
+</section>
+
 <!-- ===================== Stichwortverzeichnis (füllt bauen.cjs) ===================== -->
-<section class="kapitel register" id="k8">
-<h2>8 Stichwortverzeichnis</h2>
+<section class="kapitel register" id="k9">
+<h2>9 Stichwortverzeichnis</h2>
 <div id="stichwortverzeichnis"></div>
 <script type="application/json" id="stichworte">
 {
   "4G-Verbrauch": ["k7-1", "k4-1"],
   "Abschluss anfordern": ["k6-1"],
   "Abschluss als Irrtum": ["k6-1"],
+  "Allergene": ["k8-3"],
   "Anmelden (Master-PIN)": ["k2-3"],
   "Anmelden (Supabase)": ["k2-4"],
+  "Artikel anlegen, ändern": ["k8-1"],
   "Artikel senden": ["k4-3"],
   "Auswertungen": ["k5-6"],
   "Ausverkauft": ["k5-4"],
@@ -632,6 +724,7 @@
   "Fernbefehle": ["k5-4"],
   "Fernmodus (zu Hause)": ["k2-2", "k7-4"],
   "Fernseher": ["k4-4"],
+  "Etiketten": ["k8-4"],
   "Farben der Lampen": ["k3-2"],
   "Feierabend": ["k6-5"],
   "Gerät verloren": ["k7-2", "k5-4"],
@@ -649,10 +742,13 @@
   "Money Butler": ["k6-3"],
   "Nachricht an die Kassen": ["k5-4"],
   "Ohne Internet": ["k7-4"],
+  "Preis ändern": ["k8-2", "k4-3"],
   "Prüffenster": ["k4-1b"],
   "QR-Zettel": ["k4-2", "k7-2"],
   "Router gestört": ["k7-1"],
   "Seitenleiste": ["k3-3"],
+  "Sicherung": ["k8-5"],
+  "Sicherung zurückspielen": ["k8-6"],
   "Sonderbuchungen": ["k5-6"],
   "Stand anmelden": ["k4-1"],
   "Statistik": ["k5-2"],
@@ -668,7 +764,8 @@
   "Versionsanzeige": ["k3-4"],
   "{{NAME_VERWALTUNG}}": ["k5-4"],
   "Verzehraufstellung": ["k6-4"],
-  "Vorführdaten": ["k4-5"]
+  "Vorführdaten": ["k4-5"],
+  "Bedienung am Tablet": ["k5-2"]
 }
 </script>
 </section>

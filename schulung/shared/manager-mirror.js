@@ -34,9 +34,9 @@
       </div>
 
       <section id="mirrorLoginPanel" class="mirror-login-panel" hidden>
-        <h3>Cloud-Admin anmelden</h3>
-        <p>Für Live-Daten ist zusätzlich die Supabase-Admin-Anmeldung erforderlich. Das Passwort wird nicht gespeichert.</p>
-        <div class="mirror-login-grid"><label>E-Mail<input id="mirrorAdminEmail" type="email" autocomplete="username" placeholder="Admin-E-Mail"></label><label>Passwort<input id="mirrorAdminPassword" type="password" autocomplete="current-password" placeholder="Passwort"></label></div>
+        <h3>Bei Supabase anmelden</h3>
+        <p>Für Live-Daten ist zusätzlich die Anmeldung mit dem Hauptverwalter-Konto bei Supabase erforderlich. Das Passwort wird nicht gespeichert.</p>
+        <div class="mirror-login-grid"><label>E-Mail<input id="mirrorAdminEmail" type="email" autocomplete="username" placeholder="E-Mail des Hauptverwalters"></label><label>Passwort<input id="mirrorAdminPassword" type="password" autocomplete="current-password" placeholder="Passwort"></label></div>
         <div class="mirror-actions"><button id="mirrorLoginBtn" type="button" class="primary-action">Cloud-Monitor verbinden</button><span id="mirrorLoginError" class="mirror-error"></span></div>
       </section>
 

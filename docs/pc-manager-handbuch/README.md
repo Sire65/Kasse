@@ -1,8 +1,8 @@
 # PC-Manager – Handbuch (KC-PCM-HANDBUCH)
 
-Stand 17.12.2026 · Handbuch Version 1 · für Standleitung und Vertretung (keine Programmierer)
+Stand 22.12.2026 · Handbuch Version 1.1 · für Standleitung und Vertretung (keine Programmierer)
 
-Ergebnis: `KC_PC-Manager_Handbuch_V1.pdf` (A4, rund 29 Seiten, rund 3,4 MB).
+Ergebnis: `KC_PC-Manager_Handbuch_V1.pdf` (A4, 36 Seiten, rund 3,9 MB).
 
 ## Dateien
 
@@ -40,8 +40,8 @@ Der Prüfschritt schlägt fehl, solange ein Name nicht wörtlich im Programm ste
 
 1. Jede `<b class="ui">`-Beschriftung muss wörtlich in `pc-manager/`, `shared/`, `pos/`, `starter/`,
    `markt-kasse-suite/backend-source/` oder `cores/` stehen (ohne `vendor/`, `*.min.js`, Daten). Sonst Abbruch.
-2. Das Wort „Admin“ darf im Text nicht vorkommen (Wunsch Betreiber). Die Bildschirmfotos prüft das nicht –
-   dort steht derzeit noch „Admin-Bereich“ oben in der Seitenleiste (`pc-manager/manager-navigation-extras-v011.js`).
+2. Das Wort „Admin“ darf im Text nicht vorkommen (Wunsch Betreiber). Die Bildschirmfotos prüft das nicht
+   (seit r169 steht dort „Verwaltungsbereich“).
 3. Alle Bilder müssen geladen sein, kein Platzhalter darf offen bleiben, Seitenzahlen müssen sich stabilisieren.
 
 ## Sicherheit bei den Fotos
@@ -63,7 +63,7 @@ Händlerausweise/Dienstplan (laufen im Hintergrund).
 ## Definition of Done
 
 - [x] Text in einfacher Sprache, Du-Form, Gliederung nach Markttag
-- [x] 22 Bildschirmfotos mit nummerierten Marken, Legende je Bild
-- [x] Prüfschritt: 191 Zitate gegen den Code, kein „Admin“ im Text
+- [x] 26 Bildschirmfotos mit nummerierten Marken, Legende je Bild
+- [x] Prüfschritt: 224 Zitate gegen den Code, kein „Admin“ im Text
 - [x] Inhalts- und Stichwortverzeichnis mit echten Seitenzahlen
 - [x] Sichtkontrolle der Seiten (Vorschau-Bilder)

@@ -41,7 +41,7 @@ Keine Bons, Beträge, Artikel oder Namen. `null` = unbekannt (Kasse oder Mini-PC
 - **Mini-PC** `kassen-statistik.js`: zwei weitere Spalten, beim ersten Gebrauch angelegt. Eine Kasse mit der Messung 1.0.0 schickt `g` nicht – dort bleiben die Wechsel `null` (unbekannt), nie 0.
 - **Zuhause** Migration `20261215_kc_kassen_statistik_wechsel.sql` (eingespielt): zwei Spalten, `kc_stand_statistik_melden` übernimmt sie (sonst wörtlich die Funktion vom 13.12.).
 - **Nicht gemessen:** Wechsel über den Pfand-Knopf oder den Scanner (nur die Knöpfe der Gruppenleiste). Kürzere Wechsel als der längste im 5-Minuten-Fenster sieht man nicht einzeln, nur Anzahl und Höchstwert.
-- **Anzeige:** noch keine. Die Werte stehen in der Tabelle; der Statistik-Reiter (Club-App / PC-Manager) zeigt sie noch nicht.
+- **Anzeige (r171, KC-PCM-STATISTIK-BEDIENTEMPO und KC-KASSE-WECHSEL-ANZEIGE):** PC-Manager → Live-Monitor → 📈 Statistik → „Bedienung am Tablet“. Je Kasse Anzahl und längster Wert für Wechsel, Hänger und Bon-Speicherung, dazu Uhrzeit des längsten Wechsels, Messdauer und die Zeiten mit langsamer Bedienung. Ohne Messung steht „unbekannt“, nie 0, und fehlt sie ganz, ein roter Hinweis. Zu Hause braucht es die Migration `20261222_kc_kassen_statistik_tempo_lesen.sql`. Tests: `tests/kasse-statistik-bedientempo.test.cjs`, `tests/kasse-wechsel-anzeige.test.cjs`. Die Club-App zeigt die Werte noch nicht.
 - **Test:** `tests/kasse-wechsel-messung.test.cjs` (in „Kassen-Marktbetrieb“), mit echter Kasse im Browser (Finger und Maus, Kasse und Schulung).
 
 ### Definition of Done

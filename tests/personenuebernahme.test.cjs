@@ -34,7 +34,7 @@ const srv = http.createServer((q, r) => { const f = path.join(W, decodeURICompon
     await s.goto(`${basis}/${d}/index.html`); await s.waitForTimeout(6000);
     await s.evaluate(() => { document.body.classList.remove('manager-locked'); document.querySelectorAll('dialog[open]').forEach((x) => { try { x.close(); } catch (e) {} }); });
     const start = await s.evaluate(() => ({ v: window.KCPersonChangeIntake?.version, personen: window.__pi.rpc.filter((r) => r.name.startsWith('kc_core_person')).length, tab: window.__pi.tab.filter((t) => /kc_core_people|kc_core_club_memberships/.test(t)).length }));
-    p(`${d}: Baustein 1.1.0 geladen`, start.v === '1.1.0', String(start.v));
+    p(`${d}: Baustein 1.1.1 geladen`, start.v === '1.1.1', String(start.v));
     p(`${d}: beim Start werden keine Personendaten geholt`, start.personen === 0 && start.tab === 0, JSON.stringify(start));
     const knopf = await s.evaluate(() => { const k = document.querySelector('button.nav[data-view="person-intake"]'); return k ? { text: k.textContent, gruppe: k.closest('.nav-group')?.dataset.navGroup, anzahl: document.querySelectorAll('button.nav[data-view="person-intake"]').length } : null; });
     p(`${d}: Menüpunkt „Änderungen aus der Club-App“ einmal unter Stammdaten`, knopf && knopf.text === 'Änderungen aus der Club-App' && knopf.gruppe === 'masterdata' && knopf.anzahl === 1, JSON.stringify(knopf));

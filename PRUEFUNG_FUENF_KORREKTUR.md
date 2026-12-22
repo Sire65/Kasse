@@ -692,3 +692,29 @@ Gesamtlauf mit 340 Testdateien (ohne `kassen-start-*`, die in der GitHub-Prüfun
 - [x] `tests/bon-pflichtangaben.test.cjs` grün, Gegenprobe gegen r168 rot (17 Fehler), in der CI-Liste; `tests/tse-relay.test.cjs` (44) grün
 - [ ] im PC-Manager Straße, PLZ und Ort eintragen, an die Kassen senden und einen Bon ansehen
 - [ ] am Tablet eine Entnahme „Bank / Tresor“ buchen
+
+# r171 – Bedienung am Tablet in der Statistik, Inhalt von r169
+
+Feature-IDs: **KC-PCM-STATISTIK-BEDIENTEMPO**, **KC-KASSE-WECHSEL-ANZEIGE**. Auftrag des Betreibers vom 22.12.2026: PR #260 (r169) übernehmen und den Statistik-Teil vom Zweig `claude/fehler-22-12` (PR #261, geschlossen) daraufsetzen. r170 war schon mit PR #262 belegt.
+
+| Befund | Korrektur |
+|---|---|
+| r169 zeigte in der Statistik nur den Wechsel der Warengruppe. Hänger und Bon-Speicherung messen die Tablets auch, sie standen aber auf keinem Bildschirm. | `shared/kc-kassen-statistik.js` 1.3.0: ein gemeinsamer Abschnitt „Bedienung am Tablet“ je Kasse, dazu die Liste „Zeiten mit langsamer Bedienung“. Uhrzeit des längsten Wechsels und Messdauer aus r169 bleiben erhalten. |
+| Zwei Lese-Migrationen für dieselbe Funktion. | Nur `20261222_kc_kassen_statistik_tempo_lesen.sql` (sechs Felder). Die Fassung mit zwei Feldern ist entfernt. |
+| PR #260: GitHub-Lauf „betrieb“ rot. | `kc-person-change-intake.js` hat seit den neuen Texten die Version 1.1.1, `tests/personenuebernahme.test.cjs` erwartete noch 1.1.0. Test angepasst. Am Programm war nichts falsch. |
+
+**Unbekannt ist nie 0 (Regel 11):** Fehlt eine Zahl, steht „unbekannt“ da. Fehlt jede Messung für den Tag, steht ein roter Hinweis da.
+
+Aus r169 übernommen: Handbuch 1.1 mit Kapitel 8 und die Texte ohne „Admin“. Nicht übernommen vom Zweig `claude/fehler-22-12`: dessen „Admin“-Texte und Build.
+
+## Grenzen (bewusst)
+
+- Die Club-App zeigt die Werte noch nicht (anderes Repo).
+- Die Bildschirmfotos im Handbuch zeigen den Programmstand r169, also die Statistik ohne den neuen Abschnitt.
+
+## Definition of Done (r171)
+
+- [x] Änderung an der Quelle, Schulung gleich, Rechner neu gebaut, Build angehoben (r171)
+- [x] `tests/kasse-statistik-bedientempo.test.cjs` (31, mit echtem Mini-PC-Baustein) und `tests/kasse-wechsel-anzeige.test.cjs` grün, beide in der CI-Liste
+- [ ] Migration zum Lesen in Supabase ausführen (bis dahin steht zu Hause „unbekannt“)
+- [ ] am Stand unter Live-Monitor → Statistik den Abschnitt „Bedienung am Tablet“ ansehen
