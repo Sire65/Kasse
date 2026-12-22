@@ -651,7 +651,7 @@ Feature-IDs: **KC-KASSE-ZETTEL-UNGUELTIG**, **KC-DASHBOARD-BREITE**. Quelle: `OF
 | Befund | Korrektur |
 |---|---|
 | Ein Tablet mit altem QR-Zettel meldete seit r143 „PC nicht erreichbar“. Die 403-Antwort des Kassen-Dienstes hatte keinen CORS-Kopf, der Browser verschwieg der Kasse den Status. | Die Kassenseite, die dieser PC selbst über seine Netzwerkadresse ausliefert, darf bei GET die Ablehnung lesen (`tabletSeite()` in `manager-companion/herkunft.js`, eingesetzt in `device-companion/index.js`). Die Kasse zeigt dann ihre vorhandene Meldung „QR-Zettel dieser Kasse neu scannen“. |
-| Das Dashboard im PC-Manager war bis etwa 1500 px Fensterbreite zu breit (284 px bei 1280 px). | `.dashboard-grid` mit `minmax(0,1fr)`, die Diagramme werden mit der Spalte kleiner. Unter 1600 px stehen nur so viele Kennzahlen nebeneinander, wie hineinpassen: Bei Beträgen wie „107.750,00 €“ waren 7 Spalten ebenfalls zu breit. |
+| Das Dashboard im PC-Manager war bis etwa 1500 px Fensterbreite zu breit (284 px bei 1280 px). | `.dashboard-grid` mit `minmax(0,1fr)`, die Diagramme werden mit der Spalte kleiner. Unter 1600 px stehen nur so viele Kennzahlen nebeneinander, wie hineinpassen: Bei großen Beträgen waren 7 Spalten ebenfalls zu breit. |
 | `park-verbinden` suchte einen alten Variablennamen. Die drei Tests liefen nicht in der CI. | Test angepasst, neuer CI-Job `kassen-start`. |
 
 **Schutz aus H1 unverändert:** Die Anfrage bleibt abgelehnt, lesbar ist nur der feste Fehlertext ohne Daten. `null`, fremde Seiten, Schreibzugriffe und Vorabfragen (OPTIONS) bekommen keine Freigabe.
