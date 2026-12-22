@@ -75,7 +75,7 @@ const frage = (port, methode, pfad, kopf = {}, koerper) => new Promise((res) => 
   console.log('— H4 Tablet und Export (Quelltext) —');
   for (const d of ['pos', 'schulung/pos']) {
     const le = lies(d + '/kc-sync-live-event.js');
-    pr(`H4 ${d}: Buchungsantwort hebt die Bonnummer an (kcBonNrMindestens), Modul 0.9.6 geladen`, /ergebnis\.hoechsteBonNr != null\) \{ try \{ global\.kcBonNrMindestens\?\.\(ergebnis\.hoechsteBonNr, ergebnis\.registerId\)/.test(le) && lies(d + '/index.html').includes('kc-sync-live-event.js?build=0.9.6'));
+    pr(`H4 ${d}: Buchungsantwort hebt die Bonnummer an (kcBonNrMindestens), Modul 0.9.6 geladen`, /ergebnis\.hoechsteBonNr != null\) \{ try \{ global\.kcBonNrMindestens\?\.\(ergebnis\.hoechsteBonNr, ergebnis\.registerId\)/.test(le) && lies(d + '/index.html').includes('kc-sync-live-event.js?build=0.9.7'));
     pr(`H4 ${d}: Kasse fragt beim Start den Kassen-PC (kcBonNrVomKassenPc nach dem Einlesen)`, /kcBonNrVomKassenPc\(\); \/\/ r144/.test(lies(d + '/app.js')));
   }
   console.log('— H4 Finanzamt-Export: doppelte Bonnummern —');
@@ -280,7 +280,7 @@ const frage = (port, methode, pfad, kopf = {}, koerper) => new Promise((res) => 
       }
     } finally { await b.close(); server.close(); }
   }
-  for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung r161 in Seite und Zwischenspeicher, Fernbefehl-Modul 1.8.2`, ['index.html', 'service-worker.js'].every((x) => lies(d + '/' + x).includes('app.js?build=0.31.3.6-r161-sicherheit')) && lies(d + '/index.html').includes('kc-sync-remote-command.js?build=1.8.2'));
+  for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung r162 in Seite und Zwischenspeicher, Fernbefehl-Modul 1.8.2`, ['index.html', 'service-worker.js'].every((x) => lies(d + '/' + x).includes('app.js?build=0.31.3.6-r162-niedrig-d')) && lies(d + '/index.html').includes('kc-sync-remote-command.js?build=1.8.2'));
   console.log(`\n${n - f}/${n} Prüfungen bestanden`);
   process.exit(f ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

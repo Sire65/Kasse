@@ -1,7 +1,7 @@
 (function (root) {
   "use strict";
 
-  const VERSION = "0.1.0";
+  const VERSION = "0.1.1";
   const STORAGE_PREFIX = "kc.manager.tablecore.v1.";
   const SKIP_SELECTOR = [
     "#tvPreviewScreen",
@@ -82,7 +82,9 @@
     return clean(control ? control.value : cell.textContent);
   }
 
+  // 0.1.1 (KC-F-N19): Vergleich aus dem KC-Tabellen-Kern (Datum richtig, eine Regel für alle). Fehlt der Kern, der bisherige.
   function compareValues(left, right) {
+    if (root.TableCore && typeof root.TableCore.vergleiche === "function") return root.TableCore.vergleiche(left, right);
     const number = value => Number(value.replace(/\./g, "").replace(",", ".").replace(/[^\d.-]/g, ""));
     const leftNumber = number(left);
     const rightNumber = number(right);

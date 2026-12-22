@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r161)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r162)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -487,3 +487,29 @@ Prüfung: `tests/pruefung-fuenf-sicherheit.test.cjs` mit 39 Prüfungen (Manager-
 - [x] Build angehoben (r161; Verbindungsmodul 0.3.1)
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
 - [ ] Cloud-Migration ausgeführt (Betreiber, nach Marktschluss)
+
+# r162 – NIEDRIG, Teil D: N6, N7, N15, N19, N20, N23
+
+| Nr. | Befund | Korrektur an der Quelle |
+|---|---|---|
+| N6 | Der Mehrfenster-Schutz lief nur über den Gerätespeicher. War der voll, ging das Signal verloren. | `kc-kasse-fenster.js` 1.2.0: zusätzlich ein BroadcastChannel, der keinen Speicher braucht. Doppelt ankommende Nachrichten schaden nicht. |
+| N7 | Die Melde-Warteschlange war nur nach Anzahl (500) begrenzt. Große Einträge konnten den Speicher füllen, den auch die Bons brauchen. | `kc-sync-live-event.js` 0.9.7: zusätzlich eine Größengrenze von 1,5 Mio. Zeichen. Ist der Speicher trotzdem voll, weichen die ältesten Einträge, bis die neue Buchung passt. Jede Lücke wird sichtbar gemeldet, die Bons bleiben auf der Kasse. |
+| N15 | Der Manager-Dienst lieferte höchstens 500 Abschlüsse. Ältere fehlten einem neu eingerichteten PC-Manager, und die Z-Nummern verschoben sich. | Manager-Dienst: `/abschluesse/liste?ab=…` liefert Seiten mit `gesamt` und `weitere`. `kc-abschluesse-manager.js` 0.4.2 holt die älteren einmal je Sitzung nach und nennt die Gesamtzahl. |
+| N19 | Datumsspalten wurden falsch sortiert („05.01.2027“ vor „21.12.2026“). Die Manager-Tabelle hatte dafür einen eigenen Vergleich (Regel 3). | KC-Tabellen-Kern `table-core` 1.2.0 mit `vergleiche`/`datumsSchluessel` (deutsches Datum mit Uhrzeit, ISO-Datum, Beträge, Text). `manager-table-core.js` 0.1.1 nutzt ihn. |
+| N20 | Fehlte einer Zutat oder einem Ausgabegefäß der Preis, waren die Kosten trotzdem eine Zahl (Regel 11). | Rezept-Kern 0.1.1: `totalCost` ist dann `null`, dazu `knownCost`, `missingCostCount` und `costComplete`. Ausgabegefäße: Ein fehlender Preis bleibt unbekannt, die Anzeige sagt „Preis fehlt“. |
+| N23 | Die Ansicht „Standard“ zerfiel auf einem Tablet mit 960×600: Zifferntasten 9 px hoch, überlappend. | `styles.css`: Mit dem neuen Zahlbereich überstimmte die 118-px-Höhe dessen Höhe. Jetzt hat der Zahlbereich dort 214 px, und die Bon-Zusammenfassung ist flacher. Gemessen: Tasten 35 px statt 9 px, Bonliste mit Artikeln 83 px statt 95 px. 1280×800 ist unverändert. |
+
+**Noch offen (größere Pakete, nicht in r162):**
+- **N24:** Tippflächen unter 44 px, Warengruppen nur als Symbol (Paket 7, Gestaltungsentscheidung).
+- **N25:** Die Schulung an den Echtbetrieb angleichen (fehlende Module, Entnahme, Abschluss-QR mit PIN, `?schulung=0`).
+- **N20, Teil Regel 3:** Das Ausgabegefäß-Modul umhüllt weiterhin den Rezept-Kern. Das gehört in eine Architekturentscheidung.
+
+`kasse-ein-fenster` (Nachstellung „Abgleich verpasst“) schaltet jetzt beide Wege stumm, also Speicher und BroadcastChannel. Sonst greift N6 und nicht das geprüfte Sicherheitsnetz über die Bonnummer.
+
+Prüfung: `tests/pruefung-fuenf-niedrig-d.test.cjs` mit 47 Prüfungen (Kerne in Node, Manager-Dienst mit 620 Test-Abschlüssen, Browser für Fenster-Schutz, Warteschlange und Layout auf 960×600 und 1280×800). Gegen r161 ist er rot (8 Fehler, dann Abbruch: der Kern-Vergleich fehlt).
+
+## Definition of Done (r162)
+
+- [x] Korrekturen an der Quelle, Kasse/Manager und Schulung gleich
+- [x] Build angehoben (r162; Fenster-Schutz 1.2.0, Meldemodul 0.9.7, Tabellen-Kern 1.2.0, Manager-Tabelle 0.1.1, Rezept-Kern 0.1.1, Abschlüsse 0.4.2)
+- [x] Test grün, Gegenprobe rot, in der CI-Liste

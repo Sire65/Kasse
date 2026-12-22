@@ -4,7 +4,7 @@
   root.KCRecipeCalculationCore = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const VERSION = '0.1.0';
+  const VERSION = '0.1.1';
   const MASS = {mg:.001,g:1,kg:1000};
   const VOLUME = {ml:1,l:1000};
   const COUNT = {stueck:1,portion:1,packung:1,dose:1,bund:1};
@@ -81,8 +81,12 @@
         totalCost:ingredient.unitCost == null ? null : ingredient.amount*factor*ingredient.unitCost
       };
     });
+    // 0.1.1 (KC-F-N20, 22.12.2026, Prüfung fünf, Regel 11): Fehlte einer Zutat der Preis, war totalCost trotzdem eine Zahl
+    // (Summe der bekannten) und sah vollständig aus. Jetzt null, sobald ein Preis fehlt; die bekannte Teilsumme steht in
+    // knownCost, die Zahl der Zutaten ohne Preis in missingCostCount.
+    const missingCostCount=rows.filter(x=>x.totalCost==null).length, knownCost=rows.reduce((sum,x)=>sum+(x.totalCost||0),0);
     return {recipe:r,basePortions,desiredPortions:desired,reservePercent:reserve,factor,ingredients:rows,
-      totalCost:rows.some(x=>x.totalCost!=null)?rows.reduce((sum,x)=>sum+(x.totalCost||0),0):null};
+      totalCost:rows.length&&!missingCostCount?knownCost:null,knownCost,missingCostCount,costComplete:!!rows.length&&!missingCostCount};
   }
   function calculateFromAvailable(recipe, ingredientId, availableAmount, availableUnit) {
     const r=normalizeRecipe(recipe), ingredient=r.ingredients.find(x=>x.id===ingredientId);

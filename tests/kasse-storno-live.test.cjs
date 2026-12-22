@@ -21,7 +21,7 @@ for (const dir of ['pos', 'schulung/pos']) {
   check(dir + ': Live-Meldung erst nach dem Speichern', () => assert.ok(fn.indexOf('saveTransactions(rows)') < 0 && fn.includes('STORE_SALES,rows,{verbindlich:true});') && fn.indexOf(zeile) > fn.indexOf('await window.KCTransactionStore.replaceAll(window.KCTransactionStore.STORE_SALES,rows,{verbindlich:true});') && fn.indexOf(zeile) < fn.indexOf('return rec;')));
   check(dir + ': keine Schulungs-Stornos, Fehler abgefangen', () => assert.ok(/try\{if\(!original\.training&&window\.KCSyncLiveEvent\)/.test(zeile) && /catch\(err\)/.test(zeile)));
   check(dir + ': nicht abgewartet', () => assert.ok(!/await[^;]*KCSyncLiveEvent/.test(zeile)));
-  check(dir + ': neue Fassung geladen', () => assert.ok(html.includes("'app.js?build=0.31.3.6-r161-sicherheit'") && sw.includes('"./app.js?build=0.31.3.6-r161-sicherheit"')));
+  check(dir + ': neue Fassung geladen', () => assert.ok(html.includes("'app.js?build=0.31.3.6-r162-niedrig-d'") && sw.includes('"./app.js?build=0.31.3.6-r162-niedrig-d"')));
 
   // Verhalten der eingefügten Zeile mit nachgebauter Umgebung
   const lauf = (training, sendWirft) => {

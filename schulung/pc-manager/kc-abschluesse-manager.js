@@ -32,7 +32,7 @@
   const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const zeit = (iso) => iso ? new Date(iso).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '';
 
-  let geladen = false, letzteLadezeit = null;
+  let geladen = false, letzteLadezeit = null, aeltereGeholt = false;
 
   function stand(text, art) {
     const feld = el('mgrAbschlussStand');
@@ -65,6 +65,29 @@
         }
         catch (e) { console.warn('Automatische Abschluss-/Zählübernahme übersprungen:', e?.message || e); }
       }
+      // 0.4.2 (KC-F-N15): Der Dienst liefert je Abruf höchstens 500 Abschlüsse. Gibt es mehr, werden die älteren einmal je
+      // Sitzung seitenweise nachgeholt und übernommen (sonst kannte ein neu eingerichteter PC-Manager sie nicht).
+      // Gezeigt werden weiter die neuesten; die Statuszeile nennt die Gesamtzahl.
+      const gesamt = Number.isFinite(Number(daten.gesamt)) ? Number(daten.gesamt) : liste.length;
+      let nachgeholt = 0, nachholFehler = false;
+      if (daten.weitere === true && !aeltereGeholt) {
+        try {
+          for (let ab = liste.length, runde = 0; ab < gesamt && runde < 200; runde++) {
+            const a2 = await fetch(`http://127.0.0.1:${DIENST}/abschluesse/liste?ab=${ab}`, {signal: AbortSignal.timeout(8000), cache: 'no-store'});
+            if (!a2.ok) throw new Error(String(a2.status));
+            const d2 = await a2.json(), teil = d2.abschluesse || [];
+            for (const abschluss of teil) {
+              try {
+                global.KCClosingCore?.ingestClosingPayload?.(abschluss.format ? abschluss : { format: 'KC_CASH_CLOSING', ...abschluss }, 'companion-auto');
+                if (abschluss.cashCount) global.KCClosingCore?.ingestCashCountPayload?.(abschluss.cashCount, 'companion-closing-count');
+              } catch (e) { console.warn('Automatische Abschluss-/Zählübernahme übersprungen:', e?.message || e); }
+            }
+            nachgeholt += teil.length; ab += teil.length;
+            if (!teil.length || d2.weitere !== true) break;
+          }
+          aeltereGeholt = true;
+        } catch (e) { nachholFehler = true; }
+      }
       zeichne(liste);
       fuelleKassen(liste);
       try { global.KCClosingCore?.render?.(); } catch (e) { /* Anzeige ist Zusatz */ }
@@ -74,9 +97,11 @@
       if (!still || fingerabdruck !== letzterStand) setTimeout(() => global.KCTagesabschlussZentrale?.sync?.(), 0);
       letzterStand = fingerabdruck;
       letzteLadezeit = new Date().toISOString();
+      const mehr = gesamt > liste.length
+        ? ` Angezeigt die neuesten ${liste.length} von ${gesamt}.${nachholFehler ? ' Die älteren konnten nicht vollständig übernommen werden – bitte später erneut laden.' : aeltereGeholt ? ' Die älteren sind übernommen.' : ''}` : '';
       stand(liste.length
-        ? `${liste.length} gemeldete(r) Abschluss/Abschlüsse · Stand ${zeit(letzteLadezeit)}.`
-        : 'Es wurde noch kein Abschluss gemeldet.', liste.length ? 'ok' : '');
+        ? `${gesamt > liste.length ? gesamt : liste.length} gemeldete(r) Abschluss/Abschlüsse · Stand ${zeit(letzteLadezeit)}.${mehr}`
+        : 'Es wurde noch kein Abschluss gemeldet.', liste.length ? (nachholFehler ? 'warn' : 'ok') : '');
       geladen = true;
     } catch (e) {
       // KC-F-N16 (22.12.2026, Prüfung fünf, Regel 11): Die zuletzt gezeigte Tabelle blieb ohne Hinweis stehen und sah aktuell aus.
@@ -425,5 +450,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
   else bind();
-  global.KCAbschluesseManager = {laden, fernAbschluss, irrtumKennzeichnen, vermerkZuruecknehmen, vorpruefung, _fernStatusHolen: fernStatusHolen, VERSION: '0.4.1'};
+  global.KCAbschluesseManager = {laden, fernAbschluss, irrtumKennzeichnen, vermerkZuruecknehmen, vorpruefung, _fernStatusHolen: fernStatusHolen, VERSION: '0.4.2'};
 })(window);

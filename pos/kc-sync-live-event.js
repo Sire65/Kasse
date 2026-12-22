@@ -193,17 +193,32 @@
   // Kassen-Statistik) jeden Bon jetzt nur einmal - erkannt an transactionId bzw. id/withdrawalId.
   // Mehrfaches Melden bleibt damit ungefaehrlich; nachreichen laeuft zudem nur in einem Durchgang.
   const WARTESCHLANGE_KEY = 'kc_sync_offene_buchungen_v1';
+  const WARTESCHLANGE_MAX_ZEICHEN = 1500000;   // KC-F-N7: etwa ein Drittel des üblichen Gerätespeichers
   const liesWarteschlange = () => { try { return JSON.parse(localStorage.getItem(WARTESCHLANGE_KEY) || '[]'); } catch (e) { return []; } };
   const schreibWarteschlange = (liste) => {
     // Aeltestes zuerst verwerfen, falls der Speicher wirklich voll laufen sollte - dann lieber
     // die aeltesten Buchungen als gar keine neuen mehr annehmen.
     // 08.10.2026 (Gesamtpruefung): bisher still verworfen - dem Manager fehlten dann Verkaeufe ohne jeden
     // Hinweis. Die Bons bleiben auf der Kasse; jetzt wird es aber sichtbar gemeldet.
-    const verworfen = Math.max(0, liste.length - 500);
-    try { localStorage.setItem(WARTESCHLANGE_KEY, JSON.stringify(liste.slice(-500))); }
-    catch (e) { meldeLuecke('Speicher voll – neue Buchungen können nicht an den Manager nachgemeldet werden'); return false; }
-    if (verworfen) meldeLuecke(`${verworfen} ältere Buchungen konnten nicht an den Manager nachgemeldet werden (lange ohne Verbindung)`);
-    return true;
+    // KC-F-N7 (22.12.2026, Prüfung fünf): Begrenzt war nur die ANZAHL (500). Große Einträge (lange Bons) konnten den
+    // Gerätespeicher füllen, den auch die Bons selbst brauchen - und dann ging gar nichts mehr hinein. Jetzt zusätzlich
+    // eine Größengrenze (WARTESCHLANGE_MAX_ZEICHEN), und ist der Speicher trotzdem voll, werden die ältesten Einträge
+    // verworfen, bis die neuen passen. Jede Lücke wird wie bisher sichtbar gemeldet; die Bons bleiben auf der Kasse.
+    let behalten = liste.slice(-500);
+    const groessen = behalten.map((x) => { try { return JSON.stringify(x).length + 1; } catch (e) { return 1; } });
+    let summe = groessen.reduce((a, b) => a + b, 2);
+    while (behalten.length > 1 && summe > WARTESCHLANGE_MAX_ZEICHEN) { summe -= groessen.shift(); behalten.shift(); }
+    for (;;) {
+      try { localStorage.setItem(WARTESCHLANGE_KEY, JSON.stringify(behalten)); break; }
+      catch (e) {
+        if (!behalten.length) { meldeLuecke('Speicher voll – neue Buchungen können nicht an den Manager nachgemeldet werden'); return false; }
+        behalten = behalten.slice(Math.max(1, Math.ceil(behalten.length / 4)));   // ein Viertel der ältesten weg, neu versuchen
+      }
+    }
+    const verworfen = liste.length - behalten.length;
+    if (verworfen) meldeLuecke(`${verworfen} ältere Buchungen konnten nicht an den Manager nachgemeldet werden (lange ohne Verbindung oder Speicher knapp)`);
+    if (liste.length && !behalten.length) return false;
+    return behalten.length === 0 || behalten[behalten.length - 1] === liste[liste.length - 1];
   };
   function meldeLuecke(text) {
     try { localStorage.setItem('kc_sync_nachmeldung_luecke_v1', JSON.stringify({zeit: new Date().toISOString(), text})); } catch (e) { /* egal */ }

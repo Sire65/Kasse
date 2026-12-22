@@ -2455,6 +2455,16 @@ body.tablet-fit.adaptive-very-compact .cash-card{grid-template-rows:40px 31px mi
 body.tablet-fit.adaptive-very-compact .banknote-button{height:38px!important;min-height:38px!important}
 body.tablet-fit.adaptive-very-compact .coin{width:22px!important;height:22px!important;min-width:22px!important;min-height:22px!important;flex-basis:22px!important}
 body.tablet-fit.adaptive-very-compact .cash-finish-row button{height:31px!important;min-height:31px!important}
+/* KC-F-N23 (22.12.2026, Prüfung fünf): Mit dem neuen Zahlbereich (kc-layout-neu, Zahlenblock sichtbar) überstimmte die
+   118-px-Höhe oben dessen automatische Höhe: auf 960×600 waren die Zifferntasten 9 px hoch und überlappten. Hier bekommt
+   der Zahlbereich die Höhe, die Zahlenblock und Zahlknöpfe brauchen; die Artikelfläche darüber wird dafür niedriger. */
+body.kc-layout-neu.tablet-fit.adaptive-very-compact .bottom-layout{height:214px!important;min-height:214px!important;padding:3px 6px 4px!important;gap:5px!important}
+/* Dafür wird die Bon-Zusammenfassung rechts flacher (vorher 4 Zeilen „Positionen mit Pfand …“), damit die Bonliste
+   genug Höhe behält. Es fällt nichts weg, nur Schriftgröße und Abstände. */
+body.kc-layout-neu.tablet-fit.adaptive-very-compact .summary-meta{min-height:0!important;padding:2px 6px!important;gap:4px!important;align-items:center!important}
+body.kc-layout-neu.tablet-fit.adaptive-very-compact #positionCount{font-size:.56rem!important;line-height:1.15!important}
+body.kc-layout-neu.tablet-fit.adaptive-very-compact .summary-meta .discount-action{min-height:30px!important;height:30px!important;padding:2px 8px!important;font-size:.7rem!important}
+body.kc-layout-neu.tablet-fit.adaptive-very-compact .grand-total{min-height:0!important;height:44px!important;padding:2px 10px!important}
 
 /* AdaptiveLayoutCore: nur definierte Bereiche dürfen scrollen. */
 body[data-layout-profile="tablet-landscape"]{overflow:hidden!important}

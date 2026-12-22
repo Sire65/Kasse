@@ -68,7 +68,8 @@ let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  O
       await c.close();
       // --- 3: Sicherheitsnetz – die Abfrage wird verpasst (Fenster antworten nicht aufeinander)
       c = await browser();
-      const stumm = () => { const echt = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'kc_kasse_fenster_v1') return; return echt.call(this, k, v); }; };
+      // r162 (N6): der Abgleich läuft zusätzlich über einen BroadcastChannel - für die Nachstellung beide Wege stumm schalten
+      const stumm = () => { const echt = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'kc_kasse_fenster_v1') return; return echt.call(this, k, v); }; if (window.BroadcastChannel) window.BroadcastChannel.prototype.postMessage = function () {}; };
       const x = await fenster(c, seite, '', stumm), y = await fenster(c, seite, '', stumm);
       pr(`${seite}: (Nachstellung) ohne Abfrage sind zunächst beide Fenster frei`, !(await gesperrt(x)).sperre && !(await gesperrt(y)).sperre);
       const sx = await verkaufe(x); await y.waitForTimeout(400);

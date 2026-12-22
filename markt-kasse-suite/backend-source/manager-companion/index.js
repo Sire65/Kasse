@@ -1510,12 +1510,18 @@ class ManagerCompanion {
       // Gemeldete Tagesabschlüsse lesen (Anzeige im PC-Manager).
       if (req.method === 'GET' && url.pathname === '/abschluesse/liste') {
         if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+        const ab = Math.max(0, Math.min(1000000, Math.floor(Number(url.searchParams.get('ab')) || 0)));
         const zeilen = this.db.prepare(`
           SELECT closing_id, register_id, register_name, created_at, period_start, period_end, status,
                  cash_in, cash_sales, cash_tips, cash_out, expected_cash, staff_total, staff_count,
                  transaction_count, note, received_at, account_sales, total_sales, account_breakdown, cash_count_json, payload
-          FROM closings ORDER BY created_at DESC LIMIT 500
-        `).all();
+          FROM closings ORDER BY created_at DESC, closing_id DESC LIMIT 500 OFFSET ?
+        `).all(ab);
+        // KC-F-N15 (22.12.2026, Prüfung fünf): Ab dem 501. Abschluss fielen die ältesten still aus der Liste; ein frisch
+        // eingerichteter PC-Manager kannte sie nicht, und die Z-Nummern im Finanzamt-Export verschoben sich. Jetzt seitenweise
+        // (?ab=500, ?ab=1000 …) mit Gesamtzahl, damit der PC-Manager den Rest nachholen kann.
+        let gesamt = zeilen.length + ab;
+        try { gesamt = Number(this.db.prepare('SELECT COUNT(*) AS n FROM closings').get().n) || 0; } catch (e) { /* Zahl unbekannt: so viel wie geliefert */ }
         // KC-KASSE-ABSCHLUSS-IRRTUM: Vermerke als eigene Liste neben den unveränderten Abschlüssen (ältere PC-Manager ignorieren sie)
         let vermerke = [];
         try { vermerke = this.db.prepare('SELECT payload FROM closing_vermerke ORDER BY created_at ASC LIMIT 1000').all().map((z) => JSON.parse(z.payload)); } catch (e) { vermerke = []; }
@@ -1534,7 +1540,7 @@ class ManagerCompanion {
           accountSales: z.account_sales, totalSales: z.total_sales,
           accountBreakdown: (() => { try { return JSON.parse(z.account_breakdown || '[]'); } catch (e) { return []; } })(),
           cashCount: (() => { try { return z.cash_count_json ? JSON.parse(z.cash_count_json) : null; } catch (e) { return null; } })(),
-        })), vermerke }));
+        })), vermerke, gesamt, ab, weitere: ab + zeilen.length < gesamt }));
         return;
       }
       if (url.pathname === '/zeiterfassung/cloud-senden' && ['POST','OPTIONS'].includes(req.method)) {
