@@ -49,8 +49,8 @@ console.log('— Quelltext und Kerne —');
     pr('G7 PC-Manager: Helferbon + Storno → Wert 0, Vorgänge 0, Leihgläser 0', d.helferWert === 0 && S.anzahl(d.helfer) === 0 && d.leihglaeser === 0, JSON.stringify({ wert: d.helferWert, vorg: S.anzahl(d.helfer), leih: d.leihglaeser }));
     pr('G7 PC-Manager: Storno zählt bei der Gruppe des Originals (Aufbau: 0 Stück, 0 Vorgänge)', g.length === 1 && g[0].name === 'Aufbau' && g[0].stueck === 0 && g[0].vorgaenge === 0, JSON.stringify(g.map((x) => [x.name, x.stueck, x.vorgaenge])));
   } catch (e) { pr('G7 PC-Manager: Sonderbuchungen mit Storno auswertbar', false, e.message); }
-  pr('G7 Sonderbuchungen 1.0.6 eingebunden, Schulung gleich', S.VERSION === '1.0.6' && lies('schulung/pc-manager/kc-sonderbuchungen.js') === lies('pc-manager/kc-sonderbuchungen.js')
-    && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('kc-sonderbuchungen.js?build=1.0.6')));
+  pr('G7 Sonderbuchungen 1.0.7 eingebunden, Schulung gleich', S.VERSION === '1.0.7' && lies('schulung/pc-manager/kc-sonderbuchungen.js') === lies('pc-manager/kc-sonderbuchungen.js')
+    && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('kc-sonderbuchungen.js?build=1.0.7')));
 
   // G11a Verkaufstafel: gekürzter Bon mit Pfand-Kennung zählt als Glas
   require('../pc-manager/kc-verkaufstafel.js'); const VT = globalThis.KCVerkaufstafel;

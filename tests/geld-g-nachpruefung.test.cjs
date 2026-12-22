@@ -46,8 +46,8 @@ console.log('— Kerne ohne Bildschirm —');
     pr('N8 Personal-Storno zählt bei Anna (eine Zeile, 0 Vorgänge, 0 €), keine Zeile für Ben', g.length === 1 && g[0].name === 'Anna' && g[0].vorgaenge === 0 && g[0].wert === 0, JSON.stringify(g.map((x) => [x.name, x.vorgaenge, x.wert])));
     pr('N8 Anzeige nutzt dieselbe Zuordnung', /gruppiere\(d\.personal, personVon\)/.test(lies('pc-manager/kc-sonderbuchungen.js')));
   } catch (e) { pr('N8 Sonderbuchungen auswertbar', false, e.message); }
-  pr('N8 Sonderbuchungen 1.0.6, Schulung gleich, eingebunden', S.VERSION === '1.0.6' && lies('schulung/pc-manager/kc-sonderbuchungen.js') === lies('pc-manager/kc-sonderbuchungen.js')
-    && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('kc-sonderbuchungen.js?build=1.0.6')));
+  pr('N8 Sonderbuchungen 1.0.7, Schulung gleich, eingebunden', S.VERSION === '1.0.7' && lies('schulung/pc-manager/kc-sonderbuchungen.js') === lies('pc-manager/kc-sonderbuchungen.js')
+    && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('kc-sonderbuchungen.js?build=1.0.7')));
   pr('N3 MwSt-Manager 1.0.3, Schulung gleich, eingebunden', lies('pc-manager/kc-mwst-manager.js').includes("const VERSION = '1.0.3'") && lies('schulung/pc-manager/kc-mwst-manager.js') === lies('pc-manager/kc-mwst-manager.js')
     && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('kc-mwst-manager.js?build=1.0.3')));
   pr('Schulung: kc-gutschein.js gleich', lies('schulung/pos/kc-gutschein.js') === lies('pos/kc-gutschein.js'));
