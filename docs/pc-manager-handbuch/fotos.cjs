@@ -166,6 +166,7 @@ async function zeige(seite, sel) {   // Element in die Fenstermitte holen
   }));
 
   // 02 – Bildschirm im Überblick
+  await seite.waitForSelector('#kcdiagOeffnen', { timeout: 15000 }); // Knopf kommt erst, wenn der Kopf fertig ist
   await foto('02-ueberblick', [{ nr: 9, sel: '#kcdiagOeffnen' }, { nr: 1, sel: '#managerVersionLine' }, { nr: 2, sel: '#kcLiveLedGroups' }, { nr: 3, sel: '#kcSupabaseLedGroup', ecke: 'r' },
     { nr: 4, sel: '.sidebar .nav-home' }, { nr: 5, sel: '[data-nav-group="operation"] .nav-group-toggle' }, { nr: 6, sel: '.kc-vab-leiste' },
     { nr: 7, sel: '#kcGeraeteLeisteKlein' }, { nr: 8, sel: '.kc-dashboard-tabs' }]);
@@ -276,6 +277,18 @@ async function zeige(seite, sel) {   // Element in die Fenstermitte holen
   await seite.click('[data-atab="sale"]'); await seite.waitForTimeout(600);
   await foto('20-artikel', [{ nr: 1, sel: '#masterDataPushBtn' }, { nr: 2, sel: '[data-atab="sale"]' }, { nr: 3, sel: '#aHappyHour', pad: 8 },
     { nr: 4, sel: '#aHappyHourPrice' }]);
+
+  // 22–25 – Kapitel 8: Artikel, Preishistorie, Etiketten, Sicherung
+  await seite.click('[data-atab="basic"]'); await seite.waitForTimeout(600);
+  await foto('22-artikel-grunddaten', [{ nr: 1, sel: '#articleToolbar [data-cmd="new"]' }, { nr: 2, sel: '#articleToolbar [data-cmd="save"]' }, { nr: 3, sel: '#aId' },
+    { nr: 4, sel: '#aActive', pad: 8 }, { nr: 5, sel: '[data-atab="prices"]', ecke: 'r' }]);
+  await seite.click('[data-atab="prices"]'); await seite.waitForTimeout(600);
+  await foto('23-preishistorie', [{ nr: 1, sel: '#priceNew' }, { nr: 2, sel: '#priceValidDate' }, { nr: 3, sel: '#schedulePriceChange' }]);
+  await ansicht(seite, 'labels');
+  await seite.click('#refreshLabel'); await seite.waitForTimeout(800);
+  await foto('24-etiketten', [{ nr: 1, sel: '#labelArticle' }, { nr: 2, sel: '[data-view-panel="labels"] .checkbox-list' }, { nr: 3, sel: '#labelPreview', ecke: 'r' }, { nr: 4, sel: '#printLabel' }]);
+  await ansicht(seite, 'backup');
+  await foto('25-sicherung', [{ nr: 1, sel: '#oneClickBackup' }, { nr: 2, sel: '#restoreFile' }, { nr: 3, sel: '#restoreBackup' }], { x: 270, y: 84, width: 1170, height: 480 });
 
   programm.fotos = fotos;
   programm.abgewiesen = [...abgewiesen].sort();

@@ -23,6 +23,9 @@
 // Build 1.1.0 (KICC-F-118 KASSE-STATISTIK-AUSLASTUNG, 12.12.2026): wie Club-App 4.51.0 – Buchungen je 5 Min. als Balken im
 // Antwortzeit-Diagramm (nur die ANZAHL, vom Mini-PC gezählt, Feld buchungen), Liste „Langsame Momente“ und Tages-Fazit als Ampel.
 // Fehlt die Buchungszahl (älterer Mini-PC), bleibt sie null: Ampel grau „keine Aussage“, nie grün.
+//
+// Build 1.2.0 (KC-KASSE-WECHSEL-ANZEIGE, 22.12.2026): Abschnitt „Wechsel der Warengruppe“ – Anzahl und längster Wechsel je Kasse
+// (gemessen seit 15.12.2026, KASSE_HAENGER_MESSUNG.md). Steht außerhalb der Kopie, der Zeichenblock der Club-App bleibt unverändert.
 (function (global) {
   'use strict';
   // ==== KOPIE-ANFANG kc-clubapp teile/kassenlive.js (4.51.0, KICC-F-118) – nicht hier ändern ====
@@ -244,7 +247,8 @@ function kstFazitHtml(fz) {
       sek_verbunden: z.sekVerbunden || 0, sek_standby: z.sekStandby || 0, sek_weg: z.sekWeg || 0,
       abbrueche: z.abbrueche || 0, standby_wechsel: z.standbyWechsel || 0, akku_min: zahl(z.akkuMin), geaendert_am: z.geaendertUm || null,
     };
-    if (z.start !== undefined) { x.fenster_start = z.start; x.abgeschlossen = !!z.abgeschlossen; x.buchungen = zahl(z.buchungen); }
+    if (z.start !== undefined) { x.fenster_start = z.start; x.abgeschlossen = !!z.abgeschlossen; x.buchungen = zahl(z.buchungen);
+      x.wechsel_anzahl = zahl(z.wechselAnzahl); x.wechsel_ms_max = zahl(z.wechselMaxMs); }
     else { x.fenster = z.fenster || 0; x.erstes_fenster = z.erstesFenster || null; x.letztes_fenster = z.letztesFenster || null; }
     return x;
   }
@@ -302,6 +306,28 @@ function kstFazitHtml(fz) {
     return { heute, tag: t, schwellen: SCHWELLEN, fenster, tage, buchungen: {} };
   }
 
+  // KC-KASSE-WECHSEL-ANZEIGE: je Kasse Anzahl und längster Wechsel der Warengruppe. null = nicht gemessen (nie 0, Regel 11).
+  function wechselSumme(fenster) {
+    const s = {};
+    for (const f of fenster || []) {
+      const x = s[f.kasse] || (s[f.kasse] = { kasse: f.kasse, fenster: 0, gemessen: 0, anzahl: null, maxMs: null, maxStart: null });
+      x.fenster++;
+      if (typeof f.wechsel_anzahl !== 'number') continue;
+      x.gemessen++; x.anzahl = (x.anzahl || 0) + f.wechsel_anzahl;
+      if (typeof f.wechsel_ms_max === 'number' && (x.maxMs === null || f.wechsel_ms_max > x.maxMs)) { x.maxMs = f.wechsel_ms_max; x.maxStart = f.fenster_start; }
+    }
+    return s;
+  }
+  function wechselHtml(fenster) {
+    const l = Object.values(wechselSumme(fenster)).sort((a, b) => String(a.kasse).localeCompare(String(b.kasse)));
+    if (!l.some((x) => x.gemessen)) return '<p class="ks-hinweis" data-kswechsel="unbekannt">❔ Für diesen Tag liegt keine Messung vor – das heißt nicht, dass die Wechsel schnell waren.</p>';
+    return `<div class="ks-tab"><table data-kswechsel="${l.length}"><thead><tr><th>Kasse</th><th>Wechsel</th><th>längster</th><th>Uhrzeit</th><th>gemessen</th></tr></thead><tbody>
+    ${l.map((x) => { const t0 = x.maxStart ? Date.parse(x.maxStart) : NaN;
+      return `<tr><td><b>${esc(klKasseName(x.kasse))}</b></td><td>${x.anzahl === null ? 'unbekannt' : `${x.anzahl}×`}</td><td>${x.anzahl === null ? 'unbekannt' : kstMs(x.maxMs)}</td>
+        <td>${Number.isFinite(t0) ? `${kstUhr(t0)}–${kstUhr(t0 + KST_FENSTER_MS)}` : '–'}</td><td>${x.gemessen === x.fenster ? 'ganze Zeit' : x.gemessen ? `${x.gemessen} von ${x.fenster} Zeitfenstern` : 'nein'}</td></tr>`; }).join('')}
+  </tbody></table></div>`;
+  }
+
   // Seite wie kstHtml() der Club-App; Unterschiede: Kopfzeile nennt den Mini-PC-Dienst statt Server/Stand,
   // keine Buchungsstriche. Klassen mit Präfix ks- wie in der Club-App, Stil auf .kc-kst begrenzt.
   function html(tag) {
@@ -340,6 +366,8 @@ function kstFazitHtml(fz) {
       <h4 class="ks-h">🕒 Tagesleiste</h4>${legende}${zeilen((k) => kstLeisteSvg(nur(k), [], a))}
       <h4 class="ks-h">⏱️ Antwortzeit (Linie typisch, Punkte langsamste) und Buchungen (Balken je 5 Min.)</h4>${zeilen((k) => kstAntwortSvg(nur(k), a, sw, bMax))}
       <h4 class="ks-h">🐢 Langsame Momente (Spitze ab ${kstMs(sw.rotMs)} oder Zeit „weg“)</h4>${kstLangsamHtml(d.fenster, sw)}
+      <h4 class="ks-h">🗂️ Wechsel der Warengruppe</h4>${wechselHtml(d.fenster)}
+      <p class="ks-hinweis"><small>Vom Antippen der Warengruppe bis die Artikel da sind. Gezählt werden nur die Knöpfe der Gruppenleiste, nicht Pfand-Knopf oder Scanner.</small></p>
       <h4 class="ks-h">🔴 Verbindung weg ↔ 🌙 Bildschirm dunkel</h4>${kstBalkenHtml(summen)}
       <h4 class="ks-h">🔋 Akku (niedrigster Stand je 5 Min.)</h4>${zeilen((k) => kstAkkuSvg(nur(k), a))}`) + `
       <h4 class="ks-h">📅 Markttage im Vergleich</h4>${kstTageHtml(d.tage, sw)}
@@ -347,7 +375,7 @@ function kstFazitHtml(fz) {
   }
 
   global.KCKassenStatistik = {
-    version: '1.1.0', DIENST, SCHWELLEN, ausDienst, laden, html, tagesDaten, tagPlus, berlinTag, zustand: Z,
+    version: '1.2.0', DIENST, SCHWELLEN, ausDienst, laden, html, tagesDaten, tagPlus, berlinTag, zustand: Z, wechselSumme, wechselHtml,
     // für den Gleichheitstest
     kst: { kstSumme, kstAchse, kstLeisteSvg, kstAntwortSvg, kstAkkuSvg, kstBalkenHtml, kstTabelleHtml, kstTageHtml, kstVerfuegbar, kstAntwortStufe, kstMs, kstDauer,
       kstBuchMax, kstVielGrenze, kstLangsamHtml, kstFazit, kstFazitHtml },

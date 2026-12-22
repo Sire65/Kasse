@@ -12,6 +12,8 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r163–r166 (PR #254): Wechselgeld halbe-halbe je Kasse (M3), keine halbe Portion bei Happy Hour oder Aktion (N1), Kassennummer in der Rechnungsnummer (N2), Programmstand je Bon (N14), N24 dokumentiert.
 - [x] r167 (PR #255): Schulungskasse aus der echten Kasse gebaut (N25). Ohne Feierabend, Übungsmodus fest.
 
+- [x] r169: Statistik zeigt den Wechsel der Warengruppe, Handbuch Kapitel 8, „Admin“-Texte im PC-Manager ersetzt (Abschnitt 5).
+
 ## 2. Fehler, gefunden am 22.12.
 
 Behoben und eingespielt mit r168 (PR #257). Einzelheiten: `PRUEFUNG_FUENF_KORREKTUR.md`, Abschnitt r168.
@@ -29,6 +31,8 @@ Behoben und eingespielt mit r168 (PR #257). Einzelheiten: `PRUEFUNG_FUENF_KORREK
 - [x] Migration `20261221_kc_pcm_tabellen_sperrliste.sql` (M16)
 - [x] Migration `20261222_kc_stand_auftrag_nachricht_entfernen.sql` (N10)
 - [ ] Im Betrieb ansehen: eine Geldübergabe zweimal senden – die zweite Antwort ist OK, der Status bleibt
+
+- [ ] Migration `20261222_kc_kassen_statistik_wechsel_lesen.sql` (r169): nur Lese-Funktion, damit der PC-Manager auch zu Hause die Wechsel zeigt. Am Stand nicht nötig
 
 **Am Stand-PC** (aus den Chats übernommen, vor Ort nicht geprüft)
 - [ ] Sicherung auf USB und zweite Kopie, bevor Tablets geleert werden
@@ -59,8 +63,9 @@ Behoben und eingespielt mit r168 (PR #257). Einzelheiten: `PRUEFUNG_FUENF_KORREK
 - [ ] Signierung von Storno, Reklamation, Trinkgeld und Entnahme (nach K1)
 - [ ] N20, Teil Regel 3: Ausgabegefäß-Modul umhüllt den Rezept-Kern (Architekturentscheidung)
 - [ ] Tablet-Neustart ohne Kassen-PC: Bildschirm bleibt leer, bis der PC läuft (`SUPERGAU_PRUEFUNG.md`)
-- [ ] Statistik im PC-Manager zeigt den Warengruppen-Wechsel noch nicht
-- [ ] Handbuch: Kapitel Artikel, Etiketten, Sicherung; Rest-Texte „Admin“ im PC-Manager
+- [x] Statistik im PC-Manager zeigt den Warengruppen-Wechsel (r169, `KASSE_HAENGER_MESSUNG.md`). Offen: Statistik-Reiter der Club-App (anderes Repo)
+- [x] Handbuch: Kapitel 8 Artikel, Etiketten, Sicherung; Rest-Texte „Admin“ im PC-Manager ersetzt (r169)
+- [ ] Geplanter Preis: Steht ein Artikel in der Preishistorie, überschreibt sie beim nächsten Öffnen einen im Reiter „Verkauf“ geänderten Preis (`applyScheduledPrices`, gefunden mit r169; im Handbuch 8.2 beschrieben)
 
 ## 6. Entschieden, nicht ändern
 

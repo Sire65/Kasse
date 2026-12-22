@@ -41,7 +41,7 @@ Keine Bons, Beträge, Artikel oder Namen. `null` = unbekannt (Kasse oder Mini-PC
 - **Mini-PC** `kassen-statistik.js`: zwei weitere Spalten, beim ersten Gebrauch angelegt. Eine Kasse mit der Messung 1.0.0 schickt `g` nicht – dort bleiben die Wechsel `null` (unbekannt), nie 0.
 - **Zuhause** Migration `20261215_kc_kassen_statistik_wechsel.sql` (eingespielt): zwei Spalten, `kc_stand_statistik_melden` übernimmt sie (sonst wörtlich die Funktion vom 13.12.).
 - **Nicht gemessen:** Wechsel über den Pfand-Knopf oder den Scanner (nur die Knöpfe der Gruppenleiste). Kürzere Wechsel als der längste im 5-Minuten-Fenster sieht man nicht einzeln, nur Anzahl und Höchstwert.
-- **Anzeige:** noch keine. Die Werte stehen in der Tabelle; der Statistik-Reiter (Club-App / PC-Manager) zeigt sie noch nicht.
+- **Anzeige (r169, KC-KASSE-WECHSEL-ANZEIGE, 22.12.2026):** PC-Manager → Live-Monitor → 📈 Statistik → „Wechsel der Warengruppe“: je Kasse Anzahl, längster Wechsel mit Uhrzeit und ob durchgehend gemessen wurde. Ohne Messung steht „unbekannt“, nie 0. Keine Ampel, weil noch keine Grenze festgelegt ist. Zu Hause braucht es die Migration `20261222_kc_kassen_statistik_wechsel_lesen.sql`. Test: `tests/kasse-wechsel-anzeige.test.cjs`. Die Club-App zeigt die Werte noch nicht.
 - **Test:** `tests/kasse-wechsel-messung.test.cjs` (in „Kassen-Marktbetrieb“), mit echter Kasse im Browser (Finger und Maus, Kasse und Schulung).
 
 ### Definition of Done
