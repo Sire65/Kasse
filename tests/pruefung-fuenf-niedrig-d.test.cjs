@@ -13,7 +13,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (8 min) übersc
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pos', 'schulung/pos']) {
     const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Buildkennung r162 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r162-niedrig-d')));
+    pr(`${d}: Buildkennung r166 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r166-buildkennung')));
     pr(`${d}: Fenster-Schutz 1.2.0 und Meldemodul 0.9.7 geladen`, [h, sw].every((x) => x.includes('kc-kasse-fenster.js?build=1.2.0') && x.includes('kc-sync-live-event.js?build=0.9.7')));
   }
   for (const d of ['pc-manager', 'schulung/pc-manager']) {

@@ -20,6 +20,9 @@ window.__kcVersion=VERSION;
 // (Service-Worker-Cache) - liest die tatsaechlich geladene Build-Kennung direkt aus dem
 // eigenen <script>-Tag aus, damit hier nie eine von Hand gepflegte, ggf. veraltete Zahl steht.
 const BUILD=(document.querySelector('script[src*="app.js?build="]')?.src.match(/build=([^&"']+)/)||[])[1]||"?";
+// KC-KASSE-BON-BUILD (r166, PRUEFUNG_FUENF N14): jeder Bon (Verkauf, Storno, Reklamation) speichert den Programmstand, mit dem er
+// gebucht wurde. Der Finanzamt-Export nimmt ihn als KASSE_SW_VERSION. Er steht im Bon vor der Prüfsumme, ist also mit gesichert.
+const KC_BON_BUILD=BUILD==="?"?"unbekannt":BUILD;
 window.__kcBuild=BUILD;
 // KC-VERSIONSSTAND: dieselbe Kurzangabe wie im PC-Manager-Kopf ("Stand r115"); die volle Kennung steht im Hinweistext.
 function kcStandText(){const m=String(BUILD).match(/^(\d[\d.]*)-r(\d+)-/);return m?`V${m[1]} · Stand r${m[2]}`:`${VERSION} · Build ${BUILD}`}
@@ -1712,6 +1715,16 @@ function mengeAnzeige(item){
    Verkaufspreises: 50 % von 5,50 EUR waeren 2,75 EUR, und am Stand wird Wechselgeld
    abgezaehlt. Pfand, Rabatt- und Rueckgabezeilen sind ausgenommen - eine halbe
    Glasrueckgabe gibt es nicht. */
+// KC-KASSE-HALB-AKTION (r164, PRUEFUNG_FUENF N1): Der ½-Preis ist ein fester Preis aus dem PC-Manager. Während Happy Hour oder
+// Aktionspreis ersetzte er den Aktionspreis - die halbe Portion konnte mehr kosten als die ganze. Entscheidung Betreiber
+// (22.12.2026): dann keine halbe Portion. Der Knopf bleibt sichtbar, ist gesperrt und nennt beim Antippen den Grund.
+// Gilt für den Artikel mit Aktionspreis (in der Zeile oder gerade laufend). Eine schon vorhandene ½-Zeile lässt sich weiter auflösen.
+function halbAktionsGrund(item){
+  if(!item||istHalbeZeile(item))return "";
+  const laufend=bestOfferForProduct(item.id)?.offer,typ=item.offerId?item.offerType:laufend?.type;
+  if(!item.offerId&&!laufend)return "";
+  return typ==="happyhour"?"Während der Happy Hour gibt es keine halbe Portion":`Beim Aktionspreis${(item.offerName||laufend?.name)?` „${item.offerName||laufend.name}“`:""} gibt es keine halbe Portion`;
+}
 function toggleSelectedHalfPortion(){
   const item=selectedCartItem();
   if(!item)return setSystemHint("Zuerst genau eine Einkaufswagenzeile antippen","warn");
@@ -1720,6 +1733,7 @@ function toggleSelectedHalfPortion(){
   const allowed=item.halfAllowed===true||product?.halfAllowed===true;
   const halfPrice=Number(item.halfPrice||product?.halfPrice||0);
   if(!allowed||halfPrice<=0)return setSystemHint("Für diesen Artikel ist im Manager keine ½ Portion freigegeben","warn");
+  const aktion=halbAktionsGrund(item);if(aktion)return setSystemHint(aktion,"warn");
   const isHalf=Number(item.portionFactor||1)===0.5;
   const rabattKeys=Array.isArray(state.discount?.keys)?state.discount.keys:null;
   const alterKey=item.key;
@@ -1820,7 +1834,7 @@ function kcAlterHinweis(){const h=el("kcAlterHinweis");if(!h)return;const alter=
   h.hidden=!alter;h.className="kc-alter"+(alter?` kc-alter-${alter}`:"");h.textContent=alter===18?"18+ Ausweis?":alter===16?"16+":"";
   h.title=alter===18?"Im Bon ist ein Getränk ab 18 (Spirituose). Im Zweifel nach dem Ausweis fragen.":alter===16?"Im Bon ist ein Getränk ab 16 (Wein, Glühwein).":"";
   if(alter===18){const bon=state.cartStartedAt||"bon";if(kcAlterPulsBon!==bon){kcAlterPulsBon=bon;void h.offsetWidth;h.classList.add("puls")}}}
-function renderCart(){try{kcAlterHinweis()}catch(e){console.warn("Altershinweis",e)}gegebenBeiLeeremBon();rabattAlleNachziehen();if(state.cart.length)kcRueckgeldAus();if(state.discount.haendlerausweis){if(state.cart.length)state.discount.haendlerausweis.hatArtikel=true;else if(state.discount.haendlerausweis.hatArtikel)resetDiscount();}const list=el("cartList");if(state.cart.length)setCartNotice("Einkaufswagen geöffnet","info");if(!state.cart.length){state.selectedCartKey=null;if(!state.discount.haendlerausweis)resetDiscount();list.innerHTML='<div class="cart-empty">Artikel antippen oder Barcode scannen.</div>'}else{if(!selectedCartItem())state.selectedCartKey=state.cart[state.cart.length-1].key;list.innerHTML=state.cart.map((x,i)=>`<div class="cart-row ${x.key===state.selectedCartKey?"selected":""}" data-cart-index="${i}" tabindex="0" aria-label="${escapeHtml(x.name)}, Menge ${x.qty}"><img class="cart-thumb" src="${escapeHtml(x.image)}" alt=""><div class="cart-name"><strong>${Number(x.portionFactor||1)===0.5?"½ ":""}${escapeHtml(x.name)}</strong>${Number(x.portionFactor||1)===0.5?`<small class="cart-option">½ Portion</small>`:""}${x.option&&x.option.id!=="none"&&x.option.id!=="ohne"?`<small class="cart-option">+ ${escapeHtml(x.option.name)} (${money(x.option.price)})</small>`:""}${x.option&&(x.option.id==="kartoffeldip")?`<small class="cart-option">mit ${x.option.name}</small>`:""}${x.deposits.length?`<small class="cart-deposit">${x.deposits.map(d=>`${escapeHtml(d.name)} ${money(d.price)}`).join(" · ")} <span class="rule-chip">${state.master.depositRule==="automatic"?"extra":"inkl."}</span></small>`:""}<small>${money(lineUnit(x))} / Stk.</small>${x.positionDiscount?.percent?`<small class="cart-position-discount">Pos.-Rabatt ${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % · − ${money(positionDiscountAmount(x))}</small>`:""}</div><div class="half-portion-cell">${halbePortionMoeglich(x)?`<button type="button" class="half-portion-button ${Number(x.portionFactor||1)===0.5?"active":""}" data-a="half" data-i="${i}" title="${Number(x.portionFactor||1)===0.5?`Zurück auf ganze Portion`:`½ Portion für ${escapeHtml(x.name)}`}" aria-label="Halbe Portion">½</button>`:""}</div><button class="position-discount-button ${x.positionDiscount?.percent?"active":""}" data-pos-discount="${i}" title="Positionsrabatt für ${escapeHtml(x.name)}">${x.positionDiscount?.percent?`${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % Pos.`:"POS. RABATT"}</button><div class="qty-box"><button data-a="minus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>−</button><span>${mengeAnzeige(x)}</span><button data-a="plus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>+</button></div><div class="row-total ${lineUnit(x)<0?"negative":""} cart-line-price ${x.positionDiscount?.percent?"has-discount":"no-discount"}">${x.positionDiscount?.percent?`<small class="original-price">${money((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</small><strong class="net-price">${signedMoney(fromCents(toCents((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)-toCents(positionDiscountAmount(x))))}</strong>`:`<strong class="net-price">${signedMoney((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</strong>`}</div><button class="delete-row" data-a="delete" data-i="${i}" title="Artikel stornieren">🗑</button></div>`).join("");list.querySelectorAll(".cart-row").forEach(row=>{row.onclick=()=>selectCartRow(+row.dataset.cartIndex);row.onkeydown=event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectCartRow(+row.dataset.cartIndex)}}});list.querySelectorAll("button").forEach(button=>button.onclick=event=>{
+function renderCart(){try{kcAlterHinweis()}catch(e){console.warn("Altershinweis",e)}gegebenBeiLeeremBon();rabattAlleNachziehen();if(state.cart.length)kcRueckgeldAus();if(state.discount.haendlerausweis){if(state.cart.length)state.discount.haendlerausweis.hatArtikel=true;else if(state.discount.haendlerausweis.hatArtikel)resetDiscount();}const list=el("cartList");if(state.cart.length)setCartNotice("Einkaufswagen geöffnet","info");if(!state.cart.length){state.selectedCartKey=null;if(!state.discount.haendlerausweis)resetDiscount();list.innerHTML='<div class="cart-empty">Artikel antippen oder Barcode scannen.</div>'}else{if(!selectedCartItem())state.selectedCartKey=state.cart[state.cart.length-1].key;list.innerHTML=state.cart.map((x,i)=>`<div class="cart-row ${x.key===state.selectedCartKey?"selected":""}" data-cart-index="${i}" tabindex="0" aria-label="${escapeHtml(x.name)}, Menge ${x.qty}"><img class="cart-thumb" src="${escapeHtml(x.image)}" alt=""><div class="cart-name"><strong>${Number(x.portionFactor||1)===0.5?"½ ":""}${escapeHtml(x.name)}</strong>${Number(x.portionFactor||1)===0.5?`<small class="cart-option">½ Portion</small>`:""}${x.option&&x.option.id!=="none"&&x.option.id!=="ohne"?`<small class="cart-option">+ ${escapeHtml(x.option.name)} (${money(x.option.price)})</small>`:""}${x.option&&(x.option.id==="kartoffeldip")?`<small class="cart-option">mit ${x.option.name}</small>`:""}${x.deposits.length?`<small class="cart-deposit">${x.deposits.map(d=>`${escapeHtml(d.name)} ${money(d.price)}`).join(" · ")} <span class="rule-chip">${state.master.depositRule==="automatic"?"extra":"inkl."}</span></small>`:""}<small>${money(lineUnit(x))} / Stk.</small>${x.positionDiscount?.percent?`<small class="cart-position-discount">Pos.-Rabatt ${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % · − ${money(positionDiscountAmount(x))}</small>`:""}</div><div class="half-portion-cell">${halbePortionMoeglich(x)?`<button type="button" class="half-portion-button ${Number(x.portionFactor||1)===0.5?"active":halbAktionsGrund(x)?"gesperrt":""}" ${halbAktionsGrund(x)?'aria-disabled="true"':""} data-a="half" data-i="${i}" title="${halbAktionsGrund(x)?escapeHtml(halbAktionsGrund(x)):Number(x.portionFactor||1)===0.5?`Zurück auf ganze Portion`:`½ Portion für ${escapeHtml(x.name)}`}" aria-label="Halbe Portion">½</button>`:""}</div><button class="position-discount-button ${x.positionDiscount?.percent?"active":""}" data-pos-discount="${i}" title="Positionsrabatt für ${escapeHtml(x.name)}">${x.positionDiscount?.percent?`${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % Pos.`:"POS. RABATT"}</button><div class="qty-box"><button data-a="minus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>−</button><span>${mengeAnzeige(x)}</span><button data-a="plus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>+</button></div><div class="row-total ${lineUnit(x)<0?"negative":""} cart-line-price ${x.positionDiscount?.percent?"has-discount":"no-discount"}">${x.positionDiscount?.percent?`<small class="original-price">${money((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</small><strong class="net-price">${signedMoney(fromCents(toCents((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)-toCents(positionDiscountAmount(x))))}</strong>`:`<strong class="net-price">${signedMoney((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</strong>`}</div><button class="delete-row" data-a="delete" data-i="${i}" title="Artikel stornieren">🗑</button></div>`).join("");list.querySelectorAll(".cart-row").forEach(row=>{row.onclick=()=>selectCartRow(+row.dataset.cartIndex);row.onkeydown=event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectCartRow(+row.dataset.cartIndex)}}});list.querySelectorAll("button").forEach(button=>button.onclick=event=>{
   event.stopPropagation();
   if(button.dataset.posDiscount!==undefined){
     const index=Number(button.dataset.posDiscount);
@@ -2483,7 +2497,7 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
     const rekProtokolle=[];items.forEach(i=>{if(i.complaint?.protokoll){rekProtokolle.push(i.complaint.protokoll);delete i.complaint.protokoll}});
     if(globalDiscountValue>0)items.push({id:"DISCOUNT",name:`Rabatt ${Number(state.discount.percent).toLocaleString("de-DE")} %${state.discount.reason?` · ${state.discount.reason}`:""}${state.discount.haendlerausweis?` · Händler-Ausweis Nr. ${state.discount.haendlerausweis.nr}`:""}`,category:"Rabatt",price:-globalDiscountValue,qty:1,unitTotal:-globalDiscountValue,lineTotal:-globalDiscountValue,discountLine:true});
     state.cart.filter(item=>item.positionDiscount?.percent).forEach(item=>{const value=+positionDiscountAmount(item).toFixed(2);if(value>0)items.push({id:`POSITION-DISCOUNT-${item.id}`,name:`Positionsrabatt ${Number(item.positionDiscount.percent).toLocaleString("de-DE")} % · ${item.name}`,category:"Positionsrabatt",price:-value,qty:1,unitTotal:-value,lineTotal:-value,discountLine:true,sourceItemKey:item.key,reason:item.positionDiscount.reason||null,note:item.positionDiscount.note||null})});
-    const rec={transactionId:crypto.randomUUID(),formatVersion:6,bon:current,bonNumber:current,startTime:state.cartStartedAt||endTime,time:endTime,endTime,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,type,training,method,payment:method,...(helperGroup?{helperGroup}:{}),...(method==="voucher"&&voucherCode?{voucherCode:String(voucherCode).slice(0,40)}:{}),grossDue,grossDueCents:toCents(grossDue),discount:{haendlerausweis:haendlerBeleg(),percent:Number(state.discount.percent||0),amount:discountValue,amountCents:toCents(discountValue),globalAmount:globalDiscountValue,positionAmount:positionDiscountValue,base:discountBase(),reason:state.discount.reason||null,note:state.discount.note||null,keys:Array.isArray(state.discount.keys)?state.discount.keys:[],positions:state.cart.filter(item=>item.positionDiscount?.percent).map(item=>({key:item.key,id:item.id,name:item.name,percent:Number(item.positionDiscount.percent),amount:positionDiscountAmount(item),reason:item.positionDiscount.reason||null}))},due,total:due,dueCents:toCents(due),given,givenCents:toCents(given),settlementTarget:+settlementTarget.toFixed(2),isPayout,payout,payoutCents:toCents(payout),change,changeCents:toCents(change),depositRule:state.master.depositRule,items,previousHash};
+    const rec={transactionId:crypto.randomUUID(),formatVersion:6,bon:current,bonNumber:current,startTime:state.cartStartedAt||endTime,time:endTime,endTime,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,kasseBuild:KC_BON_BUILD,type,training,method,payment:method,...(helperGroup?{helperGroup}:{}),...(method==="voucher"&&voucherCode?{voucherCode:String(voucherCode).slice(0,40)}:{}),grossDue,grossDueCents:toCents(grossDue),discount:{haendlerausweis:haendlerBeleg(),percent:Number(state.discount.percent||0),amount:discountValue,amountCents:toCents(discountValue),globalAmount:globalDiscountValue,positionAmount:positionDiscountValue,base:discountBase(),reason:state.discount.reason||null,note:state.discount.note||null,keys:Array.isArray(state.discount.keys)?state.discount.keys:[],positions:state.cart.filter(item=>item.positionDiscount?.percent).map(item=>({key:item.key,id:item.id,name:item.name,percent:Number(item.positionDiscount.percent),amount:positionDiscountAmount(item),reason:item.positionDiscount.reason||null}))},due,total:due,dueCents:toCents(due),given,givenCents:toCents(given),settlementTarget:+settlementTarget.toFixed(2),isPayout,payout,payoutCents:toCents(payout),change,changeCents:toCents(change),depositRule:state.master.depositRule,items,previousHash};
     {const gs=items.filter(i=>i.voucherCredit);if(gs.length)rec.voucherPayments=gs.map(i=>({code:i.voucherCredit.code,amount:+(-Number(i.lineTotal||0)).toFixed(2)}))}
     rec.recordHash=await sha256Hex(canonicalTransaction(rec));rows.push(rec);
     // Erst die lokale, dauerhafte Speicherung bestätigen. Kein Warten auf Netz/Manager.
@@ -3589,7 +3603,7 @@ function renderOfferRuntime(){
 function refreshOfferRuntime(force=false){
   const active=activeOffers(),signature=active.map(o=>o.id).sort().join("|");
   if(force||signature!==lastOfferRuntimeSignature){
-    lastOfferRuntimeSignature=signature;ensureActiveCategory();renderCategories();renderProducts();renderOfferRuntime();
+    lastOfferRuntimeSignature=signature;ensureActiveCategory();renderCategories();renderProducts();renderOfferRuntime();if(state.cart.length)renderCart();   // r164 (N1): ½-Sperre im Warenkorb nachziehen
     if(active.length)setSystemHint(`${active.map(o=>o.name).join(", ")} aktiv`);else setSystemHint("Normalpreise aktiv");
   }
   const quick=el("happyHourQuickBtn"),candidate=active.find(o=>o.type==="happyhour")||OFFERS.find(o=>o.type==="happyhour"&&o.active!==false&&o.manualStart!==false&&offerDateAllowed(o));
@@ -4106,7 +4120,7 @@ function kcMitSteuersatz(item){try{if(!item||item.discountLine||item.voucherCred
   const t=kcSteuersatz(item.id);if(t!==null){item.taxRate=t;
     // Pfand folgt dem Steuersatz der Ware, zu der es gehoert (Glühwein 19 % -> Glaspfand 19 %, Speise 7 % -> Geschirrpfand 7 %).
     if(Array.isArray(item.deposits))item.deposits=item.deposits.map(d=>({...d,taxRate:t}))}}catch(e){console.warn("Steuersatz am Bon",e)}return item}
-function kcSchlankerBon(rec){const o={kcSchlank:2};for(const k of ["transactionId","bon","bonNumber","time","endTime","startTime","registerId","registerName","operator","type","training","method","payment","helperGroup","voucherCode","due","total","grossDue","originalTransactionId","originalBon","originalType"])if(rec[k]!==undefined&&rec[k]!==null)o[k]=rec[k];
+function kcSchlankerBon(rec){const o={kcSchlank:2};for(const k of ["transactionId","bon","bonNumber","time","endTime","startTime","registerId","registerName","operator","kasseBuild","type","training","method","payment","helperGroup","voucherCode","due","total","grossDue","originalTransactionId","originalBon","originalType"])if(rec[k]!==undefined&&rec[k]!==null)o[k]=rec[k];
   o.items=(Array.isArray(rec.items)?rec.items:[]).map(i=>{const x={id:i.id,name:i.name,qty:i.qty,price:i.price};if(i.category)x.category=i.category;const leih=Array.isArray(i.leihPfand)?i.leihPfand.length:Number(i.leih||0);if(leih)x.leih=leih;if(i.discountLine)x.discountLine=true;if(Number.isFinite(i.taxRate))x.taxRate=i.taxRate;
     // KC-STEUERSATZ-PFAND-KOMBI (19.12.2026, zweite Prüfung Paket 4): Zeilenbetrag, Pfand mit Steuersatz und das Kennzeichen
     // "Kombi mit verschiedenen Sätzen" fielen im schlanken Bon weg - der Finanzamt-Export nahm dann den heutigen Artikelstamm.
@@ -4174,7 +4188,7 @@ async function kcStornoBuchen(original,reason){
     }
   }
   const current=bonText(),endTime=new Date().toISOString(),previousHash=rows[rows.length-1]?.recordHash||null,due=-Number(original.due??original.total??0);
-  const rec={transactionId:crypto.randomUUID(),formatVersion:4,bon:current,bonNumber:current,startTime:endTime,time:endTime,endTime,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,type:"reversal",training:false,...(original.voucherCode?{voucherCode:original.voucherCode}:{}),method:original.method||original.payment||"reversal",payment:original.payment||original.method||"reversal",due,total:due,dueCents:toCents(due),given:0,givenCents:0,change:0,changeCents:0,depositRule:original.depositRule,items:(original.items||[]).map(item=>{const originalQty=Number(item.qty||0),originalLine=Number(item.lineTotal??Number(item.price||0)*originalQty);return {...cloneData(item),qty:-originalQty,lineTotal:-originalLine}}),originalTransactionId:original.transactionId,originalBon:original.bon||original.bonNumber,reason:safeText(reason,300),previousHash};
+  const rec={transactionId:crypto.randomUUID(),formatVersion:4,bon:current,bonNumber:current,startTime:endTime,time:endTime,endTime,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,kasseBuild:KC_BON_BUILD,type:"reversal",training:false,...(original.voucherCode?{voucherCode:original.voucherCode}:{}),method:original.method||original.payment||"reversal",payment:original.payment||original.method||"reversal",due,total:due,dueCents:toCents(due),given:0,givenCents:0,change:0,changeCents:0,depositRule:original.depositRule,items:(original.items||[]).map(item=>{const originalQty=Number(item.qty||0),originalLine=Number(item.lineTotal??Number(item.price||0)*originalQty);return {...cloneData(item),qty:-originalQty,lineTotal:-originalLine}}),originalTransactionId:original.transactionId,originalBon:original.bon||original.bonNumber,reason:safeText(reason,300),previousHash};
   // 08.10.2026 Gutschein: Anteil im Gegenbon negativ fuehren (Umsatz geht auf 0) und das Guthaben
   // wieder auf den Gutschein buchen - bei Teilzahlung (voucherPayments) und bei Vollzahlung (method voucher).
   if(Array.isArray(original.voucherPayments)&&original.voucherPayments.length)rec.voucherPayments=original.voucherPayments.map(v=>({code:v.code,amount:-Math.abs(Number(v.amount||0))}));
@@ -4364,6 +4378,27 @@ function splitAnteilAuspacken(p,registerId){
   delete eigen.checksum;
   return eigen;
 }
+// KC-KASSE-WECHSELGELD-GEMEINSAM (r163, PRUEFUNG_FUENF M3): Ein gemeinsamer Bestand (scope "shared") wurde OHNE Kasse gespeichert und
+// zählte deshalb in keinem Abschluss: Überschuss in Höhe des Bestands und „kein Anfangsbestand“. Entscheidung Betreiber
+// (22.12.2026): halbe-halbe je Kasse, wie die Geldkassette des Kassenwarts. Jede Kasse bucht nur ihren Teil unter ihrer Kennung.
+// Geteilt wird in Cent; geht es nicht auf, bekommen die zuerst genannten Kassen je einen Cent mehr - die Summe stimmt immer.
+// Diese Regel gibt es nur hier; kc-finance-transfer-kasse.js benutzt dieselbe Funktion.
+function gemeinsamKassen(p){return [...new Set((Array.isArray(p?.registerIds)?p.registerIds:[]).map(k=>String(k).trim()).filter(Boolean))]}
+function gemeinsamAnteilFuer(p,registerId){
+  const kassen=gemeinsamKassen(p),platz=kassen.indexOf(registerId);
+  if(platz<0)return 0;
+  const cent=toCents(Number(p.total??p.amount??0)),basis=Math.floor(cent/kassen.length);
+  return fromCents(basis+(platz<cent-basis*kassen.length?1:0));
+}
+function gemeinsamAnteilAuspacken(p,registerId){
+  const anteil=gemeinsamAnteilFuer(p,registerId);
+  if(!(anteil>0))throw new Error(`Der gemeinsame Bestand über ${money(Number(p.total))} lässt sich nicht auf die Kassen aufteilen`);
+  const eigen={...p,registerId,transferId:`${p.transferId}#${registerId}`,kassetteTransferId:p.transferId,kassetteTotal:p.total,kassetteBreakdown:p.breakdown,
+    breakdown:{[anteil]:1},looseBreakdown:{[anteil]:1},coinRolls:{},looseTotal:anteil,rollTotal:0,total:anteil};   // Stückelung des Anteils ist nicht bekannt: ein Betrag
+  delete eigen.checksum;
+  return eigen;
+}
+function gemeinsamHinweis(p){return p?.scope==="shared"&&p.kassetteTotal?` Das ist der Anteil dieser Kasse an ${money(p.kassetteTotal)} gemeinsam für ${gemeinsamKassen(p).join(" und ")}. Jede Kasse liest denselben Code selbst ein.`:""}
 function applyCashPayload(text,source="unknown"){
   let p=decodeCashPayload(text);
   if(p?.format!=="KC_CASH_TRANSFER")throw new Error("Der Code ist keine Bargeldübergabe");
@@ -4411,10 +4446,12 @@ function applyCashPayload(text,source="unknown"){
     throw new Error(sharedScope?`Gemeinsamer Bestand ist nicht für ${state.master.registerId} freigegeben`:`QR-Code ist für ${p.registerId}, diese Kasse ist ${state.master.registerId}`);
   }
 
+  if(sharedScope)p=gemeinsamAnteilAuspacken(p,state.master.registerId);   // r163 (M3)
   const key=cashTransferKey(p);
   const used=JSON.parse(localStorage.getItem("kc_cash_used_transfers")||"[]");
   const movements=JSON.parse(localStorage.getItem("kc_cash_movements")||"[]");
-  if(used.includes(key)||movements.some(row=>row.transferId===key)){
+  // r163 (M3): auch ein gemeinsamer Bestand, der vor r163 unter der ungeteilten Kennung übernommen wurde, gilt als eingelesen
+  if(used.includes(key)||movements.some(row=>row.transferId===key)||(sharedScope&&used.includes(p.kassetteTransferId))){
     recordCashImportAttempt({
       time:new Date().toISOString(),
       result:"rejected-duplicate",
@@ -4426,7 +4463,7 @@ function applyCashPayload(text,source="unknown"){
     const fehler=new Error("Diese Bargeldübergabe wurde bereits eingelesen. Eine doppelte Buchung wurde verhindert.");fehler.code="KC_CASH_DUPLICATE";throw fehler;
   }
 
-  if(p.type==="opening"&&movements.some(row=>row.type==="opening"&&((p.scope==="shared"&&row.poolId===p.poolId)||(p.scope!=="shared"&&row.registerId===p.registerId))&&cashMovementDate(row)===p.effectiveDate)){
+  if(p.type==="opening"&&movements.some(row=>row.type==="opening"&&row.registerId===p.registerId&&cashMovementDate(row)===p.effectiveDate)){
     recordCashImportAttempt({time:new Date().toISOString(),result:"rejected-second-opening",source,transferId:key,registerId:p.registerId,effectiveDate:p.effectiveDate,total:p.total});
     throw new Error(`Für ${displayBusinessDate(p.effectiveDate)} wurde bereits ein Anfangsbestand übernommen. Weiteres Wechselgeld bitte als Nachfüllung erzeugen.`);
   }
@@ -4451,7 +4488,7 @@ function applyCashPayload(text,source="unknown"){
   });
   return {...p,transferId:key};
 }
-el("applyCashDeposit").onclick=()=>{try{const p=applyCashPayload(el("cashDepositPayload").value.trim(),"manual-paste");el("cashDepositResult").textContent=`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} über ${money(p.total)} wurde für ${p.registerId} am ${displayBusinessDate(p.effectiveDate)} gespeichert.`}catch(err){el("cashDepositResult").textContent="Fehler: "+err.message}};
+el("applyCashDeposit").onclick=()=>{try{const p=applyCashPayload(el("cashDepositPayload").value.trim(),"manual-paste");el("cashDepositResult").textContent=`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} über ${money(p.total)} wurde für ${p.registerId} am ${displayBusinessDate(p.effectiveDate)} gespeichert.${gemeinsamHinweis(p)}`}catch(err){el("cashDepositResult").textContent="Fehler: "+err.message}};
 // Kurzer, von Hand eintippbarer Rückfall-Code (Format Vorgangsart-Kasse-Betrag-Prüfziffer, z.B. "2-1-060000-4").
 // Baut daraus einen vollständigen, gültigen Bargeld-Übergabevorgang und leitet ihn durch dieselbe
 // geprüfte Übernahmefunktion (applyCashPayload) wie der normale QR-Weg - keine zweite, separate
@@ -4492,7 +4529,7 @@ function applyCashShortCode(eingabe){
   const text="KCASH1:"+btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
   return applyCashPayload(text,"manual-shortcode");
 }
-el("applyCashShortCode").onclick=()=>{try{const p=applyCashShortCode(el("cashShortCodeInput").value);el("cashShortCodeResult").textContent=`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} über ${money(p.total)} wurde für ${p.registerId||"beide Kassen"} am ${displayBusinessDate(p.effectiveDate)} gespeichert.`}catch(err){el("cashShortCodeResult").textContent="Fehler: "+err.message}};
+el("applyCashShortCode").onclick=()=>{try{const p=applyCashShortCode(el("cashShortCodeInput").value);el("cashShortCodeResult").textContent=`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} über ${money(p.total)} wurde für ${p.registerId} am ${displayBusinessDate(p.effectiveDate)} gespeichert.${gemeinsamHinweis(p)}`}catch(err){el("cashShortCodeResult").textContent="Fehler: "+err.message}};
 
 function payloadChecksum(text){let h=2166136261;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16).padStart(8,"0")}
 function checksumObject(value){const copy=cloneData(value);delete copy.checksum;return payloadChecksum(JSON.stringify(copy))}
@@ -4614,6 +4651,13 @@ function pflegeAnfangsbestandHinweis(){
   const kassette=eroeffnungen.find(m=>m.scope==="split");
   if(kassette){
     feld.textContent=`Anfangsbestand aus der Geldkassette übernommen: ${money(kassette.total)} von ${money(kassette.kassetteTotal||kassette.total)} gesamt. Die andere Kasse muss denselben Code ebenfalls einlesen.`;
+    feld.className="closing-hinweis closing-hinweis-info";
+    feld.hidden=false;
+    return;
+  }
+  const gemeinsam=eroeffnungen.find(m=>m.scope==="shared");   // r163 (M3)
+  if(gemeinsam){
+    feld.textContent=`Anteil am gemeinsamen Anfangsbestand übernommen: ${money(gemeinsam.total)} von ${money(gemeinsam.kassetteTotal||gemeinsam.total)} gesamt. Die andere Kasse muss denselben Code ebenfalls einlesen.`;
     feld.className="closing-hinweis closing-hinweis-info";
     feld.hidden=false;
     return;
@@ -4975,7 +5019,7 @@ async function recordComplaintRefund(amount){
   // die Auszahlung trotzdem in X-Bericht und Abschluss, die Bonnummer blieb stehen (doppelt) und der naechste Verkauf
   // schrieb den Phantom-Bon dauerhaft mit.
   const training=!!state.master.trainingMode,start=training?readTrainingTransactions():readTransactions(),rows=[...start],current=training?`T-REK-${String(rows.length+1).padStart(5,"0")}`:bonText(),endTime=new Date().toISOString(),previousHash=rows[rows.length-1]?.recordHash||null,reference=safeText(el("complaintBonReference").value,40),original=reference?rows.find(row=>String(row.bon||row.bonNumber)===reference||row.transactionId===reference):null,due=-Math.abs(Number(amount));
-  const rec={transactionId:crypto.randomUUID(),formatVersion:5,bon:current,bonNumber:current,startTime:endTime,time:endTime,endTime,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,type:"refund",training,method:"complaint-refund",payment:"complaint-refund",grossDue:due,grossDueCents:toCents(due),discount:{percent:0,amount:0,amountCents:0,base:0,reason:null,note:null},due,total:due,dueCents:toCents(due),given:0,givenCents:0,change:0,changeCents:0,depositRule:state.master.depositRule,items,reason:`Reklamation: ${complaintReason}`,complaint:{reason:complaintReason,reference:reference||null,articleTotal,adjustment,note:safeText(el("withdrawNote").value,300)},originalTransactionId:original?.transactionId||null,originalBon:original?.bon||original?.bonNumber||reference||null,previousHash};
+  const rec={transactionId:crypto.randomUUID(),formatVersion:5,bon:current,bonNumber:current,startTime:endTime,time:endTime,endTime,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,kasseBuild:KC_BON_BUILD,type:"refund",training,method:"complaint-refund",payment:"complaint-refund",grossDue:due,grossDueCents:toCents(due),discount:{percent:0,amount:0,amountCents:0,base:0,reason:null,note:null},due,total:due,dueCents:toCents(due),given:0,givenCents:0,change:0,changeCents:0,depositRule:state.master.depositRule,items,reason:`Reklamation: ${complaintReason}`,complaint:{reason:complaintReason,reference:reference||null,articleTotal,adjustment,note:safeText(el("withdrawNote").value,300)},originalTransactionId:original?.transactionId||null,originalBon:original?.bon||original?.bonNumber||reference||null,previousHash};
   rec.recordHash=await sha256Hex(canonicalTransaction(rec));rows.push(rec);
     // Erst die lokale, dauerhafte Speicherung bestätigen. Kein Warten auf Netz/Manager.
     if(!window.KCTransactionStore)throw new Error("Dauerhafter Umsatzspeicher fehlt");
@@ -6724,24 +6768,33 @@ function kcSaveAccountControl(){
   if(!a.name)return setSystemHint("Kontoname ist Pflicht","warn");
   if(old)rows[rows.findIndex(x=>x.id===id)]=a;else rows.push(a);kcWrite(KC_ACCOUNT_KEY,rows);recordAdminChange("account",old?"update":"create",id,old||null,a);kcRenderAccountControl();setSystemHint("Konto freigegeben und für Synchronisation vorgemerkt");
 }
+// KC-KASSE-RECHNUNGSNUMMER (r165, PRUEFUNG_FUENF N2): Jede Kasse zählte für sich „RG-Jahr-n“ - zwei Kassen vergaben dieselbe Nummer.
+// Entscheidung Betreiber (22.12.2026): RG-Jahr-K1-n mit der Kassennummer. n läuft je Kasse und Jahr; alte Nummern desselben Jahres
+// (RG-Jahr-n) werden weitergezählt und nicht geändert. Gezählt wird nach der höchsten vergebenen Nummer, nicht nach der Anzahl.
+function kcKassenKuerzel(registerId){const id=String(registerId||"").trim(),z=(id.match(/^KASSE-0*(\d+)$/i)||[])[1];return `K${z||id.replace(/[^A-Za-z0-9]+/g,"")||"UNBEKANNT"}`}
+function kcNaechsteRechnungsnummer(rechnungen,registerId,jahr=new Date().getFullYear()){
+  const k=kcKassenKuerzel(registerId),alt=`RG-${jahr}-`,neu=`${alt}${k}-`;
+  const hoechste=(rechnungen||[]).reduce((max,r)=>{const nr=String(r?.invoiceNo||""),rest=nr.startsWith(neu)?nr.slice(neu.length):nr.startsWith(alt)?nr.slice(alt.length):"";return /^\d+$/.test(rest)?Math.max(max,Number(rest)):max},0);
+  return `${neu}${String(hoechste+1).padStart(4,"0")}`;
+}
 function kcCreateInvoice(){
   // r143 (PRUEFUNG_FUENF H5): Uebungsbuchungen „Auf Konto“ kommen nie in eine echte Sammelrechnung (nicht stornierbar).
   const accountId=el("invoiceAccount").value,from=el("invoiceFrom").value,until=el("invoiceUntil").value,a=kcAccounts().find(x=>x.id===accountId);
-  const events=kcEvents(),selected=events.filter(e=>e.accountId===accountId&&!e.training&&e.status==="open"&&(!from||e.date.slice(0,10)>=from)&&(!until||e.date.slice(0,10)<=until));
+  const events=kcEvents(),selected=events.filter(e=>e.accountId===accountId&&!e.training&&e.status==="open"&&(!from||kcLokalerTag(e.date)>=from)&&(!until||kcLokalerTag(e.date)<=until));   // r165 (N2): deutscher Tag (KC-KASSE-TAGESGRENZE), nicht UTC
   if(!selected.length)return el("invoiceResult").textContent="Keine offenen Buchungen im Zeitraum.";
-  const inv=kcInvoices(),invoiceNo=`RG-${new Date().getFullYear()}-${String(inv.length+1).padStart(4,"0")}`,invoiceId=crypto.randomUUID(),sum=+selected.reduce((s,e)=>s+e.amount,0).toFixed(2);
+  const inv=kcInvoices(),invoiceNo=kcNaechsteRechnungsnummer(inv,state.master.registerId),invoiceId=crypto.randomUUID(),sum=+selected.reduce((s,e)=>s+e.amount,0).toFixed(2);
   selected.forEach(e=>{e.status="invoiced";e.invoiceId=invoiceId});kcWrite(KC_ACCOUNT_EVENTS_KEY,events);
-  inv.push({invoiceId,invoiceNo,accountId,accountName:a.name,from,until,total:sum,status:"issued",createdAt:new Date().toISOString(),eventIds:selected.map(e=>e.eventId)});kcWrite(KC_ACCOUNT_INVOICES_KEY,inv);kcRenderAccountControl();el("invoiceResult").textContent=`${invoiceNo} über ${money(sum)} erzeugt. ${selected.length} Buchungen gemeinsam in Rechnung gestellt.`;
+  inv.push({invoiceId,invoiceNo,registerId:state.master.registerId,accountId,accountName:a.name,from,until,total:sum,status:"issued",createdAt:new Date().toISOString(),eventIds:selected.map(e=>e.eventId)});kcWrite(KC_ACCOUNT_INVOICES_KEY,inv);kcRenderAccountControl();el("invoiceResult").textContent=`${invoiceNo} über ${money(sum)} erzeugt. ${selected.length} Buchungen gemeinsam in Rechnung gestellt.`;
 }
 function kcMarkInvoicePaid(){
   const id=el("invoiceSelect").value,inv=kcInvoices(),invoice=inv.find(x=>x.invoiceId===id);if(!invoice)return;
   invoice.status="paid";invoice.paidAt=new Date().toISOString();const events=kcEvents();events.filter(e=>e.invoiceId===id).forEach(e=>e.status="paid");kcWrite(KC_ACCOUNT_EVENTS_KEY,events);kcWrite(KC_ACCOUNT_INVOICES_KEY,inv);kcRenderAccountControl();el("invoiceResult").textContent=`${invoice.invoiceNo}: Zahlungseingang ${money(invoice.total)} verbucht; alle enthaltenen Artikelbuchungen sind bezahlt.`;
 }
 function kcCreateSharedCash(){
-  const shared=el("sharedCashEnabled").checked,amount=Number(el("sharedCashAmount").value),regs=el("sharedCashRegisters").value.split(",").map(x=>x.trim()).filter(Boolean),date=el("sharedCashDate").value||localBusinessDate();
+  const shared=el("sharedCashEnabled").checked,amount=Number(el("sharedCashAmount").value),regs=gemeinsamKassen({registerIds:el("sharedCashRegisters").value.split(",")}),date=el("sharedCashDate").value||localBusinessDate();
   if(!amount||shared&&!regs.length)return;
   const p={format:"KC_CASH_TRANSFER",transferId:crypto.randomUUID(),type:"opening",scope:shared?"shared":"register",poolId:shared?`POOL-${date}-${payloadChecksum(regs.join("|"))}`:null,poolName:el("sharedCashName").value.trim(),registerId:shared?null:state.master.registerId,registerIds:shared?regs:undefined,effectiveDate:date,total:amount,breakdown:{[amount]:1},looseTotal:amount,rollTotal:0,note:shared?"Gemeinsamer Wechselgeldbestand für mehrere Kassen":"Kassenbezogener Anfangsbestand",createdAt:new Date().toISOString()};p.checksum=checksumObject(p);
-  el("sharedCashPayloadOut").value=encodePayload("KCASH1:",p);el("sharedCashStatus").textContent=shared?`${money(amount)} gelten gemeinsam für ${regs.join(", ")}. Jede Kasse darf denselben Pool-Code einmal übernehmen; der Pool wird nicht doppelt zum Gesamtbestand addiert.`:`${money(amount)} für ${state.master.registerId}.`;
+  el("sharedCashPayloadOut").value=encodePayload("KCASH1:",p);el("sharedCashStatus").textContent=shared?`${money(amount)} werden gleichmäßig aufgeteilt: ${regs.map(k=>`${k} ${money(gemeinsamAnteilFuer(p,k))}`).join(", ")}. Jede Kasse liest denselben Code einmal ein und bucht nur ihren Anteil.`:`${money(amount)} für ${state.master.registerId}.`;
 }
 
 // Repair 11: „Stimmt so“ setzt zwingend einen zuvor erfassten Zahlbetrag voraus.

@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r162)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r166)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -437,7 +437,7 @@ Prüfung: `tests/pruefung-fuenf-niedrig-a.test.cjs` mit 33 Prüfungen. Health-Co
 | N26 | `DSFINVK_EXPORT.md` war veraltet. | Kopf mit Kern 1.4.5 und PC-Manager 1.2.2. Schulungs-Export beschrieben, Trinkgeld nicht mehr als „unbekannt“. Grenze zu N14 vermerkt. |
 | N27 | Toter Code mit verstümmeltem anon-JWT (`shared/kicc-heartbeat.js`). | Datei entfernt. Sie war nirgends eingebunden. |
 
-Nicht behoben, bewusst: **N14** (`KASSE_SW_VERSION` ist der Stand beim Export). Bons und Abschlüsse tragen die Programmversion nicht. Eine ehrliche Korrektur ändert das Bon-Format und braucht eine Entscheidung, siehe Abschnitt „Offen“.
+Nicht behoben, bewusst: **N14** (`KASSE_SW_VERSION` ist der Stand beim Export). Bons und Abschlüsse tragen die Programmversion nicht. Eine ehrliche Korrektur ändert das Bon-Format und braucht eine Entscheidung, siehe Abschnitt „Offen“. → Entschieden am 22.12.2026, behoben mit r166.
 
 Prüfung: `tests/pruefung-fuenf-niedrig-b.test.cjs` mit 31 Prüfungen, im Browser. Gegen r158 schlagen 25 Prüfungen fehl. Die 19 berührten Alt-Tests sind grün.
 
@@ -500,7 +500,7 @@ Prüfung: `tests/pruefung-fuenf-sicherheit.test.cjs` mit 39 Prüfungen (Manager-
 | N23 | Die Ansicht „Standard“ zerfiel auf einem Tablet mit 960×600: Zifferntasten 9 px hoch, überlappend. | `styles.css`: Mit dem neuen Zahlbereich überstimmte die 118-px-Höhe dessen Höhe. Jetzt hat der Zahlbereich dort 214 px, und die Bon-Zusammenfassung ist flacher. Gemessen: Tasten 35 px statt 9 px, Bonliste mit Artikeln 83 px statt 95 px. 1280×800 ist unverändert. |
 
 **Noch offen (größere Pakete, nicht in r162):**
-- **N24:** Tippflächen unter 44 px, Warengruppen nur als Symbol (Paket 7, Gestaltungsentscheidung).
+- **N24:** Tippflächen unter 44 px, Warengruppen nur als Symbol (Paket 7). → Am 22.12.2026 vom Betreiber entschieden: bleibt so, siehe Abschnitt r166.
 - **N25:** Die Schulung an den Echtbetrieb angleichen (fehlende Module, Entnahme, Abschluss-QR mit PIN, `?schulung=0`).
 - **N20, Teil Regel 3:** Das Ausgabegefäß-Modul umhüllt weiterhin den Rezept-Kern. Das gehört in eine Architekturentscheidung.
 
@@ -513,3 +513,99 @@ Prüfung: `tests/pruefung-fuenf-niedrig-d.test.cjs` mit 47 Prüfungen (Kerne in 
 - [x] Korrekturen an der Quelle, Kasse/Manager und Schulung gleich
 - [x] Build angehoben (r162; Fenster-Schutz 1.2.0, Meldemodul 0.9.7, Tabellen-Kern 1.2.0, Manager-Tabelle 0.1.1, Rezept-Kern 0.1.1, Abschlüsse 0.4.2)
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r163 – Gemeinsamer Wechselgeldbestand, halbe-halbe je Kasse (M3)
+
+Feature-ID: **KC-KASSE-WECHSELGELD-GEMEINSAM**. Entscheidung Betreiber (22.12.2026): halbe-halbe je Kasse, wie vom Kassenwart
+geschickt, und in jedem Abschluss gezählt.
+
+**Befund:** Ein gemeinsamer Bestand (Übergabecode „für mehrere Kassen“, Kurzcode mit Kassenziffer 9) wurde ohne Kasse gespeichert.
+Er zählte in keinem Abschluss: Überschuss in Höhe des Bestands und der Hinweis „kein Anfangsbestand“.
+
+**Korrektur an der Quelle** (`applyCashPayload` in `app.js`, eine Regel `gemeinsamAnteilFuer`):
+- Jede Kasse bucht nur ihren Anteil unter ihrer eigenen Kennung, wie bei der Geldkassette. Damit zählt er in X-Bericht, Abschluss und Abschluss-Prüfung.
+- Geteilt wird in Cent durch die Zahl der genannten Kassen. Geht es nicht auf, bekommt die zuerst genannte Kasse einen Cent mehr.
+- Fenster „Neue Kassenfüllung“, Vorschau, Meldung und Hinweis im Abschluss nennen den Anteil und den Gesamtbetrag.
+- Doppelschutz je Kasse. Ein vor r163 ungeteilt übernommener Code wird nicht noch einmal gebucht.
+- Auch ein gemeinsamer Anfangsbestand gilt jetzt als Anfangsbestand der Kasse: ein zweiter am selben Tag wird abgelehnt (Nachfüllung bleibt möglich).
+
+## Grenzen (bewusst)
+
+- Vor r163 übernommene gemeinsame Bestände werden nicht nachträglich umgebucht.
+- Ein gemeinsamer Code trägt keine Stückelung. Der Anteil steht deshalb als ein Betrag in der Geldbewegung.
+- Will der Kassenwart ungleich aufteilen, nimmt er wie bisher die Geldkassette im Money Butler.
+
+## Definition of Done (r163)
+
+- [x] Korrektur an der Quelle, Kasse und Schulung gleich
+- [x] Build angehoben (r163; Kassenfüllung 1.3.1, Direktübergabe 1.1.1, Bedienung farbig 0.2.0)
+- [x] `tests/wechselgeld-gemeinsam.test.cjs` (38 Prüfungen) grün, Gegenprobe gegen r162 rot, in der CI-Liste
+- [ ] am Stand: einen gemeinsamen Code an beiden Kassen einlesen und die Hälften vergleichen
+
+# r164 – Keine halbe Portion bei Happy Hour oder Aktionspreis (N1)
+
+Feature-ID: **KC-KASSE-HALB-AKTION**. Entscheidung Betreiber (22.12.2026): dann keine halbe Portion, Knopf gesperrt mit Hinweis.
+
+**Befund:** Der feste ½-Preis ersetzte den Aktionspreis. Die halbe Portion konnte mehr kosten als die ganze.
+
+**Korrektur an der Quelle** (`halbAktionsGrund` in `app.js`): Gilt für den Artikel Happy Hour oder ein Aktionspreis, ist der
+½-Knopf grau und durchgestrichen. Antippen bucht nichts und nennt den Grund. Beginnt oder endet eine Aktion bei offenem Bon,
+wird der Knopf nachgezogen.
+
+- Die Sperre gilt je Artikel. Artikel ohne Aktionspreis bleiben auch während der Happy Hour teilbar.
+- Eine Zeile, die schon den Aktionspreis trägt, bleibt auch nach Aktionsende gesperrt.
+- Eine vor der Aktion gebuchte halbe Portion behält ihren Preis und lässt sich weiter auflösen.
+
+## Definition of Done (r164)
+
+- [x] Korrektur an der Quelle, Kasse und Schulung gleich, Rechner neu gebaut
+- [x] Build angehoben (r164)
+- [x] `tests/halbe-portion-aktion.test.cjs` (19 Prüfungen) grün, Gegenprobe gegen r163 rot (11 Fehler), in der CI-Liste
+- [ ] am Stand: während der Happy Hour einmal ½ antippen
+
+# r165 – Rechnungsnummer mit Kassennummer (N2)
+
+Feature-ID: **KC-KASSE-RECHNUNGSNUMMER**. Entscheidung Betreiber (22.12.2026): Format `RG-Jahr-K1-n`.
+
+**Befund:** Jede Kasse zählte für sich `RG-Jahr-n`, zwei Kassen vergaben dieselbe Nummer. Der Zeitraum der Sammelrechnung rechnete mit dem UTC-Tag.
+
+**Korrektur an der Quelle** (`kcNaechsteRechnungsnummer` in `app.js`):
+- KASSE-01 vergibt `RG-2026-K1-0001`, KASSE-02 `RG-2026-K2-0001`. Die Kasse steht zusätzlich an der Rechnung (`registerId`).
+- n läuft je Kasse und Jahr, vierstellig wie bisher, und folgt der höchsten vergebenen Nummer (nicht der Anzahl).
+- Schon ausgestellte Rechnungen behalten ihre Nummer. Im selben Jahr wird dahinter weitergezählt.
+- Der Zeitraum gilt nach deutschem Kalendertag (KC-KASSE-TAGESGRENZE). Buchungen kurz nach Mitternacht landen im richtigen Tag.
+
+## Grenzen (bewusst)
+
+- Heißt eine Kasse nicht `KASSE-nn`, steht statt der Nummer ihre Kennung in der Rechnungsnummer (`KBARWEST`).
+- Die Rechnungen liegen auf der Kasse. Nach „Datenbank leeren“ oder auf einem Ersatzgerät ohne eingespielte Sicherung beginnt n wieder bei 1.
+
+## Definition of Done (r165)
+
+- [x] Korrektur an der Quelle, Kasse und Schulung gleich
+- [x] Build angehoben (r165)
+- [x] `tests/rechnungsnummer-kasse.test.cjs` (17 Prüfungen) grün, Gegenprobe gegen r164 rot (15 Fehler), in der CI-Liste
+
+# r166 – Programmstand am Bon und im Finanzamt-Export (N14), N24 entschieden
+
+Feature-ID **KC-KASSE-BON-BUILD** (N14, Entscheidung des Betreibers vom 22.12.2026).
+
+| Nr. | Befund | Korrektur |
+|---|---|---|
+| N14 | `KASSE_SW_VERSION` in `cashregister.csv` war der Stand des PC-Managers beim Export. Mit welchem Stand die Kasse gebucht hat, war nirgends gespeichert. | Verkauf, Storno und Reklamation speichern `kasseBuild` am Bon, vor der Prüfsumme. Der Export nimmt je Abschluss den Stand seiner Bons. Alte Bons: „unbekannt“. |
+
+- **Kasse:** Das Feld steht auch im gekürzten Bon für die Übertragung und im Austauschpaket (`exchange-filter.js` 1.0.1).
+- **Import-Kern 0.5.7:** Der Stand bleibt am Bon erhalten. Im kompakten Speicher steht er einmal in einer Liste, der Bon trägt nur die Nummer. Alte Speicher bleiben lesbar.
+- **Export-Kern 1.4.6:** Bei einem Update am Markttag nennt das Feld alle Stände des Abschlusses, gekürzt auf die amtlichen 50 Zeichen. Bei sehr vielen Ständen stehen der erste und der letzte da.
+- **Prüfbericht:** Bons ohne Angabe geben die Warnung `KASSENSTAND-UNBEKANNT`, mehrere Stände den Hinweis `KASSENSTAND-MEHRERE`. Der Stand des PC-Managers beim Export steht nur noch hier.
+
+Grenzen: Alte Bons werden nicht nachträglich ergänzt, ihr Stand ist nicht bekannt. Ein Abschluss ohne Bons meldet ebenfalls „unbekannt“. Hat ein PC-Manager vor r166 einen neuen Bon schon eingelesen, fehlt der Stand dort. Deshalb zuerst den PC-Manager aktualisieren, dann die Kassen.
+
+**N24 – entschieden, keine Änderung.** Tippflächen unter 44 px und Warengruppen nur als Symbol bleiben, wie sie sind (Betreiber, 22.12.2026: „so lassen“). Der Punkt ist geschlossen und wird in späteren Prüfungen nicht erneut als offen geführt.
+
+## Definition of Done (r166)
+
+- [x] Korrektur an der Quelle, Kasse und Schulung gleich, Rechner neu gebaut
+- [x] Build angehoben (r166), Import-Kern 0.5.7, Export-Kern 1.4.6
+- [x] `tests/kasse-build-am-bon.test.cjs` (31 Prüfungen) grün, Gegenprobe gegen r165 rot (25 Fehler), in der CI-Liste
+- [ ] nach dem ersten Markttag: `KASSE_SW_VERSION` im Export ansehen

@@ -193,7 +193,7 @@ jobs:
   # 18.12.2026: eigener Job, läuft parallel zu "betrieb". Im selben Job hätten diese Tests die 45-Minuten-Grenze gerissen.
   pruefung:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45 # 22.12.2026: PR #253 lief 28 Min., mit den Tests zu r163–r166 bei 30 abgebrochen (kein Testfehler) → 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -255,6 +255,10 @@ jobs:
           node tests/pruefung-fuenf-niedrig-c.test.cjs
           node tests/pruefung-fuenf-sicherheit.test.cjs
           node tests/pruefung-fuenf-niedrig-d.test.cjs
+          node tests/wechselgeld-gemeinsam.test.cjs
+          node tests/halbe-portion-aktion.test.cjs
+          node tests/rechnungsnummer-kasse.test.cjs
+          node tests/kasse-build-am-bon.test.cjs
           node tests/dsfinvk-zuhause.test.cjs
           node tests/reklamation-mehrere-artikel.test.cjs
           node tests/account-masterdata-path.test.cjs

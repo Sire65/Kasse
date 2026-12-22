@@ -12,7 +12,17 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.4.5",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.4.6",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  // 1.4.6 (KC-KASSE-BON-BUILD, r166, PRUEFUNG_FUENF N14): KASSE_SW_VERSION war immer der Programmstand des PC-Managers beim Export.
+  //   Jetzt der Stand, mit dem die Bons des Abschlusses gebucht wurden (kasseBuild am Bon). Bons ohne Angabe (vor r166): „unbekannt“.
+  //   Mehrere Stände in einem Abschluss (Update am Markttag): alle genannt, gekürzt auf die amtlichen 50 Zeichen.
+  function kassenStand(belege){
+    const s=[...new Set(belege.filter(b=>b.bonText).map(b=>b.build))];
+    if(!s.length)return "unbekannt";
+    const lang=s.join(", ");if(lang.length<=50)return lang;
+    const kurz=s.map(x=>(/^(\d[\d.]*-r\d+)-/.exec(x)||[])[1]||x),k=kurz.join(", ");
+    return k.length<=50?k:`${kurz[0].slice(0,22)} … ${kurz[kurz.length-1].slice(0,22)}`;
+  }
   // 1.4.2 (r142, G11f): Prüfbericht „Beleg ohne Abschluss“ nahm den UTC-Tag - ein Beleg zwischen 0 und 1 Uhr (Winter) bzw. 0 und 2 Uhr
   //   (Sommer) fiel in den Vortag und damit aus dem gewählten Zeitraum. Jetzt deutscher Kalendertag wie überall.
   // 1.4.1 (20.12.2026, dritte Prüfung Paket B):
@@ -147,7 +157,7 @@
     return {
       id:String(bon.transactionId),nr:nr?Number(nr):null,bonText:String(bon.bon||bon.bonNumber||""),bonTyp,name:typ==="reversal"?"Storno":typ==="refund"?"Reklamation":typ==="personal"?"Personalverbrauch":typ==="helfer"?`Helfer-Verpflegung${bon.helperGroup?" "+bon.helperGroup:""}`:"",
       start:zeit(bon.startTime||bon.time||bon.endTime),ende:zeit(bon.endTime||bon.time),t:ms(bon.endTime||bon.time||bon.startTime),
-      registerId:String(bon.registerId||""),bediener:bon.operator||"",kunde:bon.accountName||"",kundeId:bon.accountId||"",
+      registerId:String(bon.registerId||""),build:String(bon.kasseBuild||"").trim()||"unbekannt",bediener:bon.operator||"",kunde:bon.accountName||"",kundeId:bon.accountId||"",
       pos,brutto:r2(pos.reduce((s,p)=>s+p.brutto,0)),zahlTyp,zahlName,zahlBetrag:r2(zahlBetrag),unbekannteZahlart,hinweise,
       referenz:bon.originalTransactionId||null,notiz:bon.reason||""
     };
@@ -250,7 +260,7 @@
       }
       Z["cashpointclosing.csv"].push({...k,Z_BUCHUNGSTAG:a.tag,TAXONOMIE_VERSION:TAXONOMIE,Z_START_ID:a.belege[0]?.id||"",Z_ENDE_ID:a.belege[a.belege.length-1]?.id||"",NAME:u.name||"",STRASSE:u.strasse||"",PLZ:u.plz||"",ORT:u.ort||"",LAND:u.land||"DEU",STNR:u.steuernummer||"",USTID:u.ustId||"",Z_SE_ZAHLUNGEN:zahlSumme,Z_SE_BARZAHLUNGEN:barSumme});
       Z["location.csv"].push({...k,LOC_NAME:u.standort||u.name||"",LOC_STRASSE:u.strasse||"",LOC_PLZ:u.plz||"",LOC_ORT:u.ort||"",LOC_LAND:u.land||"DEU",LOC_USTID:u.ustId||""});
-      Z["cashregister.csv"].push({...k,KASSE_BRAND:e.software?.marke||"KC MarktKasse",KASSE_MODELL:a.c.registerName||a.kasse,KASSE_SERIENNR:a.kasse,KASSE_SW_BRAND:e.software?.marke||"KC MarktKasse",KASSE_SW_VERSION:e.software?.version||"",KASSE_BASISWAEH_CODE:WAEHRUNG,KEINE_UST_ZUORDNUNG:ohneZuordnung?"1":"0"});
+      Z["cashregister.csv"].push({...k,KASSE_BRAND:e.software?.marke||"KC MarktKasse",KASSE_MODELL:a.c.registerName||a.kasse,KASSE_SERIENNR:a.kasse,KASSE_SW_BRAND:e.software?.marke||"KC MarktKasse",KASSE_SW_VERSION:kassenStand(a.belege),KASSE_BASISWAEH_CODE:WAEHRUNG,KEINE_UST_ZUORDNUNG:ohneZuordnung?"1":"0"});
       for(const [serie,id] of tseIds){
         const st=tseStamm.get(serie)||{},fehlt=STAMM_PFLICHT.filter(([f])=>!st[f]).map(x=>x[1]);if(fehlt.length)stammLuecken.set(serie,fehlt);
         Z["tse.csv"].push({...k,TSE_ID:id,TSE_SERIAL:serie,TSE_SIG_ALGO:st.signaturAlgorithmus||"",TSE_ZEITFORMAT:st.zeitformat||"",TSE_PD_ENCODING:st.vorgangsdatenKodierung||"",TSE_PUBLIC_KEY:st.publicKey||"",TSE_ZERTIFIKAT_I:st.zertifikat||"",TSE_ZERTIFIKAT_II:st.zertifikat2||""});
@@ -289,6 +299,9 @@
     if(zaehler.stammdaten)befund("warnung","STEUERSATZ-AUS-STAMMDATEN","Der Steuersatz steht nicht am Bon. Er wurde aus dem HEUTIGEN Artikelstamm genommen. Wurde ein Steuersatz seit dem Verkauf geändert, ist die Angabe falsch.",zaehler.stammdaten);
     if(zaehler.gekuerzt)befund("warnung","BON-GEKUERZT","Bons liegen nur in gekürzter Fassung vor (ohne eigene Startzeit, gegeben/Rückgeld).",zaehler.gekuerzt);
     if(zaehler.rest)befund("warnung","BON-OHNE-EINZELBETRAG","Bons, deren Positionen nicht die Bonsumme ergeben (Pfand/Zusätze nicht aufgeschlüsselt). Der Rest steht als eigene Position mit Schlüssel 7.",zaehler.rest);
+    {const ohne=gewaehlt.reduce((n,a)=>n+a.belege.filter(b=>b.bonText&&b.build==="unbekannt").length,0),mehrere=gewaehlt.filter(a=>new Set(a.belege.filter(b=>b.bonText).map(b=>b.build)).size>1).length;
+     if(ohne)befund("warnung","KASSENSTAND-UNBEKANNT","Bons ohne Angabe des Programmstands der Kasse (gebucht vor Stand r166). In cashregister.csv steht dafür „unbekannt“.",ohne);
+     if(mehrere)befund("hinweis","KASSENSTAND-MEHRERE","Tagesabschlüsse mit Bons aus mehreren Programmständen (Update während des Markttags). KASSE_SW_VERSION nennt alle.",mehrere);}
     if(nurSummen)befund("warnung","NUR-ALS-SUMME","Wechselgeld-Einlagen und Gutschein-Verkäufe stehen nur als Summe im Tagesabschluss der Kasse, nicht als einzelner Vorgang. Sie fehlen im Export.",nurSummen);
     if(zaehler.ohneNr)befund("warnung","BON-NR","Bons ohne Zahl in der Bon-Nummer (BON_NR bleibt leer).",zaehler.ohneNr);
     if(gewaehlt.length){
@@ -297,7 +310,7 @@
       befund("hinweis","TRAINING",training?`${training} Übungsbon(s) lagen vor und wurden nicht exportiert.`:"Übungsbons bleiben auf der Kasse und sind nicht im Export (die DSFinV-K sieht dafür AVTraining vor).");
     }
     const fehler=befunde.filter(b=>b.stufe==="fehler").length,warnungen=befunde.filter(b=>b.stufe==="warnung").length;
-    const bericht={status:!gewaehlt.length?"leer":fehler?"unvollstaendig":warnungen?"mit-warnungen":"vollstaendig",fehler,warnungen,befunde,abschluesse:abschlussInfo,zahlen:{abschluesse:gewaehlt.length,belege:zaehler.belege,signiert,positionen:zaehler.positionen,umsatz:zaehler.umsatz,bar:zaehler.bar,ohneAbschluss:ohneAbschluss.length},von,bis,quelle:e.quelle||"",erstellt:zeit(e.jetzt||new Date().toISOString()),unternehmen:{name:u.name||"",steuernummer:u.steuernummer||""},dsfinvk:TAXONOMIE,kern:VERSION};
+    const bericht={status:!gewaehlt.length?"leer":fehler?"unvollstaendig":warnungen?"mit-warnungen":"vollstaendig",fehler,warnungen,befunde,abschluesse:abschlussInfo,zahlen:{abschluesse:gewaehlt.length,belege:zaehler.belege,signiert,positionen:zaehler.positionen,umsatz:zaehler.umsatz,bar:zaehler.bar,ohneAbschluss:ohneAbschluss.length},von,bis,quelle:e.quelle||"",exportStand:e.software?.version||"",erstellt:zeit(e.jetzt||new Date().toISOString()),unternehmen:{name:u.name||"",steuernummer:u.steuernummer||""},dsfinvk:TAXONOMIE,kern:VERSION};
     const dateien=[];
     if(gewaehlt.length){
       const lieferant=s=>String(s||"").replace(/[<>&]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;"}[c]));
@@ -312,7 +325,7 @@
   function berichtText(b){
     const L=[],titel={fehler:"FEHLT / FALSCH",warnung:"WARNUNG",hinweis:"HINWEIS"};
     L.push("KC MarktKasse – Prüfbericht zum DSFinV-K-Export","===============================================","");
-    L.push(`Erstellt: ${b.erstellt}`,`Zeitraum (Buchungstag): ${tagDe(b.von)||"Anfang"} bis ${tagDe(b.bis)||"Ende"}`,`Unternehmen: ${b.unternehmen.name||"(fehlt)"} · Steuernummer: ${b.unternehmen.steuernummer||"(fehlt)"}`,`Datenquelle: ${b.quelle||"(nicht angegeben)"}`,`Format: DSFinV-K ${b.dsfinvk} · Export-Kern ${b.kern}`,"");
+    L.push(`Erstellt: ${b.erstellt}`,`Zeitraum (Buchungstag): ${tagDe(b.von)||"Anfang"} bis ${tagDe(b.bis)||"Ende"}`,`Unternehmen: ${b.unternehmen.name||"(fehlt)"} · Steuernummer: ${b.unternehmen.steuernummer||"(fehlt)"}`,`Datenquelle: ${b.quelle||"(nicht angegeben)"}`,`Format: DSFinV-K ${b.dsfinvk} · Export-Kern ${b.kern}${b.exportStand?` · PC-Manager beim Export: ${b.exportStand}`:""}`,"");
     L.push(`ERGEBNIS: ${({leer:"KEIN EXPORT – kein Tagesabschluss im Zeitraum",unvollstaendig:"UNVOLLSTÄNDIG – der Export erfüllt die DSFinV-K nicht vollständig (siehe unten)","mit-warnungen":"MIT WARNUNGEN",vollstaendig:"ohne Befund"})[b.status]}`,`${b.fehler} Fehler · ${b.warnungen} Warnung(en)`,"");
     L.push(`Inhalt: ${b.zahlen.abschluesse} Tagesabschlüsse · ${b.zahlen.belege} Vorgänge (${b.zahlen.signiert} mit TSE-Signatur) · ${b.zahlen.positionen} Positionen · Umsatz ${geld(b.zahlen.umsatz)} · Bar ${geld(b.zahlen.bar)}`,"");
     for(const stufe of ["fehler","warnung","hinweis"]){const liste=b.befunde.filter(x=>x.stufe===stufe);if(!liste.length)continue;L.push(titel[stufe],"-".repeat(titel[stufe].length));for(const x of liste)L.push(`[${x.code}]${x.anzahl===undefined?"":" ("+x.anzahl+")"} ${x.text}`);L.push("")}

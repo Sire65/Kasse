@@ -460,7 +460,10 @@ const GRUPPEN = [
       const von = p.operator || p.createdBy || p.issuedBy || '';
       const tag = p.effectiveDate ? String(p.effectiveDate).split('-').reverse().join('.') : '';
       v.className = 'kc-bg-vorschau ok';
-      v.innerHTML = `✅ Code erkannt – ${esc(art)}<b>${geld(p.total)}</b>${esc([kasse, tag && 'für ' + tag, von && 'von ' + von].filter(Boolean).join(' · '))}`;
+      // 0.2.0 (r163, M3): gemeinsamer Bestand - gezeigt wird auch der Anteil, den diese Kasse bucht
+      const eigene = typeof state !== 'undefined' ? state.master?.registerId : '';
+      const anteil = p.scope === 'shared' && typeof global.gemeinsamAnteilFuer === 'function' ? global.gemeinsamAnteilFuer(p, eigene) : 0;
+      v.innerHTML = `✅ Code erkannt – ${esc(art)}<b>${geld(p.total)}</b>${esc([anteil > 0 && `Anteil dieser Kasse: ${geld(anteil)}`, kasse, tag && 'für ' + tag, von && 'von ' + von].filter(Boolean).join(' · '))}`;
       if (knopf) knopf.disabled = false;
     } catch (e) {
       v.className = 'kc-bg-vorschau fehler';
@@ -483,7 +486,7 @@ const GRUPPEN = [
       ok = /^[12]$/.test(a) && /^[1-9]$/.test(b) && Number(c) > 0 && String(q % 10) === d;
       text.className = 'kc-bg-kurz-text ' + (ok ? 'ok' : 'fehler');
       text.textContent = ok
-        ? `✓ ${a === '1' ? 'Anfangsbestand' : 'Nachfüllung'} ${geld(Number(c) / 100)} für ${b === '9' ? 'mehrere Kassen gemeinsam' : 'Kasse ' + b}`
+        ? `✓ ${a === '1' ? 'Anfangsbestand' : 'Nachfüllung'} ${geld(Number(c) / 100)} für ${b === '9' ? 'beide Kassen, je zur Hälfte' : 'Kasse ' + b}`
         : 'Prüfziffer oder Angabe stimmt nicht – bitte den Code noch einmal genau ablesen.';
     } else {
       text.className = 'kc-bg-kurz-text';

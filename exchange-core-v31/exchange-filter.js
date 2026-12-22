@@ -1,6 +1,6 @@
 "use strict";
 (function(global){
-  const VERSION="1.0.0";
+  const VERSION="1.0.1";
   const text=(v,max=200)=>String(v??"").slice(0,max);
   const num=v=>Number.isFinite(Number(v))?Number(v):0;
   const bool=v=>v===true;
@@ -16,9 +16,9 @@
     return out;
   }
   function cleanTransaction(row){
-    const out=pick(row,["transactionId","bon","bonNumber","startTime","endTime","time","registerId","registerName","operator","type","method","payment","due","total","given","change","training","originalTransactionId","originalBon","reason","accountId","accountName","accountEventId","invoiceId","recordHash","previousHash"]);
+    const out=pick(row,["transactionId","bon","bonNumber","startTime","endTime","time","registerId","registerName","operator","kasseBuild","type","method","payment","due","total","given","change","training","originalTransactionId","originalBon","reason","accountId","accountName","accountEventId","invoiceId","recordHash","previousHash"]);
     ["transactionId","registerId","originalTransactionId","accountId","accountEventId","invoiceId","recordHash","previousHash"].forEach(k=>{if(out[k]!==undefined)out[k]=id(out[k])});
-    ["registerName","operator","type","method","payment","reason","accountName"].forEach(k=>{if(out[k]!==undefined)out[k]=text(out[k],200)});
+    ["registerName","operator","kasseBuild","type","method","payment","reason","accountName"].forEach(k=>{if(out[k]!==undefined)out[k]=text(out[k],200)});
     ["due","total","given","change"].forEach(k=>{if(out[k]!==undefined)out[k]=num(out[k])});
     if(out.training!==undefined)out.training=bool(out.training);
     out.items=arr(row?.items).map(cleanItem);

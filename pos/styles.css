@@ -1583,6 +1583,8 @@ html,body{
    groesser als der Rabattknopf und nicht kleiner als 56x46. */
 .half-portion-button{width:56px;min-width:56px;height:46px;border:2px solid #8aa1b5;border-radius:9px;background:#eef4f8;color:#14354f;font-size:1.7rem;font-weight:1000;line-height:1;cursor:pointer}
 .half-portion-button.active{background:#1f7a3d;border-color:#14532b;color:#ffffff}
+/* KC-KASSE-HALB-AKTION (r164): gesperrt bei Happy Hour/Aktionspreis - antippbar, damit der Grund erscheint */
+.half-portion-button.gesperrt{background:#e5e7eb;border-color:#cbd5e1;color:#64748b;text-decoration:line-through;cursor:not-allowed}
 body.rush-mode .main-actions{display:grid!important;grid-template-columns:minmax(0,1.65fr) minmax(120px,.72fr) minmax(120px,.72fr)!important;grid-template-rows:minmax(82px,1fr) minmax(72px,.88fr)!important;gap:8px!important;overflow:hidden!important}
 body.rush-mode .main-actions #payBtn{grid-column:1!important;grid-row:1 / span 2!important;width:100%!important;min-height:0!important}
 body.rush-mode .main-actions #depositBtn{display:flex!important;grid-column:2!important;grid-row:1!important;width:100%!important;min-width:0!important}
