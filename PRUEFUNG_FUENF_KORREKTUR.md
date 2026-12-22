@@ -269,7 +269,7 @@ Bis die neue Fassung eingespielt ist, gilt das alte Verhalten. Die Kasse und der
 - [x] Korrektur an der Quelle
 - [x] Build angehoben (r151)
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
-- [ ] Server-Funktion nach Marktschluss in Supabase einspielen (Betreiber)
+- [x] Server-Funktion in Supabase eingespielt (22.12.2026, Fassung 19). Vorher war Fassung 18 gleich mit dem Repo-Stand vor der Änderung, die neue Fassung ist gleich mit dem Repo. Der Aufruf ohne Anmeldung antwortet 401. Die Probe mit einer echten Übergabe steht noch aus
 
 # r152 – Protokoll verworfener Bons geht nicht mehr verloren (M10)
 
@@ -326,7 +326,7 @@ Prüfung: `tests/pruefung-fuenf-tabellen-sperre.test.cjs` mit 17 Prüfungen. Der
 - [x] Korrektur an der Quelle, PC-Manager und Schulung gleich, Server-Funktion mit derselben Liste
 - [x] Build angehoben (r153, Datenbank-Ansicht 1.2.0, Schnellzugang 0.29.27), Testpins nachgezogen
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
-- [ ] Migration in Supabase ausführen (Betreiber)
+- [x] Migration in Supabase ausgeführt (22.12.2026). Die Liste nennt keinen gesperrten Namen mehr, Rechte unverändert
 
 # r154 – TRINKGELD bei Pfand-Bon nur nach Rückfrage (M4)
 
@@ -486,7 +486,7 @@ Prüfung: `tests/pruefung-fuenf-sicherheit.test.cjs` mit 39 Prüfungen (Manager-
 - [x] Korrekturen an der Quelle, Kasse und Schulung gleich
 - [x] Build angehoben (r161; Verbindungsmodul 0.3.1)
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
-- [ ] Cloud-Migration ausgeführt (Betreiber, nach Marktschluss)
+- [x] Cloud-Migration ausgeführt (22.12.2026). Auslöser und Funktion sind vorhanden, RLS unverändert an. Nachrichten wurden dabei nicht gelesen oder gezählt
 
 # r162 – NIEDRIG, Teil D: N6, N7, N15, N19, N20, N23
 
