@@ -8,6 +8,7 @@ const W = path.join(__dirname, '..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 const s = http.createServer((q, r) => { const p = path.join(W, decodeURIComponent(q.url.split('?')[0])); fs.readFile(p, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(p)] || 'application/octet-stream' }); r.end(d); }); });
 let f = 0; const pr = (n, b, z = '') => { console.log(`${b ? '  OK  ' : 'FEHLER'}  ${n}${z ? '  [' + z + ']' : ''}`); if (!b) f++; };
+const KASSENSTAND = '0.31.3.6-r100-teststand', BONS = F.BONS.map((x) => ({ ...x, kasseBuild: KASSENSTAND }));
 const zipNamen = (zip) => { const e = zip.length - 22, n = zip.readUInt16LE(e + 10); let o = zip.readUInt32LE(e + 16); const out = {}; for (let i = 0; i < n; i++) { const nl = zip.readUInt16LE(o + 28), name = zip.slice(o + 46, o + 46 + nl).toString('utf8'), g = zip.readUInt32LE(o + 24), l = zip.readUInt32LE(o + 42), start = l + 30 + zip.readUInt16LE(l + 26); out[name] = zip.slice(start, start + g).toString('utf8'); o += 46 + nl; } return out; };
 
 (async () => {
@@ -21,7 +22,7 @@ const zipNamen = (zip) => { const e = zip.length - 22, n = zip.readUInt16LE(e + 
       if (url.startsWith('http://127.0.0.1:47392/verkaeufe-abholen')) {
         dienstAufrufe.push(r.request().method());
         if (!dienstDa) return r.abort();
-        return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ verkaeufe: [...F.BONS, ...F.TRINKGELD.map((t) => ({ ...t, kcArt: 'trinkgeld' })), ...F.ENTNAHMEN.map((w) => ({ ...w, kcArt: 'entnahme' })), { kcArt: 'tse', id: 'tse:' + F.BONS[0].transactionId, transactionId: F.BONS[0].transactionId, signatur: 'SIG-1', signaturzaehler: 7, transaktionsnummer: 3, tseSeriennummer: 'SERIE-A' }, { kcArt: 'tse-stamm', id: 'tse-stamm:SERIE-A', tseSeriennummer: 'SERIE-A', zeitformat: 'unixTime' }], anzahl: 1, abgefragtUm: F.JETZT }) });
+        return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ verkaeufe: [...BONS, ...F.TRINKGELD.map((t) => ({ ...t, kcArt: 'trinkgeld' })), ...F.ENTNAHMEN.map((w) => ({ ...w, kcArt: 'entnahme' })), { kcArt: 'tse', id: 'tse:' + F.BONS[0].transactionId, transactionId: F.BONS[0].transactionId, signatur: 'SIG-1', signaturzaehler: 7, transaktionsnummer: 3, tseSeriennummer: 'SERIE-A' }, { kcArt: 'tse-stamm', id: 'tse-stamm:SERIE-A', tseSeriennummer: 'SERIE-A', zeitformat: 'unixTime' }], anzahl: 1, abgefragtUm: F.JETZT }) });
       }
       return url.startsWith(`http://127.0.0.1:${PORT}/`) ? r.continue() : r.abort();
     });
@@ -32,7 +33,7 @@ const zipNamen = (zip) => { const e = zip.length - 22, n = zip.readUInt16LE(e + 
     const klick = (id) => p.evaluate((i) => document.getElementById(i).click(), id);
     const zeige = (name) => p.evaluate((n) => { try { managerUnlocked = true; } catch (e) { /* */ } document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.dataset.viewPanel === n)); }, name);
     // Arbeitsstand: gekürzte Verkäufe wie im Speicher des PC-Managers, Abschlüsse, Artikel
-    await p.evaluate(({ bons, abschluesse, artikel, trinkgeld, entnahmen }) => { sales = KCSalesImportCore.unpack(KCSalesImportCore.pack(bons.filter((x) => !x.training))); closings = abschluesse; articles = artikel; managerTips = trinkgeld; cashWithdrawals = entnahmen; }, { bons: F.BONS, abschluesse: F.ABSCHLUESSE, artikel: F.ARTIKEL, trinkgeld: F.TRINKGELD, entnahmen: F.ENTNAHMEN });
+    await p.evaluate(({ bons, abschluesse, artikel, trinkgeld, entnahmen }) => { sales = KCSalesImportCore.unpack(KCSalesImportCore.pack(bons.filter((x) => !x.training))); closings = abschluesse; articles = artikel; managerTips = trinkgeld; cashWithdrawals = entnahmen; }, { bons: BONS, abschluesse: F.ABSCHLUESSE, artikel: F.ARTIKEL, trinkgeld: F.TRINKGELD, entnahmen: F.ENTNAHMEN });
 
     console.log('— Einstellungen —');
     pr('Menüpunkt unter „Auswertung & Daten“', await p.evaluate(() => { const k = document.querySelector('[data-view="dsfinvk"]'); return !!k && k.closest('.nav-group').dataset.navGroup === 'data' && k.textContent.trim() === 'Finanzamt-Export (DSFinV-K)'; }));
@@ -77,7 +78,8 @@ const zipNamen = (zip) => { const e = zip.length - 22, n = zip.readUInt16LE(e + 
     pr('Dateiname mit Unternehmen und Zeitraum', dl.suggestedFilename() === 'DSFinV-K_Koecheclub-Werne_2026-12-05_bis_2026-12-06.zip', dl.suggestedFilename());
     pr('ZIP: 20 CSV, index.xml, DTD, Prüfbericht', Object.keys(inhalt).length === 23 && Object.keys(inhalt).filter((n) => n.endsWith('.csv')).length === 20 && !!inhalt['index.xml'] && !!inhalt['gdpdu-01-09-2004.dtd'] && /ERGEBNIS: UNVOLLSTÄNDIG/.test(inhalt['KC_Pruefbericht.txt']), Object.keys(inhalt).length);
     pr('Abschluss-Datei trägt Steuernummer und Anschrift aus den Einstellungen', inhalt['cashpointclosing.csv'].split('\r\n')[1].includes('"Köcheclub Werne";"Marktplatz 1";"12345";"Musterstadt";"DEU";"123/4567/8901"'), inhalt['cashpointclosing.csv'].split('\r\n')[1]);
-    pr('Software-Stand der Kasse in Stamm_Kassen', /"KC MarktKasse";"0\.31\.3\.6-r\d+-[a-z0-9-]+";"EUR"/.test(inhalt['cashregister.csv'].split('\r\n')[1]), inhalt['cashregister.csv'].split('\r\n')[1]);
+    // r166 (KC-KASSE-BON-BUILD, N14): der Stand kommt vom Bon (Kasse beim Buchen), nicht mehr vom PC-Manager beim Export
+    pr('Software-Stand der Kasse in Stamm_Kassen', inhalt['cashregister.csv'].split('\r\n')[1].includes(`"KC MarktKasse";"${KASSENSTAND}";"EUR"`), inhalt['cashregister.csv'].split('\r\n')[1]);
     await p.evaluate(() => { const e = document.getElementById('kcDsfVon'); e.value = '2026-12-06'; e.dispatchEvent(new Event('change')); });
     pr('Zeitraum geändert: Export-Knopf weg, bis neu geprüft ist', await p.evaluate(() => document.getElementById('kcDsfExport').hidden && /neu prüfen/.test(document.getElementById('kcDsfBericht').innerText)));
     pr('Keine JavaScript-Fehler', js.length === 0, js.join(' | ').slice(0, 300));

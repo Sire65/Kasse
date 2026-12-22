@@ -91,7 +91,7 @@ pr('Stamm_USt: Schlüssel 1 = 19 %, 2 = 7 %, 5 und 7 = 0 %', ['1:19,00', '2:7,00
 pr('Ohne TSE: tse.csv leer, jede Transaktion nennt den Grund – keine erfundene Signatur', T['tse.csv'].zeilen.length === 0 && T['transactions_tse.csv'].zeilen.every((x) => x.TSE_TA_SIG === '' && x.TSE_TA_SIGZ === '' && /Keine TSE-Signatur/.test(x.TSE_TA_FEHLER)));
 
 console.log('— Prüfbericht —');
-pr('Status „unvollständig“, nie „in Ordnung“ bei Fehlern', b.status === 'unvollstaendig' && b.fehler === 5 && b.warnungen === 4, `${b.status} ${b.fehler}/${b.warnungen}`);
+pr('Status „unvollständig“, nie „in Ordnung“ bei Fehlern', b.status === 'unvollstaendig' && b.fehler === 5 && b.warnungen === 5 /* r166: dazu KASSENSTAND-UNBEKANNT, die Beispielbons tragen keinen Programmstand */, `${b.status} ${b.fehler}/${b.warnungen}`);
 pr('TSE fehlt: Fehler mit Anzahl der Vorgänge', code('TSE-FEHLT')?.stufe === 'fehler' && code('TSE-FEHLT').anzahl === 16);
 pr('Steuersatz aus heutigem Artikelstamm: Warnung · nicht bestimmbar: Fehler', code('STEUERSATZ-AUS-STAMMDATEN')?.stufe === 'warnung' && code('STEUERSATZ-UNBEKANNT')?.stufe === 'fehler' && code('STEUERSATZ-UNBEKANNT').anzahl === 2);   // 1.3.0: der Rabatt über zwei Sätze ist jetzt bestimmbar · 1.4.1: Trinkgeld (Schlüssel 5) ist bestimmt
 pr('Bon-Anzahl gegen Tagesabschluss: Kasse 2 weicht ab (2 gemeldet, 1 vorhanden)', code('ABSCHLUSS-ANZAHL')?.stufe === 'fehler' && /Kasse 2 05\.12\.2026 \(Abschluss 2, Export 1\)/.test(code('ABSCHLUSS-ANZAHL').text) && b.abschluesse[0].stimmt === true);

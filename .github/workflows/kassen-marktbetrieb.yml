@@ -258,6 +258,7 @@ jobs:
           node tests/wechselgeld-gemeinsam.test.cjs
           node tests/halbe-portion-aktion.test.cjs
           node tests/rechnungsnummer-kasse.test.cjs
+          node tests/kasse-build-am-bon.test.cjs
           node tests/dsfinvk-zuhause.test.cjs
           node tests/reklamation-mehrere-artikel.test.cjs
           node tests/account-masterdata-path.test.cjs
