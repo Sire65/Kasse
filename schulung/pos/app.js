@@ -5935,7 +5935,9 @@ el("tipBtn").onclick=()=>{
     if(Number.isFinite(direkt)&&toCents(direkt)>0)setGiven(direkt);
   }
   const due=total();
-  if(state.cart.length&&toCents(due)<0)return pfandAlsTrinkgeldVerbuchen();
+  // KC-F-M4 (22.12.2026, Prüfung fünf): Pfand-Bon (Auszahlung) + TRINKGELD nur nach Rückfrage – wie bei SONDER (08.10.2026).
+  // TRINKGELD liegt neben PFAND; ein Fehltipp behielt sonst das Pfand des Kunden still als Trinkgeld.
+  if(state.cart.length&&toCents(due)<0)return askConfirm("Pfand als Trinkgeld buchen?",`${money(Math.abs(due))} Pfand NICHT auszahlen, sondern als Trinkgeld für das Team buchen? (Zum Auszahlen: Abbrechen und BAR antippen.)`,()=>pfandAlsTrinkgeldVerbuchen());
   // Offener positiver Bon + mehr Geld als Zahlbetrag: TRINKGELD bedeutet hier nicht den
   // kompletten erfassten Betrag als separaten Tipp, sondern genau das vorhandene Wechselgeld.
   // Beispiel 6,00 EUR Bon + 10,00 EUR erfasst -> Verkauf abschliessen, 4,00 EUR Trinkgeld,

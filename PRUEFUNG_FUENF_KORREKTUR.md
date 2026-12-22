@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r153)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r154)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -327,3 +327,21 @@ Prüfung: `tests/pruefung-fuenf-tabellen-sperre.test.cjs` mit 17 Prüfungen. Der
 - [x] Build angehoben (r153, Datenbank-Ansicht 1.2.0, Schnellzugang 0.29.27), Testpins nachgezogen
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
 - [ ] Migration in Supabase ausführen (Betreiber)
+
+# r154 – TRINKGELD bei Pfand-Bon nur nach Rückfrage (M4)
+
+Befund: Stand im Bon nur eine Pfandrückgabe (zum Beispiel −2 € Glas) und wurde versehentlich TRINKGELD getippt, behielt die Kasse das Pfand ohne Rückfrage als Trinkgeld. TRINKGELD liegt direkt neben PFAND. Für denselben Fehltipp auf SONDER gibt es seit dem 08.10. eine Rückfrage.
+
+Korrektur an der Quelle (`app.js`, Kasse und Schulung): Es erscheint dieselbe Rückfrage wie bei SONDER: „Pfand als Trinkgeld buchen? … Zum Auszahlen: Abbrechen und BAR antippen.“ Bei Abbrechen wird nichts gebucht, und der Bon bleibt offen. Bei Bestätigen läuft alles wie bisher (`pfandAlsTrinkgeldVerbuchen`).
+
+Prüfung: `tests/pruefung-fuenf-pfand-trinkgeld.test.cjs` mit 17 Prüfungen, im Browser. Gegen r153 schlagen 11 Prüfungen fehl.
+
+## Grenzen (bewusst)
+
+- Unverändert bleibt die Bedienregel „erfasster Betrag + TRINKGELD = sofort Trinkgeld, ohne Dialog“. Das gilt auch bei offenem Bon. Der Bericht nennt das ausdrücklich keinen Befund. Den Fall „Bon 5,50 €, Kunde gibt 5 €, TRINKGELD“ entscheidet der Betreiber.
+
+## Definition of Done (r154)
+
+- [x] Korrektur an der Quelle, Kasse und Schulung gleich
+- [x] Build angehoben (r154), Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste

@@ -6,12 +6,12 @@
   "displayVersion": "Rechner 1.0.0 · Kasse V0.31.3.6 Repair 12 · Bilderversion 3",
   "basisKasse": {
     "version": "0.31.3.6.12",
-    "betriebsBuild": "0.31.3.6-r153-tabellen-sperre"
+    "betriebsBuild": "0.31.3.6-r154-pfand-trinkgeld"
   },
   "quellen": {
-    "pos/index.html": "6c510ab31b03a5f0",
-    "pos/service-worker.js": "dbd09dfcfdb1652c",
+    "pos/index.html": "3f4998905f0b514b",
+    "pos/service-worker.js": "2e14c031a72e547d",
     "pos/manifest.webmanifest": "767a46d347920e45",
-    "pos/version-manifest.json": "6ae483af64100956"
+    "pos/version-manifest.json": "35546fbed4c2b85b"
   }
 }
