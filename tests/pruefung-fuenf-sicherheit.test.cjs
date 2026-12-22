@@ -14,7 +14,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (6 min) übersc
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pos', 'schulung/pos']) {
     const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Buildkennung r163 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r163-wechselgeld')));
+    pr(`${d}: Buildkennung r164 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r164-halb-aktion')));
     pr(`${d}: Verbindungsmodul 0.3.1 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('kc-sync-connection.js?build=0.3.1')));
   }
   pr('Verbindungsmodul: Kasse und Schulung gleich', lies('pos/kc-sync-connection.js') === lies('schulung/pos/kc-sync-connection.js'));

@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r163)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r164)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -541,3 +541,24 @@ Er zählte in keinem Abschluss: Überschuss in Höhe des Bestands und der Hinwei
 - [x] Build angehoben (r163; Kassenfüllung 1.3.1, Direktübergabe 1.1.1, Bedienung farbig 0.2.0)
 - [x] `tests/wechselgeld-gemeinsam.test.cjs` (38 Prüfungen) grün, Gegenprobe gegen r162 rot, in der CI-Liste
 - [ ] am Stand: einen gemeinsamen Code an beiden Kassen einlesen und die Hälften vergleichen
+
+# r164 – Keine halbe Portion bei Happy Hour oder Aktionspreis (N1)
+
+Feature-ID: **KC-KASSE-HALB-AKTION**. Entscheidung Betreiber (22.12.2026): dann keine halbe Portion, Knopf gesperrt mit Hinweis.
+
+**Befund:** Der feste ½-Preis ersetzte den Aktionspreis. Die halbe Portion konnte mehr kosten als die ganze.
+
+**Korrektur an der Quelle** (`halbAktionsGrund` in `app.js`): Gilt für den Artikel Happy Hour oder ein Aktionspreis, ist der
+½-Knopf grau und durchgestrichen. Antippen bucht nichts und nennt den Grund. Beginnt oder endet eine Aktion bei offenem Bon,
+wird der Knopf nachgezogen.
+
+- Die Sperre gilt je Artikel. Artikel ohne Aktionspreis bleiben auch während der Happy Hour teilbar.
+- Eine Zeile, die schon den Aktionspreis trägt, bleibt auch nach Aktionsende gesperrt.
+- Eine vor der Aktion gebuchte halbe Portion behält ihren Preis und lässt sich weiter auflösen.
+
+## Definition of Done (r164)
+
+- [x] Korrektur an der Quelle, Kasse und Schulung gleich, Rechner neu gebaut
+- [x] Build angehoben (r164)
+- [x] `tests/halbe-portion-aktion.test.cjs` (19 Prüfungen) grün, Gegenprobe gegen r163 rot (11 Fehler), in der CI-Liste
+- [ ] am Stand: während der Happy Hour einmal ½ antippen
