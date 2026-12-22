@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r164)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r165)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -562,3 +562,26 @@ wird der Knopf nachgezogen.
 - [x] Build angehoben (r164)
 - [x] `tests/halbe-portion-aktion.test.cjs` (19 Prüfungen) grün, Gegenprobe gegen r163 rot (11 Fehler), in der CI-Liste
 - [ ] am Stand: während der Happy Hour einmal ½ antippen
+
+# r165 – Rechnungsnummer mit Kassennummer (N2)
+
+Feature-ID: **KC-KASSE-RECHNUNGSNUMMER**. Entscheidung Betreiber (22.12.2026): Format `RG-Jahr-K1-n`.
+
+**Befund:** Jede Kasse zählte für sich `RG-Jahr-n`, zwei Kassen vergaben dieselbe Nummer. Der Zeitraum der Sammelrechnung rechnete mit dem UTC-Tag.
+
+**Korrektur an der Quelle** (`kcNaechsteRechnungsnummer` in `app.js`):
+- KASSE-01 vergibt `RG-2026-K1-0001`, KASSE-02 `RG-2026-K2-0001`. Die Kasse steht zusätzlich an der Rechnung (`registerId`).
+- n läuft je Kasse und Jahr, vierstellig wie bisher, und folgt der höchsten vergebenen Nummer (nicht der Anzahl).
+- Schon ausgestellte Rechnungen behalten ihre Nummer. Im selben Jahr wird dahinter weitergezählt.
+- Der Zeitraum gilt nach deutschem Kalendertag (KC-KASSE-TAGESGRENZE). Buchungen kurz nach Mitternacht landen im richtigen Tag.
+
+## Grenzen (bewusst)
+
+- Heißt eine Kasse nicht `KASSE-nn`, steht statt der Nummer ihre Kennung in der Rechnungsnummer (`KBARWEST`).
+- Die Rechnungen liegen auf der Kasse. Nach „Datenbank leeren“ oder auf einem Ersatzgerät ohne eingespielte Sicherung beginnt n wieder bei 1.
+
+## Definition of Done (r165)
+
+- [x] Korrektur an der Quelle, Kasse und Schulung gleich
+- [x] Build angehoben (r165)
+- [x] `tests/rechnungsnummer-kasse.test.cjs` (17 Prüfungen) grün, Gegenprobe gegen r164 rot (15 Fehler), in der CI-Liste

@@ -6765,14 +6765,23 @@ function kcSaveAccountControl(){
   if(!a.name)return setSystemHint("Kontoname ist Pflicht","warn");
   if(old)rows[rows.findIndex(x=>x.id===id)]=a;else rows.push(a);kcWrite(KC_ACCOUNT_KEY,rows);recordAdminChange("account",old?"update":"create",id,old||null,a);kcRenderAccountControl();setSystemHint("Konto freigegeben und für Synchronisation vorgemerkt");
 }
+// KC-KASSE-RECHNUNGSNUMMER (r165, PRUEFUNG_FUENF N2): Jede Kasse zählte für sich „RG-Jahr-n“ - zwei Kassen vergaben dieselbe Nummer.
+// Entscheidung Betreiber (22.12.2026): RG-Jahr-K1-n mit der Kassennummer. n läuft je Kasse und Jahr; alte Nummern desselben Jahres
+// (RG-Jahr-n) werden weitergezählt und nicht geändert. Gezählt wird nach der höchsten vergebenen Nummer, nicht nach der Anzahl.
+function kcKassenKuerzel(registerId){const id=String(registerId||"").trim(),z=(id.match(/^KASSE-0*(\d+)$/i)||[])[1];return `K${z||id.replace(/[^A-Za-z0-9]+/g,"")||"UNBEKANNT"}`}
+function kcNaechsteRechnungsnummer(rechnungen,registerId,jahr=new Date().getFullYear()){
+  const k=kcKassenKuerzel(registerId),alt=`RG-${jahr}-`,neu=`${alt}${k}-`;
+  const hoechste=(rechnungen||[]).reduce((max,r)=>{const nr=String(r?.invoiceNo||""),rest=nr.startsWith(neu)?nr.slice(neu.length):nr.startsWith(alt)?nr.slice(alt.length):"";return /^\d+$/.test(rest)?Math.max(max,Number(rest)):max},0);
+  return `${neu}${String(hoechste+1).padStart(4,"0")}`;
+}
 function kcCreateInvoice(){
   // r143 (PRUEFUNG_FUENF H5): Uebungsbuchungen „Auf Konto“ kommen nie in eine echte Sammelrechnung (nicht stornierbar).
   const accountId=el("invoiceAccount").value,from=el("invoiceFrom").value,until=el("invoiceUntil").value,a=kcAccounts().find(x=>x.id===accountId);
-  const events=kcEvents(),selected=events.filter(e=>e.accountId===accountId&&!e.training&&e.status==="open"&&(!from||e.date.slice(0,10)>=from)&&(!until||e.date.slice(0,10)<=until));
+  const events=kcEvents(),selected=events.filter(e=>e.accountId===accountId&&!e.training&&e.status==="open"&&(!from||kcLokalerTag(e.date)>=from)&&(!until||kcLokalerTag(e.date)<=until));   // r165 (N2): deutscher Tag (KC-KASSE-TAGESGRENZE), nicht UTC
   if(!selected.length)return el("invoiceResult").textContent="Keine offenen Buchungen im Zeitraum.";
-  const inv=kcInvoices(),invoiceNo=`RG-${new Date().getFullYear()}-${String(inv.length+1).padStart(4,"0")}`,invoiceId=crypto.randomUUID(),sum=+selected.reduce((s,e)=>s+e.amount,0).toFixed(2);
+  const inv=kcInvoices(),invoiceNo=kcNaechsteRechnungsnummer(inv,state.master.registerId),invoiceId=crypto.randomUUID(),sum=+selected.reduce((s,e)=>s+e.amount,0).toFixed(2);
   selected.forEach(e=>{e.status="invoiced";e.invoiceId=invoiceId});kcWrite(KC_ACCOUNT_EVENTS_KEY,events);
-  inv.push({invoiceId,invoiceNo,accountId,accountName:a.name,from,until,total:sum,status:"issued",createdAt:new Date().toISOString(),eventIds:selected.map(e=>e.eventId)});kcWrite(KC_ACCOUNT_INVOICES_KEY,inv);kcRenderAccountControl();el("invoiceResult").textContent=`${invoiceNo} über ${money(sum)} erzeugt. ${selected.length} Buchungen gemeinsam in Rechnung gestellt.`;
+  inv.push({invoiceId,invoiceNo,registerId:state.master.registerId,accountId,accountName:a.name,from,until,total:sum,status:"issued",createdAt:new Date().toISOString(),eventIds:selected.map(e=>e.eventId)});kcWrite(KC_ACCOUNT_INVOICES_KEY,inv);kcRenderAccountControl();el("invoiceResult").textContent=`${invoiceNo} über ${money(sum)} erzeugt. ${selected.length} Buchungen gemeinsam in Rechnung gestellt.`;
 }
 function kcMarkInvoicePaid(){
   const id=el("invoiceSelect").value,inv=kcInvoices(),invoice=inv.find(x=>x.invoiceId===id);if(!invoice)return;

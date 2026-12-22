@@ -51,7 +51,7 @@ let f = 0; const pr = (n, b, z = '') => { console.log(`${b ? '  OK  ' : 'FEHLER'
       pr(`${n}: keine Skriptfehler`, js.length === 0, js.join(' | ').slice(0, 200));
       await c.close();
     }
-    for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennungen in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => { const t = fs.readFileSync(path.join(W, d, x), 'utf8'); return t.includes('app.js?build=0.31.3.6-r164-halb-aktion') && t.includes('kc-oberflaechen-anwenden.js?build=0.9.28'); }));
+    for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennungen in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => { const t = fs.readFileSync(path.join(W, d, x), 'utf8'); return t.includes('app.js?build=0.31.3.6-r165-rechnungsnummer') && t.includes('kc-oberflaechen-anwenden.js?build=0.9.28'); }));
   } finally { await b.close(); s.close(); }
   console.log(f ? `FEHLER: ${f}` : 'PASS kasse-artikel-spalten'); process.exit(f ? 1 : 0);
 })();
