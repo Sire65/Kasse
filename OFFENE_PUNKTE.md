@@ -14,10 +14,13 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 
 ## 2. Fehler, gefunden am 22.12.
 
-- [ ] **Falsche Meldung bei ungültigem QR-Zettel** (seit r143): Das Tablet zeigt „PC nicht erreichbar“ statt „QR-Zettel dieser Kasse neu scannen“. Ursache: Die 403-Antwort in `markt-kasse-suite/backend-source/device-companion/index.js` (`!tor.ok`) hat keinen CORS-Kopf, der Browser gibt den Status nicht weiter. Den Schutz aus H1 dabei nicht aufweichen. Nachweis: `kassen-start-datenwege` (30/31), `kassen-start-dauerhaft` (54/55).
-- [ ] **Dashboard im PC-Manager zu breit** bis etwa 1500 px Fensterbreite (284 px zu viel bei 1280 px). Ursache: `.dashboard-grid` in `pc-manager/styles.css` mit `1fr 1fr` und 600 px breiten Diagrammen. Vorschlag: `minmax(0,1fr)`.
-- [ ] `tests/park-verbinden.test.cjs` ist veraltet (sucht einen alten Variablennamen). Die Funktion selbst ist in Ordnung.
-- [ ] `kassen-start-datenwege`, `kassen-start-dauerhaft` und `park-verbinden` in die GitHub-Prüfung aufnehmen. Sie laufen dort bisher nicht.
+Behoben mit r168 auf dem Zweig `claude/fehler-22-12`, baut auf r163–r167 auf. **Noch nicht eingespielt.** Einzelheiten: `PRUEFUNG_FUENF_KORREKTUR.md`, Abschnitt r168.
+
+- [x] **Falsche Meldung bei ungültigem QR-Zettel** (r168): Das Tablet sagt wieder „QR-Zettel dieser Kasse neu scannen“. Der Schutz aus H1 bleibt.
+- [x] **Dashboard im PC-Manager zu breit** (r168): passt von 900 bis 1920 px, auch mit großen Beträgen. Auch im Schulungs-PC-Manager.
+- [x] `tests/park-verbinden.test.cjs` an den heutigen Programmtext angepasst (r168).
+- [x] `kassen-start-datenwege`, `kassen-start-dauerhaft` und `park-verbinden` laufen in der GitHub-Prüfung, eigener Job `kassen-start` (r168).
+- [ ] Nach dem Einspielen am Stand: ein Tablet mit altem Zettel öffnen und die Meldung ansehen.
 
 ## 3. Betreiber
 
@@ -64,5 +67,5 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 
 ## 7. Letzte Gesamtprüfung (22.12., r162)
 
-340 Testdateien: 334 grün, 3 rot (Abschnitt 2), 3 nicht ausführbar, weil Dateien fehlen (`konsolidierung-praesentationen`, `laufschrift-wetter-programm`, `uebergabeprotokoll-e2e`).
+340 Testdateien: 334 grün, 3 rot (Abschnitt 2, mit r168 behoben), 3 nicht ausführbar, weil Dateien fehlen (`konsolidierung-praesentationen`, `laufschrift-wetter-programm`, `uebergabeprotokoll-e2e`).
 Tests mit Netzwerkadresse brauchen eine echte LAN-Adresse, die `stand-*`-Tests eine Test-Datenbank (`KC_TEST_PG`). Nicht geprüft: echte Tablets, Mini-PC, Drucker.

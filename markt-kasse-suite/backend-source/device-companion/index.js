@@ -776,6 +776,8 @@ class DeviceCompanion {
       }
 
       if (!tor.ok) {
+        // r168 (KC-KASSE-ZETTEL-UNGUELTIG): nur die eigene Kassenseite darf die Ablehnung lesen (Begruendung in herkunft.js)
+        if (tor.ablehnungLesbar) res.setHeader('Access-Control-Allow-Origin', origin);
         res.writeHead(tor.status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Vary': 'Origin' });
         res.end(JSON.stringify({ error: tor.fehler }));
         return;

@@ -4,7 +4,9 @@ for (const pfad of ['pos/kc-oberflaechen-anwenden.js', 'schulung/pos/kc-oberflae
   const s = fs.readFileSync(pfad, 'utf8');
   for (const t of ['function verbinden()', 'function loesen()', 'function gruppeHolen(gid, anhaengen)', 'function zeilenZusammen(zeilen)', 'data-aktion="verbinden"', 'data-aktion="loesen"', '⬇ ALLE HOLEN'])
     assert(s.includes(t), pfad + ': fehlt ' + t);
-  assert(s.includes("geparkteSchreiben(gruppenBereinigen(liste))"), pfad + ': Einzelholen muss Rest-Gruppe bereinigen');
+  // seit r143 (M2) heisst die Restliste in holen() "rest" - geprueft wird das Verhalten von holen(), nicht der Variablenname
+  const h0 = s.indexOf('function holen(id, anhaengen)'), holenText = s.slice(h0, s.indexOf('\n  }\n', h0));
+  assert(h0 > 0 && /geparkteSchreiben\(gruppenBereinigen\(\w+\)\)/.test(holenText), pfad + ': Einzelholen muss Rest-Gruppe bereinigen');
   // gleiche Positionen werden zusammengelegt, abweichende (halbe Portion, eigener Rabatt) bleiben eigene Zeilen mit eindeutiger Kennung
   const a = s.indexOf('function zeilenZusammen(zeilen)'), b = s.indexOf('\n  }\n', a) + 4;
   const zz = new Function('return ' + s.slice(a, b))();
