@@ -19,6 +19,15 @@
   'use strict';
   const STORAGE_KEY = 'kc_sync_connection_v1';
 
+  function tokenAusAdresse() {
+    try {
+      const u = new URL(location.href);
+      if (!u.searchParams.has('kcToken')) return;
+      u.searchParams.delete('kcToken');
+      history.replaceState(history.state, '', u.pathname + (u.searchParams.toString() ? '?' + u.searchParams.toString() : '') + u.hash);
+    } catch (e) { /* Adresse nicht änderbar (z. B. sehr alter Browser) - Verbindung funktioniert trotzdem */ }
+  }
+
   function readConfig() {
     const params = new URLSearchParams(location.search);
     const fromUrl = {
@@ -40,7 +49,12 @@
       registerId: fromUrl.registerId || stored.registerId || null,
     };
     if (fromUrl.host || fromUrl.port || fromUrl.token || fromUrl.registerId) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch (e) { /* Speicher evtl. voll/deaktiviert - Verbindung funktioniert trotzdem für diese Sitzung */ }
+      let gespeichert = false;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); gespeichert = true; } catch (e) { /* Speicher evtl. voll/deaktiviert - Verbindung funktioniert trotzdem für diese Sitzung */ }
+      // KC-F-N11 (22.12.2026, Prüfung fünf): Der Kassenschlüssel blieb als ?kcToken=… in der Adresszeile, im Verlauf und in
+      // Lesezeichen stehen. Sobald er im Gerätespeicher liegt, wird er aus der Adresse genommen (ohne Neuladen). Konnte er nicht
+      // gespeichert werden, bleibt er stehen – sonst wäre die Kasse nach dem nächsten Neuladen ohne Verbindung.
+      if (gespeichert && fromUrl.token) tokenAusAdresse();
     }
     return merged;
   }

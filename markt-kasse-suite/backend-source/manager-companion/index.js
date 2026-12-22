@@ -167,6 +167,7 @@ class ManagerCompanion {
     // Auswahl am Ausgabe-Tablet: alle gekoppelten Kassen (run-manager-service.js setzt bei Tablet-Kassen die Namen dazu).
     this.ausgabe = new AusgabeStelle({ kassenListe: () => this.db.prepare(
       "SELECT DISTINCT register_label AS id FROM credentials WHERE revoked = 0 AND register_label IS NOT NULL AND register_label <> ''").all() });
+    this._nachrichtTextNachZustellungEntfernen();   // KC-F-N10: auch was vor diesem Stand schon zugestellt war
   }
 
   async start(port = 0) {
@@ -2304,7 +2305,23 @@ class ManagerCompanion {
     ).get(label);
     if (!zeile) return this._json(res, 200, { befehl: null });
     this.db.prepare('UPDATE remote_commands SET delivered = 1, delivered_at = ? WHERE id = ?').run(new Date().toISOString(), zeile.id);
+    this._nachrichtTextNachZustellungEntfernen();
     this._json(res, 200, { befehl: zeile.command });
+  }
+
+  // KC-F-N10 (22.12.2026, Prüfung fünf): Der Text persönlicher Mitglieder-Nachrichten blieb nach der Zustellung dauerhaft im
+  // Befehl liegen. Jetzt wird er gelöscht, sobald die Kasse den Befehl hat: übrig bleibt nur die Kennung der Nachricht (die
+  // braucht _nachrichtGelesenVerteilen, um „gelesen“ an die anderen Kassen zu geben). Kein Text wird gelesen, gezählt oder ausgegeben.
+  _nachrichtTextNachZustellungEntfernen() {
+    try {
+      const zeilen = this.db.prepare("SELECT id, command FROM remote_commands WHERE delivered = 1 AND command LIKE 'nachricht:%' AND command NOT LIKE 'nachricht:{\"id\":%,\"entfernt\":true}'").all();
+      const aendern = this.db.prepare('UPDATE remote_commands SET command = ? WHERE id = ?');
+      for (const z of zeilen) {
+        let id = ''; try { id = String((JSON.parse(String(z.command).slice(10)) || {}).id || '').slice(0, 60); } catch (e) { id = ''; }
+        aendern.run('nachricht:' + JSON.stringify({ id, entfernt: true }), z.id);
+      }
+      return zeilen.length;
+    } catch (e) { return 0; }
   }
 
   // Quittung der Kasse (über ihren Begleitdienst): erst jetzt gilt der Befehl als zugestellt. Nur Befehle DIESER Kasse.
@@ -2316,6 +2333,7 @@ class ManagerCompanion {
     const label = String(auth.row.register_label || '').trim().toLowerCase();
     const r = this.db.prepare('UPDATE remote_commands SET delivered = 1, delivered_at = ? WHERE id = ? AND LOWER(register_id) = ? AND delivered = 0')
       .run(new Date().toISOString(), id, label);
+    if (r.changes) this._nachrichtTextNachZustellungEntfernen();
     this._json(res, 200, { acknowledged: true, quittiert: Number(r.changes || 0) });
   }
 
