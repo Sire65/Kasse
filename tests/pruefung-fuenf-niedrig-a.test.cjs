@@ -14,7 +14,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (6 min) übersc
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pos', 'schulung/pos']) {
     const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Buildkennung r162 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r162-niedrig-d')));
+    pr(`${d}: Buildkennung r163 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r163-wechselgeld')));
   }
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const h = lies(d + '/index.html');

@@ -26,9 +26,9 @@
       } catch (e) {
         // Nur eine bereits lokal verbuchte Übergabe quittieren. Falsches Datum, falsche
         // Kasse oder beschädigte Pakete sind KEINE erfolgreiche Lieferung.
-        const key=payload.scope==='split'?`${payload.transferId}#${typeof state!=='undefined'?state.master.registerId:payload.registerId}`:payload.transferId;
+        const key=payload.scope==='split'||payload.scope==='shared'?`${payload.transferId}#${typeof state!=='undefined'?state.master.registerId:payload.registerId}`:payload.transferId;
         const moves=JSON.parse(localStorage.getItem('kc_cash_movements')||'[]');
-        if(e.code==='KC_CASH_DUPLICATE'&&moves.some(m=>m.transferId===key))await fetch(window.KCSyncConnection.buildUrl('/kc-sync-cash-transfer-ack'), {
+        if(e.code==='KC_CASH_DUPLICATE'&&moves.some(m=>m.transferId===key||(payload.scope==='shared'&&m.transferId===payload.transferId)))await fetch(window.KCSyncConnection.buildUrl('/kc-sync-cash-transfer-ack'), {
           method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({transferId}),signal:kcZeitlimit(4000)
         }).catch(()=>{});
         return;

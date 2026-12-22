@@ -4497,6 +4497,27 @@ function splitAnteilAuspacken(p,registerId){
   delete eigen.checksum;
   return eigen;
 }
+// KC-KASSE-WECHSELGELD-GEMEINSAM (r163, PRUEFUNG_FUENF M3): Ein gemeinsamer Bestand (scope "shared") wurde OHNE Kasse gespeichert und
+// zählte deshalb in keinem Abschluss: Überschuss in Höhe des Bestands und „kein Anfangsbestand“. Entscheidung Betreiber
+// (22.12.2026): halbe-halbe je Kasse, wie die Geldkassette des Kassenwarts. Jede Kasse bucht nur ihren Teil unter ihrer Kennung.
+// Geteilt wird in Cent; geht es nicht auf, bekommen die zuerst genannten Kassen je einen Cent mehr - die Summe stimmt immer.
+// Diese Regel gibt es nur hier; kc-finance-transfer-kasse.js benutzt dieselbe Funktion.
+function gemeinsamKassen(p){return [...new Set((Array.isArray(p?.registerIds)?p.registerIds:[]).map(k=>String(k).trim()).filter(Boolean))]}
+function gemeinsamAnteilFuer(p,registerId){
+  const kassen=gemeinsamKassen(p),platz=kassen.indexOf(registerId);
+  if(platz<0)return 0;
+  const cent=toCents(Number(p.total??p.amount??0)),basis=Math.floor(cent/kassen.length);
+  return fromCents(basis+(platz<cent-basis*kassen.length?1:0));
+}
+function gemeinsamAnteilAuspacken(p,registerId){
+  const anteil=gemeinsamAnteilFuer(p,registerId);
+  if(!(anteil>0))throw new Error(`Der gemeinsame Bestand über ${money(Number(p.total))} lässt sich nicht auf die Kassen aufteilen`);
+  const eigen={...p,registerId,transferId:`${p.transferId}#${registerId}`,kassetteTransferId:p.transferId,kassetteTotal:p.total,kassetteBreakdown:p.breakdown,
+    breakdown:{[anteil]:1},looseBreakdown:{[anteil]:1},coinRolls:{},looseTotal:anteil,rollTotal:0,total:anteil};   // Stückelung des Anteils ist nicht bekannt: ein Betrag
+  delete eigen.checksum;
+  return eigen;
+}
+function gemeinsamHinweis(p){return p?.scope==="shared"&&p.kassetteTotal?` Das ist der Anteil dieser Kasse an ${money(p.kassetteTotal)} gemeinsam für ${gemeinsamKassen(p).join(" und ")}. Jede Kasse liest denselben Code selbst ein.`:""}
 function applyCashPayload(text,source="unknown"){
   let p=decodeCashPayload(text);
   if(p?.format!=="KC_CASH_TRANSFER")throw new Error("Der Code ist keine Bargeldübergabe");
@@ -4566,10 +4587,12 @@ function applyCashPayload(text,source="unknown"){
     throw new Error(sharedScope?`Gemeinsamer Bestand ist nicht für ${state.master.registerId} freigegeben`:`QR-Code ist für ${p.registerId}, diese Kasse ist ${state.master.registerId}`);
   }
 
+  if(sharedScope)p=gemeinsamAnteilAuspacken(p,state.master.registerId);   // r163 (M3)
   const key=cashTransferKey(p);
   const used=JSON.parse(localStorage.getItem("kc_cash_used_transfers")||"[]");
   const movements=JSON.parse(localStorage.getItem("kc_cash_movements")||"[]");
-  if(used.includes(key)||movements.some(row=>row.transferId===key)){
+  // r163 (M3): auch ein gemeinsamer Bestand, der vor r163 unter der ungeteilten Kennung übernommen wurde, gilt als eingelesen
+  if(used.includes(key)||movements.some(row=>row.transferId===key)||(sharedScope&&used.includes(p.kassetteTransferId))){
     recordCashImportAttempt({
       time:new Date().toISOString(),
       result:"rejected-duplicate",
@@ -4581,7 +4604,7 @@ function applyCashPayload(text,source="unknown"){
     const fehler=new Error("Diese Bargeldübergabe wurde bereits eingelesen. Eine doppelte Buchung wurde verhindert.");fehler.code="KC_CASH_DUPLICATE";throw fehler;
   }
 
-  if(p.type==="opening"&&movements.some(row=>row.type==="opening"&&((p.scope==="shared"&&row.poolId===p.poolId)||(p.scope!=="shared"&&row.registerId===p.registerId))&&cashMovementDate(row)===p.effectiveDate)){
+  if(p.type==="opening"&&movements.some(row=>row.type==="opening"&&row.registerId===p.registerId&&cashMovementDate(row)===p.effectiveDate)){
     recordCashImportAttempt({time:new Date().toISOString(),result:"rejected-second-opening",source,transferId:key,registerId:p.registerId,effectiveDate:p.effectiveDate,total:p.total});
     throw new Error(`Für ${displayBusinessDate(p.effectiveDate)} wurde bereits ein Anfangsbestand übernommen. Weiteres Wechselgeld bitte als Nachfüllung erzeugen.`);
   }
@@ -4627,7 +4650,7 @@ function zeigeCashErgebnis(text,art,rohcode){
   if(art==="fehler"&&rohcode)el("cashDepositPayload").value=rohcode;
 }
 el("cashDepositDialog").addEventListener("close",cashDepositZuruecksetzen);
-el("applyCashDeposit").onclick=()=>{try{const p=applyCashPayload(el("cashDepositPayload").value.trim(),"manual-paste");el("cashDepositResult").textContent=`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} über ${money(p.total)} wurde für ${p.registerId} am ${displayBusinessDate(p.effectiveDate)} gespeichert.`}catch(err){el("cashDepositResult").textContent="Fehler: "+err.message}};   /* manueller Weg bleibt wie bisher: Ergebnis unter dem Feld, Fenster bleibt offen fuer weitere Versuche */
+el("applyCashDeposit").onclick=()=>{try{const p=applyCashPayload(el("cashDepositPayload").value.trim(),"manual-paste");el("cashDepositResult").textContent=`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} über ${money(p.total)} wurde für ${p.registerId} am ${displayBusinessDate(p.effectiveDate)} gespeichert.${gemeinsamHinweis(p)}`}catch(err){el("cashDepositResult").textContent="Fehler: "+err.message}};   /* manueller Weg bleibt wie bisher: Ergebnis unter dem Feld, Fenster bleibt offen fuer weitere Versuche */
 // Kurzer, von Hand eintippbarer Rückfall-Code (Format Vorgangsart-Kasse-Betrag-Prüfziffer, z.B. "2-1-060000-4").
 // Baut daraus einen vollständigen, gültigen Bargeld-Übergabevorgang und leitet ihn durch dieselbe
 // geprüfte Übernahmefunktion (applyCashPayload) wie der normale QR-Weg - keine zweite, separate
@@ -4668,7 +4691,7 @@ function applyCashShortCode(eingabe){
   const text="KCASH1:"+btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
   return applyCashPayload(text,"manual-shortcode");
 }
-el("applyCashShortCode").onclick=()=>{try{const p=applyCashShortCode(el("cashShortCodeInput").value);el("cashShortCodeResult").textContent=`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} über ${money(p.total)} wurde für ${p.registerId||"beide Kassen"} am ${displayBusinessDate(p.effectiveDate)} gespeichert.`}catch(err){el("cashShortCodeResult").textContent="Fehler: "+err.message}};
+el("applyCashShortCode").onclick=()=>{try{const p=applyCashShortCode(el("cashShortCodeInput").value);el("cashShortCodeResult").textContent=`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} über ${money(p.total)} wurde für ${p.registerId} am ${displayBusinessDate(p.effectiveDate)} gespeichert.${gemeinsamHinweis(p)}`}catch(err){el("cashShortCodeResult").textContent="Fehler: "+err.message}};
 
 function payloadChecksum(text){let h=2166136261;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16).padStart(8,"0")}
 function checksumObject(value){const copy=cloneData(value);delete copy.checksum;return payloadChecksum(JSON.stringify(copy))}
@@ -4795,6 +4818,13 @@ function pflegeAnfangsbestandHinweis(){
   const kassette=eroeffnungen.find(m=>m.scope==="split");
   if(kassette){
     feld.textContent=`Anfangsbestand aus der Geldkassette übernommen: ${money(kassette.total)} von ${money(kassette.kassetteTotal||kassette.total)} gesamt. Die andere Kasse muss denselben Code ebenfalls einlesen.`;
+    feld.className="closing-hinweis closing-hinweis-info";
+    feld.hidden=false;
+    return;
+  }
+  const gemeinsam=eroeffnungen.find(m=>m.scope==="shared");   // r163 (M3)
+  if(gemeinsam){
+    feld.textContent=`Anteil am gemeinsamen Anfangsbestand übernommen: ${money(gemeinsam.total)} von ${money(gemeinsam.kassetteTotal||gemeinsam.total)} gesamt. Die andere Kasse muss denselben Code ebenfalls einlesen.`;
     feld.className="closing-hinweis closing-hinweis-info";
     feld.hidden=false;
     return;
@@ -7108,10 +7138,10 @@ function kcMarkInvoicePaid(){
   invoice.status="paid";invoice.paidAt=new Date().toISOString();const events=kcEvents();events.filter(e=>e.invoiceId===id).forEach(e=>e.status="paid");kcWrite(KC_ACCOUNT_EVENTS_KEY,events);kcWrite(KC_ACCOUNT_INVOICES_KEY,inv);kcRenderAccountControl();el("invoiceResult").textContent=`${invoice.invoiceNo}: Zahlungseingang ${money(invoice.total)} verbucht; alle enthaltenen Artikelbuchungen sind bezahlt.`;
 }
 function kcCreateSharedCash(){
-  const shared=el("sharedCashEnabled").checked,amount=Number(el("sharedCashAmount").value),regs=el("sharedCashRegisters").value.split(",").map(x=>x.trim()).filter(Boolean),date=el("sharedCashDate").value||localBusinessDate();
+  const shared=el("sharedCashEnabled").checked,amount=Number(el("sharedCashAmount").value),regs=gemeinsamKassen({registerIds:el("sharedCashRegisters").value.split(",")}),date=el("sharedCashDate").value||localBusinessDate();
   if(!amount||shared&&!regs.length)return;
   const p={format:"KC_CASH_TRANSFER",transferId:crypto.randomUUID(),type:"opening",scope:shared?"shared":"register",poolId:shared?`POOL-${date}-${payloadChecksum(regs.join("|"))}`:null,poolName:el("sharedCashName").value.trim(),registerId:shared?null:state.master.registerId,registerIds:shared?regs:undefined,effectiveDate:date,total:amount,breakdown:{[amount]:1},looseTotal:amount,rollTotal:0,note:shared?"Gemeinsamer Wechselgeldbestand für mehrere Kassen":"Kassenbezogener Anfangsbestand",createdAt:new Date().toISOString()};p.checksum=checksumObject(p);
-  el("sharedCashPayloadOut").value=encodePayload("KCASH1:",p);el("sharedCashStatus").textContent=shared?`${money(amount)} gelten gemeinsam für ${regs.join(", ")}. Jede Kasse darf denselben Pool-Code einmal übernehmen; der Pool wird nicht doppelt zum Gesamtbestand addiert.`:`${money(amount)} für ${state.master.registerId}.`;
+  el("sharedCashPayloadOut").value=encodePayload("KCASH1:",p);el("sharedCashStatus").textContent=shared?`${money(amount)} werden gleichmäßig aufgeteilt: ${regs.map(k=>`${k} ${money(gemeinsamAnteilFuer(p,k))}`).join(", ")}. Jede Kasse liest denselben Code einmal ein und bucht nur ihren Anteil.`:`${money(amount)} für ${state.master.registerId}.`;
 }
 
 // Repair 11: „Stimmt so“ setzt zwingend einen zuvor erfassten Zahlbetrag voraus.

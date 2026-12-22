@@ -255,6 +255,7 @@ jobs:
           node tests/pruefung-fuenf-niedrig-c.test.cjs
           node tests/pruefung-fuenf-sicherheit.test.cjs
           node tests/pruefung-fuenf-niedrig-d.test.cjs
+          node tests/wechselgeld-gemeinsam.test.cjs
           node tests/dsfinvk-zuhause.test.cjs
           node tests/reklamation-mehrere-artikel.test.cjs
           node tests/account-masterdata-path.test.cjs

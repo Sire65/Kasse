@@ -6,12 +6,12 @@
   "displayVersion": "Rechner 1.0.0 · Kasse V0.31.3.6 Repair 12 · Bilderversion 3",
   "basisKasse": {
     "version": "0.31.3.6.12",
-    "betriebsBuild": "0.31.3.6-r162-niedrig-d"
+    "betriebsBuild": "0.31.3.6-r163-wechselgeld"
   },
   "quellen": {
-    "pos/index.html": "974e687a4fec938d",
-    "pos/service-worker.js": "e98beb65a7326dc6",
+    "pos/index.html": "75f9fb29eac5d822",
+    "pos/service-worker.js": "bef1f184927bf15f",
     "pos/manifest.webmanifest": "767a46d347920e45",
-    "pos/version-manifest.json": "264547b61936009d"
+    "pos/version-manifest.json": "b2b0854c9f3c174c"
   }
 }

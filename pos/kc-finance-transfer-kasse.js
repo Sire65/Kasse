@@ -38,6 +38,8 @@
   // wird aus der kompakten Aufteilung exakt der Anteil DIESER Kasse berechnet; niemals der
   // Gesamtbetrag an beide Kassen gebucht.
   function betragFuerKasse(payload, registerId) {
+    // 1.3.1 (r163, M3): gemeinsamer Bestand - nur der Anteil dieser Kasse. Die Regel steht allein in app.js.
+    if (payload?.scope === 'shared') return typeof gemeinsamAnteilFuer === 'function' ? gemeinsamAnteilFuer(payload, registerId) : 0;
     if (payload?.scope !== 'split') return Number(payload?.amount ?? payload?.total ?? 0);
     const teilung = payload?.split;
     if (!teilung || !Array.isArray(payload?.registerIds) || !payload.registerIds.includes(registerId)) return 0;
@@ -70,7 +72,7 @@
     if(global.KCSyncConnection?.config?.registerId)return global.KCSyncConnection.config.registerId;
     try { return JSON.parse(localStorage.getItem('kc_master_v040')||'{}').registerId||payload.registerId; } catch { return payload.registerId; }
   }
-  function buchungsId(transferId,payload){return payload.scope==='split'?`${payload.transferId||transferId.split('#')[0]}#${aktuelleKasse(payload)}`:payload.transferId||transferId;}
+  function buchungsId(transferId,payload){return payload.scope==='split'||payload.scope==='shared'?`${payload.transferId||transferId.split('#')[0]}#${aktuelleKasse(payload)}`:payload.transferId||transferId;}
   function bewegung(transferId,payload){return JSON.parse(localStorage.getItem('kc_cash_movements')||'[]').find(m=>m.transferId===buchungsId(transferId,payload)&&m.registerId===aktuelleKasse(payload));}
   function beschaeftigt(){
     try { const s=typeof state!=='undefined'?state:global.state;return !!(s?.cart?.length||s?.saleInProgress||s?.master?.rushMode||s?.discount?.haendlerausweis||document.querySelector?.('dialog[open],#kcPinLockOverlay,#kcStartkarteOverlay')); }catch{return true;}

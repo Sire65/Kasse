@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r162)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r163)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -513,3 +513,31 @@ Prüfung: `tests/pruefung-fuenf-niedrig-d.test.cjs` mit 47 Prüfungen (Kerne in 
 - [x] Korrekturen an der Quelle, Kasse/Manager und Schulung gleich
 - [x] Build angehoben (r162; Fenster-Schutz 1.2.0, Meldemodul 0.9.7, Tabellen-Kern 1.2.0, Manager-Tabelle 0.1.1, Rezept-Kern 0.1.1, Abschlüsse 0.4.2)
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r163 – Gemeinsamer Wechselgeldbestand, halbe-halbe je Kasse (M3)
+
+Feature-ID: **KC-KASSE-WECHSELGELD-GEMEINSAM**. Entscheidung Betreiber (22.12.2026): halbe-halbe je Kasse, wie vom Kassenwart
+geschickt, und in jedem Abschluss gezählt.
+
+**Befund:** Ein gemeinsamer Bestand (Übergabecode „für mehrere Kassen“, Kurzcode mit Kassenziffer 9) wurde ohne Kasse gespeichert.
+Er zählte in keinem Abschluss: Überschuss in Höhe des Bestands und der Hinweis „kein Anfangsbestand“.
+
+**Korrektur an der Quelle** (`applyCashPayload` in `app.js`, eine Regel `gemeinsamAnteilFuer`):
+- Jede Kasse bucht nur ihren Anteil unter ihrer eigenen Kennung, wie bei der Geldkassette. Damit zählt er in X-Bericht, Abschluss und Abschluss-Prüfung.
+- Geteilt wird in Cent durch die Zahl der genannten Kassen. Geht es nicht auf, bekommt die zuerst genannte Kasse einen Cent mehr.
+- Fenster „Neue Kassenfüllung“, Vorschau, Meldung und Hinweis im Abschluss nennen den Anteil und den Gesamtbetrag.
+- Doppelschutz je Kasse. Ein vor r163 ungeteilt übernommener Code wird nicht noch einmal gebucht.
+- Auch ein gemeinsamer Anfangsbestand gilt jetzt als Anfangsbestand der Kasse: ein zweiter am selben Tag wird abgelehnt (Nachfüllung bleibt möglich).
+
+## Grenzen (bewusst)
+
+- Vor r163 übernommene gemeinsame Bestände werden nicht nachträglich umgebucht.
+- Ein gemeinsamer Code trägt keine Stückelung. Der Anteil steht deshalb als ein Betrag in der Geldbewegung.
+- Will der Kassenwart ungleich aufteilen, nimmt er wie bisher die Geldkassette im Money Butler.
+
+## Definition of Done (r163)
+
+- [x] Korrektur an der Quelle, Kasse und Schulung gleich
+- [x] Build angehoben (r163; Kassenfüllung 1.3.1, Direktübergabe 1.1.1, Bedienung farbig 0.2.0)
+- [x] `tests/wechselgeld-gemeinsam.test.cjs` (38 Prüfungen) grün, Gegenprobe gegen r162 rot, in der CI-Liste
+- [ ] am Stand: einen gemeinsamen Code an beiden Kassen einlesen und die Hälften vergleichen
