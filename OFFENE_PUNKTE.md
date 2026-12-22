@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 22.12.2026, live: r167** (`0.31.3.6-r167-schulung`). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 22.12.2026, live: r168** (`0.31.3.6-r168-zettel`). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -14,7 +14,7 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 
 ## 2. Fehler, gefunden am 22.12.
 
-Behoben mit r168 auf dem Zweig `claude/fehler-22-12`. Einzelheiten: `PRUEFUNG_FUENF_KORREKTUR.md`, Abschnitt r168.
+Behoben und eingespielt mit r168 (PR #257). Einzelheiten: `PRUEFUNG_FUENF_KORREKTUR.md`, Abschnitt r168.
 
 - [x] **Falsche Meldung bei ungültigem QR-Zettel** (r168): Das Tablet sagt wieder „QR-Zettel dieser Kasse neu scannen“. Der Schutz aus H1 bleibt.
 - [x] **Dashboard im PC-Manager zu breit** (r168): passt von 900 bis 1920 px, auch mit großen Beträgen. Auch im Schulungs-PC-Manager.
@@ -37,7 +37,7 @@ Behoben mit r168 auf dem Zweig `claude/fehler-22-12`. Einzelheiten: `PRUEFUNG_FU
 - [ ] Verzehraufstellung mit echten Daten prüfen
 
 **Am Tablet ausprobieren** (aus den Chats übernommen)
-- [ ] r163–r167: zuerst PC-Manager, dann Kassen aktualisieren. Die Prüfpunkte stehen je Build in `PRUEFUNG_FUENF_KORREKTUR.md`
+- [ ] r163–r168: zuerst PC-Manager, dann Kassen aktualisieren. Die Prüfpunkte stehen je Build in `PRUEFUNG_FUENF_KORREKTUR.md`
 - [ ] Schulungskasse am iPad: Scannen im Vollbild (Befund 09.09.2026)
 - [ ] Bon-Zeile, Favoriten, Warnung bei Ausfall des Kassen-PCs, Schulungssperre, persönliche Einstellungen
 
