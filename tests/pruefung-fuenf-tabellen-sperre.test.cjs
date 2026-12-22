@@ -34,7 +34,7 @@ function seite(tabelleGewaehlt) {
   const src = lies('pc-manager/kc-supabase-tabellen.js');
   p('PC-Manager und Schulung gleich', src && src === lies('schulung/pc-manager/kc-supabase-tabellen.js'));
   p('Neue Fassung 1.2.0 wird geladen (Schnellzugang 0.29.27)', ['pc-manager', 'schulung/pc-manager'].every((d) => lies(d + '/dev-quick-access.js').includes("'kc-supabase-tabellen.js?build=1.2.0'")) && lies('pc-manager/index.html').includes('dev-quick-access.js?build=0.29.27'));
-  p('Buildkennung r153 in Seite', lies('pos/index.html').includes('0.31.3.6-r153-tabellen-sperre'));
+  p('Buildkennung r157 in Seite', lies('pos/index.html').includes('0.31.3.6-r157-schulung-sperre'));
   p('Test steht in der CI-Liste', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-fuenf-tabellen-sperre.test.cjs'));
 
   // Sperrliste in PC-Manager und Server-Funktion gleich

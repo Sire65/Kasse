@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r153)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r157)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -327,3 +327,84 @@ Prüfung: `tests/pruefung-fuenf-tabellen-sperre.test.cjs` mit 17 Prüfungen. Der
 - [x] Build angehoben (r153, Datenbank-Ansicht 1.2.0, Schnellzugang 0.29.27), Testpins nachgezogen
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
 - [ ] Migration in Supabase ausführen (Betreiber)
+
+# r154 – TRINKGELD bei Pfand-Bon nur nach Rückfrage (M4)
+
+Befund: Stand im Bon nur eine Pfandrückgabe (zum Beispiel −2 € Glas) und wurde versehentlich TRINKGELD getippt, behielt die Kasse das Pfand ohne Rückfrage als Trinkgeld. TRINKGELD liegt direkt neben PFAND. Für denselben Fehltipp auf SONDER gibt es seit dem 08.10. eine Rückfrage.
+
+Korrektur an der Quelle (`app.js`, Kasse und Schulung): Es erscheint dieselbe Rückfrage wie bei SONDER: „Pfand als Trinkgeld buchen? … Zum Auszahlen: Abbrechen und BAR antippen.“ Bei Abbrechen wird nichts gebucht, und der Bon bleibt offen. Bei Bestätigen läuft alles wie bisher (`pfandAlsTrinkgeldVerbuchen`).
+
+Prüfung: `tests/pruefung-fuenf-pfand-trinkgeld.test.cjs` mit 17 Prüfungen, im Browser. Gegen r153 schlagen 11 Prüfungen fehl.
+
+## Grenzen (bewusst)
+
+- Unverändert bleibt die Bedienregel „erfasster Betrag + TRINKGELD = sofort Trinkgeld, ohne Dialog“. Das gilt auch bei offenem Bon. Der Bericht nennt das ausdrücklich keinen Befund. Den Fall „Bon 5,50 €, Kunde gibt 5 €, TRINKGELD“ entscheidet der Betreiber.
+
+## Definition of Done (r154)
+
+- [x] Korrektur an der Quelle, Kasse und Schulung gleich
+- [x] Build angehoben (r154), Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r155 – Verkauf verdrängt keine nachgeladenen Bons mehr (M5)
+
+Befund: `completeSale` kopierte den Zwischenspeicher, wartete dann zweimal (Prüfsumme und verbindliches Speichern) und setzte den Zwischenspeicher am Ende ohne Zusammenführung. Endete in diesem Zeitfenster das Nachladen nach der PIN, fehlten die nachgeladenen Bons bis zum Neuladen in X-Bericht und Abschluss. Für Storno (r142) und Reklamation (r143) war das schon gelöst, für den normalen Verkauf nicht.
+
+Korrektur an der Quelle (`app.js`, Kasse und Schulung): Es gilt dasselbe Muster wie bei Storno und Reklamation. Der Stand vor dem Warten wird gemerkt (`txStart`). Kam etwas dazu, wird zusammengeführt (`mergeRows` und `inBuchungsreihenfolge`) und nachgespeichert. Sonst bleibt alles wie bisher.
+
+Prüfung: `tests/pruefung-fuenf-verkauf-nachladen.test.cjs` mit 17 Prüfungen, im Browser. Der Test stellt das Nachladen während des Speicherns nach. Gegen r154 schlagen 11 Prüfungen fehl.
+
+## Definition of Done (r155)
+
+- [x] Korrektur an der Quelle, Kasse und Schulung gleich
+- [x] Build angehoben (r155), Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r156 – Live-Monitor: „Verbunden“ nur mit frischem Lebenszeichen grün (M17)
+
+Befund: In der Klartextliste des Live-Monitors stand „Verbunden“ grün, sobald eine Kasse gekoppelt war. Das galt auch nach Stunden ohne jedes Lebenszeichen. Eine abgestürzte oder geschlossene Kasse wirkte so in Ordnung (Regel 11).
+
+Korrektur an der Quelle (`pc-manager/kc-live-monitor.js` 0.9.1, Schulung gleich): Die Bewertung des Lebenszeichens übernimmt die Geräte-Leiste (`KCGeraeteLeiste.kasseZustand`). Es gibt keinen zweiten Maßstab.
+
+| Lage | Anzeige |
+|---|---|
+| frisch (≤ 45 s) oder Standby gemeldet | grün wie bisher |
+| kein Lebenszeichen mehr | orange: „Verbunden (gekoppelt) · Kein Lebenszeichen seit …“ |
+| noch nie gemeldet, alter Mini-PC ohne Lebenszeichen-Angabe | grau: „unbekannt“ bzw. „noch nicht gemeldet“, nie grün |
+
+Unverändert bleibt die Status-LED (Vorgabe des Vereins: Sie leuchtet bei Kopplung, auch ohne geöffnete Kasse). Das Wort „Verbunden“ bleibt stehen, damit die Kopplung sichtbar ist.
+
+Prüfung: `tests/pruefung-fuenf-live-verbunden.test.cjs` mit 12 Prüfungen, im Browser mit einem nachgestellten Mini-PC-Dienst. Gegen r155 schlagen 7 Prüfungen fehl. Die Live-Monitor-Tests haben die Version 0.9.1 nachgezogen.
+
+## Definition of Done (r156)
+
+- [x] Korrektur an der Quelle, PC-Manager und Schulung gleich
+- [x] Build angehoben (r156, Live-Monitor 0.9.1), Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r157 – Schulungs-Manager schreibt nichts in die Vereinsdatenbank (M18)
+
+Befund: Der Schulungs-Manager (`schulung/pc-manager/`) ist eine Kopie des echten PC-Managers mit derselben Supabase-Datenbank. Gesperrt waren nur der Finanzamt-Export und die Etiketten. Offen blieben Ausschankmaterial, Programmveröffentlichung, Arbeitsstand (`kc_manager_state_sections`), Rezepte und andere. Titel und Kopf zeigten nicht „SCHULUNG“.
+
+Korrektur an einer Stelle: neues Modul `schulung/pc-manager/kc-schulung-schreibsperre.js` 1.0.0. Es gibt das Modul nur in der Schulung, und es wird als erstes Skript geladen, nach dem Muster von `kc-lokaler-dienst-kopf.js`. Die vielen Aufrufer bleiben unverändert.
+
+- Schreibende Aufrufe (nicht GET/HEAD/OPTIONS) an fremde https-Adressen (Supabase-Tabellen, RPC, Edge-Funktionen, Storage, eingestellter REST-Server) werden abgelehnt. Der Aufrufer bekommt ehrlich 403 `KC_SCHULUNG_SCHREIBSPERRE`, nie „ok“.
+- Je Aufrufart erscheint unten ein sichtbarer Hinweis. Die Liste `KCSchulungSchreibsperre.gesperrt()` führt alle Sperren.
+- Erlaubt bleiben: Lesen, die Anmeldung (`/auth/v1/`), der eigene Manager-Dienst und die Seite selbst, dazu lesende Datenbankfunktionen aus einer festen Liste.
+- Eine unbekannte Funktion gilt als schreibend (Regel 11).
+- Titel „SCHULUNG · …“ (auch nach dem Stand-Abgleich in `release-manifest-integration.js`, nur Schulungs-Kopie) und eine Marke „SCHULUNG – keine echten Daten“ im Kopf.
+
+Der echte PC-Manager bleibt unverändert, die Datei gibt es dort nicht.
+
+Prüfung: `tests/pruefung-fuenf-schulung-schreibsperre.test.cjs` mit 21 Prüfungen, im Browser. Alle https-Anfragen werden abgefangen, nichts verlässt den Rechner. Gegen r156 ist die Prüfung rot.
+
+## Grenzen (bewusst)
+
+- In der Liste der lesenden Funktionen sind nur `kc_pcm_tabellen` und `kc_zeiterfassung_zugaenge` im Repo als STABLE belegt. Die übrigen (`kc_core_dashboard_data`, `kc_core_takte`, `kc_core_person_aenderungen_offen`, `kc_manager_inventory_recent`, `kc_manager_system_version`, `kc_manager_article_supplier_link`) stehen dort nach ihrem Namen, ihre Definition liegt nicht im Repo.
+- Funktionen wie `…_probe` oder `kc_rt_programm_kanal` (zählt mit) sind in der Schulung gesperrt. Was davon abhängt, zeigt dort einen Fehler statt Daten.
+
+## Definition of Done (r157)
+
+- [x] Sperre an einer Stelle, nur Schulung; echter Manager unverändert
+- [x] Build angehoben (r157), Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste

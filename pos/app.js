@@ -2476,7 +2476,8 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
     const trainingCounter=Number(localStorage.getItem("kc_training_next_bon_v018")||1);
     const current=training?`T-${String(trainingCounter).padStart(6,"0")}`:bonText();
     const grossDue=+grossTotal().toFixed(2),globalDiscountValue=+globalDiscountAmount().toFixed(2),positionDiscountValue=+totalPositionDiscountAmount().toFixed(2),discountValue=+(globalDiscountValue+positionDiscountValue).toFixed(2),due=+total().toFixed(2),unbar=method==="account-charge"||method==="voucher",given=(type==="personal"||type==="helfer"||unbar)?0:+state.given.toFixed(2),settlementTarget=changeTarget!==null&&Number.isFinite(Number(changeTarget))?Number(changeTarget):due,isPayout=toCents(due)<0,payout=isPayout&&!payoutHandledWithoutCash?+Math.abs(due).toFixed(2):0,change=type==="personal"||type==="helfer"||payoutHandledWithoutCash||unbar?0:(isPayout?payout:+Math.max(0,given-settlementTarget).toFixed(2));
-    const rows=[...(training?readTrainingTransactions():readTransactions())],previousHash=rows[rows.length-1]?.recordHash||null;
+    const txStart=training?readTrainingTransactions():readTransactions();   // KC-F-M5: Stand vor dem Warten merken
+    const rows=[...txStart],previousHash=rows[rows.length-1]?.recordHash||null;
     const items=state.cart.map(item=>kcMitSteuersatz({...cloneData(item),unitTotal:+(lineUnit(item)+(state.master.depositRule==="automatic"?item.deposits.reduce((sum,d)=>sum+Number(d.price||0),0):0)).toFixed(2),lineTotal:+((lineUnit(item)+(state.master.depositRule==="automatic"?item.deposits.reduce((sum,d)=>sum+Number(d.price||0),0):0))*item.qty).toFixed(2)}));
     // KC-REKLAMATION-PROTOKOLL-MIT-BON: das vorgemerkte Reklamationsprotokoll gehört nicht in den Bon, es wird nach dem Speichern geschrieben.
     const rekProtokolle=[];items.forEach(i=>{if(i.complaint?.protokoll){rekProtokolle.push(i.complaint.protokoll);delete i.complaint.protokoll}});
@@ -2488,7 +2489,12 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
     // Erst die lokale, dauerhafte Speicherung bestätigen. Kein Warten auf Netz/Manager.
     if(!window.KCTransactionStore)throw new Error("Dauerhafter Umsatzspeicher fehlt");
     await window.KCTransactionStore.replaceAll(training?window.KCTransactionStore.STORE_TRAINING:window.KCTransactionStore.STORE_SALES,rows,{verbindlich:true});
-    if(training)_trainingTxCache=rows;else _txCache=rows;
+    // KC-F-M5 (22.12.2026, Prüfung fünf): kam während des Wartens (Prüfsumme, verbindliches Speichern) etwas dazu – das Nachladen
+    // nach der PIN –, wird zusammengeführt statt überschrieben, wie beim Storno (r142) und bei der Reklamation (r143). Vorher fehlten
+    // die nachgeladenen Bons bis zum Neuladen in X-Bericht und Abschluss.
+    {const aktuell=training?_trainingTxCache:_txCache,T=window.KCTransactionStore;
+     if(aktuell===txStart){if(training)_trainingTxCache=rows;else _txCache=rows}
+     else saveTransactions(T.inBuchungsreihenfolge(T.mergeRows(rows,aktuell)),training)}
     // Gutschein-Teilzahlung: Guthaben erst jetzt abziehen, wo der Bon sicher gespeichert ist.
     // Trainingsbons verbrauchen kein echtes Guthaben.
     // 08.10.2026 (Gesamtpruefung): ab hier ist der Bon gespeichert. Jeder weitere Schritt ist einzeln
@@ -5676,7 +5682,9 @@ el("tipBtn").onclick=()=>{
     if(Number.isFinite(direkt)&&toCents(direkt)>0)setGiven(direkt);
   }
   const due=total();
-  if(state.cart.length&&toCents(due)<0)return pfandAlsTrinkgeldVerbuchen();
+  // KC-F-M4 (22.12.2026, Prüfung fünf): Pfand-Bon (Auszahlung) + TRINKGELD nur nach Rückfrage – wie bei SONDER (08.10.2026).
+  // TRINKGELD liegt neben PFAND; ein Fehltipp behielt sonst das Pfand des Kunden still als Trinkgeld.
+  if(state.cart.length&&toCents(due)<0)return askConfirm("Pfand als Trinkgeld buchen?",`${money(Math.abs(due))} Pfand NICHT auszahlen, sondern als Trinkgeld für das Team buchen? (Zum Auszahlen: Abbrechen und BAR antippen.)`,()=>pfandAlsTrinkgeldVerbuchen());
   // Offener positiver Bon + mehr Geld als Zahlbetrag: TRINKGELD bedeutet hier nicht den
   // kompletten erfassten Betrag als separaten Tipp, sondern genau das vorhandene Wechselgeld.
   // Beispiel 6,00 EUR Bon + 10,00 EUR erfasst -> Verkauf abschliessen, 4,00 EUR Trinkgeld,

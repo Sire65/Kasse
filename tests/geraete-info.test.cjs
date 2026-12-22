@@ -145,7 +145,7 @@ p('Stufe 2: Knöpfe nur mit Rückfrage (Gerätename groß), Nachkontrolle 60 s, 
 // ---------------------------------------------------------------- 3. statisch
 for (const d of ['pc-manager', 'schulung/pc-manager']) {
   const h = lies(d + '/index.html');
-  p(`${d}: Infofenster nach Live-Monitor und Leiste geladen (Build 1.3.0), Stil dazu`, h.indexOf('kc-geraete-info.js?build=1.3.1') > h.indexOf('kc-geraete-leiste.js?build=1.4.0') && h.indexOf('kc-geraete-leiste.js?build=1.4.0') > h.indexOf('kc-live-monitor.js?build=0.9.0') && h.includes('kc-geraete-info.css?build=1.2.0'));
+  p(`${d}: Infofenster nach Live-Monitor und Leiste geladen (Build 1.3.0), Stil dazu`, h.indexOf('kc-geraete-info.js?build=1.3.1') > h.indexOf('kc-geraete-leiste.js?build=1.4.0') && h.indexOf('kc-geraete-leiste.js?build=1.4.0') > h.indexOf('kc-live-monitor.js?build=0.9.1') && h.includes('kc-geraete-info.css?build=1.2.0'));
   p(`${d}: dieselben Dateien wie im PC-Manager`, ['kc-geraete-info.js', 'kc-geraete-info.css', 'kc-geraete-leiste.js', 'kc-live-monitor.js'].every((f) => lies(d + '/' + f) === lies('pc-manager/' + f)));
 }
 
