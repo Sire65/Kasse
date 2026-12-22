@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r154)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r155)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -344,4 +344,18 @@ Prüfung: `tests/pruefung-fuenf-pfand-trinkgeld.test.cjs` mit 17 Prüfungen, im 
 
 - [x] Korrektur an der Quelle, Kasse und Schulung gleich
 - [x] Build angehoben (r154), Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r155 – Verkauf verdrängt keine nachgeladenen Bons mehr (M5)
+
+Befund: `completeSale` kopierte den Zwischenspeicher, wartete dann zweimal (Prüfsumme und verbindliches Speichern) und setzte den Zwischenspeicher am Ende ohne Zusammenführung. Endete in diesem Zeitfenster das Nachladen nach der PIN, fehlten die nachgeladenen Bons bis zum Neuladen in X-Bericht und Abschluss. Für Storno (r142) und Reklamation (r143) war das schon gelöst, für den normalen Verkauf nicht.
+
+Korrektur an der Quelle (`app.js`, Kasse und Schulung): Es gilt dasselbe Muster wie bei Storno und Reklamation. Der Stand vor dem Warten wird gemerkt (`txStart`). Kam etwas dazu, wird zusammengeführt (`mergeRows` und `inBuchungsreihenfolge`) und nachgespeichert. Sonst bleibt alles wie bisher.
+
+Prüfung: `tests/pruefung-fuenf-verkauf-nachladen.test.cjs` mit 17 Prüfungen, im Browser. Der Test stellt das Nachladen während des Speicherns nach. Gegen r154 schlagen 11 Prüfungen fehl.
+
+## Definition of Done (r155)
+
+- [x] Korrektur an der Quelle, Kasse und Schulung gleich
+- [x] Build angehoben (r155), Testpins nachgezogen
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
