@@ -12,7 +12,7 @@ const context = { globalThis: {} };
 vm.runInNewContext(coreSource, context);
 const core = context.globalThis.TableCore;
 
-assert.equal(core.version, "1.1.0");
+assert.equal(core.version, "1.2.0");
 const model = core.create(["name", "preis"]);
 model.add({ __id: "2", name: "Zimt", preis: 2 });
 model.add({ __id: "1", name: "Apfel", preis: 10 });

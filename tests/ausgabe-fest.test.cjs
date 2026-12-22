@@ -8,5 +8,5 @@ const push = sb.slice(sb.indexOf('async function push()'), sb.indexOf('async fun
 assert.ok(/await pull\(\);\s*global\.dispatchEvent\(new CustomEvent\('kc-serving-materials-synced',\{detail:\{direction:'push'\}\}\)\)/.test(push), 'nach push den festen Stand holen');
 assert.ok(rm.includes("'knirpsecreme','mettwurst'"), 'Mettendchen ist eine Speise (Einwegschale)');
 assert.ok(rm.includes("hatServiette") && rm.includes("/^servietten?$/i"), 'keine doppelte Serviette');
-assert.ok(fs.readFileSync('pc-manager/release-manifest-integration.js', 'utf8').includes('recipe-serving-materials.js?v=0.5.1'), 'neue Fassung wird geladen');
+assert.ok(fs.readFileSync('pc-manager/release-manifest-integration.js', 'utf8').includes('recipe-serving-materials.js?v=0.5.2'), 'neue Fassung wird geladen');
 console.log('ausgabe-fest: ok');

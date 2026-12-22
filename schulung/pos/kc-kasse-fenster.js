@@ -15,7 +15,7 @@
  */
 (function (global) {
   'use strict';
-  const VERSION = '1.1.0', KANAL = 'kc_kasse_fenster_v1', MASTER = 'kc_master_v040', WARTEN_MS = 450;
+  const VERSION = '1.2.0', KANAL = 'kc_kasse_fenster_v1', MASTER = 'kc_master_v040', WARTEN_MS = 450;
   const doc = global.document;
   const parameter = new URLSearchParams(global.location.search);
   const eingebettet = (() => { try { return global.top !== global; } catch (e) { return true; } })();
@@ -31,8 +31,15 @@
   const kasse = () => { try { return String(state.master.registerId || ''); } catch (e) { try { return String(JSON.parse(global.localStorage.getItem(MASTER) || '{}').registerId || ''); } catch (f) { return ''; } } };
   const naechsterBon = () => { try { return Number(state.master.nextBon || 0); } catch (e) { return 0; } };
   const pfadVon = (adresse) => { try { return gleicherPfad(new URL(adresse, global.location.href).pathname); } catch (e) { return ''; } };
+  // 1.2.0 (KC-F-N6, 22.12.2026, Prüfung fünf): Der Abgleich lief nur über den Gerätespeicher. War der voll, ging die Nachricht
+  // still verloren und zwei Fenster derselben Kasse liefen ungesperrt. Jetzt zusätzlich über einen BroadcastChannel (braucht
+  // keinen Speicher). Doppelt ankommende Nachrichten schaden nicht (Sperren und „besetzt“ wirken nur einmal).
+  let funk = null;
+  try { if (typeof global.BroadcastChannel === 'function') funk = new global.BroadcastChannel(KANAL); } catch (e) { funk = null; }
   function sende(art, zusatz) {
-    try { global.localStorage.setItem(KANAL, JSON.stringify({ art, id: ich, start, pfad: meinPfad, kasse: kasse(), n: Math.random(), ...(zusatz || {}) })); } catch (e) { /* Speicher voll/gesperrt: dann ohne Abgleich */ }
+    const nachricht = { art, id: ich, start, pfad: meinPfad, kasse: kasse(), n: Math.random(), ...(zusatz || {}) };
+    try { if (funk) funk.postMessage(nachricht); } catch (e) { /* Kanal geschlossen: Speicherweg bleibt */ }
+    try { global.localStorage.setItem(KANAL, JSON.stringify(nachricht)); } catch (e) { /* Speicher voll/gesperrt: dann nur über den Kanal */ }
   }
 
   function zeigeSperre() {
@@ -85,6 +92,7 @@
   function fragen() { if (!gesperrt) sende('frage'); }
   if (!ausgenommen) {
     global.addEventListener('storage', beiSpeicher);
+    if (funk) funk.onmessage = (ev) => { try { beiSpeicher({ key: KANAL, newValue: JSON.stringify(ev.data) }); } catch (e) { /* egal */ } };
     fragen();
     global.setTimeout(() => { if (!gesperrt) inhaber = true; }, WARTEN_MS);
     // Tablet war im Hintergrund eingefroren und kommt zurück: noch einmal fragen

@@ -23,7 +23,7 @@ const recipe=core.normalizeRecipe({
   allergens:{gluten:'contained'},
   nutrition:{energyKcal:120,fat:5}
 });
-assert.equal(core.VERSION,'0.1.0');
+assert.equal(core.VERSION,'0.1.1');
 assert.equal(core.portions(recipe),600);
 const base=core.calculate(recipe,{includeReserve:false});
 assert.equal(base.ingredients[0].amountPerPortion,100/600);

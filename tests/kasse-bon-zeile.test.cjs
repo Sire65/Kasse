@@ -31,7 +31,7 @@ pr('Schulungskasse hat denselben Baustein, dasselbe Warnfenster und dieselbe Ein
 for (const d of ['pos', 'schulung/pos']) {
   const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
   pr(`${d}: Seite und Zwischenspeicher laden Bon-Zeile 1.1.0, Warnfenster 1.5.0/1.4.0, Einstellungen 0.1.9, Mengenfenster 1.8.1`,
-    ['kc-bon-zeile.js?build=1.1.0', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-abschluss-erinnerung.css?build=1.4.0', 'kc-bedienung-farbig.js?build=0.1.9', 'kc-mengenfenster.js?build=1.8.1', 'kc-sync-live-event.js?build=0.9.6', 'kc-kopfzeile.js?build=0.3.1'].every((x) => h.includes(x) && sw.includes(`"./${x}"`)));
+    ['kc-bon-zeile.js?build=1.1.0', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-abschluss-erinnerung.css?build=1.4.0', 'kc-bedienung-farbig.js?build=0.1.9', 'kc-mengenfenster.js?build=1.8.1', 'kc-sync-live-event.js?build=0.9.7', 'kc-kopfzeile.js?build=0.3.1'].every((x) => h.includes(x) && sw.includes(`"./${x}"`)));
 }
 const quell = lies('pos/kc-bon-zeile.js');
 pr('Baustein bucht nicht: kein Schreiben in state, kein eigener Zähler, keine eigene Bon-Liste – der Tipp löst nur den Knopf „Bon drucken“ der Kasse aus', !/state\.[\w.]+\s*(=[^=]|\+\+|--)/.test(quell) && !/saveMaster|readTransactions|allTransactions|showModal/.test(quell) && !/nextBon\s*(=[^=]|\+\+)/.test(quell) && /getElementById\('printBonBtn'\)/.test(quell) && quell === lies('schulung/pos/kc-bon-zeile.js'));
