@@ -22,7 +22,7 @@ let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  O
     const core = box.window.KCSalesImportCore || box.KCSalesImportCore;
     const bon = { transactionId: 'a1', bon: '000001', time: '2026-12-19T12:00:00.000Z', registerId: 'KASSE-01', registerName: 'Kasse 1', operator: 'Team', type: 'sale', method: 'cash', total: 6, items: [{ id: 'gruenkohl', name: 'Grünkohl', qty: 1, price: 3, portionFactor: 0.5 }, { id: 'grot', name: 'Glühwein rot', qty: 1, price: 3.5 }] };
     const zurueck = core.parseStorage(core.stringifyStorage([bon]));
-    pr(`${ordner}: halbe Portion bleibt im Import und im kompakten Speicher erhalten`, zurueck[0].items[0].portionFactor === 0.5 && zurueck[0].items[1].portionFactor === undefined && core.VERSION === '0.5.5', JSON.stringify(zurueck[0].items));
+    pr(`${ordner}: halbe Portion bleibt im Import und im kompakten Speicher erhalten`, zurueck[0].items[0].portionFactor === 0.5 && zurueck[0].items[1].portionFactor === undefined && core.VERSION === '0.5.6', JSON.stringify(zurueck[0].items));
     const alt = core.parseStorage(JSON.stringify({ format: 'KC_SALES_COMPACT_V1', a: [['grot', 'Glühwein rot']], r: [['KASSE-01', 'Kasse 1']], o: ['Team'], m: ['cash'], y: ['sale'], d: [['x', '000001', '2026-12-19T12:00:00.000Z', 0, 0, 0, 0, 0, 3.5, [[0, 1, 3.5]]]] }));
     pr(`${ordner}: alter kompakter Speicher bleibt lesbar`, alt.length === 1 && alt[0].items[0].qty === 1 && alt[0].items[0].portionFactor === undefined);
   }

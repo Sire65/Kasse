@@ -3936,7 +3936,19 @@ function zahlartLabel(method){
 // (openBonView) oeffnet sie OHNE automatischen Druck, mit einem eigenen Drucken-Knopf darin
 // fuer den Fall, dass doch ein Ausdruck gebraucht wird. printBonByNumber (bestehende
 // Drucken-Knoepfe) verhaelt sich unveraendert wie vorher - sofortiger Druck.
-function bonSeite(t,autoPrint){
+// KC-F-N3 (22.12.2026, Prüfung fünf): Ein Storno-Bon trug keine Aufschrift, zu welchem Bon er gehört, und ein Nachdruck sah aus
+// wie das Original. Jetzt: „STORNO zu Bon X“ (aus originalBon des Gegenbons) und „KOPIE – Nachdruck“, sobald der Bon schon einmal
+// gedruckt wurde. Gezählt wird je Gerät (kc_bon_gedruckt_v1). Ist der Zähler nicht lesbar, steht sicherheitshalber KOPIE darauf.
+const KC_BON_GEDRUCKT_KEY="kc_bon_gedruckt_v1";
+function kcBonDruckZaehler(){try{const o=JSON.parse(localStorage.getItem(KC_BON_GEDRUCKT_KEY)||"{}");return o&&typeof o==="object"?o:null}catch(e){return null}}
+function kcBonDruckSchluessel(t){return `${t.registerId||""}|${t.bon||t.bonNumber||""}`}
+function kcBonSchonGedruckt(t){const z=kcBonDruckZaehler();return z===null?true:Number(z[kcBonDruckSchluessel(t)]||0)>0}
+function kcBonGedruckt(no){const t=allTransactions().find(x=>String(x.bon||x.bonNumber)===String(no));if(!t)return;
+  const z=kcBonDruckZaehler()||{},k=kcBonDruckSchluessel(t);z[k]=Number(z[k]||0)+1;
+  const keys=Object.keys(z);if(keys.length>3000)keys.slice(0,keys.length-3000).forEach(x=>delete z[x]);
+  try{localStorage.setItem(KC_BON_GEDRUCKT_KEY,JSON.stringify(z))}catch(e){/* Zähler nicht gespeichert: nächster Druck zeigt dann ggf. kein KOPIE – sichtbar im Systemhinweis */setSystemHint("Druckzähler konnte nicht gespeichert werden (Speicher voll?) – ein Nachdruck ist evtl. nicht als KOPIE gekennzeichnet","warn")}}
+window.kcBonGedruckt=kcBonGedruckt;
+function bonSeite(t,autoPrint,kopie=kcBonSchonGedruckt(t)){
   const r=state.master.receipt||{};
   const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const items=(t.items||[]).filter(item=>!item.discountLine&&item.id!=="DISCOUNT");
@@ -4024,8 +4036,10 @@ function bonSeite(t,autoPrint){
     .kc-bon-zurueck{position:fixed;top:8px;left:8px;padding:10px 16px;font-size:14px;font-weight:800;border:2px solid #334155;border-radius:8px;background:#fff;color:#111;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);font-family:Arial,sans-serif}
     .kc-bon-hinweis{position:fixed;top:58px;left:8px;right:8px;padding:8px 12px;border-radius:8px;background:#fef3c7;color:#78350f;font:700 13px Arial,sans-serif}
     .kc-bon-druckknopf{position:fixed;top:8px;right:8px;padding:10px 16px;font-size:14px;font-weight:800;border:0;border-radius:8px;background:#166534;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
-  </style></head><body><button type="button" class="kc-bon-zurueck" onclick="kcBonZurueck()">← Zurück zur Kasse</button><div class="kc-bon-hinweis" id="kcBonHinweis" hidden>Bitte dieses Fenster schließen (oben ✕), dann ist die Kasse wieder da.</div><script>function kcBonZurueck(){try{if(window.opener&&!window.opener.closed)window.opener.focus()}catch(e){}try{window.close()}catch(e){}setTimeout(function(){if(!window.closed){if(history.length>1)history.back();else document.getElementById("kcBonHinweis").hidden=false}},300)}<\/script>${autoPrint?"":'<button type="button" class="kc-bon-druckknopf" onclick="window.print()">🖨 Drucken</button>'}<main class="bon">
+  </style></head><body><button type="button" class="kc-bon-zurueck" onclick="kcBonZurueck()">← Zurück zur Kasse</button><div class="kc-bon-hinweis" id="kcBonHinweis" hidden>Bitte dieses Fenster schließen (oben ✕), dann ist die Kasse wieder da.</div><script>function kcBonZurueck(){try{if(window.opener&&!window.opener.closed)window.opener.focus()}catch(e){}try{window.close()}catch(e){}setTimeout(function(){if(!window.closed){if(history.length>1)history.back();else document.getElementById("kcBonHinweis").hidden=false}},300)}<\/script>${autoPrint?"":`<button type="button" class="kc-bon-druckknopf" onclick="try{window.opener&&window.opener.kcBonGedruckt&&window.opener.kcBonGedruckt(${esc(JSON.stringify(String(t.bon||t.bonNumber)))})}catch(e){};window.print()">🖨 Drucken</button>`}<main class="bon">
     <header>${r.header!==false?`<h1>${esc(r.head1||state.master.clubName)}</h1><h2>${esc(r.head2||state.master.eventName)}</h2>`:""}</header>
+    ${kopie?`<div class="kc-bon-kopie" style="text-align:center;font-weight:800;border:2px solid #000;margin:4px 0;padding:2px;">KOPIE – Nachdruck</div>`:""}
+    ${t.type==="reversal"?`<div class="kc-bon-storno" style="text-align:center;font-weight:800;margin:4px 0;">STORNO zu Bon ${esc(t.originalBon||"?")}</div>`:""}
     <section class="meta">
       <div>${esc(state.master.registerName)} · Bon ${esc(t.bon||t.bonNumber)}</div>
       <div>${date.toLocaleDateString("de-DE")} · ${date.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})}</div>
@@ -4053,6 +4067,7 @@ function oeffneBonFenster(no,autoPrint){
   const t=allTransactions().find(x=>String(x.bon||x.bonNumber)===String(no));
   if(!t)return showMessage("Bon nicht gefunden","!",`Bon ${no} wurde nicht gefunden.`);
   const page=bonSeite(t,autoPrint);
+  if(autoPrint)kcBonGedruckt(no);   // KC-F-N3: ab jetzt ist jeder weitere Druck eine KOPIE
   const w=window.open("","_blank","width=420,height=760");
   if(!w)return setSystemHint("Bon konnte nicht geöffnet werden - Popup wurde vom Browser blockiert","warn");
   w.document.open();w.document.write(page);w.document.close();

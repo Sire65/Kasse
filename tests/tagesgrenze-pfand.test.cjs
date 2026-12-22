@@ -11,7 +11,7 @@ let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  O
 
 // ---- Teil 1: Kerne ----------------------------------------------------------------------------------------------------
 const S = require('../cores/sales-import-core/sales-import-core.js');
-pr('Import-Kern 0.5.5', S.VERSION === '0.5.5', S.VERSION);
+pr('Import-Kern 0.5.6', S.VERSION === '0.5.6', S.VERSION);
 pr('Winter: 23:30 UTC = 00:30 Uhr → neuer Tag', S.tag('2026-12-11T23:30:00.000Z') === '2026-12-12', S.tag('2026-12-11T23:30:00.000Z'));
 pr('Winter: 22:59 UTC = 23:59 Uhr → gleicher Tag', S.tag('2026-12-11T22:59:00.000Z') === '2026-12-11');
 pr('Sommer: 22:30 UTC = 00:30 Uhr → neuer Tag', S.tag('2026-07-01T22:30:00.000Z') === '2026-07-02');
@@ -35,7 +35,7 @@ pr('Export-Kern 1.4.5 mit gleicher Regel', K.VERSION === '1.4.5' && /istPfandNam
 for (const c of ['sales-import-core', 'sales-inventory-analysis-core']) pr(`Schulung: ${c} gleich`, lies(`cores/${c}/${c}.js`) === lies(`schulung/cores/${c}/${c}.js`));
 for (const d of ['pc-manager', 'schulung/pc-manager']) {
   const h = lies(d + '/index.html'), a = lies(d + '/app.js');
-  pr(`${d}: lädt Kerne 0.5.5 / 0.1.4, Sonderbuchungen 1.0.6`, h.includes('sales-import-core.js?build=0.5.5') && h.includes('sales-inventory-analysis-core.js?build=0.1.4') && h.includes('kc-sonderbuchungen.js?build=1.0.6'));
+  pr(`${d}: lädt Kerne 0.5.6 / 0.1.4, Sonderbuchungen 1.0.7`, h.includes('sales-import-core.js?build=0.5.6') && h.includes('sales-inventory-analysis-core.js?build=0.1.4') && h.includes('kc-sonderbuchungen.js?build=1.0.7'));
   pr(`${d}: Berichte nutzen keinen UTC-Tag mehr`, !/String\((t|item)\.time\)\.slice\(0,10\)/.test(a), (a.match(/String\((t|item)\.time\)\.slice\(0,10\)/g) || []).length + ' Stellen');
   pr(`${d}: Sonderbuchungen mit deutschem Tag`, !/String\(x\.time \|\| ''\)\.slice\(0, 10\)/.test(lies(d + '/kc-sonderbuchungen.js')));
 }

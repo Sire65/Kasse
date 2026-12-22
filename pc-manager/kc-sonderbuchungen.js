@@ -140,15 +140,23 @@
     const f = filter();
     const rows = alleVorgaenge().filter((t) => passt(f, t) && artVon(t) === typ);
     const zeilen = [];
-    rows.forEach((t) => (t.items || []).forEach((i) => {
-      const wer = typ === 'helfer' ? (t.helperGroup || 'ohne Gruppe') : (t.operator || 'Team');
-      zeilen.push(`<tr><td>${esc(t.registerName || t.registerId)}</td><td>${esc(tagVon(t.time))}</td><td>${esc(t.bon || '')}</td><td>${istStorno(t) ? 'Storno · ' : ''}${esc(wer)} · ${esc(i.name)}${i.leih ? ' · Leihglas' : ''}</td><td>${Number(i.qty || 0)}</td><td>${geld(Number(i.price || 0) * Number(i.qty || 0))}</td></tr>`);
+    /* 1.0.7 (KC-F-N13, 22.12.2026, Prüfung fünf): Die Einzelliste ordnete einen Storno der Gruppe/Person zu, die storniert hat (nicht der
+       des Originals wie die Übersicht seit 1.0.5/1.0.6), und rechnete Preis × Menge statt des gebuchten Betrags (Rabatt, Pfand-Anteil).
+       Jetzt dieselben Regeln wie die Übersicht: gruppeVon/personVon und die Bonzeilen des Import-Kerns (Betrag je Zeile, Summe = Bon). */
+    const zeilenVon = (t) => {
+      const core = window.KCSalesImportCore;
+      if (core && core.bonZeilen) return core.bonZeilen(t).filter((r) => !r.virtuell);
+      return (t.items || []).map((i) => ({ ...i, betrag: Number.isFinite(Number(i.lineTotal)) ? Number(i.lineTotal) : Number(i.price || 0) * Number(i.qty || 0) }));
+    };
+    rows.forEach((t) => zeilenVon(t).forEach((i) => {
+      const wer = typ === 'helfer' ? gruppeVon(t) : personVon(t);
+      zeilen.push(`<tr><td>${esc(t.registerName || t.registerId)}</td><td>${esc(tagVon(t.time))}</td><td>${esc(t.bon || '')}</td><td>${istStorno(t) ? 'Storno · ' : ''}${esc(wer)} · ${esc(i.name)}${i.leih ? ' · Leihglas' : ''}</td><td>${Number(i.qty || 0)}</td><td>${geld(Number(i.betrag ?? (Number(i.price || 0) * Number(i.qty || 0))))}</td></tr>`);
     }));
     body.innerHTML = zeilen.join('') || `<tr><td colspan="6">Keine ${typ === 'helfer' ? 'Helfer' : 'Personal'}-Buchungen im gewählten Zeitraum.</td></tr>`;
     return true;
   }
 
   // 1.0.4 (r140, E8): herkunft() auch für die Trinkgeld-Einzelliste und den CSV-/Excel-Export (statt „aufrunden-storno“).
-  global.KCSonderbuchungen = { VERSION: '1.0.6', zeichnen, tabelle, daten, herkunft, gruppiere, gruppeVon, personVon, anzahl };
+  global.KCSonderbuchungen = { VERSION: '1.0.7', zeichnen, tabelle, daten, herkunft, gruppiere, gruppeVon, personVon, anzahl };
   document.addEventListener('DOMContentLoaded', () => { try { zeichnen(); } catch (e) { /* app.js noch nicht bereit */ } });
 })(window);

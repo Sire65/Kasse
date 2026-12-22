@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r159)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r160)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -445,4 +445,22 @@ Prüfung: `tests/pruefung-fuenf-niedrig-b.test.cjs` mit 31 Prüfungen, im Browse
 
 - [x] Korrekturen an der Quelle, Manager und Schulung gleich
 - [x] Build angehoben (r159; Abschlüsse 0.4.1, Gutscheine 0.1.3, Geldübergaben 1.4.2, Schnellzugang 0.29.28)
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r160 – NIEDRIG, Teil C: N3, N13, N18
+
+| Nr. | Befund | Korrektur an der Quelle |
+|---|---|---|
+| N3 | Ein Storno-Bon trug keine Aufschrift, zu welchem Bon er gehört. Ein Nachdruck sah aus wie das Original. | `bonSeite` (Kasse und Schulung): „STORNO zu Bon X“ aus `originalBon` des Gegenbons. „KOPIE – Nachdruck“, sobald der Bon auf diesem Gerät schon gedruckt wurde (Zähler `kc_bon_gedruckt_v1`, auch über den Drucken-Knopf der Ansicht). Ist der Zähler nicht lesbar, steht sicherheitshalber KOPIE darauf. Lässt er sich nicht speichern, erscheint ein Systemhinweis. |
+| N13 | Einzellisten Helfer und Personal: Ein Storno stand bei der Gruppe oder Person, die storniert hat. Als Wert galt Preis × Menge statt des gebuchten Betrags. | `kc-sonderbuchungen.js` 1.0.7: dieselben Regeln wie die Übersicht (`gruppeVon`/`personVon`, Gruppe oder Person des Originals) und die Bonzeilen des Import-Kerns (gebuchter Betrag je Zeile). |
+| N18 | Der Import-Kern verwarf Storno-Verweis, Grund, Kundenkonto und Gutscheinnummer. Ein Finanzamt-Export aus dem Speicher des Managers hatte dann eine leere `references.csv`. | Import-Kern 0.5.6: `originalTransactionId`, `originalBon`, `reason`, `accountId`, `accountName` und `voucherCode` bleiben erhalten, auch im kompakten Speicher (Stelle 13). Alter Speicher wird weiter gelesen. Das Release-Manifest verlangt 0.5.6. |
+
+Grenze zu N3: Der Druckzähler gilt je Gerät. Druckt ein anderes Tablet denselben Bon nach, weiß es nichts vom ersten Druck.
+
+Prüfung: `tests/pruefung-fuenf-niedrig-c.test.cjs` mit 41 Prüfungen (Import-Kern und Export-Kern in Node, Bon-Druck und Einzellisten im Browser). Gegen r159 schlagen 28 Prüfungen fehl. Die berührten Alt-Tests (Bon, MwSt, Sonderbuchungen, Import-Kern) sind grün.
+
+## Definition of Done (r160)
+
+- [x] Korrekturen an der Quelle, Kasse/Manager und Schulung gleich
+- [x] Build angehoben (r160; Import-Kern 0.5.6, Sonderbuchungen 1.0.7, Manifest)
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
