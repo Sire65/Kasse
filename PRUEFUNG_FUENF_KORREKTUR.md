@@ -629,13 +629,13 @@ Feature-IDs: **KC-SCHULUNG-ANGLEICHEN**, **KC-SCHULUNG-FEST**. Entscheidung Betr
 ## Grenzen (bewusst)
 
 - Artikel, Reihenfolge und Einstellungen, die ein Übungstablet schon gespeichert hat, bleiben erhalten. Wer genau den Grundstand der Kasse will, setzt die Daten auf dem Tablet einmal zurück.
-- Hat ein Übungstablet Artikel mit eigenen Fotos importiert, zeigt es diese Fotos, genau wie die echte Kasse. Vorher erzwang die Schulung dort die Standardbilder.
+- Hat ein Übungstablet Artikel mit eigenen Fotos importiert, zeigt es diese Fotos, genau wie die echte Kasse. Vorher erzwang die Schulung dort die Standardbilder (Wunsch vom 06.10.2026).
 - Echter Vollbildmodus: Am iPad kam im Vollbild einmal kein Scan an (Befund 09.09.2026). Die Schulung verhält sich jetzt auch hier wie die Kasse.
 - Der Schulungs-PC-Manager ist nicht Teil von N25.
 
 ## Tests
 
-29 vorhandene Tests prüfen Buchungen auch in `schulung/pos`. Sie halten den festen Übungsmodus über `ohneUebungszwang` (`tests/hilfe-kasse-browser.cjs`) aus dem Test heraus. Im Programm gibt es dafür keinen Schalter. Die Prüfungen selbst sind unverändert.
+32 vorhandene Tests prüfen Buchungen auch in `schulung/pos`. Sie halten den festen Übungsmodus über `ohneUebungszwang` (`tests/hilfe-kasse-browser.cjs`) aus dem Test heraus. Im Programm gibt es dafür keinen Schalter. Die Prüfungen selbst sind unverändert. `product-images-v3` erwartet in der Schulung jetzt dasselbe wie in der Kasse.
 
 ## Definition of Done (r167)
 

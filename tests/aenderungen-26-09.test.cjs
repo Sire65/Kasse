@@ -2,6 +2,7 @@
    Info-Dialog, neue Pfandbilder, App-Hoehe) - zusammengefuehrt am 28.09.2026. Prueft Live UND Schulung
    und dass die neueren Funktionen vom 23./24.09. (X-Bericht, Helfer, Zahlenfeld, Kombis) erhalten sind. */
 try{require.resolve('playwright')}catch(e){console.log('  ueberspringen: Playwright nicht installiert');process.exit(0)}
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const {chromium}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path');
 const WURZEL=path.join(__dirname,'..'),BILDER=process.env.KC_SCREENSHOTS||'';
 const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.jpg':'image/jpeg','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml'};
@@ -9,7 +10,7 @@ const s=http.createServer((q,r)=>{const p=path.join(WURZEL,decodeURIComponent(q.
 let fehler=0;const pruefe=(n,b,z='')=>{console.log(`${b?'  OK  ':'FEHLER'}  ${n}${z?'  ['+z+']':''}`);if(!b)fehler++};
 (async()=>{await new Promise(r=>s.listen(8871,r));const b=await chromium.launch();
 for(const PFAD of ['/pos/index.html','/schulung/pos/index.html']){console.log('== '+PFAD);
-const ctx=await b.newContext({viewport:{width:1280,height:800},serviceWorkers:'block'});const p=await ctx.newPage();
+const ctx=await ohneUebungszwang(b.newContext({viewport:{width:1280,height:800},serviceWorkers:'block'}));const p=await ctx.newPage();
 const fehlerSeite=[];p.on('pageerror',e=>{fehlerSeite.push(e.message);console.log('PAGEERROR:',e.message)});
 await p.addInitScript(()=>{if(!sessionStorage.getItem('i')){sessionStorage.setItem('i','1');localStorage.setItem('kc_master_v040',JSON.stringify({registerId:'KASSE-01',pinLockEnabled:false}));localStorage.setItem('kc_offers_v100','[]')}});
 await p.goto('http://127.0.0.1:8871'+PFAD);await p.waitForTimeout(2500);
