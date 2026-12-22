@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r157)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r158)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -408,3 +408,22 @@ Prüfung: `tests/pruefung-fuenf-schulung-schreibsperre.test.cjs` mit 21 Prüfung
 - [x] Sperre an einer Stelle, nur Schulung; echter Manager unverändert
 - [x] Build angehoben (r157), Testpins nachgezogen
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r158 – NIEDRIG, Teil A: N5, N12, N21, N22
+
+| Nr. | Befund | Korrektur an der Quelle |
+|---|---|---|
+| N5 | Kasse, Verkaufsbericht: Der Filter „Warengruppe“ ließ Zeilen gelöschter Artikel weg. | Fehlt der Stammsatz, gilt die Warengruppe am Bon, wie im Manager seit r139 (D7). `pos/app.js`, Schulung gleich. |
+| N12 | Manager-Dashboard: Die Trinkgeld-Kachel zählte immer alles, auch bei gesetztem Filter (Regel 11). | Eine Regel `kcTrinkgeldGefiltert()` für Kachel und Liste „Trinkgeld“ (Kasse, Datum, Bediener). Warengruppe und Zahlungsart gibt es beim Trinkgeld nicht. |
+| N21 | Geschäftsjahr-Wechsel: Das Protokoll rief `KCAuditCore.record` auf. Die Funktion gibt es nicht, und der Kern war im Manager nicht geladen. Der Wechsel kam so nie ins Änderungsprotokoll. | Der Audit-Kern wird jetzt im Manager geladen (Regel 3, kein neuer Kern), aufgerufen wird `append`. Scheitert der Eintrag, warnt die Meldung sichtbar. |
+| N22 | Health-Core: Eine fehlende Rückgabe galt als „pass“. War das Zeitbudget um, fehlten weitere Prüfungen still. | Health-Core 1.1.0: ohne gültige Rückgabe „unknown“, übersprungene Prüfungen als „unknown – nicht geprüft“, `lastCycle.vollstaendig`. unknown zählt wie eine Warnung. |
+
+Beifund zu N22: Die Kasse ruft an drei Stellen `KCHealthCore.record(...)` für Fehler auf (Einstellungen, Navigation). Diese Funktion gab es nicht, die Fehler gingen still verloren. Der Health-Core bietet `record` jetzt an und schreibt ein Fehlerereignis mit derselben Datenschutz-Bereinigung.
+
+Prüfung: `tests/pruefung-fuenf-niedrig-a.test.cjs` mit 33 Prüfungen. Health-Core nachgestellt in `vm`, Kasse und Manager im Browser. Gegen r157 schlagen 25 Prüfungen fehl.
+
+## Definition of Done (r158)
+
+- [x] Korrekturen an der Quelle, Kasse/Manager und Schulung gleich
+- [x] Build angehoben (r158, Manager-app.js 20261222-niedrig, Health-Core 1.1.0)
+- [x] Test grün, Gegenprobe rot, in der CI-Liste; berührte Alt-Tests grün

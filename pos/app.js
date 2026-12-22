@@ -3203,8 +3203,10 @@ function filterTransactions(){
   const group=el("salesGroupFilter").value;
   if(group){
     tx=tx.map(t=>({...t,items:(t.items||[]).filter(i=>{
+      // KC-F-N5 (22.12.2026, Prüfung fünf): Zeilen gelöschter Artikel (kein Stammsatz mehr) fielen still heraus – jetzt gilt
+      // die Warengruppe am Bon, wie im Manager seit r139 (D7).
       const p=PRODUCTS.find(p=>p.id===i.id||p.name===i.name);
-      return p?.category===group;
+      return (p?.category||i.category)===group;
     })})).filter(t=>t.items.length);
   }
   return tx;
