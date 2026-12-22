@@ -152,7 +152,7 @@
       (daten.kassen || []).forEach((k) => karte.set(String(k.kasse), k));
       const lebenszeichen = new Map();
       (Array.isArray(daten.lebenszeichen) ? daten.lebenszeichen : []).forEach((k) => { if (k && k.registerId) lebenszeichen.set(String(k.registerId), k); });
-      kopplung = { dienstErreichbar: true, kassen: karte, lebenszeichen, fernmodus: daten.fernmodus || null, abgefragtUm: Date.now() };
+      kopplung = { dienstErreichbar: true, kassen: karte, lebenszeichen, lebenszeichenBekannt: Array.isArray(daten.lebenszeichen), fernmodus: daten.fernmodus || null, abgefragtUm: Date.now() };
     } catch (e) {
       kopplung = { dienstErreichbar: false, kassen: new Map(), lebenszeichen: new Map(), fernmodus: null, abgefragtUm: Date.now() };
     }
@@ -244,6 +244,18 @@
         text = entry?.standbySeit ? `Verbunden · Bildschirm aus (Standby seit ${new Date(entry.standbySeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })})`
           : entry ? 'Verbunden · zurzeit keine Meldungen' : 'Verbunden · noch keine Meldung';
         farbe = '#166534';
+        // KC-F-M17 (22.12.2026, Prüfung fünf, Regel 11): „Verbunden“ heißt weiter „gekoppelt“ (Vorgabe, auch ohne geöffnete Kasse) –
+        // GRÜN aber nur mit frischem Lebenszeichen vom Mini-PC. Vorher stand es nach Stunden ohne jede Meldung grün da, eine
+        // abgestürzte Kasse wirkte in Ordnung. Bewertung wie in der Geräte-Leiste (KCGeraeteLeiste.kasseZustand, kein zweiter Maßstab):
+        // frisch oder Standby → grün; kein Lebenszeichen mehr → orange mit „seit wann“; unbekannt → grau, nie grün.
+        if (!entry?.standbySeit) {
+          let lz = null; const gesucht = String(r.id).toLowerCase();
+          for (const [k, v] of kopplung.lebenszeichen) if (String(k).toLowerCase() === gesucht) lz = v;
+          const z = global.KCGeraeteLeiste?.kasseZustand?.({ dienst: true, fernmodus: kopplung.fernmodus, gekoppelt: true, lebenszeichen: lz });
+          if (!z || kopplung.lebenszeichenBekannt !== true) { text = 'Verbunden (gekoppelt) · Lebenszeichen unbekannt (Mini-PC meldet sie nicht)'; farbe = '#5b6572'; }
+          else if (z.farbe === 'rot') { text = `Verbunden (gekoppelt) · ${z.hinweis}`; farbe = '#b45309'; }
+          else if (!['gruen', 'gruen-blink', 'blau'].includes(z.farbe)) { text = `Verbunden (gekoppelt) · ${z.hinweis}`; farbe = '#5b6572'; }
+        }
       }
       const ab = abschlussHeute(r.id); // KC-PCM-ABSCHLUSS-LIVE
       const bg = bargeldHeute(r.id); // KC-PCM-BARGELD-TAGESSTAND
@@ -771,7 +783,7 @@
     return neueste;
   }
   global.KCLiveMonitor = {
-    version: '0.9.0',
+    version: '0.9.1',
     // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
     zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
       fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete, abschluesse, bargeld, wechselgeld }),

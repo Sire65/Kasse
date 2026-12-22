@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r155)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r156)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -358,4 +358,26 @@ Prüfung: `tests/pruefung-fuenf-verkauf-nachladen.test.cjs` mit 17 Prüfungen, i
 
 - [x] Korrektur an der Quelle, Kasse und Schulung gleich
 - [x] Build angehoben (r155), Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r156 – Live-Monitor: „Verbunden“ nur mit frischem Lebenszeichen grün (M17)
+
+Befund: In der Klartextliste des Live-Monitors stand „Verbunden“ grün, sobald eine Kasse gekoppelt war. Das galt auch nach Stunden ohne jedes Lebenszeichen. Eine abgestürzte oder geschlossene Kasse wirkte so in Ordnung (Regel 11).
+
+Korrektur an der Quelle (`pc-manager/kc-live-monitor.js` 0.9.1, Schulung gleich): Die Bewertung des Lebenszeichens übernimmt die Geräte-Leiste (`KCGeraeteLeiste.kasseZustand`). Es gibt keinen zweiten Maßstab.
+
+| Lage | Anzeige |
+|---|---|
+| frisch (≤ 45 s) oder Standby gemeldet | grün wie bisher |
+| kein Lebenszeichen mehr | orange: „Verbunden (gekoppelt) · Kein Lebenszeichen seit …“ |
+| noch nie gemeldet, alter Mini-PC ohne Lebenszeichen-Angabe | grau: „unbekannt“ bzw. „noch nicht gemeldet“, nie grün |
+
+Unverändert bleibt die Status-LED (Vorgabe des Vereins: Sie leuchtet bei Kopplung, auch ohne geöffnete Kasse). Das Wort „Verbunden“ bleibt stehen, damit die Kopplung sichtbar ist.
+
+Prüfung: `tests/pruefung-fuenf-live-verbunden.test.cjs` mit 12 Prüfungen, im Browser mit einem nachgestellten Mini-PC-Dienst. Gegen r155 schlagen 7 Prüfungen fehl. Die Live-Monitor-Tests haben die Version 0.9.1 nachgezogen.
+
+## Definition of Done (r156)
+
+- [x] Korrektur an der Quelle, PC-Manager und Schulung gleich
+- [x] Build angehoben (r156, Live-Monitor 0.9.1), Testpins nachgezogen
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
