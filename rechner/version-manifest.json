@@ -6,12 +6,12 @@
   "displayVersion": "Rechner 1.0.0 · Kasse V0.31.3.6 Repair 12 · Bilderversion 3",
   "basisKasse": {
     "version": "0.31.3.6.12",
-    "betriebsBuild": "0.31.3.6-r156-live-verbunden"
+    "betriebsBuild": "0.31.3.6-r157-schulung-sperre"
   },
   "quellen": {
-    "pos/index.html": "b9b22565acd8dfdd",
-    "pos/service-worker.js": "eeb66fce175df968",
+    "pos/index.html": "644d3491b22d9d04",
+    "pos/service-worker.js": "280d29406265f880",
     "pos/manifest.webmanifest": "767a46d347920e45",
-    "pos/version-manifest.json": "3f1e23ae051a486d"
+    "pos/version-manifest.json": "a0e0a8658e2fc420"
   }
 }

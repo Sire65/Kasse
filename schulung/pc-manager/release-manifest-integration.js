@@ -70,7 +70,7 @@
     line.dataset.releaseStatus=report.status;
     line.dataset.releaseVoll=`${manifest.displayVersion} · ${manifest.priority?.label||'TV-Präsentation'} · ${report.status}`;
     line.title=(st?`Programmstand r${st.nummer} vom ${st.datumText} (${st.kasseBuild}) – dieselbe Nummer steht an jeder Kasse unter „Version“.\n`:'')+(abw.length?abw.map(a=>`${a.name} läuft mit Stand r${a.nummer} – bitte dort neu laden (oder den PC-Manager aktualisieren).`).join('\n')+'\n':'')+'\n'+(line.dataset.releaseVoll||'')+'\n\n'+(report.issues.length?report.issues.map(x=>`${x.code}: ${x.detail}`).join('\n'):'Zentrales Release-Manifest und geladene Manager-Komponenten stimmen überein.');
-    document.title=`KC MarktKasse · PC-Manager · ${st?'Stand r'+st.nummer:kurz}`;global.KCPresentationTUVRun?.();
+    document.title=`${global.KCSchulungSchreibsperre?'SCHULUNG · ':''}KC MarktKasse · PC-Manager · ${st?'Stand r'+st.nummer:kurz}`;/* KC-F-M18: Schulung bleibt im Titel sichtbar */global.KCPresentationTUVRun?.();
   }
   global.addEventListener('kc-release-manifest-ready',render);
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{render();setTimeout(render,900)});else{render();setTimeout(render,900)}

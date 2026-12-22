@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r156)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r157)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -380,4 +380,31 @@ Prüfung: `tests/pruefung-fuenf-live-verbunden.test.cjs` mit 12 Prüfungen, im B
 
 - [x] Korrektur an der Quelle, PC-Manager und Schulung gleich
 - [x] Build angehoben (r156, Live-Monitor 0.9.1), Testpins nachgezogen
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r157 – Schulungs-Manager schreibt nichts in die Vereinsdatenbank (M18)
+
+Befund: Der Schulungs-Manager (`schulung/pc-manager/`) ist eine Kopie des echten PC-Managers mit derselben Supabase-Datenbank. Gesperrt waren nur der Finanzamt-Export und die Etiketten. Offen blieben Ausschankmaterial, Programmveröffentlichung, Arbeitsstand (`kc_manager_state_sections`), Rezepte und andere. Titel und Kopf zeigten nicht „SCHULUNG“.
+
+Korrektur an einer Stelle: neues Modul `schulung/pc-manager/kc-schulung-schreibsperre.js` 1.0.0. Es gibt das Modul nur in der Schulung, und es wird als erstes Skript geladen, nach dem Muster von `kc-lokaler-dienst-kopf.js`. Die vielen Aufrufer bleiben unverändert.
+
+- Schreibende Aufrufe (nicht GET/HEAD/OPTIONS) an fremde https-Adressen (Supabase-Tabellen, RPC, Edge-Funktionen, Storage, eingestellter REST-Server) werden abgelehnt. Der Aufrufer bekommt ehrlich 403 `KC_SCHULUNG_SCHREIBSPERRE`, nie „ok“.
+- Je Aufrufart erscheint unten ein sichtbarer Hinweis. Die Liste `KCSchulungSchreibsperre.gesperrt()` führt alle Sperren.
+- Erlaubt bleiben: Lesen, die Anmeldung (`/auth/v1/`), der eigene Manager-Dienst und die Seite selbst, dazu lesende Datenbankfunktionen aus einer festen Liste.
+- Eine unbekannte Funktion gilt als schreibend (Regel 11).
+- Titel „SCHULUNG · …“ (auch nach dem Stand-Abgleich in `release-manifest-integration.js`, nur Schulungs-Kopie) und eine Marke „SCHULUNG – keine echten Daten“ im Kopf.
+
+Der echte PC-Manager bleibt unverändert, die Datei gibt es dort nicht.
+
+Prüfung: `tests/pruefung-fuenf-schulung-schreibsperre.test.cjs` mit 21 Prüfungen, im Browser. Alle https-Anfragen werden abgefangen, nichts verlässt den Rechner. Gegen r156 ist die Prüfung rot.
+
+## Grenzen (bewusst)
+
+- In der Liste der lesenden Funktionen sind nur `kc_pcm_tabellen` und `kc_zeiterfassung_zugaenge` im Repo als STABLE belegt. Die übrigen (`kc_core_dashboard_data`, `kc_core_takte`, `kc_core_person_aenderungen_offen`, `kc_manager_inventory_recent`, `kc_manager_system_version`, `kc_manager_article_supplier_link`) stehen dort nach ihrem Namen, ihre Definition liegt nicht im Repo.
+- Funktionen wie `…_probe` oder `kc_rt_programm_kanal` (zählt mit) sind in der Schulung gesperrt. Was davon abhängt, zeigt dort einen Fehler statt Daten.
+
+## Definition of Done (r157)
+
+- [x] Sperre an einer Stelle, nur Schulung; echter Manager unverändert
+- [x] Build angehoben (r157), Testpins nachgezogen
 - [x] Test grün, Gegenprobe rot, in der CI-Liste

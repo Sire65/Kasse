@@ -154,7 +154,7 @@ const BILD = process.env.BILD || '';
       await c.close();
     }
     for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennungen in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => { const t = fs.readFileSync(path.join(W, d, x), 'utf8');
-      return ['app.js?build=0.31.3.6-r156-live-verbunden', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-abschluss-erinnerung.css?build=1.4.0', 'kc-kopf-klein.js?build=1.0.1', 'kc-bedienung-farbig.js?build=0.1.9'].every((k) => t.includes(k)); }));
+      return ['app.js?build=0.31.3.6-r157-schulung-sperre', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-abschluss-erinnerung.css?build=1.4.0', 'kc-kopf-klein.js?build=1.0.1', 'kc-bedienung-farbig.js?build=0.1.9'].every((k) => t.includes(k)); }));
     pr('Kasse und Schulungskasse: kc-kopf-klein.js und kc-abschluss-erinnerung.js gleich', ['kc-kopf-klein.js', 'kc-abschluss-erinnerung.js', 'kc-abschluss-erinnerung.css'].every((x) => fs.readFileSync(path.join(W, 'pos', x), 'utf8') === fs.readFileSync(path.join(W, 'schulung/pos', x), 'utf8')));
   } finally { await b.close(); s.close(); }
   console.log(f ? `FEHLER: ${f}` : 'PASS kasse-warnfenster-kopf'); process.exit(f ? 1 : 0);
