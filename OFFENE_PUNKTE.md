@@ -24,10 +24,11 @@ Behoben und eingespielt mit r168 (PR #257). Einzelheiten: `PRUEFUNG_FUENF_KORREK
 
 ## 3. Betreiber
 
-**Supabase, nach Marktschluss** (am 22.12. nachgesehen: noch nicht eingespielt)
-- [ ] Edge Function `kc-finance-bridge` veröffentlichen (M15)
-- [ ] Migration `20261221_kc_pcm_tabellen_sperrliste.sql` (M16)
-- [ ] Migration `20261222_kc_stand_auftrag_nachricht_entfernen.sql` (N10)
+**Supabase, nach Marktschluss** (am 22.12. eingespielt und in Supabase nachgeprüft; im echten Betrieb noch nicht benutzt)
+- [x] Edge Function `kc-finance-bridge` veröffentlicht (M15), Fassung 19, gleich mit dem Repo. Rückweg: Fassung aus Commit 83659da
+- [x] Migration `20261221_kc_pcm_tabellen_sperrliste.sql` (M16)
+- [x] Migration `20261222_kc_stand_auftrag_nachricht_entfernen.sql` (N10)
+- [ ] Im Betrieb ansehen: eine Geldübergabe zweimal senden – die zweite Antwort ist OK, der Status bleibt
 
 **Am Stand-PC** (aus den Chats übernommen, vor Ort nicht geprüft)
 - [ ] Sicherung auf USB und zweite Kopie, bevor Tablets geleert werden
