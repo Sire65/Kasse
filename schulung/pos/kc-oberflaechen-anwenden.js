@@ -21,7 +21,7 @@
  */
 'use strict';
 (function (global) {
-  const VERSION = '0.9.27'; // r143 (PRUEFUNG_FUENF M1/M2): Parken merkt den Modus, Holen prüft das Schreiben
+  const VERSION = '0.9.28'; // r152 (PRUEFUNG_FUENF M10): verworfener geparkter Bon über kcKettenProtokoll
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 
@@ -544,9 +544,13 @@
         const eintrag = {voidId: (global.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'v' + Date.now().toString(36), bon: e.bon || '',
           time: new Date().toISOString(), parkedAt: e.zeit || null, registerId: m.registerId, operator: m.operatorName,
           training: !!m.trainingMode, reason: 'parked-cart-discarded', items: JSON.parse(JSON.stringify(e.cart))};
-        const log = (() => { try { return JSON.parse(localStorage.getItem('kc_voids_v040') || '[]') || []; } catch (x) { return []; } })();
-        if (global.KCHashChain) global.KCHashChain.appendChained(log, eintrag).then(() => localStorage.setItem('kc_voids_v040', JSON.stringify(log)));
-        else { log.push(eintrag); localStorage.setItem('kc_voids_v040', JSON.stringify(log)); }
+        // KC-F-M10 (r152): derselbe Protokollweg wie ein verworfener offener Bon (app.js kcKettenProtokoll) – nacheinander,
+        // Speicher voll wird gemeldet und nachgetragen statt still verloren.
+        if (typeof global.kcKettenProtokoll === 'function') global.kcKettenProtokoll('kc_voids_v040', eintrag, 'voidId', `Protokoll zum verworfenen geparkten Bon ${eintrag.bon}`);
+        else {
+          const log = (() => { try { return JSON.parse(localStorage.getItem('kc_voids_v040') || '[]') || []; } catch (x) { return []; } })();
+          log.push(eintrag); localStorage.setItem('kc_voids_v040', JSON.stringify(log));
+        }
       } catch (x) { /* Protokoll darf das Verwerfen nie blockieren */ }
     }
     geparkteSchreiben(gruppenBereinigen(geparkte().filter((x) => x.id !== id))); parkSeiteZeichnen();

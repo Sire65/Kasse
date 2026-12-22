@@ -6,12 +6,12 @@
   "displayVersion": "Rechner 1.0.0 · Kasse V0.31.3.6 Repair 12 · Bilderversion 3",
   "basisKasse": {
     "version": "0.31.3.6.12",
-    "betriebsBuild": "0.31.3.6-r151-server-schreiben"
+    "betriebsBuild": "0.31.3.6-r153-tabellen-sperre"
   },
   "quellen": {
-    "pos/index.html": "150f42a2c867b670",
-    "pos/service-worker.js": "be452664acfed097",
+    "pos/index.html": "6c510ab31b03a5f0",
+    "pos/service-worker.js": "dbd09dfcfdb1652c",
     "pos/manifest.webmanifest": "767a46d347920e45",
-    "pos/version-manifest.json": "1488372d0131b97d"
+    "pos/version-manifest.json": "6ae483af64100956"
   }
 }
