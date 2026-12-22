@@ -1,7 +1,7 @@
 # Finanzamt-Export (DSFinV-K) im PC-Manager
 
-Feature-ID: **KC-PCM-DSFINVK** · Stand 22.12.2026 · Programmstand r159 (`0.31.3.6-r159-niedrig-b`)
-Kern `cores/dsfinvk-export-core/dsfinvk-export-core.js` 1.4.6 · amtliche Vorgabe `dsfinvk-vorgabe-2-4.js` (DSFinV-K 2.4) ·
+Feature-ID: **KC-PCM-DSFINVK** · Stand 22.12.2026 · Programmstand r170 (`0.31.3.6-r170-bonangaben`)
+Kern `cores/dsfinvk-export-core/dsfinvk-export-core.js` 1.5.0 · amtliche Vorgabe `dsfinvk-vorgabe-2-4.js` (DSFinV-K 2.4) ·
 PC-Manager `kc-dsfinvk-export.js` 1.2.2 · Status: **DEV** – nicht steuerlich geprüft, keine Aussage zur Ordnungsmäßigkeit
 (Kopf nachgeführt mit KC-F-N26, Prüfung fünf: vorher standen hier Kern 1.0.0/1.2.0, r122 und „Schulung ohne Export“.)
 
@@ -108,7 +108,7 @@ Was dafür noch außerhalb des Exports fehlt (jeweils als Befund sichtbar, solan
 - Der Mini-PC-Dienst muss zusätzlich zur Signatur liefern: `tseStartzeit`, `tseEndzeit`, `vorgangsdaten` und einmalig
   die Stammdaten `tse: { signaturAlgorithmus, zeitformat, vorgangsdatenKodierung, publicKey, zertifikat, zertifikat2 }`
   (siehe `TSE_RELAY_KASSE_ENTWICKLUNG.md`). Ohne `tseStartzeit`/`tseEndzeit` stehen die Zeiten der Kasse in der Datei.
-- Die Kasse signiert bisher nur Verkäufe. Storno, Reklamation, Trinkgeld und Entnahme bleiben unsigniert.
+- Ab r170 stößt die Kasse die Signatur auch für Storno, Reklamation, Trinkgeld und Entnahme an. Sind alle Steuersätze bekannt, schickt sie die Vorgangsdaten (processData, Anhang I) aus diesem Kern mit (`vorgangsdaten()`). Geprüft mit einem Nachbau, nicht mit einer echten TSE.
 - Signaturen liegen nur am Stand-PC (Manager-Dienst) vor, nicht im gekürzten Speicher zu Hause.
 
 ## Zuordnung (Annahmen – bitte steuerlich prüfen lassen)
@@ -124,7 +124,8 @@ Was dafür noch außerhalb des Exports fehlt (jeweils als Befund sichtbar, solan
 | Personal / Helfer | `AVSachbezug`, Zahlart `Keine`, nicht im Kassenabschluss |
 | Storno | negative Gegenbuchung mit Verweis in `references.csv` (`BON_STORNO` bleibt 0, wie für Gegenbuchungen vorgesehen) |
 | Trinkgeld | eigener Vorgang `TrinkgeldAN` (Trinkgeld gehört den Mitgliedern, nicht dem Club), Schlüssel 5 „Nicht Steuerbar“ – seit 1.3.2 (r133); vorher `TrinkgeldAG`, Schlüssel 7 |
-| Entnahme | eigener Vorgang `Auszahlung` |
+| Entnahme | eigener Vorgang `Auszahlung`, Schlüssel 7. Grund „Bank / Tresor“ (ab r170, Kern 1.5.0): `Geldtransit`, Schlüssel 5 |
+| Reklamationsauszahlung mit eigenem Rückerstattungs-Bon | nur der Bon. Bis Kern 1.4.6 zählte das Protokoll dazu ein zweites Mal |
 | Pfandspende | Rückgabe und `Einzahlung` im selben Bon, keine Zahlung |
 | Steuersatz 19 % / 7 % / 0 % | Schlüssel 1 / 2 / 5 („Nicht Steuerbar“) |
 | Zahlung bar | `Bar` in Höhe des Bonbetrags (nicht „gegeben“) |

@@ -664,3 +664,31 @@ Grenze: Verkäufe eines Tablets mit altem Zettel melden weiterhin „Sicherung n
 - [x] `tests/zettel-ungueltig.test.cjs` (20 Prüfungen) und `tests/dashboard-breite.test.cjs` (16) grün, Gegenprobe gegen r167 rot, in der CI-Liste
 - [x] `kassen-start-datenwege` 31/31, `kassen-start-dauerhaft` 55/55, `park-verbinden` grün
 - [ ] am Stand ein Tablet mit altem Zettel öffnen und die Meldung ansehen
+
+# r170 – Angaben auf dem Bon, TSE vorbereitet, Entnahme „Bank / Tresor“
+
+Feature-IDs: **KC-KASSE-BON-PFLICHTANGABEN** (K2), **KC-KASSE-TSE-ALLE-VORGAENGE** (K1, Vorbereitung), **KC-KASSE-ENTNAHME-BANK** (M12, Teil). Auftrag des Betreibers vom 22.12.2026. r169 ist PR #260.
+
+| Befund | Korrektur |
+|---|---|
+| K2: Am Bon fehlten Anschrift, Beginn und Ende des Vorgangs und die Kassen-ID. | Anschrift aus den Einstellungen des PC-Managers, dazu Beginn, Ende und Kassen-ID, auch im digitalen Bon. Fehlt die Anschrift, bleibt die Zeile weg und die Einstellungen weisen darauf hin. |
+| K1: Nur Verkäufe wurden zur Signatur geschickt, ohne Vorgangsdaten. Der Bon kannte keine TSE-Angaben. | `kc-tse-relay.js` 0.3.0: Storno, Reklamation, Trinkgeld und Entnahme werden genau einmal angestoßen, processData kommt aus dem Export-Kern. Der Bon zeigt die TSE-Angaben und den Prüf-QR oder den Ausfall. Wirkt nur mit eingeschaltetem Schalter (ab Werk aus). |
+| M12: Geld für Bank oder Tresor stand im Export als Ausgabe mit unbekanntem Steuersatz. | Neuer Grund „Bank / Tresor“ = `Geldtransit`, Schlüssel 5 (Export-Kern 1.5.0). Die übrigen Gründe sind unverändert. |
+| Neu gefunden: Eine Reklamationsauszahlung mit eigenem Rückerstattungs-Bon stand im Export zweimal. | Das Protokoll zählt nicht mehr, wenn der Bon im Export steht. |
+| Texte nannten eine „ab 2028 geplante Pflicht“. | Richtiggestellt. |
+
+## Grenzen (bewusst)
+
+- r170 ersetzt keine TSE. Die TSE-Teile sind nur mit einem Nachbau geprüft.
+- Bereits gebuchte Entnahmen werden nicht umgedeutet.
+
+## Tests
+
+Gesamtlauf mit 340 Testdateien (ohne `kassen-start-*`, die in der GitHub-Prüfung laufen). Zuerst waren 12 rot: 7 wegen gleichzeitig benutzter Ports, 1 wegen Zeitüberschreitung, 3 wegen Änderungen aus r170 (2 behoben, `kc-starter` braucht die Paketliste, die GitHub nach dem Einspielen neu baut), 1 durch den Doku-Kopf. Einzeln wiederholt sind alle grün, `kc-starter` mit probeweise neu gebauter Paketliste.
+
+## Definition of Done (r170)
+
+- [x] Korrektur an der Quelle, Schulung und Rechner neu gebaut, Build angehoben (r170)
+- [x] `tests/bon-pflichtangaben.test.cjs` grün, Gegenprobe gegen r168 rot (17 Fehler), in der CI-Liste; `tests/tse-relay.test.cjs` (44) grün
+- [ ] im PC-Manager Straße, PLZ und Ort eintragen, an die Kassen senden und einen Bon ansehen
+- [ ] am Tablet eine Entnahme „Bank / Tresor“ buchen

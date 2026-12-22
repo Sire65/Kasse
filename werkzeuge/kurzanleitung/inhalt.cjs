@@ -410,7 +410,7 @@ module.exports = {
       ['p', 'Wenn Bargeld aus der Kasse genommen wird, zum Beispiel für einen Einkauf. Jede Entnahme wird mit Zeit, Bediener und Kasse aufgezeichnet. **Die Reihenfolge ist neu: zuerst der Grund, dann der Betrag.**'],
       ['bild', 'entnahme', { breite: 118 }],
       ['liste', [
-        '**1. Grund auswählen:** Einkauf Lebensmittel, Einkauf Reinigungsmittel, Essen Personal, Getränke Personal, WC-Geld, Sonstiges oder Direktbezahlung Aushilfe. Der gewählte Grund bekommt einen dunklen Rahmen und einen Haken. Vorher ist alles darunter blass.',
+        '**1. Grund auswählen:** Einkauf Lebensmittel, Einkauf Reinigungsmittel, Essen Personal, Getränke Personal, WC-Geld, Bank / Tresor, Sonstiges oder Direktbezahlung Aushilfe. **Bank / Tresor** nimmst du, wenn Geld nur weggebracht und nicht ausgegeben wird. Der gewählte Grund bekommt einen dunklen Rahmen und einen Haken. Vorher ist alles darunter blass.',
         '**2. Betrag:** Münzen und Scheine von 0,50 € bis 100 € antippen. Jedes Antippen zählt dazu, die kleine Zahl zeigt, wie oft getippt wurde. **Letzte zurück** nimmt das letzte Antippen zurück, **Leeren** setzt auf 0. **Anderer Betrag** öffnet ein Ziffernfeld für krumme Beträge.',
         '**Zusatz / Notiz:** Hier kannst du etwas dazuschreiben, zum Beispiel wo eingekauft wurde.',
         '**3. Bon / Quittung vorhanden?** Entweder **BON / QUITTUNG VORHANDEN** oder **KEIN BON** antippen. Mit „BON / QUITTUNG EINSCANNEN“ kann der Beleg zusätzlich fotografiert werden.',

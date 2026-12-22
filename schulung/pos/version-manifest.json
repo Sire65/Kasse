@@ -10,8 +10,8 @@
   "sourceRelease": "KC_MarktKasse_Suite_V0_31_3_6_Repair_12_POS_UI_Profile_Technical_Preview",
   "haendlerausweisVersion": "1.0.0",
   "haendlerausweisBuildDate": "2026-10-29",
-  "betriebsBuild": "0.31.3.6-r168-zettel",
-  "betriebsBuildDatum": "2026-12-21",
+  "betriebsBuild": "0.31.3.6-r170-bonangaben",
+  "betriebsBuildDatum": "2026-12-22",
   "verkaufskurveVersion": "1.1.0",
   "timeClockVersion": "stempel-v9",
   "timeClockBuildDate": "2026-12-09"

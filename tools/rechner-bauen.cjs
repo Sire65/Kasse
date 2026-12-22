@@ -37,6 +37,7 @@ const FEATURE_ID = 'RECHNER-001';
 const NICHT_LADEN = Object.freeze([
   'kc-kassen-nachricht.js',       // Nachricht vom Kassenwart (braucht den Mini-PC)
   'kc-tse-relay.js',              // TSE-Signatur von Verkaeufen
+  'dsfinvk-export-core.js',       // Finanzamt-Export-Kern, nur fuer die Vorgangsdaten der TSE
   'kc-gutschein.js',              // Gutscheine verkaufen/einloesen
   'kc-reklamation.js',            // Reklamation mit Auszahlung
   'kc-erfassung-getrennt.js',     // Entnahme-/Reklamationsfenster

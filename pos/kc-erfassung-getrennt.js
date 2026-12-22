@@ -136,6 +136,7 @@
 #withdrawDialog.kc-modus-entnahme [data-withdraw-reason="Essen Personal"] { background: #ef6c00 !important; }
 #withdrawDialog.kc-modus-entnahme [data-withdraw-reason="Getränke Personal"] { background: #6a1b9a !important; }
 #withdrawDialog.kc-modus-entnahme [data-withdraw-reason="WC-Geld"] { background: #1565c0 !important; }
+#withdrawDialog.kc-modus-entnahme [data-withdraw-reason="Bank / Tresor"] { background: #4e342e !important; }
 #withdrawDialog.kc-modus-entnahme [data-withdraw-reason="Sonstiges"] { background: #546e7a !important; }
 #withdrawDialog.kc-modus-entnahme #withdrawReasonButtons > button.active { outline: 4px solid #111827 !important; outline-offset: 2px; }
 #withdrawDialog.kc-modus-entnahme #withdrawReasonButtons > button.active::before { content: "\\2713  "; }
@@ -539,5 +540,5 @@ html body #withdrawDialog.kc-modus-entnahme form.withdraw-card > .dialog-actions
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', verdrahten);
   else verdrahten();
-  global.KCErfassungGetrennt = {modusSetzen, zifferblockAnpassen, speichernPruefen, laufrandSetzen, version: '0.5.0'};
+  global.KCErfassungGetrennt = {modusSetzen, zifferblockAnpassen, speichernPruefen, laufrandSetzen, version: '0.5.1'};
 })(window);

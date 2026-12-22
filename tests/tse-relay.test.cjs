@@ -84,6 +84,9 @@ const ledger=p=>p.evaluate(async()=>inspectLedger(readTransactions(),'Umsatz'));
     pruefe('AN + ok: POST /signieren kam an',!!req);
     pruefe('Bearer-Token wird mitgeschickt',req&&req.auth==='Bearer geheim-123',req&&req.auth);
     const erwartet={transaktionId:v.rec.transactionId,kasseId:'KASSE-01',vorgangsart:'Kassenbeleg-V1',startzeit:v.rec.startTime,endzeit:v.rec.endTime,betragCent:v.rec.dueCents};
+    // 0.3.0: dazu die Vorgangsdaten (processData, DSFinV-K Anhang I) aus dem Export-Kern
+    erwartet.vorgangsdaten=await p.evaluate(r=>KCDsfinvkExportCore.vorgangsdaten('bon',r),v.rec);
+    pruefe('Vorgangsdaten im amtlichen Format',/^Beleg\^(-?\d+\.\d\d_){4}-?\d+\.\d\d\^\d+\.\d\d:Bar$/.test(erwartet.vorgangsdaten||''),erwartet.vorgangsdaten);
     pruefe('Anfrage-Body genau nach Schnittstelle',req&&JSON.stringify(req.body)===JSON.stringify(erwartet),req&&JSON.stringify(req.body));
     const e=sp.sig&&sp.sig[v.rec.transactionId];
     pruefe('Signatur gespeichert (eigene Liste, per transactionId)',e&&e.status==='signiert'&&!!e.signatur&&e.tseSeriennummer==='MOCK-SWISSBIT-0001'&&Number.isFinite(e.signaturzaehler)&&Number.isFinite(e.transaktionsnummer),JSON.stringify(e).slice(0,120));

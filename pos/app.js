@@ -59,7 +59,7 @@ const KC_BEDIENERSTAMM=[
 // Klarname - an der Kasse gibt es nur Pseudonyme). Ohne angemeldeten Bediener bleibt es "Team".
 function belegBediener(t){return String((t&&t.operator)||state.master.operatorName||"Team").trim()||"Team"}
 Object.defineProperty(window,"KCBelegBediener",{get:()=>belegBediener(null),configurable:true}); // fuer den Gutscheinbon
-const DEFAULTS = {workspaceButtons:null,clubName:"Köcheclub Werne",clubLogo:"",eventName:"Weihnachtsmarkt 2026",registerName:"Kasse 1",operatorName:"Team",operators:KC_BEDIENERSTAMM.map(p=>p.name),operatorProfiles:KC_BEDIENERSTAMM.map(p=>({...p})),requireOperatorConfirmation:false,pinLockEnabled:true,nextBon:123,depositRule:"automatic",showProductInfo:true,highlightAllergens:true,notificationProfile:"standard",buttonSize:"standard",articleColumns:"3",buttonMode:"image",showPrice:true,registerId:"KASSE-01",showStaff:true,showTip:true,showDeposit:true,showPrint:true,showMore:true,digitalBonEnabled:false,showChange:true,showCard:true,showAccount:true,showDiscount:true,showHappyHour:true,showRushMode:true,allowTraining:true,requireChangeFlow:false,abschlussErinnerungSek:30,rushMode:false,trainingMode:false,autoFavorites:true,groupColorMode:true,taxNumber:"",fiscalMode:"off",tseProvider:"",tseSerial:"",tseEntwicklungAktiv:false,tseRelayAdresse:"",superAdminAccess:null,healthMonitor:{enabled:true,level:"normal",autoRushProtection:true},receipt:{header:true,head1:"Köcheclub Werne",head2:"Weihnachtsmarkt",vat:"peritem",foot1:"Vielen Dank!",autoPrint:true}};
+const DEFAULTS = {workspaceButtons:null,clubName:"Köcheclub Werne",clubLogo:"",eventName:"Weihnachtsmarkt 2026",registerName:"Kasse 1",operatorName:"Team",operators:KC_BEDIENERSTAMM.map(p=>p.name),operatorProfiles:KC_BEDIENERSTAMM.map(p=>({...p})),requireOperatorConfirmation:false,pinLockEnabled:true,nextBon:123,depositRule:"automatic",showProductInfo:true,highlightAllergens:true,notificationProfile:"standard",buttonSize:"standard",articleColumns:"3",buttonMode:"image",showPrice:true,registerId:"KASSE-01",showStaff:true,showTip:true,showDeposit:true,showPrint:true,showMore:true,digitalBonEnabled:false,showChange:true,showCard:true,showAccount:true,showDiscount:true,showHappyHour:true,showRushMode:true,allowTraining:true,requireChangeFlow:false,abschlussErinnerungSek:30,rushMode:false,trainingMode:false,autoFavorites:true,groupColorMode:true,clubStreet:"",clubZip:"",clubCity:"",taxNumber:"",fiscalMode:"off",tseProvider:"",tseSerial:"",tseEntwicklungAktiv:false,tseRelayAdresse:"",superAdminAccess:null,healthMonitor:{enabled:true,level:"normal",autoRushProtection:true},receipt:{header:true,head1:"Köcheclub Werne",head2:"Weihnachtsmarkt",vat:"peritem",foot1:"Vielen Dank!",autoPrint:true}};
 DEFAULTS.categoryOrder=null;
 const OPTIONS={
   shot:{title:"Schuss wählen",choices:[
@@ -2597,7 +2597,8 @@ function kcBonDruckModus(){
 function kcBonDruckAnbieten(bonNummer){
   const modus=kcBonDruckModus();
   if(modus==="nie"||(state.master.rushMode&&modus==="fragen"))return;
-  if(modus==="immer"){setTimeout(()=>printBonByNumber(bonNummer),350);return;}
+  // KC-KASSE-BON-PFLICHTANGABEN (r170): mit eingeschalteter TSE kurz auf die Signatur warten (höchstens 2,3 s), damit sie auf dem Bon steht.
+  if(modus==="immer"){const T=window.KCTseRelay,id=allTransactions().at(-1)?.transactionId,drucken=()=>printBonByNumber(bonNummer);setTimeout(()=>{T?.warteAufSignatur?T.warteAufSignatur(id).then(drucken,drucken):drucken()},350);return;}
   // "fragen": kleine Rückfrage, die den Verkauf nicht aufhält - sie lässt sich mit einem
   // Fingertipp beantworten und verschwindet nach 12 Sekunden von selbst mit "nein".
   const alt=document.getElementById("kcBonFrage");if(alt)alt.remove();
@@ -2612,12 +2613,13 @@ function kcBonDruckAnbieten(bonNummer){
   const uhr=setTimeout(weg,12000);
 }
 // 26.09.2026 (Betreiber: "wäre schon mal hilfreich wenn wir es könnten, und die Funktion sich
-// abschalten lässt" - Vorbereitung auf die ab 2028 geplante Pflicht zum digitalen Bon, aber
+// abschalten lässt" - ab 2028 darf der Beleg digital statt auf Papier bereitgestellt werden, aber
 // ausdrücklich OHNE den Verkaufsablauf zu verlangsamen: kein Pflicht-Scan, kein Warten, rein
 // abschaltbares Angebot). Klartext-Inhalt des Bons für den QR-Code - eigenständig, nicht die
 // HTML-Druckvorlage, weil ein QR-Code mit möglichst wenig Zeichen auskommen soll.
 function digitalBonText(rec){
-  const zeilen=[rec.registerName||state.master.clubName||"",`Bon ${rec.bon}`,new Date(rec.time).toLocaleString("de-DE")];
+  const anschrift=kcBonAnschrift(),beginn=kcBonBeginn(rec);
+  const zeilen=[...(anschrift.length?[state.master.clubName||"",...anschrift]:[]),rec.registerName||state.master.clubName||"",`Bon ${rec.bon}`,new Date(rec.time).toLocaleString("de-DE"),...(beginn?[`Beginn ${beginn}`]:[])];
   // KC-KASSE-BON-PFAND (26.11.2026): wie der gedruckte Bon – Artikelpreis, darunter das Pfand, unten Waren/Pfand; geht die Aufteilung
   // nicht genau auf, wie bisher eine Zeile je Artikel
   const cent=v=>Math.round(Number(v||0)*100),z=[];let waren=0,pfand=0;
@@ -2629,8 +2631,24 @@ function digitalBonText(rec){
   if(pfand!==0&&Math.abs(waren+pfand-rab-cent(rec.due))<=1){zeilen.push(...z,`Waren ${money(waren/100)}`);if(rab>0)zeilen.push(`Rabatt -${money(rab/100)}`);zeilen.push(`Pfand ${money(pfand/100)}`);}
   else{rec.items.filter(i=>!i.discountLine).forEach(i=>zeilen.push(`${i.qty}x ${i.name} ${money(i.lineTotal)}`));
   if(rec.discount&&rec.discount.amount>0)zeilen.push(`Rabatt -${money(rec.discount.amount)}`);}
-  zeilen.push(`SUMME ${money(rec.due)}`);
+  zeilen.push(`SUMME ${money(rec.due)}`,`Kassen-ID ${rec.registerId||state.master.registerId||"?"}`);
+  const tse=window.KCTseRelay?.belegAngaben?.(rec);
+  if(tse)zeilen.push(...(tse.ausfall?[kcBonTseAusfall(tse)]:[`TSE ${tse.tseSeriennummer}`,`TA ${tse.transaktionsnummer} · SigZ ${tse.signaturzaehler}`,`${kcUhrzeit(tse.start)} - ${kcUhrzeit(tse.ende)}`,`Prüfwert ${tse.pruefwert}`]));
   return zeilen.join("\n");
+}
+// KC-KASSE-BON-PFLICHTANGABEN (r170, PRUEFUNG_FUENF K2): Angaben nach § 6 KassenSichV. Anschrift aus den Einstellungen des
+// PC-Managers (fehlt sie, bleibt die Zeile weg und die Einstellungen weisen darauf hin), Beginn des Vorgangs aus dem Bon.
+function kcBonAnschrift(){const m=state.master;return [m.clubStreet,[m.clubZip,m.clubCity].filter(Boolean).join(" ")].map(x=>String(x||"").trim()).filter(Boolean)}
+function kcUhrzeit(v){const t=Date.parse(v);return Number.isFinite(t)?new Date(t).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):""}
+function kcBonBeginn(t){return kcUhrzeit(t.startTime||"")}
+const kcBonTseAusfall=a=>a.nieAngestossen?"Beleg ohne TSE-Signatur":"TSE ausgefallen – Beleg ohne Signatur";
+// TSE-Block: nur wenn der Vorgang signiert ist oder die TSE eingeschaltet, aber ausgefallen ist (kc-tse-relay.js).
+function kcBonTse(t,esc){
+  const a=window.KCTseRelay?.belegAngaben?.(t);if(!a)return"";
+  if(a.ausfall)return`<div class="rule"></div><div class="tse">${kcBonTseAusfall(a)}</div>`;
+  let bild="";
+  if(a.qr&&window.KCQrCode){try{const c=document.createElement("canvas");if(window.KCQrCode.zeichne(c,a.qr,260)?.ok!==false)bild=`<img class="tse-qr" alt="Prüf-QR-Code der TSE" src="${c.toDataURL("image/png")}">`}catch(err){console.warn("TSE-QR",err)}}
+  return`<div class="rule"></div><div class="tse"><div>TSE-Transaktion: ${esc(a.transaktionsnummer)} · Signaturzähler: ${esc(a.signaturzaehler)}</div><div>TSE-Start: ${esc(kcUhrzeit(a.start))} · TSE-Ende: ${esc(kcUhrzeit(a.ende))}</div><div>TSE-Seriennummer: ${esc(a.tseSeriennummer)}</div><div>Prüfwert: ${esc(a.pruefwert)}</div>${bild}</div>`;
 }
 // Nicht-blockierende Anzeige, genau wie kcBonDruckAnbieten: erscheint zusätzlich, haelt
 // niemanden auf, verschwindet von selbst. Die Kasse ist sofort wieder fuer den naechsten
@@ -2641,7 +2659,9 @@ function zeigeDigitalenBon(rec){
   box.id="kcDigitalerBon";box.className="kc-digitaler-bon";
   box.innerHTML=`<strong>Digitaler Bon ${escapeHtml(rec.bon)}</strong><canvas class="kc-digitaler-bon-qr" width="150" height="150" aria-label="QR-Code des Bons"></canvas><button type="button" data-schliessen>Schließen</button>`;
   document.body.appendChild(box);
-  if(window.KCQrCode)window.KCQrCode.zeichne(box.querySelector("canvas"),digitalBonText(rec),150);
+  // r170: Ist eine TSE eingeschaltet, erst nach der Signatur (höchstens 2,3 s) zeichnen - sonst sofort wie bisher.
+  const zeichnen=()=>{if(window.KCQrCode)window.KCQrCode.zeichne(box.querySelector("canvas"),digitalBonText(rec),150)},T=window.KCTseRelay;
+  if(state.master.tseEntwicklungAktiv===true&&T?.warteAufSignatur)T.warteAufSignatur(rec.transactionId).then(zeichnen,zeichnen);else zeichnen();
   // 28.09.2026: vorher links unten fest - dort verdeckte das Fenster 20 s lang den RUECKGELD-Knopf.
   // Jetzt mittig ueber dem (nach dem Verkauf ohnehin leeren) Warenkorb. Liegt der Warenkorb nicht
   // sichtbar auf dem Schirm, bleibt die Ecke aus styles.css als Rueckfall.
@@ -2780,6 +2800,7 @@ function openSettings(){
     el("tseSerialSetting").value=state.master.tseSerial||"";
     // 18.12.2026 KC-PCM-DSFINVK: Steuernummer in den verdeckten Stammdaten (kommt sonst mit den Einstellungen vom PC-Manager).
     if(el("taxNumberSetting"))el("taxNumberSetting").value=state.master.taxNumber||"";
+    [["clubStreetSetting","clubStreet"],["clubZipSetting","clubZip"],["clubCitySetting","clubCity"]].forEach(([id,k])=>{if(el(id))el(id).value=state.master[k]||""});if(el("bonAnschriftStatus"))el("bonAnschriftStatus").textContent=kcBonAnschrift().length===2?"Name und Anschrift stehen auf jedem Bon.":"⚠ Anschrift unvollständig – sie ist auf dem Bon vorgeschrieben. Bitte im PC-Manager oder hier eintragen.";
     // TSE-Relay (Entwicklung/experimentell) - siehe kc-tse-relay.js.
     if(el("tseEntwicklungAktivToggle"))el("tseEntwicklungAktivToggle").checked=state.master.tseEntwicklungAktiv===true;
     if(el("tseRelayAdresseSetting"))el("tseRelayAdresseSetting").value=state.master.tseRelayAdresse||"";
@@ -3098,6 +3119,7 @@ el("saveTestSettings").onclick=e=>{
     fiscalMode:el("fiscalModeSelect").value,
     tseProvider:el("tseProviderSetting").value.trim(),
     tseSerial:el("tseSerialSetting").value.trim(),
+    clubStreet:el("clubStreetSetting")?safeText(el("clubStreetSetting").value,60):(state.master.clubStreet||""),clubZip:el("clubZipSetting")?safeText(el("clubZipSetting").value,10):(state.master.clubZip||""),clubCity:el("clubCitySetting")?safeText(el("clubCitySetting").value,62):(state.master.clubCity||""),
     taxNumber:el("taxNumberSetting")?safeText(el("taxNumberSetting").value,20):(state.master.taxNumber||""),
     tseEntwicklungAktiv:el("tseEntwicklungAktivToggle")?el("tseEntwicklungAktivToggle").checked:state.master.tseEntwicklungAktiv===true,
     tseRelayAdresse:el("tseRelayAdresseSetting")?el("tseRelayAdresseSetting").value.trim():(state.master.tseRelayAdresse||""),
@@ -3367,6 +3389,8 @@ function normalizeIncomingConfig(raw){
       tseProvider:sourceSettings.tseProvider??state.master.tseProvider,
       tseSerial:sourceSettings.tseSerial??state.master.tseSerial,
       taxNumber:safeText(sourceSettings.taxNumber??state.master.taxNumber??"",20),
+      // r170: Anschrift für den Bon. Leer im PC-Manager überschreibt eine an der Kasse eingetragene nicht.
+      clubStreet:safeText(sourceSettings.clubStreet||state.master.clubStreet||"",60),clubZip:safeText(sourceSettings.clubZip||state.master.clubZip||"",10),clubCity:safeText(sourceSettings.clubCity||state.master.clubCity||"",62),
       superAdminAccess:sourceSettings.superAdminAccess??state.master.superAdminAccess,
       receipt:bon.receipt,bonVorgabe:bon.bonVorgabe
     },
@@ -4058,6 +4082,7 @@ function bonSeite(t,autoPrint,kopie=kcBonSchonGedruckt(t)){
     table.mwst{font-size:8.4pt;margin-top:1mm}table.mwst th{font-weight:400;text-align:right;padding:.3mm 0}table.mwst th:first-child,table.mwst td:first-child{text-align:left}table.mwst td{text-align:right;padding:.2mm 0}table.mwst tr.gesamt td{border-top:1px solid #000}
     .kc-bon-details{display:block;width:100%;margin:2mm 0;padding:8px;border:1px solid #334155;border-radius:8px;background:#f1f5f9;font:700 13px Arial,sans-serif;cursor:pointer}
     .details.zu{display:none}
+    .anschrift{font-size:8.8pt;margin-top:1mm}.tse{font-size:7.6pt;overflow-wrap:anywhere;margin:1mm 0}.tse-qr{display:block;width:48mm;max-width:100%;margin:2mm auto 0;image-rendering:pixelated}
     footer{text-align:center;margin-top:4mm;font-size:9pt}
     @media screen{body{margin:64px auto 8px;border:1px solid #ccc;padding:4mm;box-shadow:0 2px 12px #0002}}
     @media print{html,body{width:72mm!important;max-width:72mm!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important}.bon{width:72mm!important}.kc-bon-druckknopf,.kc-bon-zurueck,.kc-bon-hinweis,.kc-bon-details{display:none!important}.details.zu{display:block!important}}
@@ -4068,7 +4093,7 @@ function bonSeite(t,autoPrint,kopie=kcBonSchonGedruckt(t)){
     .kc-bon-hinweis{position:fixed;top:58px;left:8px;right:8px;padding:8px 12px;border-radius:8px;background:#fef3c7;color:#78350f;font:700 13px Arial,sans-serif}
     .kc-bon-druckknopf{position:fixed;top:8px;right:8px;padding:10px 16px;font-size:14px;font-weight:800;border:0;border-radius:8px;background:#166534;color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3)}
   </style></head><body><button type="button" class="kc-bon-zurueck" onclick="kcBonZurueck()">← Zurück zur Kasse</button><div class="kc-bon-hinweis" id="kcBonHinweis" hidden>Bitte dieses Fenster schließen (oben ✕), dann ist die Kasse wieder da.</div><script>function kcBonZurueck(){try{if(window.opener&&!window.opener.closed)window.opener.focus()}catch(e){}try{window.close()}catch(e){}setTimeout(function(){if(!window.closed){if(history.length>1)history.back();else document.getElementById("kcBonHinweis").hidden=false}},300)}<\/script>${autoPrint?"":`<button type="button" class="kc-bon-druckknopf" onclick="try{window.opener&&window.opener.kcBonGedruckt&&window.opener.kcBonGedruckt(${esc(JSON.stringify(String(t.bon||t.bonNumber)))})}catch(e){};window.print()">🖨 Drucken</button>`}<main class="bon">
-    <header>${r.header!==false?`<h1>${esc(r.head1||state.master.clubName)}</h1><h2>${esc(r.head2||state.master.eventName)}</h2>`:""}</header>
+    <header>${r.header!==false?`<h1>${esc(r.head1||state.master.clubName)}</h1><h2>${esc(r.head2||state.master.eventName)}</h2>`:""}${kcBonAnschrift().length?`<div class="anschrift">${r.header===false||(r.head1&&r.head1!==state.master.clubName)?`${esc(state.master.clubName)}<br>`:""}${kcBonAnschrift().map(esc).join("<br>")}</div>`:""}</header>
     ${kopie?`<div class="kc-bon-kopie" style="text-align:center;font-weight:800;border:2px solid #000;margin:4px 0;padding:2px;">KOPIE – Nachdruck</div>`:""}
     ${t.type==="reversal"?`<div class="kc-bon-storno" style="text-align:center;font-weight:800;margin:4px 0;">STORNO zu Bon ${esc(t.originalBon||"?")}</div>`:""}
     <section class="meta">
@@ -4088,6 +4113,8 @@ function bonSeite(t,autoPrint,kopie=kcBonSchonGedruckt(t)){
     <section class="details${autoPrint?"":" zu"}" id="kcBonDetails">
     ${mwst&&(mwst.saetze.length||mwst.ohneSteuersatz)?`<div class="rule"></div><table class="mwst"><thead><tr><th>Steuer %</th><th>Netto</th><th>Steuer</th><th>Brutto</th></tr></thead><tbody>${mwst.saetze.map(x=>`<tr><td>${esc(bst(x.satz))}= ${esc(mwstKern.prozent(x.satz))}</td><td>${money(x.netto)}</td><td>${money(x.steuer)}</td><td>${money(x.brutto)}</td></tr>`).join("")}${mwst.ohneSteuersatz?`<tr><td colspan="3">ohne Steuersatz-Angabe</td><td>${money(mwst.ohneSteuersatz)}</td></tr>`:""}${mwst.saetze.length>1||mwst.ohneSteuersatz?`<tr class="gesamt"><td>Gesamt</td><td>${money(mwst.netto)}</td><td>${money(mwst.steuer)}</td><td>${money(mwst.brutto)}</td></tr>`:""}</tbody></table>`:""}
     <div class="rule"></div><div class="meta">${esc(state.master.registerName)} · Bon ${esc(t.bon||t.bonNumber)} · Bediener: ${esc(belegBediener(t))}</div>
+    <div class="meta">Kassen-ID: ${esc(t.registerId||state.master.registerId||"?")}${kcBonBeginn(t)?`<br>Beginn ${esc(kcBonBeginn(t))} · Ende ${esc(kcUhrzeit(t.endTime||t.time))}`:""}</div>
+    ${kcBonTse(t,esc)}
     </section>
     ${t.type==="refund"?`<div class="rule"></div><strong>REKLAMATION: ${esc(t.complaint?.reason||t.reason||"")}</strong>`:""}
     <footer>${esc(r.foot1||"Vielen Dank!")}</footer>
@@ -4164,7 +4191,10 @@ function kcSicherMeldenBeleg(art,record){try{if(!record||record.training)return;
   if(art==="entnahme")p.id=record.withdrawalId;if(!p.id)return;
   if(JSON.stringify(p).length>7000){p.note=String(p.note||"").slice(0,80);if(p.complaint)p.complaint={...p.complaint,articles:(p.complaint.articles||[]).slice(0,10)};}
   if(JSON.stringify(p).length>7800)return console.error("Nachreichen: Beleg zu groß",art,p.id);
-  kcSicherMelden(p)}catch(err){console.error("Nachreichen",err)}}
+  kcSicherMelden(p)}catch(err){console.error("Nachreichen",err)}finally{kcTseSignieren(record,art)}}
+// KC-KASSE-TSE-ALLE-VORGAENGE (r170): Storno, Reklamation, Trinkgeld und Entnahme bekommen wie der Verkauf eine TSE-Signatur. Ohne
+// eingeschaltete TSE passiert nichts. Ein Fehler hier berührt die Buchung nie.
+function kcTseSignieren(record,art){if(!record||record.training||state.master.tseEntwicklungAktiv!==true)return;try{window.KCTseRelay?.signiereVorgang(record,art)}catch(err){console.warn("TSE-Relay",err)}}
 // r142 (G8): seit der Gegenbon verbindlich (mit await) gespeichert wird, schuetzt eine Sperre je Bon vor einem zweiten Storno
 // desselben Bons waehrend des Speicherns (Doppeltipp) - die Pruefung "bereits storniert" saehe den Gegenbon sonst noch nicht.
 const kcStornoLaeuft=new Set();
@@ -4276,6 +4306,7 @@ async function kcStornoBuchen(original,reason){
   // wie jeder Verkauf - nur zur Anzeige, nicht awaited, Fehler nur protokolliert. Gezaehlt/abgerechnet wird weiter ueber kcSicherMelden.
   try{if(!original.training&&window.KCSyncLiveEvent)window.KCSyncLiveEvent.send("sale",{registerId:rec.registerId,registerName:rec.registerName,operator:rec.operator,bon:rec.bon,type:"reversal",method:rec.method,due:rec.due,originalBon:rec.originalBon,itemCount:rec.items.filter(i=>!i.discountLine).length,time:rec.time})}catch(err){console.error("Live-Monitor Storno",err)}
   still("Änderungsprotokoll",()=>recordAdminChange("transaction","reversal",rec.transactionId,original,rec));still("Anzeige",()=>renderHeader());if(!original.training)still("Nachreichen",()=>kcSicherMelden(rec));
+  kcTseSignieren(rec,"bon");
   kcStornoProbleme=probleme;
   if(probleme.length)kcSpeicherVollMelden(`Storno ${rec.bon} ist gebucht. ${probleme.join(", ")}:`);
   return rec;
@@ -5042,6 +5073,7 @@ async function recordComplaintRefund(amount){
     // Kasse meldete „nicht gebucht“, obwohl Bon und Auszahlung gebucht waren (Gefahr: zweite Auszahlung). Jetzt wie beim Storno:
     // Bonnummer weiterzählen, Speichern vorgemerkt und nachgetragen, sichtbare Meldung über kcReklamationBonNrOffen.
     kcReklamationBonNrOffen=null;
+    kcTseSignieren(rec,"bon");
     if(!training){state.master.nextBon++;if(!kcNachtragSchritt("Bonnummer",()=>saveMaster()))kcReklamationBonNrOffen=rec.bon;try{kcSicherMelden(rec)}catch(err){console.error("Reklamation nachreichen",err)}}
     return rec;
 }

@@ -1,6 +1,7 @@
 /* KC TSE-Relay (Entwicklung / experimentell) - Kassenseite.                       27.09.2026
  *
- * ANLASS: Ab 2028 (ggf. frueher) muss jeder Verkauf von einer TSE signiert werden. Die TSE
+ * ANLASS: Elektronische Kassen brauchen eine TSE (§ 146a AO, gilt seit 2020; bis r169 stand hier faelschlich
+ * "ab 2028" - 2028 beginnt nur die neue Pflicht, ueberhaupt elektronisch zu kassieren). Die TSE
  * (Swissbit-USB-Stick) steckt an einem Windows-Mini-PC am Stand; dort laeuft ein eigener Dienst
  * (NICHT Teil dieses Repos), der im WLAN Signieranfragen annimmt. Diese Datei ist NUR die
  * Kassenseite.
@@ -30,12 +31,13 @@
  *                                            optional (0.2.0, fuer den Finanzamt-Export): tseStartzeit, tseEndzeit, vorgangsdaten,
  *                                            tse:{signaturAlgorithmus, zeitformat, vorgangsdatenKodierung, publicKey, zertifikat, zertifikat2}
  *                                            503 {ok:false, grund:"tse_nicht_erreichbar", inWarteschlangeGestellt:true}
+ *                                            Anfrage ab 0.3.0 zusaetzlich, wenn bestimmbar: vorgangsdaten (processData, DSFinV-K Anhang I)
  *   GET  /warteschlange (Bearer)          -> {ok:true, offen:[uuid,...]}
  *   POST /warteschlange/verarbeiten (Bearer) -> {ok:true, verarbeitet, weiterhinOffen}
  */
 'use strict';
 (function (global) {
-  const VERSION = '0.2.1';
+  const VERSION = '0.3.0';
   const LAGER_SIGNATUREN = 'kc_tse_signaturen_v1';
   const LAGER_OFFEN = 'kc_tse_offen_v1';
   const LAGER_TOKEN = 'kc_tse_relay_token_v1';
@@ -81,7 +83,9 @@
     // tseStartzeit/tseEndzeit = Zeitstempel der TSE selbst (falls der Dienst sie liefert), sonst die Zeiten der Kasse.
     s[id] = { status: 'signiert', signatur: daten.signatur, signaturzaehler: daten.signaturzaehler, transaktionsnummer: daten.transaktionsnummer, tseSeriennummer: daten.tseSeriennummer, signiertAm: new Date().toISOString(),
       kasseId: a.kasseId || '', vorgangsart: a.vorgangsart || VORGANGSART, startzeit: daten.tseStartzeit || a.startzeit || '', endzeit: daten.tseEndzeit || a.endzeit || '' };
-    if (typeof daten.vorgangsdaten === 'string' && daten.vorgangsdaten.length <= 1000) s[id].vorgangsdaten = daten.vorgangsdaten;
+    // 0.3.0: liefert der Dienst die Vorgangsdaten nicht zurueck, gelten die mitgeschickten (genau diese hat er signiert).
+    const vd = typeof daten.vorgangsdaten === 'string' ? daten.vorgangsdaten : a.vorgangsdaten;
+    if (typeof vd === 'string' && vd && vd.length <= 1000) s[id].vorgangsdaten = vd;
     schreiben(LAGER_SIGNATUREN, s);
     schreiben(LAGER_OFFEN, offene().filter((e) => e.transaktionId !== id));
     stammMerken(daten);
@@ -178,22 +182,59 @@
   }
 
   // Aufruf aus completeSale() - NACH dem vollstaendigen Abschluss, nicht awaited.
-  function signiereVorgang(rec) {
+  // 0.3.0: auch Storno und Reklamation (art 'bon'), Trinkgeld und Entnahme. Jeder Vorgang wird nur einmal angestossen.
+  function signiereVorgang(rec, art = 'bon') {
     try {
-      if (!aktiv() || !rec || !rec.transactionId || rec.training) return;
+      if (!aktiv() || !rec || rec.training) return;
+      const id = art === 'entnahme' ? rec.withdrawalId : art === 'trinkgeld' ? rec.id : rec.transactionId;
+      if (!id || status(id)) return;
+      if (art === 'entnahme' && rec.complaint && rec.complaint.refundTransactionId) return; // der Rueckerstattungs-Bon ist schon signiert
+      let cent = Number.isFinite(Number(rec.dueCents)) && art === 'bon' ? Number(rec.dueCents) : Math.round(Number((art === 'bon' ? rec.due : rec.amount) || 0) * 100);
+      if (art === 'entnahme') cent = -cent;            // Geld aus der Kasse
+      if (art !== 'bon' && !cent) return;               // reine Protokolleintraege (Reklamation ohne eigene Auszahlung)
       const anfrageDaten = {
-        transaktionId: rec.transactionId,
+        transaktionId: id,
         kasseId: rec.registerId || (master() && master().registerId) || '',
         vorgangsart: VORGANGSART,
         startzeit: rec.startTime || rec.time,
         endzeit: rec.endTime || rec.time,
-        betragCent: Number.isFinite(Number(rec.dueCents)) ? Number(rec.dueCents) : Math.round(Number(rec.due || 0) * 100)
+        betragCent: cent
       };
+      const vd = vorgangsdaten(rec, art);
+      if (vd) anfrageDaten.vorgangsdaten = vd;
       // Sofort als "ausstehend" merken - geht die Kasse waehrend der Anfrage aus, ist der
       // Vorgang trotzdem auf der Nachtrage-Liste.
       alsAusstehend(anfrageDaten, LAEUFT, false);
       signieren(anfrageDaten);
     } catch (e) { console.warn('TSE-Relay: Vorgang konnte nicht angestossen werden', e); }
+  }
+  // processData kommt aus dem gemeinsamen Export-Kern - Signatur, Bon und Finanzamt-Export nennen dieselben Betraege.
+  function vorgangsdaten(rec, art) {
+    try { return (global.KCDsfinvkExportCore && global.KCDsfinvkExportCore.vorgangsdaten(art, rec)) || null; } catch (e) { console.warn('TSE-Relay: Vorgangsdaten', e); return null; }
+  }
+
+  // ---- 0.3.0 (KC-KASSE-BON-PFLICHTANGABEN): TSE-Angaben fuer den Bon (§ 6 KassenSichV) ---------------------------------
+  // null            = TSE aus und Vorgang nie signiert: der Bon bleibt ohne TSE-Block, es wird nichts vorgetaeuscht.
+  // {ausfall:true}  = angestossen, aber (noch) keine Signatur: der Ausfall muss auf dem Beleg erkennbar sein.
+  // sonst die Angaben der TSE; qr nur, wenn ALLE Felder des amtlichen Pruef-QR-Codes vorhanden sind.
+  function belegAngaben(rec) {
+    try {
+      if (!rec || rec.training) return null;
+      const e = status(rec.transactionId);
+      if (!e || e.status !== 'signiert') return e ? { ausfall: true } : aktiv() ? { ausfall: true, nieAngestossen: true } : null; // nieAngestossen: Bon von vor der TSE
+      const st = lesen(LAGER_STAMM, {})[e.tseSeriennummer] || {};
+      const iso = (w) => { const t = Date.parse(w); return Number.isFinite(t) ? new Date(t).toISOString() : ''; };
+      const a = { kasse: e.kasseId || rec.registerId || '', tseSeriennummer: e.tseSeriennummer || '', transaktionsnummer: e.transaktionsnummer, signaturzaehler: e.signaturzaehler, pruefwert: e.signatur || '', start: iso(e.startzeit), ende: iso(e.endzeit) };
+      const f = ['V0', a.kasse, e.vorgangsart, e.vorgangsdaten, a.transaktionsnummer, a.signaturzaehler, a.start, a.ende, st.signaturAlgorithmus, st.zeitformat, a.pruefwert, st.publicKey];
+      a.qr = f.every((x) => x !== undefined && x !== null && String(x) !== '' && !String(x).includes(';')) ? f.join(';') : null;
+      return a;
+    } catch (e) { console.warn('TSE-Relay: Angaben fuer den Bon', e); return { ausfall: true }; }
+  }
+  // Vor dem automatischen Druck kurz auf die Signatur warten (hoechstens ms). Ohne TSE sofort.
+  function warteAufSignatur(id, ms = TIMEOUT_MS + 300) {
+    if (!aktiv() || !id) return Promise.resolve(false);
+    const ende = Date.now() + ms;
+    return new Promise((fertig) => { (function schau() { const e = status(id); if (e && e.status === 'signiert') return fertig(true); if (Date.now() >= ende || (e && !offene().some((o) => o.transaktionId === id && inArbeit(o)))) return fertig(false); setTimeout(schau, 100); })(); });
   }
 
   // Automatisches Nachtragen. Reihenfolge: Mini-PC erreichbar? -> dessen Warteschlange
@@ -319,7 +360,7 @@
     if (tab) tab.addEventListener('click', () => zeigen(statusText()));
   }
 
-  global.KCTseRelay = { VERSION, signiereVorgang, nachtragen, signaturenMelden, einstellungenGeaendert, verbindungTesten, offene, status, signaturen, setzeToken, hatToken: () => !!token(), letzteRunde: () => letzteRunde };
+  global.KCTseRelay = { VERSION, signiereVorgang, belegAngaben, warteAufSignatur, nachtragen, signaturenMelden, einstellungenGeaendert, verbindungTesten, offene, status, signaturen, setzeToken, hatToken: () => !!token(), letzteRunde: () => letzteRunde };
   try { knoepfeVerdrahten(); } catch (e) { /* nur Einstellungsbereich */ }
   einstellungenGeaendert();
 })(window);
