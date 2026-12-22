@@ -12,7 +12,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (5 min) übersc
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pos', 'schulung/pos']) {
     const a = lies(d + '/app.js'), h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Buildkennung r158 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r158-niedrig-a')));
+    pr(`${d}: Buildkennung r159 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r159-niedrig-b')));
     pr(`${d}: TRINKGELD bei Pfand-Bon fragt nach`, /if\(state\.cart\.length&&toCents\(due\)<0\)return askConfirm\("Pfand als Trinkgeld buchen\?"[^\n]*\(\)=>pfandAlsTrinkgeldVerbuchen\(\)\);/.test(a));
   }
   pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-fuenf-pfand-trinkgeld.test.cjs'));

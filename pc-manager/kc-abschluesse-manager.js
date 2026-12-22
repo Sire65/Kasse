@@ -32,7 +32,7 @@
   const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const zeit = (iso) => iso ? new Date(iso).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '';
 
-  let geladen = false;
+  let geladen = false, letzteLadezeit = null;
 
   function stand(text, art) {
     const feld = el('mgrAbschlussStand');
@@ -73,13 +73,22 @@
       const fingerabdruck = liste.map((a) => `${a.closingId}:${a.cashCount ? 1 : 0}`).join('|') + '#' + letzteVermerke.map((v) => v.vermerkId).join('|');
       if (!still || fingerabdruck !== letzterStand) setTimeout(() => global.KCTagesabschlussZentrale?.sync?.(), 0);
       letzterStand = fingerabdruck;
+      letzteLadezeit = new Date().toISOString();
       stand(liste.length
-        ? `${liste.length} gemeldete(r) Abschluss/Abschlüsse.`
+        ? `${liste.length} gemeldete(r) Abschluss/Abschlüsse · Stand ${zeit(letzteLadezeit)}.`
         : 'Es wurde noch kein Abschluss gemeldet.', liste.length ? 'ok' : '');
       geladen = true;
     } catch (e) {
+      // KC-F-N16 (22.12.2026, Prüfung fünf, Regel 11): Die zuletzt gezeigte Tabelle blieb ohne Hinweis stehen und sah aktuell aus.
+      // Jetzt wird sie sichtbar als veraltet markiert (mit Uhrzeit des letzten Stands); der nächste erfolgreiche Abruf zeichnet neu.
+      const ziel = el('mgrAbschluesse');
+      if (ziel && geladen && !ziel.querySelector('.kcbs-veraltet')) {
+        ziel.insertAdjacentHTML('afterbegin', `<p class="kcbs-veraltet" role="status" style="margin:0 0 8px;padding:8px 12px;border-radius:8px;background:#fff4e5;border:1px solid #f0b35a;color:#7c2d12;font-weight:700;">⚠ Veraltet – das ist der Stand von ${esc(zeit(letzteLadezeit))}. Der Manager-Dienst antwortet gerade nicht.</p>`);
+        const tab = ziel.querySelector('table'); if (tab) tab.style.opacity = '0.6';
+      }
       stand('Der Manager-Dienst ist nicht erreichbar. Läuft das Markttag-Fenster, und ist diese '
-        + 'Seite über 127.0.0.1 geöffnet? Die Kassen behalten ihre Abschlüsse so lange bei sich.', 'warn');
+        + 'Seite über 127.0.0.1 geöffnet? Die Kassen behalten ihre Abschlüsse so lange bei sich.'
+        + (geladen ? ` Die Liste unten ist der Stand von ${zeit(letzteLadezeit)}.` : ''), 'warn');
     }
   }
 
@@ -416,5 +425,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
   else bind();
-  global.KCAbschluesseManager = {laden, fernAbschluss, irrtumKennzeichnen, vermerkZuruecknehmen, vorpruefung, _fernStatusHolen: fernStatusHolen, VERSION: '0.4.0'};
+  global.KCAbschluesseManager = {laden, fernAbschluss, irrtumKennzeichnen, vermerkZuruecknehmen, vorpruefung, _fernStatusHolen: fernStatusHolen, VERSION: '0.4.1'};
 })(window);

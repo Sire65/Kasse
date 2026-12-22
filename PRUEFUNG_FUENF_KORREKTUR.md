@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r158)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r159)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -427,3 +427,22 @@ Prüfung: `tests/pruefung-fuenf-niedrig-a.test.cjs` mit 33 Prüfungen. Health-Co
 - [x] Korrekturen an der Quelle, Kasse/Manager und Schulung gleich
 - [x] Build angehoben (r158, Manager-app.js 20261222-niedrig, Health-Core 1.1.0)
 - [x] Test grün, Gegenprobe rot, in der CI-Liste; berührte Alt-Tests grün
+
+# r159 – NIEDRIG, Teil B: N16, N17, N26, N27
+
+| Nr. | Befund | Korrektur an der Quelle |
+|---|---|---|
+| N16 | Abschlussliste: Bei einem Ladefehler blieb die alte Tabelle ohne Hinweis stehen. Die Gutscheinliste hatte keinen Zeitstempel (Regel 11). | `kc-abschluesse-manager.js` 0.4.1: Die Tabelle bekommt „⚠ Veraltet – das ist der Stand von …“, ist blass, und die Statuszeile nennt den Stand. Der nächste erfolgreiche Abruf zeichnet neu. `kc-gutscheine-manager.js` 0.1.3: „Stand: … (vom Manager-Dienst)“, und eine HTTP-Fehlerantwort gilt als Fehler. |
+| N17 | Übergaben für vergangene Tage überspringt der PC-Manager still. Die Anzeige sagte trotzdem „wird an die Kasse gegeben“. | `kc-finance-uebergaben.js` 1.4.2: „⚠ Für einen vergangenen Tag – geht nicht mehr automatisch an die Kasse (an der Kasse per QR buchen, dann „Erledigt“)“. Für diese Übergaben gibt es kein „Erneut senden“ mehr, „Erledigt“ bleibt. Heutige Übergaben bleiben unverändert. |
+| N26 | `DSFINVK_EXPORT.md` war veraltet. | Kopf mit Kern 1.4.5 und PC-Manager 1.2.2. Schulungs-Export beschrieben, Trinkgeld nicht mehr als „unbekannt“. Grenze zu N14 vermerkt. |
+| N27 | Toter Code mit verstümmeltem anon-JWT (`shared/kicc-heartbeat.js`). | Datei entfernt. Sie war nirgends eingebunden. |
+
+Nicht behoben, bewusst: **N14** (`KASSE_SW_VERSION` ist der Stand beim Export). Bons und Abschlüsse tragen die Programmversion nicht. Eine ehrliche Korrektur ändert das Bon-Format und braucht eine Entscheidung, siehe Abschnitt „Offen“.
+
+Prüfung: `tests/pruefung-fuenf-niedrig-b.test.cjs` mit 31 Prüfungen, im Browser. Gegen r158 schlagen 25 Prüfungen fehl. Die 19 berührten Alt-Tests sind grün.
+
+## Definition of Done (r159)
+
+- [x] Korrekturen an der Quelle, Manager und Schulung gleich
+- [x] Build angehoben (r159; Abschlüsse 0.4.1, Gutscheine 0.1.3, Geldübergaben 1.4.2, Schnellzugang 0.29.28)
+- [x] Test grün, Gegenprobe rot, in der CI-Liste

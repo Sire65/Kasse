@@ -58,9 +58,9 @@ const FREI = 'kcm_finance_transfers_freigegeben_v1';
   p('Automatik bietet erneutSenden an', /erneutSenden/.test(intake) && /KCMoneyButlerCloudIntake=\{[^}]*erneutSenden/.test(intake));
   p('Bausteine neu geladen (Weitergabe 1.5.2, Übergaben 1.4.1)',
     lies('pc-manager/index.html').includes('kc-money-butler-cloud-intake.js?build=1.5.2') && lies('schulung/pc-manager/index.html').includes('kc-money-butler-cloud-intake.js?build=1.5.2')
-    && lies('pc-manager/dev-quick-access.js').includes('kc-finance-uebergaben.js?build=1.4.1') && lies('schulung/pc-manager/dev-quick-access.js').includes('kc-finance-uebergaben.js?build=1.4.1')
-    && lies('pc-manager/index.html').includes('dev-quick-access.js?build=0.29.27'));
-  p('Buildkennung r158 in Seite', lies('pos/index.html').includes('0.31.3.6-r158-niedrig-a'));
+    && lies('pc-manager/dev-quick-access.js').includes('kc-finance-uebergaben.js?build=1.4.2') && lies('schulung/pc-manager/dev-quick-access.js').includes('kc-finance-uebergaben.js?build=1.4.2')
+    && lies('pc-manager/index.html').includes('dev-quick-access.js?build=0.29.28'));
+  p('Buildkennung r159 in Seite', lies('pos/index.html').includes('0.31.3.6-r159-niedrig-b'));
   p('Test steht in der CI-Liste', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-fuenf-erneut-senden.test.cjs'));
 
   // 1. Eine Kasse: Knopf schickt genau, was die Automatik schickt
