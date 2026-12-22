@@ -14,7 +14,7 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 
 ## 2. Fehler, gefunden am 22.12.
 
-Behoben mit r168 auf dem Zweig `claude/fehler-22-12`, baut auf r163–r167 auf. **Noch nicht eingespielt.** Einzelheiten: `PRUEFUNG_FUENF_KORREKTUR.md`, Abschnitt r168.
+Behoben mit r168 auf dem Zweig `claude/fehler-22-12`. Einzelheiten: `PRUEFUNG_FUENF_KORREKTUR.md`, Abschnitt r168.
 
 - [x] **Falsche Meldung bei ungültigem QR-Zettel** (r168): Das Tablet sagt wieder „QR-Zettel dieser Kasse neu scannen“. Der Schutz aus H1 bleibt.
 - [x] **Dashboard im PC-Manager zu breit** (r168): passt von 900 bis 1920 px, auch mit großen Beträgen. Auch im Schulungs-PC-Manager.
