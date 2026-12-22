@@ -93,12 +93,22 @@ function upgradeErlaubt(req) {
        (Sec-Fetch-Site none) und jeder Aufruf ohne Browser (Starter, Stand-Bruecke, Tests).
    Bewusst KEIN Pflichtkopf X-KC-Aktion wie auf 47392: aeltere, noch zwischengespeicherte Kassenseiten senden ihn
    nicht (Regel 16, keine Mischstaende); JSON-Pflicht plus Herkunftspruefung leisten hier dasselbe.
-   Ergebnis: { ok: true, freigabe } (freigabe: Origin darf in Access-Control-Allow-Origin) oder { ok: false, status, fehler }. */
+   Ergebnis: { ok: true, freigabe } (freigabe: Origin darf in Access-Control-Allow-Origin) oder { ok: false, status, fehler, ablehnungLesbar? }. */
 function eigeneAdresse(origin, eigeneHosts) {
   if (typeof origin !== 'string' || origin === '' || origin === 'null' || origin.length > 200) return false;
   let o; try { o = new URL(origin); } catch (_) { return false; }
   if (o.origin !== origin) return false;
   return ['http:', 'https:'].includes(o.protocol) && (eigeneHosts || []).includes(o.hostname);
+}
+
+/* KC-KASSE-ZETTEL-UNGUELTIG (r168): Ein Tablet mit altem QR-Zettel bekam seit r143 zwar 403, aber ohne CORS-Kopf. Der
+   Browser verschwieg der Kasse den Status, sie meldete "PC nicht erreichbar" statt "QR-Zettel neu scannen".
+   Lesbar wird nur die Ablehnung selbst (fester Text, keine Daten), nur bei GET und nur fuer die Kassenseite, die dieser PC
+   ueber seine eigene Netzwerkadresse ausliefert. Die Anfrage bleibt abgelehnt. "null", fremde Seiten und Vorabfragen
+   (OPTIONS) bekommen weiterhin keine Freigabe. */
+function tabletSeite(req, eigeneHosts) {
+  const netzHosts = (eigeneHosts || []).filter((h) => !['127.0.0.1', 'localhost', '[::1]'].includes(h));
+  return req.method === 'GET' && eigeneAdresse(req.headers.origin, netzHosts);
 }
 
 function kassenTor(req, { schluesselOk = false, eigeneHosts = [] } = {}) {
@@ -109,7 +119,7 @@ function kassenTor(req, { schluesselOk = false, eigeneHosts = [] } = {}) {
     const freigabe = origin !== undefined && (loopback ? (amPc(origin) || eigeneAdresse(origin, eigeneHosts)) : !!origin);
     return { ok: true, freigabe };
   }
-  if (!loopback) return { ok: false, status: 403, fehler: 'kasse_token_required' };
+  if (!loopback) return { ok: false, status: 403, fehler: 'kasse_token_required', ablehnungLesbar: tabletSeite(req, eigeneHosts) };
   if (origin === undefined) {
     const modus = String(req.headers['sec-fetch-mode'] || '');
     const seite = String(req.headers['sec-fetch-site'] || '');

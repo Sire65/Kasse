@@ -6,12 +6,12 @@
   "displayVersion": "Rechner 1.0.0 · Kasse V0.31.3.6 Repair 12 · Bilderversion 3",
   "basisKasse": {
     "version": "0.31.3.6.12",
-    "betriebsBuild": "0.31.3.6-r167-schulung"
+    "betriebsBuild": "0.31.3.6-r168-zettel"
   },
   "quellen": {
-    "pos/index.html": "12b96bd574fd7bb3",
-    "pos/service-worker.js": "0ee23581b95a704f",
+    "pos/index.html": "566cb5df585ca4d0",
+    "pos/service-worker.js": "f1578013e23ec783",
     "pos/manifest.webmanifest": "767a46d347920e45",
-    "pos/version-manifest.json": "d6be0c7172bbd3b7"
+    "pos/version-manifest.json": "4e858f49e6ae75b2"
   }
 }
