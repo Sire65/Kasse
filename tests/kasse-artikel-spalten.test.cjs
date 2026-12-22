@@ -6,6 +6,7 @@
      Kacheln bleiben tippbar groß, nichts ragt aus der Fläche
    - „Automatisch“: 4 auf dem großen Tablet, 3 auf dem kleineren Bildschirm
    - die Wahl bleibt nach dem Speichern erhalten und steht beim nächsten Öffnen im Fenster */
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const pw = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const W = path.join(__dirname, '..');
 const OHNE_ECHTSERVER = ['--no-proxy-server', '--host-resolver-rules=MAP *.supabase.co 0.0.0.0, MAP *.supabase.com 0.0.0.0, MAP *.workers.dev 0.0.0.0, MAP speed.cloudflare.com 0.0.0.0, MAP api.github.com 0.0.0.0'];
@@ -17,7 +18,7 @@ let f = 0; const pr = (n, b, z = '') => { console.log(`${b ? '  OK  ' : 'FEHLER'
   const b = await pw.chromium.launch({ args: OHNE_ECHTSERVER });
   try {
     for (const seite of ['pos', 'schulung/pos']) for (const [w, h] of [[1280, 800], [1024, 768]]) {
-      const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: w, height: h } });
+      const c = await ohneUebungszwang(b.newContext({ serviceWorkers: 'block', viewport: { width: w, height: h } }));
       await c.route('**/*', (r) => (r.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? r.continue() : r.abort()));
       await c.routeWebSocket(/.*/, (ws) => ws.close());
       const p = await c.newPage(); const js = []; p.on('pageerror', (e) => js.push(e.message));
@@ -51,7 +52,7 @@ let f = 0; const pr = (n, b, z = '') => { console.log(`${b ? '  OK  ' : 'FEHLER'
       pr(`${n}: keine Skriptfehler`, js.length === 0, js.join(' | ').slice(0, 200));
       await c.close();
     }
-    for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennungen in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => { const t = fs.readFileSync(path.join(W, d, x), 'utf8'); return t.includes('app.js?build=0.31.3.6-r166-buildkennung') && t.includes('kc-oberflaechen-anwenden.js?build=0.9.28'); }));
+    for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennungen in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => { const t = fs.readFileSync(path.join(W, d, x), 'utf8'); return t.includes('app.js?build=0.31.3.6-r167-schulung') && t.includes('kc-oberflaechen-anwenden.js?build=0.9.28'); }));
   } finally { await b.close(); s.close(); }
   console.log(f ? `FEHLER: ${f}` : 'PASS kasse-artikel-spalten'); process.exit(f ? 1 : 0);
 })();

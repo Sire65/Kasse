@@ -4,6 +4,7 @@
 // Echte Kasse und Schulungskasse im Browser, ohne Netz nach außen.
 // Aufruf: node tests/gruener-haken.test.cjs
 try{require.resolve('playwright')}catch(e){console.log('  ueberspringen: Playwright nicht installiert');process.exit(0)}
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const {chromium}=require('playwright');
 const http=require('http'),fs=require('fs'),path=require('path');
 const W=path.join(__dirname,'..');
@@ -18,7 +19,7 @@ for(const d of ['pos','schulung/pos']){
   const app=read(d+'/app.js');
   pruefe(d+': Haken erst nach dem Speichern, gleich nach dem Kassenton',/sicher\(\(\)=>playCompletedSaleSound\(\),"Ton"\);\n\s*sicher\(\(\)=>kcGruenerHakenZeigen\(\),"Grüner Haken"\);/.test(app));
   pruefe(d+': Knopf im Mehr-Fenster',read(d+'/index.html').includes('data-action="haken"')&&app.includes('if(action==="haken")return leaveMore(kcGruenerHakenEinstellungenOeffnen);'));
-  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r166-buildkennung')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r166-buildkennung'));
+  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r167-schulung')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r167-schulung'));
 }
 for(const d of ['pos','schulung/pos']){
   const app=read(d+'/app.js'),rek=read(d+'/kc-reklamation.js');
@@ -47,7 +48,7 @@ const ton=(pg,an)=>pg.evaluate(a=>window.KCSoundCore.setEnabled(a),an);
   await new Promise(r=>server.listen(8798,r));
   const browser=await chromium.launch();
   for(const seite of ['pos','schulung/pos']){
-    const pg=await browser.newPage({viewport:{width:1280,height:800}});
+    const pg=await ohneUebungszwang(browser.newPage({viewport:{width:1280,height:800}}));
     // KC-KASSE-ABSCHLUSS-PRUEFUNG: Dieser Test prüft etwas anderes und schließt absichtlich mehrmals kurz hintereinander ab.
     // Die Plausibilitätsprüfung (eigener Test tests/abschluss-pruefung.test.cjs) meldet hier deshalb nichts.
     await pg.addInitScript(()=>{let v;Object.defineProperty(window,'KCAbschlussPruefung',{configurable:true,get:()=>v,set:x=>{v=x&&Object.assign({},x,{pruefe:()=>[]})}})});

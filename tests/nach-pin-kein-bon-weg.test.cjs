@@ -3,6 +3,7 @@
    Der Test verzögert das Nachladen künstlich, bucht in der Zeit einen Bon und prüft Arbeitsspeicher und Neustart.
    Aufruf: node tests/nach-pin-kein-bon-weg.test.cjs */
 'use strict';
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const fs = require('fs'), path = require('path'), http = require('http');
 const W = path.join(__dirname, '..'), lies = (d) => fs.readFileSync(path.join(W, d), 'utf8');
 let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  OK  ' : 'FEHLER'}  ${name}${z ? '  [' + z + ']' : ''}`); if (!b) f++; };
@@ -16,7 +17,7 @@ const server = http.createServer((q, r) => { const p = path.join(W, decodeURICom
     const b = await pw.chromium.launch({ args: ['--no-proxy-server'] });
     try {
       for (const seite of ['pos', 'schulung/pos']) {
-        const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
+        const c = await ohneUebungszwang(b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } }));
         await c.route('**/*', (q) => (q.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? q.continue() : q.abort()));
         await c.routeWebSocket(/.*/, (ws) => ws.close());
         const p = await c.newPage(); const js = []; p.on('pageerror', (e) => js.push(e.message)); p.on('dialog', (d) => d.accept().catch(() => {}));

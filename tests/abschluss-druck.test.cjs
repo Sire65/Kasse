@@ -4,6 +4,7 @@
    - Verkäufe, Abschluss, Drucken: Barverkäufe und erwarteter Bestand auf dem Papier = gespeicherter Abschluss, nicht 0,00
    - ein Verkauf NACH dem Abschluss ändert den Ausdruck des Abschlusses nicht
    - ohne Abschlusscode wird wie bisher nichts gedruckt */
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const pw = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path');
 const W = path.join(__dirname, '..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
@@ -14,7 +15,7 @@ let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  O
   const b = await pw.chromium.launch({ args: ['--no-proxy-server'] });
   try {
     for (const seite of ['pos', 'schulung/pos']) {
-      const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
+      const c = await ohneUebungszwang(b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } }));
       await c.route('**/*', (r) => (r.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? r.continue() : r.abort()));
       await c.routeWebSocket(/.*/, (ws) => ws.close());
       const p = await c.newPage(); const js = []; p.on('pageerror', (e) => js.push(e.message));

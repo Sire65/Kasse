@@ -4,6 +4,7 @@
    sich an einen zufaelligen Vorgaenger. Geprueft wird echt im Browser, mehrfach (der Fehler war
    zufallsabhaengig), in Live und Schulung - und die Sortierung selbst mit Beispieldaten. */
 try{require.resolve('playwright')}catch(e){console.log('  ueberspringen: Playwright nicht installiert');process.exit(0)}
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const {chromium}=require('playwright');const http=require('http'),fs=require('fs'),path=require('path'),vm=require('vm');
 const WURZEL=path.join(__dirname,'..');
 const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.json':'application/json','.jpg':'image/jpeg','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml'};
@@ -36,7 +37,7 @@ try{
 for(const PFAD of ['/pos/index.html','/schulung/pos/index.html']){
   console.log('== '+PFAD);
   for(let lauf=1;lauf<=3;lauf++){
-    const ctx=await b.newContext({serviceWorkers:'block',viewport:{width:1280,height:800}});const p=await ctx.newPage();
+    const ctx=await ohneUebungszwang(b.newContext({serviceWorkers:'block',viewport:{width:1280,height:800}}));const p=await ctx.newPage();
     p.on('pageerror',e=>console.log('PAGEERROR:',e.message));
     await p.addInitScript(()=>{if(!sessionStorage.getItem('i')){sessionStorage.setItem('i','1');localStorage.setItem('kc_master_v040',JSON.stringify({registerId:'KASSE-01',pinLockEnabled:false,trainingMode:false}));localStorage.setItem('kc_offers_v100','[]')}});
     await p.goto('http://127.0.0.1:8881'+PFAD);await p.waitForFunction(()=>window.__kcTxHydrated,null,{timeout:15000});await p.evaluate(()=>window.__kcTxHydrated);

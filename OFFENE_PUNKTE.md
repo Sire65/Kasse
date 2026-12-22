@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 22.12.2026, live: r162** (`0.31.3.6-r162-niedrig-d`). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 22.12.2026, live: r167** (`0.31.3.6-r167-schulung`). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -9,8 +9,8 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 
 ## 1. In Arbeit
 
-- [ ] r163–r166, Zweig `claude/pruefung-fuenf-entscheide`: Wechselgeld halbe-halbe je Kasse (M3), keine halbe Portion bei Happy Hour oder Aktion (N1), Kassennummer in der Rechnungsnummer (N2), Programmstand je Bon (N14). Einspielen erst nach Freigabe durch den Betreiber.
-- [ ] Schulungskasse angleichen (N25), Zweig `claude/pruefung-fuenf-schulung`. Ohne Feierabend, Übungsmodus fest.
+- [x] r163–r166 (PR #254): Wechselgeld halbe-halbe je Kasse (M3), keine halbe Portion bei Happy Hour oder Aktion (N1), Kassennummer in der Rechnungsnummer (N2), Programmstand je Bon (N14), N24 dokumentiert.
+- [x] r167 (PR #255): Schulungskasse aus der echten Kasse gebaut (N25). Ohne Feierabend, Übungsmodus fest.
 
 ## 2. Fehler, gefunden am 22.12.
 
@@ -34,6 +34,8 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [ ] Verzehraufstellung mit echten Daten prüfen
 
 **Am Tablet ausprobieren** (aus den Chats übernommen)
+- [ ] r163–r167: zuerst PC-Manager, dann Kassen aktualisieren. Die Prüfpunkte stehen je Build in `PRUEFUNG_FUENF_KORREKTUR.md`
+- [ ] Schulungskasse am iPad: Scannen im Vollbild (Befund 09.09.2026)
 - [ ] Bon-Zeile, Favoriten, Warnung bei Ausfall des Kassen-PCs, Schulungssperre, persönliche Einstellungen
 
 **Entscheiden**

@@ -12,6 +12,7 @@
    M2  Holen bei vollem Speicher: Bon bleibt geparkt, Warenkorb unverändert
    M8  Service-Worker-Wechsel lädt nicht sofort neu, sondern über KCProgrammVersion in der Ruhepause */
 'use strict';
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const fs = require('fs'), path = require('path'), http = require('http'), os = require('os'), vm = require('vm'), net = require('net');
 const W = path.join(__dirname, '..');
 const B = path.join(W, 'markt-kasse-suite/backend-source');
@@ -149,7 +150,7 @@ const frage = (port, methode, pfad, kopf = {}, koerper) => new Promise((res) => 
     try {
       for (const seite of ['pos', 'schulung/pos']) {
         console.log(`— ${seite} —`);
-        const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 }, timezoneId: 'Europe/Berlin' });
+        const ctx = await ohneUebungszwang(b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 }, timezoneId: 'Europe/Berlin' }));
         await ctx.route('**/*', (q) => (q.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? q.continue() : q.abort()));
         await ctx.route(/\/kc-sync-master-data(\?.*)?$/, (q) => q.fulfill({ status: 200, contentType: 'application/json', body: '{"vorhanden":false}' }));
         await ctx.route(/\/kc-sync-pending-command(\?.*)?$/, (q) => q.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
@@ -246,7 +247,7 @@ const frage = (port, methode, pfad, kopf = {}, koerper) => new Promise((res) => 
       }
     } finally { await b.close(); server.close(); }
   }
-  for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung r166 in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => lies(d + '/' + x).includes('app.js?build=0.31.3.6-r166-buildkennung')) && lies(d + '/index.html').includes('kc-oberflaechen-anwenden.js?build=0.9.28'));
+  for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung r167 in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => lies(d + '/' + x).includes('app.js?build=0.31.3.6-r167-schulung')) && lies(d + '/index.html').includes('kc-oberflaechen-anwenden.js?build=0.9.28'));
   console.log(`\n${n - f}/${n} Prüfungen bestanden`);
   process.exit(f ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

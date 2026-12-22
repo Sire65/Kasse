@@ -371,6 +371,8 @@ body.role-admin .settings-panel.superadmin-only.active,body.role-superadmin .set
 }
 
 .print-bon{background:linear-gradient(#5b6f86,#35485d)}.recent-bons{display:grid;gap:8px;margin:10px 0}.recent-bon{display:flex;justify-content:space-between;align-items:center;border:1px solid #d4d9df;border-radius:7px;padding:10px}.recent-bon button{padding:7px 10px}.bon-print-card input,.bon-print-card textarea{width:100%;padding:9px}
+.recent-bon-view{cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:4px 2px}
+.recent-bon-view:hover,.recent-bon-view:focus-visible{color:#0b315d}
 body.hide-staff #staffBtn,body.hide-tip #tipBtn,body.hide-deposit #depositBtn,body.hide-print #printBonBtn,body.hide-more #moreBtn,body.hide-change .change-card{display:none!important}
 
 .service-error{min-height:22px;color:#c9231f;font-weight:800;margin-top:6px}
@@ -1193,7 +1195,7 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 .product-price-tag{
   position:absolute;
   left:6px;
-  bottom:32%;
+  bottom:37%;
   z-index:3;
   background:#111827dd;
   color:#fff;
@@ -3720,207 +3722,6 @@ body:not(.group-color-mode) .category-tabs button.active{background:linear-gradi
 .product-tile .kombi-bild .kombi-linie{position:absolute;top:0;right:0;bottom:0;left:0;inset:0;width:100%;height:100%;pointer-events:none}
 .product-tile .kombi-bild .kombi-linie line{stroke:#fff;stroke-width:3}
 .product-tile-wrap.package-tile .product-label strong:before{content:"";font-size:1em}
-
-
-/* KC SCHULUNG UI2 – grosse, kontrastreiche Artikelkacheln 18.09.2026 */
-/* Nur Schulungsversion: Bild oben, klare Bezeichnung unten, Preis links oben,
-   Favorit mittig oben, Info rechts oben. Die Verkaufslogik bleibt unveraendert.
-   Betreiber (22.09.2026): "Beschriftungsfeld an Mettwurst orientieren" - Mettwurst ist eine
-   image-v3-Kachel mit eingebrannter Namensbande (~15% der Bildhoehe), diese Kacheln hier
-   (Artikel ohne _version_3.png-Bild) hatten mit 30% ein sichtbar hoeheres Namensfeld.
-   Auf 26% verkleinert - nicht weiter, weil zweizeilige Namen ("Außer-Haus-Becher") bei
-   unveraendertem Text/Schrift sonst am unteren Rand abgeschnitten wuerden
-   (.product-tile hat overflow:hidden). */
-.product-tile-wrap{overflow:visible}
-.product-tile{
-  position:relative!important;
-  overflow:hidden!important;
-  background:#eef1f4!important;
-  border:2px solid #d7a928!important;
-  border-radius:14px!important;
-  box-shadow:0 3px 9px rgba(0,0,0,.28)!important;
-}
-.product-tile:after{display:none!important}
-.product-tile>img{
-  position:absolute!important;
-  top:0!important;right:0!important;bottom:26%!important;left:0!important;inset:0 0 26% 0!important;
-  width:100%!important;
-  height:74%!important;
-  object-fit:cover!important;
-  object-position:center!important;
-  background:#f4f5f6!important;
-}
-.product-tile .kombi-bild{
-  position:absolute!important;
-  top:0!important;right:0!important;bottom:26%!important;left:0!important;inset:0 0 26% 0!important;
-  width:100%!important;
-  height:74%!important;
-  overflow:hidden!important;
-  background:#f4f5f6!important;
-}
-.product-label{
-  position:static!important;
-  text-align:left!important;
-  text-shadow:none!important;
-}
-.product-label strong{
-  position:absolute!important;
-  left:0!important;
-  right:0!important;
-  bottom:0!important;
-  z-index:5!important;
-  min-height:26%!important;
-  height:26%!important;
-  padding:6px 10px!important;
-  display:flex!important;
-  align-items:center!important;
-  justify-content:center!important;
-  text-align:center!important;
-  box-sizing:border-box!important;
-  background:#111a29!important;
-  color:#fff!important;
-  border-top:2px solid #d7a928!important;
-  font-size:clamp(.86rem,1.18vw,1.42rem)!important;
-  line-height:1.05!important;
-  font-weight:1000!important;
-  letter-spacing:-.015em!important;
-  overflow-wrap:anywhere!important;
-}
-/* Der Einzelpreis ist seit der Trennung von Name/Preis (siehe app.js renderProducts) das
-   eigenstaendige .product-price-tag, kein <span> mehr in .product-label - Selektor umgestellt.
-   Betreiber (22.09.2026): weiss auf schwarz, schmal, kein Eurozeichen, unten links, in allen
-   Versionen identisch - nicht wieder auf "oben" oder auf das grosse rote Schild aendern.
-   BEFUND (22.09.2026): diese Regel war lange ein UNSKOPIERTES ".product-price-tag" und traf
-   dadurch auch die "Sonstiges"-Artikel ohne _version_3.png-Bild (Wertmarke, Freie Zahlung,
-   Außer-Haus-Becher) - dort ueberlagerte sie den weiter oben stehenden Basiswert (bottom:34px,
-   der absichtlich Platz zur Namenszeile laesst) mit bottom:8px und liess Preisschild und
-   Namensband ineinanderlaufen. Jetzt auf Bild-v3-Kacheln beschraenkt; die "Sonstiges"-Artikel
-   nutzen wieder den korrekten Basiswert von weiter oben in dieser Datei. */
-.product-tile-wrap.image-v3 .product-price-tag{
-  position:absolute!important;
-  top:auto!important;
-  left:6px!important;
-  bottom:8px!important;
-  z-index:15!important;
-  margin:0!important;
-  padding:5px 9px!important;
-  border:0!important;
-  border-radius:7px!important;
-  background:#111827dd!important;
-  color:#fff!important;
-  box-shadow:none!important;
-  font-size:1rem!important;
-  line-height:1!important;
-  font-weight:900!important;
-  text-shadow:none!important;
-  white-space:nowrap!important;
-}
-.hide-product-prices .product-price-tag{display:none!important}
-
-/* Info gross und eindeutig rechts oben. */
-.product-info-button,
-.product-tile-wrap:has(.product-variant-button) .product-info-button{
-  position:absolute!important;
-  top:7px!important;
-  right:7px!important;
-  left:auto!important;
-  width:50px!important;
-  height:50px!important;
-  min-width:50px!important;
-  min-height:50px!important;
-  border:3px solid #fff!important;
-  border-radius:50%!important;
-  clip-path:none!important;
-  background:#1262ad!important;
-  color:#fff!important;
-  box-shadow:0 3px 9px rgba(0,0,0,.48)!important;
-  transform:none!important;
-  padding:0!important;
-  z-index:20!important;
-  font-size:0!important;
-}
-.product-info-button::before{
-  content:"i"!important;
-  position:static!important;
-  display:grid!important;
-  place-items:center!important;
-  width:100%!important;
-  height:100%!important;
-  font-family:Georgia,serif!important;
-  font-size:30px!important;
-  font-style:italic!important;
-  font-weight:900!important;
-  line-height:1!important;
-  color:#fff!important;
-}
-
-/* BEFUND (22.09.2026): die bare ".auto-favorite-star" hier oben in der Liste traf per
-   !important auch ALLE Kacheln ohne eigenes Bild-Icon ("Sonstiges": Wertmarke, Freie Zahlung,
-   Außer-Haus-Becher) und schob den Stern dort oben mittig UEBER den Info-Button - genau
-   umgekehrt zum Wunsch "Stern mittig UNTER dem Info-Button, mit Abstand". Diese Regel gilt
-   jetzt nur noch fuer Bildkacheln (image-v3); Position dort auf denselben Wert wie
-   images-v3.css gebracht (das dort wegen spaeterem Ladezeitpunkt ohnehin gewinnt). Klassische
-   Kacheln nutzen die Basis-Regel weiter oben in dieser Datei (Stern unter dem Info-Kreis). */
-.product-grid .image-v3>.auto-favorite-star{
-  position:absolute!important;
-  top:27%!important;
-  left:11.5%!important;
-  right:auto!important;
-  transform:translateX(-50%)!important;
-  width:36px!important;
-  height:36px!important;
-  display:grid!important;
-  place-items:center!important;
-  z-index:19!important;
-  border:2px solid #fff!important;
-  border-radius:50%!important;
-  background:#ffd54a!important;
-  color:#4a3500!important;
-  box-shadow:0 3px 8px rgba(0,0,0,.4)!important;
-  font-size:23px!important;
-  line-height:1!important;
-  opacity:1!important;
-}
-
-/* Varianten-Plus aus der Bezeichnungszeile heraus in die rechte Bildkante. Betreiber
-   (22.09.2026): "sonst trifft man nicht" - 40px vergroessert. */
-.product-variant-button{
-  top:60px!important;
-  right:8px!important;
-  bottom:auto!important;
-  left:auto!important;
-  width:48px!important;
-  height:48px!important;
-  min-width:48px!important;
-  min-height:48px!important;
-  border-radius:12px!important;
-  font-size:32px!important;
-  z-index:18!important;
-}
-
-/* Angebots-/Happy-Hour-Zusatz bleibt lesbar, ohne den Artikelnamen zu verdecken. */
-.product-tile-wrap.offer-tile .product-label>span,
-.product-tile-wrap.happyhour-tile .product-label>span{
-  gap:4px!important;
-}
-.product-tile-wrap.package-tile .product-label strong:before{
-  font-size:.8em!important;
-}
-
-/* Kleine Tablets: Bedienziele bleiben gross, Bezeichnungsband etwas hoeher. Betreiber
-   (22.09.2026): "an Mettwurst orientieren" (kleineres Band) - von 34%/66% auf 28%/72%
-   verkleinert, aber nicht ganz auf den Desktop-Wert (26%/74%), weil auf kleinen Tablets
-   sonst zweizeilige Namen zu knapp wuerden. */
-@media(max-width:900px){
-  .product-tile>img,.product-tile .kombi-bild{height:72%!important;inset-bottom:28%!important}
-  .product-label strong{height:28%!important;min-height:28%!important;font-size:clamp(.95rem,3.3vw,1.28rem)!important}
-  .product-info-button,.product-tile-wrap:has(.product-variant-button) .product-info-button{
-    width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important
-  }
-}
-
-/* BV2: das vollstaendige Motiv auch in breiten Tablet-Kacheln erhalten. */
-.product-tile>img[src$="_bv2.webp"],.product-info-image[src$="_bv2.webp"]{object-fit:contain!important}
 
 
 /* KC adaptive Artikelraster 19.09.2026

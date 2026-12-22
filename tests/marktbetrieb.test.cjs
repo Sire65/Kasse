@@ -1,3 +1,4 @@
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),http=require('http'),crypto=require('crypto'),vm=require('vm');
 const {chromium}=require('playwright');const ROOT=path.resolve(__dirname,'..');
 let n=0;function test(name,ok){assert.ok(ok,name);console.log('OK '+name);n++;}
@@ -21,7 +22,7 @@ const server=http.createServer((q,r)=>{
  remoteState.cart=[];remoteState.master.rushMode=true;await poll();test('Fernaktualisierung unterbricht keine Stoßzeit',reloads===0);
  remoteState.master.rushMode=false;await poll();test('Vorgemerkte Fernaktualisierung läuft erst bei freier Kasse',reloads===1);
  // Unabhängig von sonstigen Startfenstern: echte PIN-Oberfläche und Browser-Sitzung.
- const c=await b.newContext(),p=await c.newPage();
+ const c=await ohneUebungszwang(b.newContext()),p=await c.newPage();
  await p.clock.install({time:new Date('2026-10-31T09:00:00+01:00')});
  const hash=crypto.createHash('sha256').update('2609').digest('hex');
  await p.addInitScript(hash=>localStorage.setItem('kc_pin_lock_hash_v1',hash),hash);
@@ -34,7 +35,7 @@ const server=http.createServer((q,r)=>{
  await p.clock.fastForward(24*60*60*1000);await p.reload();test('Neuer Markttag fragt beim Start wieder nach PIN',await p.locator('#kcPinLockOverlay').count()===1);
  await c.close();
  for(const pre of ['', 'schulung/']){
-  const ctx=await b.newContext({viewport:{width:1366,height:900},serviceWorkers:'block'}),pg=await ctx.newPage(),errors=[];pg.on('pageerror',e=>errors.push(e.message));
+  const ctx=await ohneUebungszwang(b.newContext({viewport:{width:1366,height:900},serviceWorkers:'block'})),pg=await ctx.newPage(),errors=[];pg.on('pageerror',e=>errors.push(e.message));
   await ctx.route('**/*',route=>{const u=new URL(route.request().url());if(u.hostname==='127.0.0.1'&&u.port===String(port))return route.continue();return route.abort();});
   await pg.addInitScript(()=>localStorage.setItem('kc_master_v040',JSON.stringify({pinLockEnabled:false,receipt:{printMode:'nie'},trainingMode:false})));
   await pg.goto(url+'/'+pre+'pos/index.html');await pg.waitForFunction(()=>typeof state!=='undefined'&&window.KCAufbau&&typeof showScreenSaver==='function');

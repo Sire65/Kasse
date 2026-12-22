@@ -6,6 +6,7 @@
    - Verkäufe, Abschluss, Kassenkennung und nächste Bonnummer sind da – auch nach einem Neustart
    - Artikel sind da, Bilder zeigen auf die Programmdateien; der Browser-Speicher bleibt klein
    - scheitert ein Teil (Speicher voll), kommt eine sichtbare Meldung, und die Verkäufe sind trotzdem da */
+const { ohneUebungszwang } = require('./hilfe-kasse-browser.cjs');   // r167: Schulungskasse bucht sonst nur Übungsbons
 const pw = require('playwright'); const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 const W = path.join(__dirname, '..');
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
@@ -16,7 +17,7 @@ let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  O
   const b = await pw.chromium.launch({ args: ['--no-proxy-server'] });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kc-sicherung-'));
   const kasse = async (seite, registerId) => {
-    const c = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
+    const c = await ohneUebungszwang(b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 } }));
     await c.route('**/*', (r) => (r.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? r.continue() : r.abort()));
     await c.routeWebSocket(/.*/, (ws) => ws.close());
     const p = await c.newPage(); const js = []; p.on('pageerror', (e) => js.push(e.message)); p.on('dialog', (d) => d.accept().catch(() => {}));

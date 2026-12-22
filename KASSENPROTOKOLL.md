@@ -24,7 +24,7 @@ Verbindung/Sicherung, Gerät, Sonstiges) und **Suche im Text**. „Als Tabelle s
 
 ## Nicht im Protokoll
 
-- Schulungskasse, Testmodus und der Rechner.
+- Schulungskasse, Testmodus und der Rechner. Die Schulungskasse lädt das Modul seit r167, zeichnet aber nichts auf.
 - Texte von Nachrichten an Kassen oder Mitglieder (eigenes Fenster, laufen nicht über die Info-Zeile).
 
 ## Löschen nach 90 Tagen – nur mit Sicherheitsabfrage

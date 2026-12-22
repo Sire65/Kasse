@@ -593,6 +593,16 @@ function offerCategoryNames(now=new Date()){
 
 const previousMaster=JSON.parse(localStorage.getItem("kc_master_v040")||localStorage.getItem("kc_master_v030")||"null")||{};
 const state={master:{...DEFAULTS,...previousMaster,...(window.KCSyncConnection?.config?.registerId?{registerId:window.KCSyncConnection.config.registerId}:{})},cart:[],cartStartedAt:null,activeCategory:"Getränke",given:0,cashSelections:[],discount:{percent:0,reason:"",note:"",keys:[]},keypadBuffer:"",lastAdded:null,selectedCartKey:null,operatorConfirmedForSale:previousMaster.requireOperatorConfirmation!==true,role:"cashier",scanBuffer:"",scanTimer:null,pendingProduct:null,groupIndex:0,articleIndex:0,groupEditMode:false,articleEditMode:false,productPage:0,lastSelectedProduct:null,workflowMode:null,keypadMode:"cash"};
+// KC-SCHULUNG-FEST (r167, PRUEFUNG_FUENF N25): In der Schulungskasse (schulung/pos/index.html setzt KC_SCHULUNG_FEST) ist der
+// Übungsmodus nicht abschaltbar - weder über Knöpfe und Stoßzeiten noch über Stammdaten, Sicherung oder Adresse. Darum hier an
+// der einen Quelle: der Wert ist immer true, jeder Schreibversuch läuft ins Leere. In der echten Kasse ist der Schalter nie gesetzt.
+const KC_UEBUNG_FEST=window.KC_SCHULUNG_FEST===true;
+if(KC_UEBUNG_FEST){
+  const fest=m=>Object.defineProperty(m,"trainingMode",{get:()=>true,set(){},enumerable:true,configurable:true});
+  let master=fest(state.master);
+  Object.defineProperty(state,"master",{get:()=>master,set(m){master=fest(m)},enumerable:true});
+  saveMaster();
+}
 if(window.KCSyncConnection?.config?.registerId&&window.KCSyncConnection.config.registerId!==previousMaster.registerId)saveMaster();
 // KC-KASSE-NAME-AUS-KENNUNG (Wunsch Hansi 08.12.2026 „vorbelegen – es darf nix verwechselt werden“): Der Kassenname (Kopfzeile, Bon,
 // X-Bericht) stand ab Werk auf jedem Tablet auf „Kasse 1“ – auch auf KASSE-02. Er folgt jetzt der Kennung vom Kopplungs-Zettel:
@@ -5665,13 +5675,13 @@ updateRushWakeLock();
 
 el("rushModeBtn").onclick=()=>{
   const activating=!state.master.rushMode;
-  if(activating&&state.master.trainingMode&&state.cart.length){setSystemHint(TRAINING_BON_OFFEN,"warn");notify("warning",TRAINING_BON_OFFEN,"training-bon-offen",6000);return}
+  if(activating&&state.master.trainingMode&&!KC_UEBUNG_FEST&&state.cart.length){setSystemHint(TRAINING_BON_OFFEN,"warn");notify("warning",TRAINING_BON_OFFEN,"training-bon-offen",6000);return}
   state.master.rushMode=activating;
-  if(activating&&state.master.trainingMode){state.master.trainingMode=false;notify("warning","Trainingsmodus wurde beendet, weil Stoßzeiten aktiviert wurden","training-rush-exclusive",5000)}
+  if(activating&&state.master.trainingMode&&!KC_UEBUNG_FEST){state.master.trainingMode=false;notify("warning","Trainingsmodus wurde beendet, weil Stoßzeiten aktiviert wurden","training-rush-exclusive",5000)}
   if(state.master.rushMode){clearTimeout(screenSaverTimer);if(screenSaverActive)hideScreenSaver()}else resetScreenSaverTimer();
   updateRushWakeLock();
   saveMaster();applyModes();renderCategories();renderProducts();
-  setSystemHint(state.master.rushMode?"Stoßzeiten aktiv – Trainingsmodus und automatische Displayabdunklung sind pausiert":"Normalbetrieb aktiv");
+  setSystemHint(state.master.rushMode?(KC_UEBUNG_FEST?"Stoßzeiten aktiv – Übung läuft weiter, automatische Displayabdunklung ist pausiert":"Stoßzeiten aktiv – Trainingsmodus und automatische Displayabdunklung sind pausiert"):"Normalbetrieb aktiv");
 };
 
 el("resetWorkspaceBtn")?.addEventListener("click",()=>{workspaceDraft=defaultWorkspace();renderWorkspaceEditor()});
@@ -5682,7 +5692,7 @@ el("professionalWorkspaceBtn")?.addEventListener("click",()=>workspacePreset("pr
 // KC-KASSE-TRAINING-LEERER-BON (19.12.2026): Mit offenem Bon wird nicht zwischen Übung und echtem Verkauf gewechselt -
 // sonst würde ein echter Bon als Übungsbon gebucht (Geld in der Kasse, kein Umsatz) oder umgekehrt.
 const TRAINING_BON_OFFEN="Erst den offenen Bon abschließen oder verwerfen – dann lässt sich der Trainingsmodus umschalten.";
-function setTrainingMode(active){if(active&&state.master.rushMode){setSystemHint("Trainingsmodus ist während Stoßzeiten nicht verfügbar","warn");return false}if(!!active!==!!state.master.trainingMode&&state.cart.length){setSystemHint(TRAINING_BON_OFFEN,"warn");notify("warning",TRAINING_BON_OFFEN,"training-bon-offen",6000);return false}if(!!active!==!!state.master.trainingMode){resetDiscount();renderCart();}state.master.trainingMode=!!active;saveMaster();applyModes();setSystemHint(state.master.trainingMode?"Testmodus aktiv – keine echten Umsätze":"Testmodus beendet – Produktivmodus aktiv",state.master.trainingMode?"warn":"ok");return true}
+function setTrainingMode(active){if(KC_UEBUNG_FEST){if(!active)setSystemHint("Schulung: Übungsmodus bleibt an");return !!active}if(active&&state.master.rushMode){setSystemHint("Trainingsmodus ist während Stoßzeiten nicht verfügbar","warn");return false}if(!!active!==!!state.master.trainingMode&&state.cart.length){setSystemHint(TRAINING_BON_OFFEN,"warn");notify("warning",TRAINING_BON_OFFEN,"training-bon-offen",6000);return false}if(!!active!==!!state.master.trainingMode){resetDiscount();renderCart();}state.master.trainingMode=!!active;saveMaster();applyModes();setSystemHint(state.master.trainingMode?"Testmodus aktiv – keine echten Umsätze":"Testmodus beendet – Produktivmodus aktiv",state.master.trainingMode?"warn":"ok");return true}
 el("trainingModeBtn").onclick=()=>setTrainingMode(!state.master.trainingMode);
 el("trainingModeTopBtn").onclick=()=>setTrainingMode(!state.master.trainingMode);
 el("exitTrainingModeBtn")?.addEventListener("click",()=>setTrainingMode(false));
