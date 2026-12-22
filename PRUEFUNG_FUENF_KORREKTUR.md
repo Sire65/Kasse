@@ -1,4 +1,4 @@
-# Korrekturen aus PRÜFUNG FÜNF (r143–r160)
+# Korrekturen aus PRÜFUNG FÜNF (r143–r161)
 
 Build **0.31.3.6-r143-fuenf**, Stand 21.12.2026. Baut auf r142 (Paket G, `d499cac`) auf.
 Befunde: `PRUEFUNG_FUENF.md` (Zweig `claude/pruefung-fuenf`). Eingespielt wird erst nach Freigabe durch den Betreiber.
@@ -464,3 +464,26 @@ Prüfung: `tests/pruefung-fuenf-niedrig-c.test.cjs` mit 41 Prüfungen (Import-Ke
 - [x] Korrekturen an der Quelle, Kasse/Manager und Schulung gleich
 - [x] Build angehoben (r160; Import-Kern 0.5.6, Sonderbuchungen 1.0.7, Manifest)
 - [x] Test grün, Gegenprobe rot, in der CI-Liste
+
+# r161 – Sicherheit: N9, N10, N11
+
+| Nr. | Befund | Korrektur an der Quelle |
+|---|---|---|
+| N9 | Der Hash der Hauptverwalter-PIN stand in der Vollsicherung des Tablets, unverschlüsselt in den Downloads und per HTTP an den Mini-PC. Bei vier Stellen ist er sofort zurückzurechnen. | `baueVollsicherung` (Kasse und Schulung): Die Sicherung trägt `superAdminAccess` nicht mehr (`ohneVerwalterFreigabe: true`). `applyConfig` behält beim Zurückspielen die eigene Freigabe des Geräts. Ein neues Freigabepaket gewinnt weiterhin. Ein neues Gerät bekommt die Freigabe wie bisher über das Freigabepaket des PC-Managers. |
+| N10 | Der Text persönlicher Mitglieder-Nachrichten blieb nach der Zustellung im Befehl liegen, auf dem Mini-PC dauerhaft und in der Cloud 14 Tage. | Manager-Dienst: `_nachrichtTextNachZustellungEntfernen` ersetzt den Befehl nach der Quittung der Kasse (bzw. dem Abholen ohne Quittung) durch die reine Kennung `{id, entfernt:true}`. Das Verteilen von „gelesen“ an die anderen Kassen bleibt erhalten. Beim Start wird Altes bereinigt. Cloud: Migration `20261222_kc_stand_auftrag_nachricht_entfernen.sql` mit einem Auslöser beim Erledigen und einer einmaligen Bereinigung. Es wird nichts gelesen, gezählt oder ausgegeben (Regel 19), keine neue Tabelle. |
+| N11 | Der Kassenschlüssel blieb als `?kcToken=…` in Adresszeile, Verlauf und Lesezeichen. | `kc-sync-connection.js` 0.3.1: Sobald der Schlüssel im Gerätespeicher liegt, wird er per `history.replaceState` aus der Adresse genommen. Die übrigen Angaben bleiben. Ist der Speicher voll, bleibt er stehen, sonst wäre die Kasse nach dem Neuladen ohne Verbindung. |
+
+**Handgriff nach Marktschluss:** In Supabase die Migration `20261222_kc_stand_auftrag_nachricht_entfernen.sql` ausführen. Bis dahin gilt N10 nur für den Mini-PC.
+
+**Grenzen:** Ältere Sicherungsdateien, die schon in den Downloads liegen, enthalten den Hash weiterhin. Wer sie nicht mehr braucht, löscht sie. Der Schlüssel geht beim Aufruf des Kassendienstes weiter als `?token=` mit, auf dem eigenen Netz, also nicht in Verlauf oder Lesezeichen.
+
+Prüfung: `tests/pruefung-fuenf-sicherheit.test.cjs` mit 39 Prüfungen (Manager-Dienst mit eigener Test-Nachricht in leerer Datenbank, Browser für Kasse und Schulung, Migration). Gegen r160 schlagen 13 Prüfungen fehl. Die berührten Alt-Tests (Sicherung, Nachricht, Fernbefehl, Kennung, Kopplung) sind grün.
+
+`kassen-start-datenwege` und `kassen-start-dauerhaft` sind in dieser Testumgebung rot, aber auf main (r160) genauso. Sie stehen nicht in der CI. Das ist ein bestehender Befund, nicht r161.
+
+## Definition of Done (r161)
+
+- [x] Korrekturen an der Quelle, Kasse und Schulung gleich
+- [x] Build angehoben (r161; Verbindungsmodul 0.3.1)
+- [x] Test grün, Gegenprobe rot, in der CI-Liste
+- [ ] Cloud-Migration ausgeführt (Betreiber, nach Marktschluss)

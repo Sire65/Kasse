@@ -3490,12 +3490,14 @@ function normalizeIncomingConfig(raw){
 }
 function applyConfig(pkg){
   const incomingMaster=pkg.master||{},incomingReceipt=incomingMaster.receipt||{};
+  const kcEigeneFreigabe=state.master.superAdminAccess;   // KC-F-N9: Sicherungen tragen keine Verwalter-Freigabe mehr
   // r144 (PRUEFUNG_FUENF H8/H4): die Bonnummer dieser Kasse wird nie kleiner - eine aeltere Sicherung oder Konfiguration
   // haette sonst schon gemeldete Nummern ein zweites Mal vergeben.
   const kcAlteKasse=state.master.registerId,kcAlteBonNr=Number(state.master.nextBon)||0;
   state.master={...DEFAULTS,...incomingMaster,clubName:safeText(incomingMaster.clubName||DEFAULTS.clubName,100),clubLogo:safeImage(incomingMaster.clubLogo||"assets/kochmuetze-weiss.png"),eventName:safeText(incomingMaster.eventName||DEFAULTS.eventName,100),registerId:safeId(incomingMaster.registerId,DEFAULTS.registerId),registerName:safeText(incomingMaster.registerName||DEFAULTS.registerName,80),operatorName:safeText(incomingMaster.operatorName||DEFAULTS.operatorName,80),receipt:{...DEFAULTS.receipt,...incomingReceipt,head1:safeText(incomingReceipt.head1||DEFAULTS.receipt.head1,120),head2:safeText(incomingReceipt.head2||DEFAULTS.receipt.head2,120),foot1:safeText(incomingReceipt.foot1||DEFAULTS.receipt.foot1,200)}};
   {const ausBons=_txCache.reduce((m,r)=>{const nr=String(r.bonNumber??r.bon??"");return r.registerId===state.master.registerId&&/^\d+$/.test(nr)?Math.max(m,Number(nr)):m},0);
    state.master.nextBon=Math.max(Number(state.master.nextBon)||1,state.master.registerId===kcAlteKasse?kcAlteBonNr:0,ausBons+1)}
+  if(incomingMaster.superAdminAccess==null&&kcEigeneFreigabe)state.master.superAdminAccess=kcEigeneFreigabe;
   normalizeOperatorProfiles();state.operatorConfirmedForSale=state.master.requireOperatorConfirmation!==true;GROUPS=pkg.groups.map(sanitizeGroup);
   PRODUCTS=pkg.products.map(sanitizeProduct);
   PACKAGES=Array.isArray(pkg.packages)?pkg.packages.map(sanitizePackage):PACKAGES;
@@ -3865,8 +3867,13 @@ function schreibeGeldAblagen(ablagen){
     if(typeof wert==="string")localStorage.setItem(schluessel,wert);else localStorage.removeItem(schluessel);
   });
 }
+// KC-F-N9 (22.12.2026, Prüfung fünf): Die Sicherung enthielt den Hash der Hauptverwalter-PIN (superAdminAccess). Bei einer
+// vierstelligen PIN ist der in Sekunden zurückzurechnen – und die Sicherung liegt unverschlüsselt in den Downloads bzw. geht per
+// HTTP an den Mini-PC. Sie trägt ihn jetzt nicht mehr. Beim Zurückspielen behält das Gerät seine eigene Freigabe (applyConfig);
+// ein neues Gerät bekommt sie wie immer über das Freigabepaket des PC-Managers.
 async function baueVollsicherung(){
   const pkg=await buildConfigPackage(true);
+  pkg.master={...pkg.master};delete pkg.master.superAdminAccess;pkg.ohneVerwalterFreigabe=true;
   const backup={format:"KCB_BACKUP_1",formatVersion:6,createdAt:new Date().toISOString(),geldAblagen:leseGeldAblagen(),config:pkg,transactions:readTransactions(),trainingTransactions:readTrainingTransactions(),voids:safeArray("kc_voids_v040"),withdrawals:await kcEntnahmenMitFotos(safeArray(WITHDRAWAL_KEY)),discountAudit:safeArray("kc_discount_audit_v020"),closings:safeArray(CLOSING_KEY)};
   backup.checksum=await sha256Hex(JSON.stringify(backup));
   return backup;
