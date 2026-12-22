@@ -94,7 +94,7 @@ function neueBruecke(opt = {}) {
   ok(/Seit \d\d:\d\d Uhr wurde nichts mehr nach Hause gesendet/.test(h) && /KC Kasse starten/.test(h), 'PC-Manager: seit wann + was tun');
   const g = html({ standName: 'Weihnachtsmarkt', verbunden: true, haengt: false });
   ok(/>verbunden</.test(g) && !/hängt/.test(g), 'PC-Manager: normal -> „verbunden“ wie bisher');
-  ok(fs.readFileSync(path.join(__dirname, '../pc-manager/index.html'), 'utf8').includes('kc-stand-bruecke-manager.js?build=1.3.1'), 'PC-Manager lädt die neue Fassung (build 1.3.1)');
+  ok(fs.readFileSync(path.join(__dirname, '../pc-manager/index.html'), 'utf8').includes('kc-stand-bruecke-manager.js?build=1.3.2'), 'PC-Manager lädt die neue Fassung (build 1.3.1)');
 
   console.log(fehler ? `\n${fehler} FEHLER` : '\nStand-Brücke-Wächter: alles bestanden'); process.exit(fehler ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

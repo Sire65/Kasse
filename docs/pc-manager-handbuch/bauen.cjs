@@ -15,8 +15,8 @@
 const NAME_VERWALTUNG = 'Verwaltung';        // Knopf + Überschrift, pc-manager/kc-admin-center.js
 const NAME_HAUPTROLLE = 'Hauptverwalter';    // Seite „…-Zugang“, pc-manager/index.html (Notfallzugang)
 // ======================================================================================================
-const STAND = '17.12.2026';
-const HANDBUCH_VERSION = 'Version 1';
+const STAND = '22.12.2026';
+const HANDBUCH_VERSION = 'Version 1.1';
 
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
@@ -128,7 +128,7 @@ async function vorschau(browser, pdfDatei, ordner) {
     const tausch = (t) => t.replace(/\{\{(\w+)\}\}/g, (g, n) => (n in ersetzen ? ersetzen[n] : g));
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n; (n = w.nextNode());) n.nodeValue = tausch(n.nodeValue);
-    document.title = `PC-Manager – Handbuch · Version 1 · ${ersetzen.VERSION} · Stand ${ersetzen.STAND}`;
+    document.title = `PC-Manager – Handbuch · Version 1.1 · ${ersetzen.VERSION} · Stand ${ersetzen.STAND}`;
     const rest = document.body.innerText.match(/\{\{\w+\}\}/g);
     if (rest) throw new Error('Platzhalter ohne Wert: ' + rest.join(', '));
   }, ersetzen);

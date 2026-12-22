@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 22.12.2026, Programmstand in diesem Repo: r170** (`0.31.3.6-r170-bonangaben`; r169 ist PR #260, noch offen). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 22.12.2026, Programmstand in diesem Repo: r170** (`0.31.3.6-r171-bedientempo`; r169 ist PR #260, noch offen). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -11,6 +11,9 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 
 - [x] r163–r166 (PR #254): Wechselgeld halbe-halbe je Kasse (M3), keine halbe Portion bei Happy Hour oder Aktion (N1), Kassennummer in der Rechnungsnummer (N2), Programmstand je Bon (N14), N24 dokumentiert.
 - [x] r167 (PR #255): Schulungskasse aus der echten Kasse gebaut (N25). Ohne Feierabend, Übungsmodus fest.
+
+- [x] r170 (PR #262): Angaben auf dem Bon, TSE vorbereitet, Entnahme „Bank / Tresor“.
+- [x] r171: Inhalt von r169 (PR #260) und Abschnitt „Bedienung am Tablet“ in der Statistik (Abschnitt 5).
 
 ## 2. Fehler, gefunden am 22.12.
 
@@ -29,6 +32,7 @@ Behoben und eingespielt mit r168 (PR #257). Einzelheiten: `PRUEFUNG_FUENF_KORREK
 - [x] Migration `20261221_kc_pcm_tabellen_sperrliste.sql` (M16)
 - [x] Migration `20261222_kc_stand_auftrag_nachricht_entfernen.sql` (N10)
 - [ ] Im Betrieb ansehen: eine Geldübergabe zweimal senden – die zweite Antwort ist OK, der Status bleibt
+- [ ] Migration `20261222_kc_kassen_statistik_tempo_lesen.sql` (r171): nur Lese-Funktion mit sechs Feldern, damit der PC-Manager die Bedienung auch zu Hause zeigt. Am Stand nicht nötig
 
 **Am Stand-PC** (aus den Chats übernommen, vor Ort nicht geprüft)
 - [ ] Sicherung auf USB und zweite Kopie, bevor Tablets geleert werden
@@ -38,7 +42,7 @@ Behoben und eingespielt mit r168 (PR #257). Einzelheiten: `PRUEFUNG_FUENF_KORREK
 - [ ] Verzehraufstellung mit echten Daten prüfen
 
 **Am Tablet ausprobieren** (aus den Chats übernommen)
-- [ ] r163–r170: zuerst PC-Manager, dann Kassen aktualisieren. Die Prüfpunkte stehen je Build in `PRUEFUNG_FUENF_KORREKTUR.md`
+- [ ] r163–r171: zuerst PC-Manager, dann Kassen aktualisieren. Die Prüfpunkte stehen je Build in `PRUEFUNG_FUENF_KORREKTUR.md`
 - [ ] Schulungskasse am iPad: Scannen im Vollbild (Befund 09.09.2026)
 - [ ] Bon-Zeile, Favoriten, Warnung bei Ausfall des Kassen-PCs, Schulungssperre, persönliche Einstellungen
 
@@ -62,8 +66,10 @@ Mit dem Steuerberater ist noch nichts geklärt. Die folgenden Punkte stammen aus
 - [ ] Artikelseite im PC-Manager bei 1280 px Fensterbreite 25 px zu breit
 - [ ] Kurzanleitung als PDF neu bauen (Entnahmegrund „Bank / Tresor“ steht schon im Text)
 - [ ] N20, Teil Regel 3: Ausgabegefäß-Modul umhüllt den Rezept-Kern (Architekturentscheidung)
-- [ ] Statistik im PC-Manager zeigt den Warengruppen-Wechsel noch nicht
-- [ ] Handbuch: Kapitel Artikel, Etiketten, Sicherung; Rest-Texte „Admin“ im PC-Manager
+- [x] Statistik im PC-Manager: Bedienung am Tablet – Wechsel der Warengruppe, Hänger, Bon-Speicherung (r171, `KASSE_HAENGER_MESSUNG.md`)
+- [ ] Club-App zeigt die Bedienung am Tablet noch nicht (anderes Repo)
+- [x] Handbuch: Kapitel 8 Artikel, Etiketten, Sicherung; Rest-Texte „Admin“ im PC-Manager ersetzt (aus r169, PR #260)
+- [ ] Geplanter Preis: Steht ein Artikel in der Preishistorie, überschreibt sie beim nächsten Öffnen einen im Reiter „Verkauf“ geänderten Preis (`applyScheduledPrices`, gefunden mit r169; im Handbuch 8.2 beschrieben)
 
 ## 6. Entschieden, nicht ändern
 

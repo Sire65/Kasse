@@ -1,6 +1,6 @@
 {
-  "versionszeile": "KC MarktKasse · V0.31.3.6 · Stand r118 · 18.12.2026 · Prüfhinweise",
-  "versionsHinweis": "Programmstand r118 vom 18.12.2026 (0.31.3.6-r118-verwaltung) – dieselbe Nummer steht an jeder Kasse unter „Version“.\n\nV0.31.3.6 Repair 63 · Symbol- und Aktivierungscode-Parität Candidate · TV-Präsentation im Manager · CONDITIONAL\n\nREL-006: Der TV-Präsentationsbereich benötigt vor der Freigabe einen Browser- und Bildschirm-Rundlauf.",
+  "versionszeile": "KC MarktKasse · V0.31.3.6 · Stand r169 · 22.12.2026 · Prüfhinweise",
+  "versionsHinweis": "Programmstand r169 vom 22.12.2026 (0.31.3.6-r169-wechsel) – dieselbe Nummer steht an jeder Kasse unter „Version“.\n\nV0.31.3.6 Repair 63 · Symbol- und Aktivierungscode-Parität Candidate · TV-Präsentation im Manager · CONDITIONAL\n\nREL-006: Der TV-Präsentationsbereich benötigt vor der Freigabe einen Browser- und Bildschirm-Rundlauf.",
   "menue": [
     {
       "gruppe": "▣ Stammdaten",
@@ -49,6 +49,7 @@
       "punkte": [
         "Auswertungen",
         "Kassenprotokoll",
+        "Finanzamt-Export (DSFinV-K)",
         "Umsatzdaten importieren",
         "Datei entschlüsseln",
         "Datenaustausch",
@@ -93,12 +94,16 @@
     "17-dashboard",
     "18-statistik",
     "19-auswertungen",
-    "20-artikel"
+    "20-artikel",
+    "22-artikel-grunddaten",
+    "23-preishistorie",
+    "24-etiketten",
+    "25-sicherung"
   ],
   "abgewiesen": [
     "https://ptblnpiroqftcvlsrhac.supabase.co/rest/v1/",
     "https://raw.githubusercontent.com/Sire65/Kasse/main/latest-release-manifest.json"
   ],
   "seitenfehler": [],
-  "aufgenommen": "2026-12-18T04:39:52.532Z"
+  "aufgenommen": "2026-12-22T17:40:46.520Z"
 }

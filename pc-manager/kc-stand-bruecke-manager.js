@@ -57,7 +57,7 @@
       ort.innerHTML = '<div style="font-weight:700">📶 4G-Verbrauch anzeigen (einmalig einrichten)</div>'
         + '<div class="hint" style="margin:4px 0 8px">Der PC liest dann einmal pro Stunde den Zähler des TP-Link-Routers und zeigt ihn hier und zu Hause an. Das Passwort bleibt nur auf diesem PC.</div>'
         + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">'
-        + '<label>Router-Admin-Passwort<br><input type="password" id="kcRtPass" autocomplete="off" style="min-width:200px"></label>'
+        + '<label>Router-Passwort<br><input type="password" id="kcRtPass" autocomplete="off" style="min-width:200px"></label>'
         + '<label>Datenvolumen (GB)<br><input type="number" id="kcRtVol" value="100" min="1" style="width:90px"></label>'
         + '<label>Router-Adresse<br><input id="kcRtAdr" value="192.168.1.1" style="width:130px"></label>'
         + '<button type="button" class="primary" id="kcRtSpeichern">Speichern und testen</button></div><div id="kcRtMeldung" style="margin-top:6px"></div>';
@@ -104,7 +104,7 @@
     const d = s.daten;
     if (!d.eingerichtet) {
       inhalt.innerHTML = 'Dieser PC sendet <strong>nichts</strong> nach Hause. Soll der PC-Manager zu Hause die Buchungen dieses Stands sehen, '
-        + 'einmal hier den PC als Stand anmelden (dazu oben bei Supabase als Admin angemeldet sein).';
+        + 'einmal hier den PC als Stand anmelden (dazu oben bei Supabase als Hauptverwalter angemeldet sein).';
       knoepfe.innerHTML = '<button type="button" class="primary" id="kcSbAnmelden">🌐 Diesen PC als Stand anmelden</button>';
       el('kcSbAnmelden').onclick = anmelden;
       return;
@@ -176,13 +176,13 @@
 
   async function anmelden() {
     const sb = global.KCSupabase;
-    if (!sb || !sb.istAngemeldet || !sb.istAngemeldet()) { alert('Bitte zuerst oben im PC-Manager bei Supabase anmelden (Admin-Konto).'); return; }
+    if (!sb || !sb.istAngemeldet || !sb.istAngemeldet()) { alert('Bitte zuerst oben im PC-Manager bei Supabase anmelden (Hauptverwalter-Konto).'); return; }
     const name = prompt('Name des Stands (erscheint zu Hause):', 'Weihnachtsmarkt');
     if (!name) return;
     let neu;
     try { neu = await sb.rufeFunktionAuf('kc_stand_anlegen', { p_name: name }); }
     catch (e) {
-      alert(/nur_fuer_admins/.test(e.message) ? 'Anmelden nicht möglich: Ihr Supabase-Konto ist kein Admin des Vereins.\n\nLösung: mit einem Admin-Konto anmelden.'
+      alert(/nur_fuer_admins/.test(e.message) ? 'Anmelden nicht möglich: Ihr Supabase-Konto ist kein Hauptverwalter des Vereins.\n\nLösung: mit einem Hauptverwalter-Konto anmelden.'
         : /kc_stand_anlegen|function|404/i.test(e.message) ? 'Supabase kennt die Stand-Brücke noch nicht.\n\nLösung (Betreuer): supabase/migrations/20261113_kc_stand_bruecke.sql einspielen.'
         : `Anmelden fehlgeschlagen: ${e.message}\n\nLösung: Internet prüfen und erneut versuchen.`);
       return;
