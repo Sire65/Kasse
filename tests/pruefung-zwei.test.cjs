@@ -22,7 +22,7 @@ async function swLauf(datei, { frueher, fehlschlag }) {
     open: async (k) => { if (!speicher.has(k)) speicher.set(k, new Set()); const set = speicher.get(k); return { add: async (req) => { if (fehlschlag(String(req.url))) throw new Error('kein Netz'); set.add(String(req.url)); }, keys: async () => [], delete: async () => true, put: async () => {} }; },
     keys: async () => [...speicher.keys()], delete: async (k) => speicher.delete(k), match: async () => undefined,
   };
-  const self = { addEventListener: (art, fn) => { h[art] = fn; }, skipWaiting: async () => { uebersprungen = true; }, clients: { claim: async () => {} }, location: { href: 'http://x/pos/service-worker.js' } };
+  const self = { addEventListener: (art, fn) => { h[art] = fn; }, skipWaiting: async () => { uebersprungen = true; }, clients: { claim: async () => {}, matchAll: async () => [] /* r176: keine Kasse offen -> sofort übernehmen */ }, registration: { active: frueher ? {} : null, scope: 'http://x/pos/' }, location: { href: 'http://x/pos/service-worker.js' } };
   const box = { self, caches, console: { warn() {}, log() {}, error() {} }, Request: function (url) { this.url = url; }, URL, Response: { error: () => ({}) }, fetch: async () => { throw new Error('kein Netz'); }, setTimeout, location: self.location };
   vm.createContext(box); vm.runInContext(lies(datei) + '\n;this.__CACHE=CACHE;this.__ASSETS=ASSETS;', box);
   let fehler = null, warte = null; h.install({ waitUntil: (p) => { warte = p; } });

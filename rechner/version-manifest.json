@@ -6,12 +6,12 @@
   "displayVersion": "Rechner 1.0.0 · Kasse V0.31.3.6 Repair 12 · Bilderversion 3",
   "basisKasse": {
     "version": "0.31.3.6.12",
-    "betriebsBuild": "0.31.3.6-r175-betrag-komma"
+    "betriebsBuild": "0.31.3.6-r176-entscheidungen"
   },
   "quellen": {
-    "pos/index.html": "c5088d5306da4c6e",
-    "pos/service-worker.js": "31ff01be22bf406e",
+    "pos/index.html": "ee54853e3445f45e",
+    "pos/service-worker.js": "1f152477a080a767",
     "pos/manifest.webmanifest": "767a46d347920e45",
-    "pos/version-manifest.json": "d86070d1a357f810"
+    "pos/version-manifest.json": "ffed9831e138aa38"
   }
 }

@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 23.12.2026, Programmstand in diesem Repo: r175** (`0.31.3.6-r175-betrag-komma`; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 23.12.2026, Programmstand in diesem Repo: r176** (`0.31.3.6-r176-entscheidungen`, noch nicht eingespielt; r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -20,8 +20,11 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r173 eingespielt (PR #265, 23.12.)
 - [x] r175 (PR #267): Betragsfelder im Artikelformular des PC-Managers verstehen Komma und Punkt, unabhängig von der Systemsprache; Test `pruefung-fuenf-manager-speichern` wartet auf die Fenster-Entscheidung (schlug gelegentlich fehl)
 - [ ] Am Stand prüfen (r173): Tablet über http – Verkauf und Hauptverwalter-PIN; halbe Portion reklamieren
-- [ ] Entscheidungen aus der siebten Prüfung (Liste in `PRUEFUNG_SIEBEN_KORREKTUR.md`, Abschnitt „Nicht geändert“): Testmodus für jeden Bediener, Reklamation zum Aktionspreis, EC-Taste und Schalter „Kartenzahlung“, Reiter „Core-Katalog“, Sende-Warteschlange in der Vollsicherung
-- [ ] Entscheidung Betreiber: Repo auf privat stellen? Vorher Pages und Selbst-Update der Kassen-PCs prüfen
+- [x] Entscheidungen aus der siebten Prüfung: am 23.12. entschieden. Umgesetzt mit r176 (`ENTSCHEIDUNGEN_23_12.md`): Reklamation zum bezahlten Preis vom Bon, EC-Taste und Schalter „Kartenzahlung“ ausgeblendet, Reiter „Core-Katalog“ nur für den Hauptverwalter, „Umsatz“-Zahlen mit Namen und „i“, Update der Kasse in einem Schritt. „So lassen“: siehe Abschnitt 6
+- [x] Entscheidung Betreiber 23.12.: Das Repo bleibt öffentlich (Abschnitt 6)
+- [ ] r176: Branch `claude/pensive-wozniak-yu5bg9`. Einspielen erst nach Zustimmung des Betreibers, wenn alle Prüfungen grün sind
+- [ ] Am Stand prüfen (r176): Happy-Hour-Artikel mit Bon reklamieren; Update an zwei Tablets beobachten; als Kassenwart fehlt der Reiter „Core-Katalog“
+- [ ] Noch nicht entschieden: Sende-Warteschlange in der Vollsicherung (aus der siebten Prüfung)
 - [ ] Fernseher-Präsentation und Ausweise: Einverständnis der Mitglieder für die Fotos klären
 
 ## 2. Fehler, gefunden am 22.12.
@@ -75,7 +78,8 @@ Mit dem Steuerberater ist noch nichts geklärt. Die folgenden Punkte stammen aus
 - [x] Signierung von Storno, Reklamation, Trinkgeld und Entnahme vorbereitet (r170). Nur mit Nachbau geprüft, nicht mit echter TSE
 - [ ] Vor dem Echtbetrieb mit TSE: Signaturliste vom localStorage in die IndexedDB
 - [ ] Artikelseite im PC-Manager bei 1280 px Fensterbreite 25 px zu breit
-- [ ] Kurzanleitung als PDF neu bauen (Entnahmegrund „Bank / Tresor“ steht schon im Text)
+- [ ] Kurzanleitung als PDF neu bauen (Entnahmegrund „Bank / Tresor“ und „EC-Taste ausgeblendet“ stehen schon im Text)
+- [ ] Reklamation mit Bon: Bons der anderen Kasse sind nicht wählbar (nur die Bons auf dem eigenen Tablet). Ohne Bon gilt weiter der heutige Normalpreis
 - [ ] N20, Teil Regel 3: Ausgabegefäß-Modul umhüllt den Rezept-Kern (Architekturentscheidung)
 - [x] Statistik im PC-Manager: Bedienung am Tablet – Wechsel der Warengruppe, Hänger, Bon-Speicherung (r171, `KASSE_HAENGER_MESSUNG.md`)
 - [ ] Club-App zeigt die Bedienung am Tablet noch nicht (anderes Repo)
@@ -84,7 +88,10 @@ Mit dem Steuerberater ist noch nichts geklärt. Die folgenden Punkte stammen aus
 
 ## 6. Entschieden, nicht ändern
 
-- EC-Karte: nein, nur bar (22.12.2026)
+- EC-Karte: nein, nur bar (22.12.2026). Taste und Schalter sind ab r176 ausgeblendet, der Code bleibt (23.12.2026)
+- Testmodus kann jeder Bediener einschalten – bleibt so (23.12.2026)
+- PIN-Prüfwert ohne Salz und Fernbefehle ohne Signatur – bleiben so, geringes Risiko im Standnetz (23.12.2026)
+- Das Repo bleibt öffentlich (23.12.2026). Deshalb weiter: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen
 - Akku-Anzeige bleibt, wie sie ist (22.12.2026)
 - Tablet-Neustart ohne Kassen-PC bleibt so (22.12.2026). Am Stand: Ist der Mini-PC aus, Tablets anlassen und nicht neu laden
 - N24: Tippflächen bleiben, wie sie sind

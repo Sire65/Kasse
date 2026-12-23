@@ -21,7 +21,7 @@ for (const [datei, pfad, schulung] of [['pc-manager/kc-dsfinvk-export.js', '/pc-
   let E; try { E = lade(datei, pfad); } catch (e) { pr(`${datei}: lädt`, false, e.message); continue; }
   const ohneBons = lauf([]), alle = lauf(F.BONS), teil = lauf(F.BONS.slice(1));
   const hat = (b, voll) => /kc-dsf-zuhause/.test(E.berichtHtml(b, voll));
-  pr(`${datei}: Modul 1.2.2`, E.VERSION === '1.2.2');
+  pr(`${datei}: Modul 1.2.3`, E.VERSION === '1.2.3');
   if (!schulung) {
     pr(`${datei}: zu Hause, Abschlüsse da, 0 Bons → deutlicher Hinweis „keine Bons – am Stand-PC exportieren“`,
       hat(ohneBons, false) && /keine Bons vor/.test(E.berichtHtml(ohneBons, false)) && /KC_Manager_Start\.cmd/.test(E.berichtHtml(ohneBons, false)), String(typeof E.zuhauseHinweis));
@@ -36,7 +36,7 @@ for (const [datei, pfad, schulung] of [['pc-manager/kc-dsfinvk-export.js', '/pc-
     pr(`${datei}: Schulung zeigt den Hinweis nie (fragt den Dienst nie)`, !hat(ohneBons, false));
   }
 }
-for (const d of ['pc-manager', 'schulung/pc-manager']) pr(`${d}: index.html lädt kc-dsfinvk-export.js 1.2.2`, lies(d + '/index.html').includes('kc-dsfinvk-export.js?build=1.2.2'));
+for (const d of ['pc-manager', 'schulung/pc-manager']) pr(`${d}: index.html lädt kc-dsfinvk-export.js 1.2.3`, lies(d + '/index.html').includes('kc-dsfinvk-export.js?build=1.2.3'));
 pr('Kasse und Schulung: Export-Modul gleich', lies('pc-manager/kc-dsfinvk-export.js') === lies('schulung/pc-manager/kc-dsfinvk-export.js'));
 console.log(`\n${n - f}/${n} Prüfungen bestanden`);
 process.exit(f ? 1 : 0);

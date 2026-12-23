@@ -78,6 +78,8 @@ button,input,select,textarea{font:inherit}.app{min-height:100vh}.header{height:8
 .closing-manager-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
 .closing-pair{border:1px solid #d5dbe2;border-radius:8px;padding:10px;margin-bottom:8px;background:#fafbfc}
 .diff-ok{color:#15942a;font-weight:900}.diff-warn{color:#c82c25;font-weight:900}
+/* KC-PCM-CORE-KATALOG-HAUPTVERWALTER (r176): ausgeblendet heißt ausgeblendet – auch wenn die Seite gerade „active“ ist */
+[data-nur-hauptverwalter][hidden]{display:none!important}
 body.role-cashier .nav:not([data-view="closing"]):not([data-view="cashprep"]):not([data-view="dashboard"]){display:none}
 body.role-cashier .nav-group:not([data-nav-group="operation"]){display:none}
 @media(max-width:900px){.closing-manager-grid{grid-template-columns:1fr}}

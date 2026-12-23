@@ -542,7 +542,9 @@ function cleanTransaction(row){return window.KCSalesImportCore?.transaction?.(ro
 
 const MANAGER_FEATURES=[
   {key:"cashPayment",label:"Barzahlung",group:"Zahlung",locked:true,default:true,help:"Pflichtfunktion für den Verkaufsabschluss."},
-  {key:"showCard",label:"Kartenzahlung",group:"Zahlung",default:true},
+  // KC-KASSE-EC-AUSGEBLENDET (r176, Entscheidung Betreiber 23.12.2026: EC nur bar – Schalter ausblenden, Code bleibt).
+  // hidden:true = der Schalter wird nicht gezeigt und steht auf „aus“. Für EC später: hidden entfernen.
+  {key:"showCard",label:"Kartenzahlung",group:"Zahlung",default:false,hidden:true},
   {key:"showAccount",label:"Auf Konto",group:"Zahlung",default:true},
   {key:"showChange",label:"Rückgeldanzeige",group:"Zahlung",locked:true,default:true},
   {key:"requireChangeFlow",label:"Rückgeldablauf verpflichtend",group:"Zahlung",default:false},
@@ -561,8 +563,8 @@ const MANAGER_FEATURES=[
   {key:"autoFavorites",label:"Automatische Favoriten",group:"Darstellung",default:true},
   {key:"groupColorMode",label:"Warengruppenfarben",group:"Darstellung",default:true}
 ];
-function normalizeFeatureSettings(){MANAGER_FEATURES.forEach(f=>{if(typeof settings[f.key]!=="boolean")settings[f.key]=f.default!==false;if(f.locked)settings[f.key]=true});settings.cashPayment=true;settings.showChange=true}
-function renderFeatureConfig(){const root=el("featureConfigSections");if(!root)return;normalizeFeatureSettings();const groups={};MANAGER_FEATURES.forEach(f=>(groups[f.group]??=[]).push(f));root.innerHTML=Object.entries(groups).map(([group,items])=>`<article class="panel feature-config-card"><h3>${group}</h3><div class="feature-switch-list">${items.map(f=>`<div class="feature-switch-row"><div><strong>${f.label}</strong>${f.help?`<small>${f.help}</small>`:""}</div><label class="ios-switch ${f.locked?"locked":""}"><input type="checkbox" data-feature-key="${f.key}" ${settings[f.key]!==false?"checked":""} ${f.locked?"disabled":""}><span></span></label></div>`).join("")}</div></article>`).join("");root.querySelectorAll("[data-feature-key]").forEach(input=>input.onchange=()=>{settings[input.dataset.featureKey]=input.checked});const preview=el("featureDepositPreview");if(preview){const ids=["glasminus","zangeminus","glaszangebundleminus"];preview.innerHTML=ids.map(id=>{const a=articles.find(x=>x.id===id);return a?`<div class="feature-deposit-item"><img src="../pos/${escAttr(a.image||"assets/pfand_placeholder.svg")}" alt=""><div><strong>${escAttr(a.name)}</strong><span>${Number(a.price).toFixed(2).replace(".",",")} €</span><small>${escAttr(a.info?.important||"Rückgabeartikel")}</small></div></div>`:""}).join("")}}
+function normalizeFeatureSettings(){MANAGER_FEATURES.forEach(f=>{if(typeof settings[f.key]!=="boolean")settings[f.key]=f.default!==false;if(f.locked)settings[f.key]=true;if(f.hidden)settings[f.key]=false});settings.cashPayment=true;settings.showChange=true}
+function renderFeatureConfig(){const root=el("featureConfigSections");if(!root)return;normalizeFeatureSettings();const groups={};MANAGER_FEATURES.filter(f=>!f.hidden).forEach(f=>(groups[f.group]??=[]).push(f));root.innerHTML=Object.entries(groups).map(([group,items])=>`<article class="panel feature-config-card"><h3>${group}</h3><div class="feature-switch-list">${items.map(f=>`<div class="feature-switch-row"><div><strong>${f.label}</strong>${f.help?`<small>${f.help}</small>`:""}</div><label class="ios-switch ${f.locked?"locked":""}"><input type="checkbox" data-feature-key="${f.key}" ${settings[f.key]!==false?"checked":""} ${f.locked?"disabled":""}><span></span></label></div>`).join("")}</div></article>`).join("");root.querySelectorAll("[data-feature-key]").forEach(input=>input.onchange=()=>{settings[input.dataset.featureKey]=input.checked});const preview=el("featureDepositPreview");if(preview){const ids=["glasminus","zangeminus","glaszangebundleminus"];preview.innerHTML=ids.map(id=>{const a=articles.find(x=>x.id===id);return a?`<div class="feature-deposit-item"><img src="../pos/${escAttr(a.image||"assets/pfand_placeholder.svg")}" alt=""><div><strong>${escAttr(a.name)}</strong><span>${Number(a.price).toFixed(2).replace(".",",")} €</span><small>${escAttr(a.info?.important||"Rückgabeartikel")}</small></div></div>`:""}).join("")}}
 function ensureDepositReturnArticles(){const defs=[{id:"glasminus",name:"Glasrückgabe",category:"Pfand",price:-2,receiptText:"Glasrückgabe",image:"assets/pfandrueckgabe_version_3.png",color:"#9f1239",active:true,quantity:1,unit:"Stück",taxRate:19},{id:"zangeminus",name:"Feuerzange Rückgabe",category:"Pfand",price:-2,receiptText:"Feuerzange Rückgabe",image:"assets/feuerzange_placeholder.svg",color:"#9f1239",active:true,quantity:1,unit:"Stück",taxRate:19,info:{}},{id:"glaszangebundleminus",name:"Glas + Feuerzange Rückgabe",category:"Pfand",price:-4,receiptText:"Komplettrückgabe Glas + Feuerzange",image:"assets/pfand_bundle_placeholder.svg",color:"#9f1239",active:true,quantity:1,unit:"Bundle",taxRate:19,info:{}}];defs.forEach(d=>{const i=articles.findIndex(a=>a.id===d.id);if(i<0)articles.push(d);else articles[i]={...d,...articles[i],price:d.price,category:"Pfand"}})}
 
 // KC-MANAGER-SPEICHERN (r147, PRUEFUNG_FUENF M9): Vorher 31 setItem ohne Absicherung, kcm_sales (groß) vor den Abschlüssen.
@@ -654,6 +656,15 @@ document.querySelectorAll(".nav-group-toggle").forEach(toggle=>toggle.addEventLi
 // Seitenwechsel selbst. Zurück zur Hauptverwaltung nur mit frisch eingegebener Master-PIN.
 const KC_KASSENWART_ANSICHTEN=["closing","cashprep","dashboard"];
 function kcIstKassenwart(){return syncSettings?.role==="cashier"}
+// KC-PCM-CORE-KATALOG-HAUPTVERWALTER (r176, Entscheidung Betreiber 23.12.2026): Der Reiter „Core-Katalog & Zuordnung“ ist eine
+// Entwickleransicht und nur für den Hauptverwalter sichtbar. Alles mit data-nur-hauptverwalter (Menüknopf UND Seite) wird für jede
+// andere Rolle ausgeblendet – unabhängig von der Kassenwart-Liste oben. Steht jemand gerade auf so einer Seite, geht es zum Dashboard.
+function kcIstHauptverwalter(){return (syncSettings?.role||"superadmin")==="superadmin"}
+function kcNurHauptverwalterAnwenden(){const ja=kcIstHauptverwalter();let weg=false;
+  document.querySelectorAll("[data-nur-hauptverwalter]").forEach(e=>{e.hidden=!ja;if(!ja&&e.classList.contains("view")&&e.classList.contains("active"))weg=true});
+  if(weg)document.querySelector('.nav[data-view="dashboard"]')?.click()}
+window.addEventListener("click",ev=>{const b=ev.target?.closest?.(".nav[data-nur-hauptverwalter]");if(!b||kcIstHauptverwalter())return;
+  ev.preventDefault();ev.stopImmediatePropagation();kcHauptverwaltungMitPin(b)},true);
 // KC-KASSENWART-ABBRECHEN (r136): Vorher wurde vor der PIN-Abfrage die Anmeldung verworfen und der Dialog liess sich
 // nicht abbrechen - ein versehentlicher Klick sperrte den Kassenwart aus (auch fuer den Abschluss). Jetzt: die PIN wird
 // immer verlangt (kcPinWechsel), "Abbrechen"/Esc stellt den vorigen Zustand her; die gemerkte Anmeldung wird erst nach
@@ -2262,6 +2273,7 @@ function loadSyncSettings(){
   document.body.classList.toggle("role-cashier",syncSettings.role==="cashier");
   if(syncSettings.role==="cashier")setNavGroup(document.querySelector('[data-nav-group="operation"]'),true,false);
   try{kcKassenwartKnopf()}catch(e){console.warn("Kassenwart-Knopf",e)}
+  try{kcNurHauptverwalterAnwenden()}catch(e){console.warn("Nur Hauptverwalter",e)}
   renderSyncState();
   configureAutoSync();
 }

@@ -49,8 +49,8 @@ console.log('— Kerne ohne Bildschirm —');
   } catch (e) { pr('N8 Sonderbuchungen auswertbar', false, e.message); }
   pr('N8 Sonderbuchungen 1.0.7, Schulung gleich, eingebunden', S.VERSION === '1.0.7' && lies('schulung/pc-manager/kc-sonderbuchungen.js') === lies('pc-manager/kc-sonderbuchungen.js')
     && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('kc-sonderbuchungen.js?build=1.0.7')));
-  pr('N3 MwSt-Manager 1.0.3, Schulung gleich, eingebunden', lies('pc-manager/kc-mwst-manager.js').includes("const VERSION = '1.0.3'") && lies('schulung/pc-manager/kc-mwst-manager.js') === lies('pc-manager/kc-mwst-manager.js')
-    && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('kc-mwst-manager.js?build=1.0.3')));
+  pr('N3 MwSt-Manager 1.0.3, Schulung gleich, eingebunden', lies('pc-manager/kc-mwst-manager.js').includes("const VERSION = '1.0.4'") && lies('schulung/pc-manager/kc-mwst-manager.js') === lies('pc-manager/kc-mwst-manager.js')
+    && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('kc-mwst-manager.js?build=1.0.4')));
   pr('Schulung: kc-gutschein.js gleich', lies('schulung/pos/kc-gutschein.js') === lies('pos/kc-gutschein.js'));
   const yml = lies('.github/workflows/kassen-marktbetrieb.yml'), listen = yml.split('\n').filter((z) => /^\s+paths: \[/.test(z));
   pr('dieser Test in beiden paths-Listen und in der Laufliste', listen.length === 2 && listen.every((z) => z.includes("'tests/geld-g-nachpruefung.test.cjs'")) && yml.includes('node tests/geld-g-nachpruefung.test.cjs'));

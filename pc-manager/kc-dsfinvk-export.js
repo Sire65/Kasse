@@ -11,7 +11,7 @@
 // „Unvollständig exportieren“ und der Prüfbericht liegt als KC_Pruefbericht.txt im ZIP.
 (function (global) {
   'use strict';
-  const VERSION = '1.2.2';
+  const VERSION = '1.2.3';   // 1.2.3 (r176, KC-PCM-UMSATZ-ERKLAERT): „Umsatz ohne Pfand“ mit „i“-Erklärung
   const DIENST = 'http://127.0.0.1:47392';
   // 1.2.0 KC-DSFINVK-SCHULUNG (19.12.2026, zweite Prüfung): auch im Schulungs-Manager – dort zum Üben. Die Schulung fragt den
   // Manager-Dienst NIE (der liefert die echten Verkäufe), nimmt nur ihren eigenen Speicher, und jede Datei ist als SCHULUNG
@@ -116,13 +116,13 @@
     h += zuhauseHtml(zuhauseHinweis(b, vollQuelle));
     if (SCHULUNG) h += `<div class="kc-dsf-status warn kc-dsf-schulung"><strong>${esc(SCHULUNG_TEXT)}</strong><span>Daten aus dem Speicher des Schulungs-Managers</span></div>`;
     h += `<p class="kc-dsf-quelle ${vollQuelle ? '' : 'warn'}">Datenquelle: ${esc(b.quelle)}</p>`;
-    h += `<p>Zeitraum ${esc(tagDe(b.von))} bis ${esc(tagDe(b.bis))} · ${b.zahlen.abschluesse} Tagesabschlüsse · ${b.zahlen.belege} Vorgänge (${b.zahlen.signiert} mit TSE-Signatur) · ${b.zahlen.positionen} Positionen · Umsatz ${geld(b.zahlen.umsatz)} · Bar ${geld(b.zahlen.bar)}</p>`;
+    h += `<p>Zeitraum ${esc(tagDe(b.von))} bis ${esc(tagDe(b.bis))} · ${b.zahlen.abschluesse} Tagesabschlüsse · ${b.zahlen.belege} Vorgänge (${b.zahlen.signiert} mit TSE-Signatur) · ${b.zahlen.positionen} Positionen · Umsatz ohne Pfand ${geld(b.zahlen.umsatz)}<button type="button" class="kc-umsatz-i" data-umsatz-i="export" aria-label="Erklärung: Umsatz ohne Pfand – was ist enthalten?" title="Was ist enthalten?">i</button> · Bar ${geld(b.zahlen.bar)}</p>`;
     for (const stufe of ['fehler', 'warnung', 'hinweis']) {
       const liste = b.befunde.filter((x) => x.stufe === stufe); if (!liste.length) continue;
       h += `<h3>${titel[stufe]}</h3><ul class="kc-dsf-befunde ${stufe}">` + liste.map((x) => `<li data-code="${esc(x.code)}">${x.anzahl === undefined ? '' : `<b>${x.anzahl}×</b> `}${esc(x.text)}</li>`).join('') + '</ul>';
     }
     if (b.abschluesse.length) {
-      h += '<div class="table-card"><table><thead><tr><th>Kasse</th><th>Z-Nr.</th><th>Buchungstag</th><th>Vorgänge</th><th>Bons (Abschluss nennt)</th><th>Umsatz</th><th>Bar</th></tr></thead><tbody>'
+      h += '<div class="table-card"><table><thead><tr><th>Kasse</th><th>Z-Nr.</th><th>Buchungstag</th><th>Vorgänge</th><th>Bons (Abschluss nennt)</th><th>Umsatz ohne Pfand</th><th>Bar</th></tr></thead><tbody>'
         + b.abschluesse.map((a) => `<tr><td>${esc(a.name)}</td><td>${a.zNr}</td><td>${esc(tagDe(a.tag))}</td><td>${a.belege}</td><td class="${a.stimmt === false ? 'kc-dsf-rot' : a.stimmt === null ? 'kc-dsf-gelb' : ''}">${a.bons} (${a.gemeldet === null ? 'unbekannt' : a.gemeldet})</td><td>${geld(a.umsatz)}</td><td>${geld(a.bar)}</td></tr>`).join('')
         + '</tbody></table></div>';
     }
