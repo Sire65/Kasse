@@ -36,6 +36,13 @@ Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederda
 | P8 | Reklamationsauszahlung stand unter „Entnahmen / Reklamationen“ mit 0,00 €. | Zeigt den Betrag mit dem Hinweis „im Bon gebucht“. |
 | P9 | Fernverkehr-Anzeige zeigte „Failed to fetch“. | Deutsche Meldung. |
 
+## Nachtrag r175
+
+| Nr. | Befund | Korrektur |
+|---|---|---|
+| P10 | Betragsfelder im Artikelformular waren Zahlenfelder des Browsers: bei englischer Systemsprache wurde aus „3,50“ der Preis 350. In r173 nur durch eine Rückfrage ab 100 € abgefangen. | Textfelder mit eigener Prüfung: Komma und Punkt gelten immer, Unsinn wird abgelehnt. Betrifft Verkaufspreis, Halbpreis, Einkaufspreis, Pfandbetrag 1 und 2. |
+| T1 | `tests/pruefung-fuenf-manager-speichern.test.cjs` schlug gelegentlich fehl (Schulung lädt nach den Vorführdaten neu). | Der Test wartet, bis die Fenster-Entscheidung gefallen ist. Programm unverändert. |
+
 ## Grenzen (bewusst)
 
 - Ohne Web-Crypto (Tablet über http) liegen die Bons unverschlüsselt im Browser des Tablets – wie bei einer Kasse ohne Startkarte. Über https oder localhost wird weiter verschlüsselt.
