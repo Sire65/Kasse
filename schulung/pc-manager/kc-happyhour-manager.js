@@ -19,7 +19,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = '0.1.0';
+  const VERSION = '0.1.1';
   const el = (id) => document.getElementById(id);
   const HH = () => global.KCHappyHour;
   const geld = (n) => new Intl.NumberFormat('de-DE', {style: 'currency', currency: 'EUR'}).format(Number(n) || 0);
@@ -48,7 +48,7 @@
         ladenVorher(i);
         const a = (global.articles || [])[i] || {};
         el('aHappyHour').checked = a.hhAktiv === true;
-        el('aHappyHourPrice').value = Number.isFinite(Number(a.hhPreis)) && Number(a.hhPreis) > 0 ? a.hhPreis : '';
+        el('aHappyHourPrice').value = Number.isFinite(Number(a.hhPreis)) && Number(a.hhPreis) > 0 ? (typeof global.kcmBetragText === 'function' ? global.kcmBetragText(a.hhPreis) : a.hhPreis) : '';
         hinweisSchreiben();
       };
     }
@@ -77,7 +77,7 @@
           return a;
         }
         a.hhAktiv = el('aHappyHour').checked === true;
-        const preis = Number(String(el('aHappyHourPrice').value).replace(',', '.'));
+        const preis = betrag(el('aHappyHourPrice').value);
         a.hhPreis = Number.isFinite(preis) && preis > 0 ? Math.round(preis * 100) / 100 : null;
         return a;
       };
@@ -103,11 +103,17 @@
   }
 
   // Liefert einen Klartext, wenn etwas nicht stimmt - sonst nichts.
+  // r177 (Prüfung 8): dieselbe Umwandlung wie das Artikelformular. Vorher las dieses Modul „3,50 €“ und „1.234,56“
+  // als 0 - ein Happy-Hour-Preis über dem Normalpreis ging dann durch die Prüfung.
+  function betrag(wert) {
+    return typeof global.kcmBetrag === 'function' ? global.kcmBetrag(wert) : Number(String(wert).replace(',', '.'));
+  }
+
   function pruefeArtikelEingabe() {
     if (!el('aHappyHour') || !el('aHappyHour').checked) return '';
-    const roh = String(el('aHappyHourPrice').value).replace(',', '.').trim();
-    const hh = Number(roh);
-    const normal = Number(String(el('aPrice').value).replace(',', '.'));
+    const roh = String(el('aHappyHourPrice').value).trim();
+    const hh = betrag(roh);
+    const normal = betrag(el('aPrice').value);
     if (!roh) return 'Der Artikel nimmt an der Happy Hour teil, hat aber keinen Happy-Hour-Preis.\n\nBitte den Preis eintragen, der während der Happy Hour gelten soll - oder das Häkchen wieder entfernen.';
     if (!Number.isFinite(hh) || hh <= 0) return 'Der Happy-Hour-Preis muss eine Zahl größer als null sein.';
     if (Number.isFinite(normal) && hh >= normal) {
@@ -122,8 +128,8 @@
     if (!el('aHappyHour').checked) { feld.textContent = 'Ohne Häkchen bleibt der Artikel immer beim normalen Preis.'; feld.className = 'hh-hinweis'; return; }
     const problem = pruefeArtikelEingabe();
     if (problem) { feld.textContent = problem.split('\n')[0]; feld.className = 'hh-hinweis hh-fehler'; return; }
-    const hh = Number(String(el('aHappyHourPrice').value).replace(',', '.'));
-    const normal = Number(String(el('aPrice').value).replace(',', '.'));
+    const hh = betrag(el('aHappyHourPrice').value);
+    const normal = betrag(el('aPrice').value);
     const ersparnis = Number.isFinite(normal) ? normal - hh : 0;
     feld.textContent = `Während der Happy Hour ${geld(hh)} statt ${geld(normal)} - das sind ${geld(ersparnis)} weniger.`;
     feld.className = 'hh-hinweis hh-gut';

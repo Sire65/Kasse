@@ -261,7 +261,7 @@ function planFuerJetzt(minutenNochGueltig) {
   meldungen.length = 0;
   await mgr.evaluate(() => {
     document.getElementById('aHappyHour').checked = true;
-    document.getElementById('aHappyHourPrice').value = String(Number(document.getElementById('aPrice').value) + 1);
+    document.getElementById('aHappyHourPrice').value = String(window.kcmBetrag(document.getElementById('aPrice').value) + 1); // r177: das Feld zeigt jetzt „3,50“ statt „3.5“
     document.querySelector('#articleToolbar [data-cmd="save"]').click();
   });
   await mgr.waitForTimeout(400);
@@ -271,7 +271,7 @@ function planFuerJetzt(minutenNochGueltig) {
   // Mit gültigem Preis geht es durch
   meldungen.length = 0;
   const angenommen = await mgr.evaluate(() => {
-    const normal = Number(document.getElementById('aPrice').value);
+    const normal = window.kcmBetrag(document.getElementById('aPrice').value);
     document.getElementById('aHappyHour').checked = true;
     document.getElementById('aHappyHourPrice').value = String(Math.max(0.5, Math.round((normal - 0.5) * 100) / 100));
     document.querySelector('#articleToolbar [data-cmd="save"]').click();

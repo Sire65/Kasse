@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 23.12.2026, Programmstand in diesem Repo: r176** (`0.31.3.6-r176-entscheidungen`, noch nicht eingespielt; r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 23.12.2026, Programmstand in diesem Repo: r177** (`0.31.3.6-r177-pruefung-acht`, noch nicht eingespielt: PR #269; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -19,10 +19,13 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r173 (PR #265): Korrekturen aus der siebten Prüfung. Einzelheiten: `PRUEFUNG_SIEBEN_KORREKTUR.md`.
 - [x] r173 eingespielt (PR #265, 23.12.)
 - [x] r175 (PR #267): Betragsfelder im Artikelformular des PC-Managers verstehen Komma und Punkt, unabhängig von der Systemsprache; Test `pruefung-fuenf-manager-speichern` wartet auf die Fenster-Entscheidung (schlug gelegentlich fehl)
+- [x] r177 (PR #269): Korrekturen aus der achten Prüfung (PC-Manager). Einzelheiten: `PRUEFUNG_ACHT.md`
+- [ ] r177 einspielen (PR #269, vom Betreiber am 23.12. freigegeben, sobald alle Prüfungen grün sind)
+- [ ] TSE über Cloud (r174): Befunde T1 bis T11 aus `PRUEFUNG_ACHT.md` vor dem Einschalten beheben (der Schalter ist aus; für den laufenden Betrieb ohne Wirkung)
 - [ ] Am Stand prüfen (r173): Tablet über http – Verkauf und Hauptverwalter-PIN; halbe Portion reklamieren
 - [x] Entscheidungen aus der siebten Prüfung: am 23.12. entschieden. Umgesetzt mit r176 (`ENTSCHEIDUNGEN_23_12.md`): Reklamation zum bezahlten Preis vom Bon, EC-Taste und Schalter „Kartenzahlung“ ausgeblendet, Reiter „Core-Katalog“ nur für den Hauptverwalter, „Umsatz“-Zahlen mit Namen und „i“, Update der Kasse in einem Schritt. „So lassen“: siehe Abschnitt 6
 - [x] Entscheidung Betreiber 23.12.: Das Repo bleibt öffentlich (Abschnitt 6)
-- [ ] r176: Branch `claude/pensive-wozniak-yu5bg9`. Einspielen erst nach Zustimmung des Betreibers, wenn alle Prüfungen grün sind
+- [x] r176 eingespielt (PR #268, 23.12.)
 - [ ] Am Stand prüfen (r176): Happy-Hour-Artikel mit Bon reklamieren; Update an zwei Tablets beobachten; als Kassenwart fehlt der Reiter „Core-Katalog“
 - [ ] Noch nicht entschieden: Sende-Warteschlange in der Vollsicherung (aus der siebten Prüfung)
 - [ ] Fernseher-Präsentation und Ausweise: Einverständnis der Mitglieder für die Fotos klären
