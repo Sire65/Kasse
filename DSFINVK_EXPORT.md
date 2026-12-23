@@ -1,6 +1,6 @@
 # Finanzamt-Export (DSFinV-K) im PC-Manager
 
-Feature-ID: **KC-PCM-DSFINVK** · Stand 22.12.2026 · Programmstand r171 (`0.31.3.6-r171-bedientempo`)
+Feature-ID: **KC-PCM-DSFINVK** · Stand 23.12.2026 · Programmstand r172 (`0.31.3.6-r172-mitgliederdaten`)
 Kern `cores/dsfinvk-export-core/dsfinvk-export-core.js` 1.5.0 · amtliche Vorgabe `dsfinvk-vorgabe-2-4.js` (DSFinV-K 2.4) ·
 PC-Manager `kc-dsfinvk-export.js` 1.2.2 · Status: **DEV** – nicht steuerlich geprüft, keine Aussage zur Ordnungsmäßigkeit
 (Kopf nachgeführt mit KC-F-N26, Prüfung fünf: vorher standen hier Kern 1.0.0/1.2.0, r122 und „Schulung ohne Export“.)

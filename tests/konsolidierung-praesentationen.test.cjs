@@ -75,8 +75,9 @@ function stammdaten() {
   return m;
 }
 function mitgliedsnamen() {
-  const t = fs.readFileSync(P('pc-manager/kc-mitgliedsdaten.js'), 'utf8');
-  return [...t.matchAll(/name:\s*'([^']+)'/g)].map((m) => m[1]);
+  // Mitgliedsdaten kommen seit r172 aus Supabase. Namensquelle ist die TV-Fassung.
+  return JSON.parse(fs.readFileSync(P('tv-content/weihnachtsmarkt-2026/Weihnachtsmarkt_Werne_2026_Bearbeitbar.kctv'), 'utf8'))
+    .slides.filter((s) => s.type === 'member').map((s) => s.title);
 }
 
 /* Der Auszug wird aus dem Original neu erzeugt - in eine EIGENE Datei, damit der

@@ -14,7 +14,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (5 min) übersc
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pos', 'schulung/pos']) {
     const a = lies(d + '/app.js'), h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js'), o = lies(d + '/kc-oberflaechen-anwenden.js');
-    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r171-bedientempo')));
+    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r172-mitgliederdaten')));
     pr(`${d}: Hash-Kette 0.2.0 und Oberflächen 0.9.28 geladen`, [h, sw].every((x) => x.includes('kc-hash-chain.js?build=0.2.0') && x.includes('kc-oberflaechen-anwenden.js?build=0.9.28')));
     pr(`${d}: Versionskonstante der Oberflächen = 0.9.28`, /const VERSION = '0\.9\.28';/.test(o));
     pr(`${d}: voidBon schreibt über kcKettenProtokoll`, /function voidBon\(\)[\s\S]{0,900}kcKettenProtokoll\("kc_voids_v040",entry,"voidId"/.test(a));

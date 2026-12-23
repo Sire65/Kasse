@@ -163,6 +163,7 @@
     box.style.display = wahl.art === 'mitglieder' ? '' : 'none';
     if (wahl.art !== 'mitglieder') return;
     const oben = box.querySelector('div[style*="overflow-y"]')?.scrollTop || 0;
+    void global.KCMitgliederdaten?.laden();   // Klarnamen neben dem Pseudonym; ohne Anmeldung bleibt nur das Pseudonym
     box.innerHTML = empfaengerHtml();
     const liste = box.querySelector('div[style*="overflow-y"]'); if (liste) liste.scrollTop = oben;
     const neu = () => empfaengerZeichnen(kassenIds);
@@ -188,6 +189,8 @@
     });
     box.querySelector('[data-kcn-tage]')?.addEventListener('change', (ev) => { wahl.tage = Number(ev.target.value); });
   }
+  let letzteKassenIds = null;
+  global.addEventListener?.('kc-mitgliederdaten', () => { if (letzteKassenIds) empfaengerZeichnen(letzteKassenIds); });
   global.KCAdminNachricht = { nachrichtBefehl, bisZeitpunkt, empfaengerListe, gruppenListe, anAusWahl, wahl, VORLAGEN: NACHRICHT_VORLAGEN };
 
   function artikelListe() {
@@ -339,6 +342,7 @@
     ziel.querySelector('#kcAdminNachrichtSenden')?.addEventListener('click', () => sendeNachricht(kassenIds));
     ziel.querySelectorAll('input[name="kcAdminNachrichtArt"]').forEach((r) => r.addEventListener('change', () => { if (r.checked) { wahl.art = r.value; empfaengerZeichnen(kassenIds); } }));
     empfaengerZeichnen(kassenIds);
+    letzteKassenIds = kassenIds;
 
     ziel.querySelectorAll('.kc-admin-reload-btn').forEach((btn) => {
       btn.onclick = () => sendeBefehl(btn.dataset.register, 'reload_stammdaten', btn.nextElementSibling);

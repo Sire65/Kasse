@@ -36,7 +36,7 @@ function seite({ treffer = 1, bestaetigen = true, eingabe = 'LÖSCHEN' } = {}) {
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const st = lies(d + '/kc-manager-supabase-status.js');
     p(`${d}: Tabellenliste zuerst über kc_pcm_tabellen (kein geheimer Schlüssel)`, /const liste = await rufeFunktionAuf\('kc_pcm_tabellen', \{\}\);/.test(st) && !/sb_secret_|SERVICE_ROLE_KEY\s*=/.test(st));
-    p(`${d}: neue Fassungen werden geladen`, lies(d + '/index.html').includes('kc-manager-supabase-status.js?v=2026-12-15') && lies(d + '/dev-quick-access.js').includes("'kc-supabase-tabellen.js?build=1.2.0'"));
+    p(`${d}: neue Fassungen werden geladen`, lies(d + '/index.html').includes(`kc-manager-supabase-status.js?v=${d === 'pc-manager' ? '2026-12-23' : '2026-12-15'}`) && lies(d + '/dev-quick-access.js').includes("'kc-supabase-tabellen.js?build=1.2.0'"));
   }
   const sql = lies('supabase/migrations/20261215_kc_pcm_tabellen.sql');
   p('Migration: SECURITY INVOKER, nur Namen, nur authenticated', /security invoker set search_path = ''/.test(sql) && /revoke all on function public\.kc_pcm_tabellen\(\) from public, anon;/.test(sql) && /grant execute on function public\.kc_pcm_tabellen\(\) to authenticated;/.test(sql) && !/security definer/i.test(sql));

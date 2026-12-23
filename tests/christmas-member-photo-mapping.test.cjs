@@ -14,11 +14,13 @@ const content = sandbox.window.KC_WEIHNACHTSMARKT_PRESENTATION;
 // als Fehler. Ein Test, der eine eigene Quelle aufmacht, prueft am Ende sich selbst.
 //
 // Stattdessen wird gegen die beiden Stellen geprueft, die es wirklich gibt:
-//   1. die Mitgliedsdaten des Vereins  - dort stehen die gueltigen Namen
+//   1. die Vorlage im TV-Designer      - dort stehen die gueltigen Namen (seit r172; die Mitgliedsdaten
+//      kommen nach der Anmeldung aus Supabase)
 //   2. die TV-Fassung (.kctv)          - dort steht dieselbe Zuordnung noch einmal
 // Weichen die beiden voneinander ab, faellt es hier auf, statt am Freitag auf der Leinwand.
-const stammNamen = new Set([...fs.readFileSync('pc-manager/kc-mitgliedsdaten.js', 'utf8')
-  .matchAll(/name:\s*'([^']+)'/g)].map(m => m[1]));
+const stammNamen = new Set(JSON.parse(fs.readFileSync(
+  'pc-manager/tv-designer/assets/kasse-presentation/KC_Weihnachtsmarkt_2026_Designer.json', 'utf8'))
+  .dutyRosterData.members.profiles.map(m => m.name));
 
 const tv = JSON.parse(fs.readFileSync(
   'tv-content/weihnachtsmarkt-2026/Weihnachtsmarkt_Werne_2026_Bearbeitbar.kctv', 'utf8'));
@@ -30,9 +32,9 @@ const ausVorlage = Array.from(content.MEMBER_PROFILES.slice(0, 10), profile => [
   profile.name, profile.photo.split('/').pop()
 ]);
 
-// Jeder Name muss aus den Mitgliedsdaten stammen - kein Platzhalter, keine alte Schreibweise.
+// Jeder Name muss auch in der Designer-Vorlage stehen - kein Platzhalter, keine alte Schreibweise.
 ausVorlage.forEach(([name]) => assert.ok(stammNamen.has(name),
-  `"${name}" steht nicht in den Mitgliedsdaten des Vereins`));
+  `"${name}" steht nicht in der Designer-Vorlage`));
 
 // Und beide Quellen muessen dieselbe Zuordnung tragen.
 assert.deepEqual(ausVorlage, tvZuordnung);

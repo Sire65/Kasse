@@ -50,9 +50,9 @@ const kctvDateien = () => fs.readdirSync(TV_ORDNER).filter((f) => f.endsWith('.k
 const kctv = (f) => JSON.parse(fs.readFileSync(path.join(TV_ORDNER, f), 'utf8'));
 
 function mitglieder() {
-  const t = fs.readFileSync(P('pc-manager/kc-mitgliedsdaten.js'), 'utf8');
-  const namen = [...t.matchAll(/name:\s*'([^']+)'/g)].map((m) => m[1]);
-  return namen;
+  // Mitgliedsdaten kommen seit r172 aus Supabase. Namensquelle ist die TV-Fassung.
+  return JSON.parse(fs.readFileSync(P('tv-content/weihnachtsmarkt-2026/Weihnachtsmarkt_Werne_2026_Bearbeitbar.kctv'), 'utf8'))
+    .slides.filter((s) => s.type === 'member').map((s) => s.title);
 }
 
 const STAMM = stammdaten();
@@ -243,7 +243,7 @@ if (GEGENPROBE) {
 
 /* ================================================================== 5. Nichts kaputtgemacht */
 {
-  ['pos/app.js', 'pc-manager/app.js', 'pc-manager/kc-mitgliedsdaten.js',
+  ['pos/app.js', 'pc-manager/app.js', 'pc-manager/kc-mitgliederdaten-laden.js',
     'pc-manager/tv-designer/kasse-presentation-data.js', 'tv-content/weihnachtsmarkt-2026/presentation.js',
     'shared/pos-catalog-registry-v02946.js', 'github-review-site/presentation-source.js',
     'cores/sales-inventory-analysis-core/sales-inventory-analysis-core.js'].forEach((o) => {

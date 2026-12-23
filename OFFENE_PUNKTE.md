@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 22.12.2026, Programmstand in diesem Repo: r170** (`0.31.3.6-r171-bedientempo`; r169 ist PR #260, noch offen). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 23.12.2026, Programmstand in diesem Repo: r172** (`0.31.3.6-r172-mitgliederdaten`; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -13,7 +13,11 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r167 (PR #255): Schulungskasse aus der echten Kasse gebaut (N25). Ohne Feierabend, Übungsmodus fest.
 
 - [x] r170 (PR #262): Angaben auf dem Bon, TSE vorbereitet, Entnahme „Bank / Tresor“.
-- [x] r171: Inhalt von r169 (PR #260) und Abschnitt „Bedienung am Tablet“ in der Statistik (Abschnitt 5).
+- [x] r171 (PR #263): Inhalt von r169 (PR #260) und Abschnitt „Bedienung am Tablet“ in der Statistik (Abschnitt 5).
+
+- [x] r172: Der PC-Manager lädt die Angaben für die Mitgliedsausweise nach der Anmeldung aus Supabase.
+- [ ] Entscheidung Betreiber: Repo auf privat stellen? Vorher Pages und Selbst-Update der Kassen-PCs prüfen
+- [ ] Fernseher-Präsentation und Ausweise: Einverständnis der Mitglieder für die Fotos klären
 
 ## 2. Fehler, gefunden am 22.12.
 
@@ -32,7 +36,7 @@ Behoben und eingespielt mit r168 (PR #257). Einzelheiten: `PRUEFUNG_FUENF_KORREK
 - [x] Migration `20261221_kc_pcm_tabellen_sperrliste.sql` (M16)
 - [x] Migration `20261222_kc_stand_auftrag_nachricht_entfernen.sql` (N10)
 - [ ] Im Betrieb ansehen: eine Geldübergabe zweimal senden – die zweite Antwort ist OK, der Status bleibt
-- [ ] Migration `20261222_kc_kassen_statistik_tempo_lesen.sql` (r171): nur Lese-Funktion mit sechs Feldern, damit der PC-Manager die Bedienung auch zu Hause zeigt. Am Stand nicht nötig
+- [x] Migration `20261222_kc_kassen_statistik_tempo_lesen.sql` (r171, eingespielt und nachgeprüft): nur Lese-Funktion mit sechs Feldern, damit der PC-Manager die Bedienung auch zu Hause zeigt. Am Stand nicht nötig
 
 **Am Stand-PC** (aus den Chats übernommen, vor Ort nicht geprüft)
 - [ ] Sicherung auf USB und zweite Kopie, bevor Tablets geleert werden
@@ -42,7 +46,7 @@ Behoben und eingespielt mit r168 (PR #257). Einzelheiten: `PRUEFUNG_FUENF_KORREK
 - [ ] Verzehraufstellung mit echten Daten prüfen
 
 **Am Tablet ausprobieren** (aus den Chats übernommen)
-- [ ] r163–r171: zuerst PC-Manager, dann Kassen aktualisieren. Die Prüfpunkte stehen je Build in `PRUEFUNG_FUENF_KORREKTUR.md`
+- [ ] r163–r172: zuerst PC-Manager, dann Kassen aktualisieren. Die Prüfpunkte stehen je Build in `PRUEFUNG_FUENF_KORREKTUR.md`
 - [ ] Schulungskasse am iPad: Scannen im Vollbild (Befund 09.09.2026)
 - [ ] Bon-Zeile, Favoriten, Warnung bei Ausfall des Kassen-PCs, Schulungssperre, persönliche Einstellungen
 
