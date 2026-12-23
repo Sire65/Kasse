@@ -1,6 +1,6 @@
 # TSE-Relay in der Cloud (fiskaly) – Entwicklung
 
-Feature-ID: **KC-TSE-CLOUD-RELAY** · Stand 23.12.2026 · Dienst `cloudflare/kc-tse-relay` Version 0.2.0 ·
+Feature-IDs: **KC-TSE-CLOUD-RELAY**, **KC-PCM-TSE-ANBIETER** · Stand 23.12.2026 · Programmstand r173 · Dienst `cloudflare/kc-tse-relay` Version 0.2.0 ·
 Status: **DEV, nicht für den Echtbetrieb freigegeben, mit fiskaly selbst noch nicht geprüft**
 
 ## Zweck
@@ -66,6 +66,24 @@ Was dabei zu beachten ist:
 - Ein Dienst im WLAN des Standes (Mini-PC mit Stick, `http://192.168…`) ist aus der Cloud nicht erreichbar. Als Ersatz
   dafür müsste die Kasse selbst zwei Adressen kennen; das ist nicht gebaut.
 
+## Seite „TSE-Anbieter“ im PC-Manager (KC-PCM-TSE-ANBIETER 1.0.0, ab r173)
+PC-Manager → **System & Sicherheit → TSE-Anbieter** (`pc-manager/kc-tse-anbieter.js`). Die Seite bedient die Verwaltung
+des Dienstes:
+
+1. Adresse des Dienstes und Verwaltungs-Passwort eingeben, **Verbinden**.
+2. Anbieter hinzufügen (Auswahl der Arten kommt vom Dienst), Bezeichnung, Umgebung, Zugangsdaten eintragen, einschalten.
+   Die Reihenfolge mit ▲ ▼ festlegen: Der oberste eingeschaltete Anbieter signiert, die folgenden sind Ersatz.
+3. **Prüfen** – der Dienst zeigt, was die Änderung bewirkt, und speichert nichts.
+4. **Eintragen** – erst jetzt gilt die Änderung, für alle Kassen sofort. Der Dienst meldet den Zustand jedes Anbieters zurück.
+5. **Vorherigen Stand wiederherstellen** nimmt die letzte Änderung zurück. „Letzte Änderungen“ zeigt das Protokoll.
+
+- Zugangsdaten und Verwaltungs-Passwort werden im PC-Manager nicht gespeichert (kein Speicher des Browsers, keine
+  Sicherung, kein Export). Gemerkt wird nur die Adresse. Hinterlegte Geheimnisse zeigt die Seite nur als „hinterlegt“.
+- Nur Hauptverwaltung: Der Kassenwart kann die Seite nicht öffnen, „Verbinden“ verlangt den entsperrten PC-Manager.
+- Ein Zustand, den die Seite nicht kennt, heißt „unbekannt“. Ersatzbetrieb und Testumgebung stehen ausdrücklich da.
+- Im Schulungs-Manager gibt es die Seite nicht.
+- Test: `tests/tse-anbieter-seite.test.cjs` (34 Prüfpunkte, echt im Browser).
+
 ## Was die Kasse zurückbekommt
 Signatur, Signaturzähler, Transaktionsnummer, Seriennummer der TSE, Start- und Endzeit der TSE, Vorgangsdaten und die
 Stammdaten (Algorithmus, Zeitformat, Kodierung, öffentlicher Schlüssel, Zertifikat). Das Zertifikat wird auf `zertifikat`
@@ -124,7 +142,7 @@ Der Verkauf wartet nie auf den Dienst. Ein Ausfall steht auf dem Bon („TSE aus
 - [x] Ausfall des Anbieters hält den Verkauf nicht auf, Nachtragen gelingt
 - [x] Test `tests/tse-cloud-relay.test.cjs` (44 Prüfpunkte, davon 11 mit der echten Kasse im Browser), im Marktbetrieb-Lauf
 - [x] Mehrere Anbieter, Zugangsdaten über die Verwaltung, Wechsel bei Ausfall: `tests/tse-cloud-relay-verbund.test.cjs` (42 Prüfpunkte)
-- [ ] Eingabeseite im PC-Manager
+- [x] Eingabeseite im PC-Manager: `tests/tse-anbieter-seite.test.cjs` (34 Prüfpunkte)
 - [ ] Probelauf gegen die fiskaly-Testumgebung
 - [ ] Worker veröffentlicht, Kasse verbunden
 

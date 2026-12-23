@@ -58,6 +58,7 @@ Behoben und eingespielt mit r168 (PR #257). Einzelheiten: `PRUEFUNG_FUENF_KORREK
 Mit dem Steuerberater ist noch nichts geklärt. Die folgenden Punkte stammen aus einer Netzrecherche vom 22.12. und sind keine Steuerberatung.
 - [ ] K1: TSE anschaffen. § 146a AO schreibt sie für elektronische Kassen vor, eine Ausnahme für Vereine wurde nicht gefunden. Die Kasse ist vorbereitet (r170), nächste Schritte in `TSE_RELAY_KASSE_ENTWICKLUNG.md`, „Wenn die TSE da ist“
   - Cloud-Weg vorbereitet (23.12.2026): `TSE_CLOUD_RELAY.md`, Dienst `cloudflare/kc-tse-relay`. Nur mit Nachbau geprüft; offen: Testzugang fiskaly, Probelauf, Entscheidung Cloud oder Stick (Kosten)
+  - r173: mehrere Anbieter mit Wechsel bei Ausfall, Seite „TSE-Anbieter“ im PC-Manager (System & Sicherheit). Ebenfalls nur mit Nachbau geprüft
 - [ ] K2: Anschrift, Beginn, Ende und Kassen-ID druckt die Kasse ab r170. Offen: Anschrift im PC-Manager eintragen (Abschnitt 3), TSE-Angaben kommen mit K1
 - [ ] M12: Entnahmegründe steuerlich einordnen. „Bank / Tresor“ ist ab r170 `Geldtransit`, alle anderen Gründe sind offen
 - [ ] Pfandspende
