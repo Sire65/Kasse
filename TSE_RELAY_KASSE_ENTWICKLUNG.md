@@ -6,6 +6,9 @@ Stand: 28.09.2026 · Modul `pos/kc-tse-relay.js` (auch `schulung/pos/`) Version 
 Die Kasse schickt nach jedem abgeschlossenen Vorgang eine Signieranfrage an den TSE-Dienst auf dem
 Mini-PC am Stand (Swissbit-TSE). Der Dienst selbst ist **nicht** Teil dieses Repos.
 
+**Nachtrag 23.12.2026:** Dieselbe Schnittstelle gibt es jetzt auch als Dienst in der Cloud mit fiskaly statt Mini-PC und
+Stick, siehe `TSE_CLOUD_RELAY.md` (KC-TSE-CLOUD-RELAY, Status DEV). Die Kassenseite ist dafür unverändert.
+
 ## Grundregel (Betreiber)
 „Es darf unsere jetzige Kasse in keiner Weise unbrauchbar machen.“
 

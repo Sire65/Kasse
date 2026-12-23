@@ -1,0 +1,19 @@
+# KC TSE-Relay (Cloud) - Feature KC-TSE-CLOUD-RELAY, Status DEV.
+# Geheimnisse stehen NICHT hier. Sie werden mit "wrangler secret put <NAME>" oder im
+# Cloudflare-Dashboard (Worker -> Einstellungen -> Variablen -> Verschluesseln) hinterlegt:
+#   RELAY_TOKEN         Passwort, das an der Kasse unter "Passwort Mini-PC (Token)" steht
+#   FISKALY_API_KEY     API Key aus dem fiskaly HUB
+#   FISKALY_API_SECRET  API Secret aus dem fiskaly HUB
+name = "kc-tse-relay"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+[vars]
+TSE_ANBIETER = "fiskaly"
+# TEST = Testumgebung (Signaturen ohne rechtliche Wirkung). LIVE nur nach ausdruecklicher Freigabe.
+FISKALY_UMGEBUNG = "TEST"
+# Kennung der TSE (UUID), entsteht bei "node einrichten.mjs tse-anlegen". Keine Geheimzahl.
+FISKALY_TSS_ID = ""
+# Leer = jede Herkunft darf anfragen (Schutz ist das Passwort). Sonst Liste mit Komma,
+# z. B. "https://sire65.github.io,http://192.168.8.10:8080"
+ERLAUBTE_HERKUNFT = ""
