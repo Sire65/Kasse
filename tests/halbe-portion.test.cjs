@@ -49,14 +49,14 @@ const p = (name, gut, zusatz = '') => { gut ? ok++ : rot++; console.log(`${gut ?
     const i = articles.findIndex(a => a.id === 'gruenkohl');
     if (i < 0) return {fehler: 'Artikel gruenkohl nicht gefunden'};
     loadArticle(i);
-    const vollpreis = Number(document.getElementById('aPrice').value || 0);
+    const vollpreis = window.kcmBetrag(document.getElementById('aPrice').value || 0); // r176: Anzeige mit Komma
     document.getElementById('aHalfPrice50').click();
     const halbpreis = document.getElementById('aHalfPrice').value;
     const haken = document.getElementById('aHalfAllowed').checked;
     const gelesen = readArticle();
     return {vollpreis, halbpreis, haken, gelesenHaken: gelesen.halfAllowed, gelesenPreis: gelesen.halfPrice};
   });
-  p('Knopf "50 %" rechnet den Halbpreis aus', gesetzt.halbpreis === (gesetzt.vollpreis / 2).toFixed(2), `${gesetzt.vollpreis} → ${gesetzt.halbpreis}`);
+  p('Knopf "50 %" rechnet den Halbpreis aus', gesetzt.halbpreis === (gesetzt.vollpreis / 2).toFixed(2).replace('.', ','), `${gesetzt.vollpreis} → ${gesetzt.halbpreis}`);
   p('Knopf "50 %" setzt die Freigabe gleich mit', gesetzt.haken === true);
   p('die Artikelkarte gibt beide Werte auch wieder heraus', gesetzt.gelesenHaken === true && gesetzt.gelesenPreis > 0, `erlaubt=${gesetzt.gelesenHaken}, ½-Preis=${gesetzt.gelesenPreis}`);
 

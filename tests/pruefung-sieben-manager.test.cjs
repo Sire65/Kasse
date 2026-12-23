@@ -17,7 +17,7 @@ const KAPUTT_VERKAEUFE = '{"format":"KC_SALES_COMPACT_V1","a":[["x","X"]],"d":[[
   console.log('— Quelltext —');
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const a = lies(d + '/app.js'), h = lies(d + '/index.html');
-    pr(`${d}: app.js mit neuer Kennung geladen`, h.includes('app.js?build=20261223-betrag-komma'));
+    pr(`${d}: app.js mit neuer Kennung geladen`, h.includes('app.js?build=20261223-pruefung-acht'));
     pr(`${d}: Ablagen werden abgesichert gelesen (kein ungeschütztes JSON.parse beim Start)`, (a.match(/^let [^\n]*kcmLies\("kcm_/gm) || []).length >= 20 && !/^let (groups|articles|closings|cashCounts|settings|registers)=JSON\.parse\(localStorage/m.test(a) && a.includes('let sales=kcmLiesVerkaeufe(),'));
     pr(`${d}: Wiederherstellung prüft saveAll und meldet unlesbare Datei deutsch`, a.includes('if(!saveAll()){el("restoreStatus").textContent="Die Sicherung konnte nicht vollständig gespeichert werden') && a.includes('Die Datei ist keine lesbare Sicherung'));
     pr(`${d}: M4 Zahlart-Filter ohne „Karte“`, !/<option value="card">/.test(h) && /<option value="cash">Bar bezahlte Bons/.test(h));
@@ -56,7 +56,7 @@ const KAPUTT_VERKAEUFE = '{"format":"KC_SALES_COMPACT_V1","a":[["x","X"]],"d":[[
           fuelle('', 'Ohne Nummer', '1'); knopf('save').onclick(); o.nachLeer = articles.length; o.m2 = o.meldungen.at(-1) || '';
           fuelle('P7-NEU', '', '1'); knopf('save').onclick(); o.nachOhneName = articles.length;
           fuelle('P7-MINUS', 'Minus', '-2'); knopf('save').onclick(); o.nachMinus = articles.length; o.m3 = o.meldungen.at(-1) || '';
-          fuelle('P7-OK', 'Neuer Artikel', '3.456'); knopf('save').onclick(); o.nachGut = articles.length; o.preis = (articles.find((x) => x.id === 'P7-OK') || {}).price;
+          fuelle('P7-OK', 'Neuer Artikel', '3.456'); knopf('save').onclick(); o.dreiStellen = articles.length; o.m5 = o.meldungen.at(-1) || ''; /* r176: drei Nachkommastellen werden abgelehnt statt still gerundet */ el('aPrice').value = '3,46'; knopf('save').onclick(); o.nachGut = articles.length; o.preis = (articles.find((x) => x.id === 'P7-OK') || {}).price;
           // r175: Komma und Punkt gelten unabhängig von der Systemsprache; Unsinn wird abgelehnt
           fuelle('P7-KOMMA', 'Komma-Preis', '3,50'); knopf('save').onclick(); o.komma = (articles.find((x) => x.id === 'P7-KOMMA') || {}).price;
           const vorUnsinn = articles.length; fuelle('P7-UNSINN', 'Unsinn', '3,5,0'); knopf('save').onclick(); o.unsinn = articles.length === vorUnsinn; o.m4 = o.meldungen.at(-1) || '';
@@ -67,7 +67,7 @@ const KAPUTT_VERKAEUFE = '{"format":"KC_SALES_COMPACT_V1","a":[["x","X"]],"d":[[
         pr(`${d}: M1 doppelte Artikelnummer abgelehnt (auch bei anderer Groß-/Kleinschreibung)`, m.nachDoppelt === m.vorher && m.nachDoppelt2 === m.vorher && /gibt es schon/.test(m.m1), m.m1.slice(0, 70));
         pr(`${d}: M1 leere Nummer / leere Bezeichnung abgelehnt, kein „ART-1 / Artikel 1“`, m.nachLeer === m.vorher && m.nachOhneName === m.vorher && /erforderlich/.test(m.m2) && m.keinErsatzname);
         pr(`${d}: M1 Minuspreis nur nach Rückfrage (hier: abgelehnt)`, m.nachMinus === m.vorher && /^\?.*negativ/.test(m.m3), m.m3.slice(0, 60));
-        pr(`${d}: M1 gültiger Artikel wird gespeichert, Preis auf Cent gerundet`, m.nachGut === m.vorher + 1 && m.preis === 3.46, String(m.preis));
+        pr(`${d}: M1 gültiger Artikel wird gespeichert; drei Nachkommastellen werden abgelehnt (r176, vorher still gerundet)`, m.dreiStellen === m.vorher && /höchstens zwei Nachkommastellen/.test(m.m5) && m.nachGut === m.vorher + 1 && m.preis === 3.46, String(m.preis));
         pr(`${d}: r175 „3,50“ wird 3,50 € (nicht 350), Unsinn wird abgelehnt, Feld ist ein Textfeld`, m.komma === 3.5 && m.unsinn && /kein gültiger Betrag/.test(m.m4) && m.feldArt === 'text', `${m.komma} ${m.feldArt}`);
         pr(`${d}: M3 Praxistest beim Öffnen gefüllt`, m.praxis > 0, String(m.praxis));
         pr(`${d}: keine Skriptfehler`, js.length === 0, js.slice(0, 2).join(' | '));

@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 23.12.2026, Programmstand in diesem Repo: r175** (`0.31.3.6-r175-betrag-komma`; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 23.12.2026, Programmstand in diesem Repo: r176** (`0.31.3.6-r176-pruefung-acht`, noch nicht eingespielt; r173 mit PR #265, r174 mit PR #266 und r175 mit PR #267 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -19,6 +19,9 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r173 (PR #265): Korrekturen aus der siebten Prüfung. Einzelheiten: `PRUEFUNG_SIEBEN_KORREKTUR.md`.
 - [x] r173 eingespielt (PR #265, 23.12.)
 - [x] r175 (PR #267): Betragsfelder im Artikelformular des PC-Managers verstehen Komma und Punkt, unabhängig von der Systemsprache; Test `pruefung-fuenf-manager-speichern` wartet auf die Fenster-Entscheidung (schlug gelegentlich fehl)
+- [x] r176: Korrekturen aus der achten Prüfung (PC-Manager). Einzelheiten: `PRUEFUNG_ACHT.md`
+- [ ] r176 einspielen (Zweig `claude/vigilant-hamilton-9f80sh`, nach Freigabe durch den Betreiber)
+- [ ] TSE über Cloud (r174): Befunde T1 bis T11 aus `PRUEFUNG_ACHT.md` vor dem Einschalten beheben (der Schalter ist aus; für den laufenden Betrieb ohne Wirkung)
 - [ ] Am Stand prüfen (r173): Tablet über http – Verkauf und Hauptverwalter-PIN; halbe Portion reklamieren
 - [ ] Entscheidungen aus der siebten Prüfung (Liste in `PRUEFUNG_SIEBEN_KORREKTUR.md`, Abschnitt „Nicht geändert“): Testmodus für jeden Bediener, Reklamation zum Aktionspreis, EC-Taste und Schalter „Kartenzahlung“, Reiter „Core-Katalog“, Sende-Warteschlange in der Vollsicherung
 - [ ] Entscheidung Betreiber: Repo auf privat stellen? Vorher Pages und Selbst-Update der Kassen-PCs prüfen

@@ -262,6 +262,7 @@ jobs:
           node tests/pruefung-sieben-kerne.test.cjs
           node tests/pruefung-sieben-kasse.test.cjs
           node tests/pruefung-sieben-manager.test.cjs
+          node tests/pruefung-acht-manager.test.cjs
           node tests/pruefung-fuenf-sicherheit.test.cjs
           node tests/pruefung-fuenf-niedrig-d.test.cjs
           node tests/bon-pflichtangaben.test.cjs
