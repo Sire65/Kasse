@@ -217,7 +217,7 @@
       </div>
       <div class="atab" data-apanel="sale">
         <div class="form-grid">
-          <label>Verkaufspreis brutto<input id="aPrice" type="number" step="0.01"></label>
+          <label>Verkaufspreis brutto<input id="aPrice" type="text" inputmode="decimal" autocomplete="off" title="Betrag mit Komma oder Punkt, z. B. 3,50"></label>
           <!-- Happy Hour je Artikel: das Häkchen sagt, DASS der Artikel teilnimmt, das Feld
                daneben, ZU WELCHEM Preis. Bewusst ein fester Preis statt eines Prozentsatzes -
                10 % auf 5,50 € sind 4,95 €, und am Stand zählt jemand Wechselgeld ab.
@@ -241,9 +241,9 @@
             <small class="hh-erklaerung" id="aHalfRegel">Wird von der Warengruppe festgelegt: Speisen und Getränke ja, Pfand und Außer-Haus-Gefäße nein (Regel vom 20.09.2026).</small>
           </label>
           <label class="hh-feld">½-Preis
-            <span class="hh-zeile"><input id="aHalfPrice" type="number" step="0.01" min="0" placeholder="Halbpreis"><button type="button" id="aHalfPrice50" title="50 % des aktuellen Verkaufspreises übernehmen">50 %</button></span>
+            <span class="hh-zeile"><input id="aHalfPrice" type="text" inputmode="decimal" autocomplete="off" title="Betrag mit Komma oder Punkt, z. B. 3,50" placeholder="Halbpreis"><button type="button" id="aHalfPrice50" title="50 % des aktuellen Verkaufspreises übernehmen">50 %</button></span>
           </label>
-          <label>Einkaufspreis netto<input id="aPurchase" type="number" step="0.01"></label>
+          <label>Einkaufspreis netto<input id="aPurchase" type="text" inputmode="decimal" autocomplete="off" title="Betrag mit Komma oder Punkt, z. B. 3,50"></label>
           <label>Steuersatz<select id="aTax"><option value="">– bitte wählen –</option><option value="0">0 %</option><option value="7">7 %</option><option value="19">19 %</option></select></label><label title="Die Kasse zeigt neben GESAMT „16+“ (ruhig) bzw. „18+ Ausweis?“ (kurz pulsierend) und eine Ecke an der Kachel.">Altersfreigabe<select id="aAge"><option value="0">ohne</option><option value="16">ab 16 (Bier, Wein, Glühwein)</option><option value="18">ab 18 (Spirituosen, Schuss, Feuerzangenbowle)</option></select></label>
           <label>Bestand<input id="aStock" type="number" step="0.01"></label>
           <label>Mindestbestand<input id="aMinStock" type="number" step="0.01"></label>
@@ -254,8 +254,8 @@
         <div class="form-grid">
           <label>Pfandregel<select id="aDepositRule"><option value="global">Global</option><option value="none">Kein Pfand</option><option value="automatic">Automatisch</option><option value="included">Im Preis</option><option value="manual">Manuell</option></select></label>
           <label>Optionsgruppe<select id="aOption"><option value="">Keine</option><option value="shot">Rum / Amaretto</option><option value="dip">Dip-Auswahl</option></select></label>
-          <label>Pfandart 1<input id="aDep1Name"></label><label>Pfandbetrag 1<input id="aDep1Price" type="number" step="0.01"></label>
-          <label>Pfandart 2<input id="aDep2Name"></label><label>Pfandbetrag 2<input id="aDep2Price" type="number" step="0.01"></label>
+          <label>Pfandart 1<input id="aDep1Name"></label><label>Pfandbetrag 1<input id="aDep1Price" type="text" inputmode="decimal" autocomplete="off" title="Betrag mit Komma oder Punkt, z. B. 3,50"></label>
+          <label>Pfandart 2<input id="aDep2Name"></label><label>Pfandbetrag 2<input id="aDep2Price" type="text" inputmode="decimal" autocomplete="off" title="Betrag mit Komma oder Punkt, z. B. 3,50"></label>
         </div>
       </div>
       <div class="atab" data-apanel="info">
@@ -1242,7 +1242,7 @@
 <script src="kc-demo-daten.js?build=0.1.0"></script>
 <script src="../shared/kc-artikelnummern-core.js?build=1.0.2"></script>
 <script src="../pos/images-v3.js?build=3-pfand"></script>
-<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="../cores/audit-core/audit-core.js"></script><!-- KC-F-N21: Protokoll Geschäftsjahr --><script src="kc-manager-fenster.js?build=1.0.0"></script><script src="app.js?build=20261223-pruefung-sieben-schulung"></script>
+<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="../cores/audit-core/audit-core.js"></script><!-- KC-F-N21: Protokoll Geschäftsjahr --><script src="kc-manager-fenster.js?build=1.0.0"></script><script src="app.js?build=20261223-betrag-komma-schulung"></script>
 <script src="kc-sonderbuchungen.js?build=1.0.7"></script>
 <!-- 15.12.2026 KC-PCM-VERZEHRAUFSTELLUNG: Verzehraufstellung je Kundenkonto als druckfertige A4-Seite -->
 <script src="kc-verzehraufstellung.js?build=1.0.1"></script>

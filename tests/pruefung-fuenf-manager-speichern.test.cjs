@@ -15,7 +15,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (5 min) übersc
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const h = lies(d + '/index.html');
-    pr(`${d}: Fenstersperre vor app.js geladen`, h.includes('<script src="kc-manager-fenster.js?build=1.0.0"></script><script src="app.js?build=20261223-pruefung-sieben'));
+    pr(`${d}: Fenstersperre vor app.js geladen`, h.includes('<script src="kc-manager-fenster.js?build=1.0.0"></script><script src="app.js?build=20261223-betrag-komma'));
     pr(`${d}: Verzehraufstellung 1.0.1 (meldet „nicht gespeichert“)`, h.includes('kc-verzehraufstellung.js?build=1.0.1') && /saveAll\(\) === false/.test(lies(d + '/kc-verzehraufstellung.js')));
     const a = lies(d + '/app.js'), s = a.slice(a.indexOf('function saveAll(){'), a.indexOf('function kcmSpeicherHinweis('));
     pr(`${d}: saveAll – jede Ablage einzeln abgesichert, Abschlüsse vor Verkäufen`, /for\(const \[schluessel,wert\] of ablagen\)\{try\{localStorage\.setItem/.test(s) && s.indexOf('"kcm_closings"') > 0 && s.indexOf('"kcm_closings"') < s.indexOf('"kcm_sales"'));
@@ -44,6 +44,9 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (5 min) übersc
         console.log(`— ${d}: Speicher voll —`);
         let ctx = await neuerKontext(); const js = [];
         const a = await seite(ctx, URL_M, js);
+        // r175: Die Schulung füllt beim Start Vorführdaten ein und lädt neu – die Fenster-Entscheidung fällt dann später als nach 2,5 s.
+        // Der Test wartete nicht darauf und schlug gelegentlich fehl. Jetzt wartet er, bis die Entscheidung gefallen ist.
+        await a.waitForFunction(() => window.KCManagerFenster?.entschieden?.() === true, null, { timeout: 15000 }).catch(() => {});
         const start = await a.evaluate(() => ({ frei: window.KCManagerFenster?.entschieden?.() === true && !window.KCManagerFenster.gesperrt(), gespeichert: localStorage.getItem('kcm_settings') !== null && localStorage.getItem('kcm_closings') !== null })).catch(() => ({}));
         pr(`${d}: einziges Fenster arbeitet und speichert beim Start wie bisher`, start.frei && start.gespeichert, JSON.stringify(start));
         const voll = await a.evaluate(() => {
