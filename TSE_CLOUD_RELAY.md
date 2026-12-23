@@ -1,6 +1,6 @@
 # TSE-Relay in der Cloud (fiskaly) – Entwicklung
 
-Feature-ID: **KC-TSE-CLOUD-RELAY** · Stand 23.12.2026 · Dienst `cloudflare/kc-tse-relay` Version 0.1.0 ·
+Feature-ID: **KC-TSE-CLOUD-RELAY** · Stand 23.12.2026 · Dienst `cloudflare/kc-tse-relay` Version 0.2.0 ·
 Status: **DEV, nicht für den Echtbetrieb freigegeben, mit fiskaly selbst noch nicht geprüft**
 
 ## Zweck
@@ -16,13 +16,55 @@ der Cloud-TSE von fiskaly (SIGN DE, API v2) signieren.
 | Datei | Aufgabe |
 |---|---|
 | `src/relay-kern.js` | Schnittstelle zur Kasse: `/health`, `/signieren`, `/warteschlange`, `/warteschlange/verarbeiten`, Passwortprüfung, CORS |
-| `src/anbieter/register.js` | Register der TSE-Anbieter. Ein weiterer Anbieter kommt als eigene Datei dazu |
-| `src/anbieter/fiskaly.js` | Anbieter fiskaly: Anmeldung, Vorgang beginnen und beenden, Stammdaten der TSE |
+| `src/anbieter/register.js` | Register der Anbieterarten mit ihren Eingabefeldern |
+| `src/anbieter/fiskaly.js` | Art `fiskaly`: Cloud-TSE fiskaly SIGN DE |
+| `src/anbieter/relay.js` | Art `relay`: ein anderer Dienst mit derselben KC-Schnittstelle (z. B. Dienst mit TSE-Stick) |
+| `src/verbund.js` | mehrere Anbieter in Reihenfolge, automatischer Wechsel bei Ausfall |
+| `src/konfig-speicher.js` | verschlüsselte Ablage der Zugangsdaten, Wiederherstellungspunkt, Änderungsprotokoll |
+| `src/verwaltung.js` | Verwaltung der Anbieter (`/verwaltung/…`) für die Eingabeseite |
 | `src/kennungen.js` | Kennungen für Vorgang und Kasse in der Form, die fiskaly verlangt (UUID) |
-| `einrichten.mjs` | Einmalige Einrichtung: TSE anlegen, Kasse anmelden, Zustand zeigen |
+| `einrichten.mjs` | Einmalige Einrichtung bei fiskaly: TSE anlegen, Kasse anmelden, Zustand zeigen |
 
-Der Dienst speichert nichts. Offene Vorgänge führt die Kasse selbst und fragt erneut. Eine Wiederholung erkennt fiskaly an
-der Vorgangskennung, es wird nicht doppelt signiert.
+Der Dienst speichert keine Bons. Offene Vorgänge führt die Kasse selbst und fragt erneut. Eine Wiederholung erkennt der
+Anbieter an der Vorgangskennung, es wird nicht doppelt signiert.
+
+## Anbieter wechseln (ab 0.2.0)
+**Neuer Anbieter oder anderes System:** eine Datei unter `src/anbieter/` mit `FELDER` (Eingabefelder) und einem Bauer, der
+`zustand()` und `signiere()` liefert, dazu eine Zeile in `register.js`. Kasse, Verbund und Verwaltung bleiben unverändert;
+die Eingabeseite baut ihr Formular aus den gemeldeten Feldern.
+
+**Zugangsdaten** werden über die Verwaltung eingetragen, nicht im Quelltext und nicht bei der Veröffentlichung:
+
+| Aufruf (Passwort `VERWALTUNG_TOKEN`) | Zweck |
+|---|---|
+| `GET /verwaltung/anbieterarten` | Arten und ihre Felder |
+| `GET /verwaltung/anbieter` | eingetragene Anbieter, Reihenfolge, Zustand |
+| `POST /verwaltung/anbieter/pruefen` | Liste prüfen und Auswirkung zeigen, ohne zu speichern |
+| `PUT /verwaltung/anbieter` | Liste speichern; gilt sofort |
+| `POST /verwaltung/anbieter/zuruecksetzen` | vorherigen Stand wiederherstellen |
+| `GET /verwaltung/protokoll` | letzte 50 Änderungen |
+
+- Geheimnisse (API Key, Secret, Passwort) lassen sich nur schreiben, nie lesen. Antworten nennen nur, ob sie hinterlegt
+  sind. Ein leeres Geheimfeld beim Speichern behält den hinterlegten Wert.
+- Die Ablage im Cloudflare-KV ist mit AES-GCM verschlüsselt; der Schlüssel (`KONFIG_SCHLUESSEL`) steht nur am Worker.
+- Das Passwort der Kassen öffnet die Verwaltung nicht.
+- Test und Echtbetrieb lassen sich nicht mischen. Echtbetrieb und „kein Anbieter erreichbar“ brauchen eine ausdrückliche
+  Bestätigung (`bestaetigeLive`, `bestaetigeOhneTse`).
+
+**Wechsel bei Ausfall:** Die aktiven Anbieter stehen in einer Reihenfolge. Signiert wird beim ersten erreichbaren. Fällt
+einer aus, übernimmt der nächste noch in derselben Anfrage; der ausgefallene wird 30 Sekunden nicht gefragt. `/health` und
+die Antwort von `/signieren` nennen den Anbieter und kennzeichnen den Ersatzbetrieb (`ersatzbetrieb`).
+
+Was dabei zu beachten ist:
+- **Jeder Anbieter ist eine eigene TSE** mit eigener Seriennummer und eigenen Zählern. Ein Ersatzanbieter muss vorher
+  fertig eingerichtet sein (TSE in Betrieb, jede Kasse dort angemeldet) und im Echtbetrieb beim Finanzamt gemeldet sein.
+  Er kostet im Echtbetrieb auch dann, wenn er nie gebraucht wird.
+- **Kein doppeltes Signieren:** Signiert nicht der erste Anbieter, merkt sich der Dienst je Vorgang, wer signiert hat; eine
+  Wiederholung geht nur noch dorthin. War beim ausgefallenen Anbieter offen, ob er den Vorgang schon signiert hat (Antwort
+  kam nicht an), wird das am Merker vermerkt (`unklarBei`). Solche Vorgänge können bei zwei TSE stehen und gehören in die
+  Verfahrensdokumentation. Eine Auswertung dieser Merker gibt es noch nicht.
+- Ein Dienst im WLAN des Standes (Mini-PC mit Stick, `http://192.168…`) ist aus der Cloud nicht erreichbar. Als Ersatz
+  dafür müsste die Kasse selbst zwei Adressen kennen; das ist nicht gebaut.
 
 ## Was die Kasse zurückbekommt
 Signatur, Signaturzähler, Transaktionsnummer, Seriennummer der TSE, Start- und Endzeit der TSE, Vorgangsdaten und die
@@ -39,12 +81,15 @@ Kasse bisher nicht aus.
    `node einrichten.mjs tse-anlegen` – nennt am Ende die `FISKALY_TSS_ID`.
 3. Je Kasse, mit zusätzlich `FISKALY_TSS_ID`: `node einrichten.mjs kasse-anmelden KASSE-01`. Die Kennung muss genau der
    Kassen-ID an der Kasse entsprechen (`state.master.registerId`), sie steht später im Prüf-QR-Code.
-4. `FISKALY_TSS_ID` in `wrangler.toml` eintragen. Geheimnisse mit `wrangler secret put RELAY_TOKEN`,
-   `… FISKALY_API_KEY`, `… FISKALY_API_SECRET` hinterlegen, dann `wrangler deploy`.
-5. An der Kasse: Einstellungen → **🧪 TSE (Entwicklung)** → Adresse des Workers und das Passwort (`RELAY_TOKEN`)
+4. Worker: `wrangler kv namespace create TSE_KONFIG`, die id in `wrangler.toml` eintragen, die drei Geheimnisse
+   `RELAY_TOKEN`, `VERWALTUNG_TOKEN`, `KONFIG_SCHLUESSEL` mit `wrangler secret put …` hinterlegen, dann `wrangler deploy`.
+5. Anbieter über die Verwaltung eintragen (Art `fiskaly`, Umgebung `TEST`, TSS-ID, API Key, API Secret).
+6. An der Kasse: Einstellungen → **🧪 TSE (Entwicklung)** → Adresse des Workers und das Passwort (`RELAY_TOKEN`)
    eintragen, „Verbindung testen“, dann den Schalter einschalten.
 
-Zugangsdaten stehen weder im Repository noch im Browser der Kasse. Die Kasse kennt nur das Passwort des Relays.
+Zugangsdaten der Anbieter stehen weder im Repository noch im Browser der Kasse. Die Kasse kennt nur ihr Relay-Passwort.
+Ohne KV gilt ersatzweise ein einzelner fiskaly-Zugang aus den Geheimnissen `FISKALY_API_KEY`, `FISKALY_API_SECRET` und
+der Variable `FISKALY_TSS_ID`; die Verwaltung kann dann nur lesen.
 
 ## Verhalten bei Störungen
 | Lage | Antwort an die Kasse | Folge an der Kasse |
@@ -77,10 +122,13 @@ Der Verkauf wartet nie auf den Dienst. Ein Ausfall steht auf dem Bon („TSE aus
 - [x] keine Zugangsdaten in Quelltext, `wrangler.toml` oder Antworten
 - [x] Wiederholte Anfrage signiert nicht doppelt
 - [x] Ausfall des Anbieters hält den Verkauf nicht auf, Nachtragen gelingt
-- [x] Test `tests/tse-cloud-relay.test.cjs` (45 Prüfpunkte, davon 12 mit der echten Kasse im Browser), im Marktbetrieb-Lauf
+- [x] Test `tests/tse-cloud-relay.test.cjs` (44 Prüfpunkte, davon 11 mit der echten Kasse im Browser), im Marktbetrieb-Lauf
+- [x] Mehrere Anbieter, Zugangsdaten über die Verwaltung, Wechsel bei Ausfall: `tests/tse-cloud-relay-verbund.test.cjs` (42 Prüfpunkte)
+- [ ] Eingabeseite im PC-Manager
 - [ ] Probelauf gegen die fiskaly-Testumgebung
 - [ ] Worker veröffentlicht, Kasse verbunden
 
 ## Tests
-`PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node tests/tse-cloud-relay.test.cjs` – Nachbau der fiskaly-API in
+`PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers node tests/tse-cloud-relay.test.cjs` und
+`node tests/tse-cloud-relay-verbund.test.cjs` – Nachbau der fiskaly-API in
 `tests/tse-cloud-relay-fiskaly-nachbau.cjs`.

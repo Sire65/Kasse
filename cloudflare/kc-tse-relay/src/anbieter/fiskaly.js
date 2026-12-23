@@ -9,6 +9,11 @@
  *   - Zeitformat von time_start/time_end (Zahl in Sekunden oder Text; beides wird angenommen)
  *   - Antwort auf einen schon vorhandenen Stand (wird ueber Nachlesen abgefangen)
  */
+export const FELDER = [
+  { name: 'tssId', bezeichnung: 'Kennung der TSE (TSS-ID)', geheim: false, pflicht: true, hinweis: 'entsteht bei „node einrichten.mjs tse-anlegen“' },
+  { name: 'apiKey', bezeichnung: 'API Key', geheim: true, pflicht: true },
+  { name: 'apiSecret', bezeichnung: 'API Secret', geheim: true, pflicht: true }
+];
 import { kassenKennung, vorgangsKennung } from '../kennungen.js';
 
 const ADRESSEN = {
@@ -37,12 +42,12 @@ function alsIso(wert) {
   return Number.isFinite(t) ? new Date(t).toISOString() : '';
 }
 
-export function erzeugeFiskaly(einstellung, { fetchFn = fetch, jetzt = Date.now } = {}) {
-  const umgebung = String(einstellung.FISKALY_UMGEBUNG || 'TEST').toUpperCase();
-  const basis = einstellung.FISKALY_BASIS_ADRESSE || ADRESSEN[umgebung] || '';
-  const apiKey = einstellung.FISKALY_API_KEY || '';
-  const apiSecret = einstellung.FISKALY_API_SECRET || '';
-  const tssId = String(einstellung.FISKALY_TSS_ID || '').toLowerCase();
+export function erzeugeFiskaly(e, { fetchFn = fetch, jetzt = Date.now } = {}) {
+  const umgebung = String(e.umgebung || 'TEST').toUpperCase();
+  const basis = e.basisAdresse || ADRESSEN[umgebung] || '';
+  const apiKey = e.apiKey || '';
+  const apiSecret = e.apiSecret || '';
+  const tssId = String(e.tssId || '').toLowerCase();
   const eingerichtet = !!(basis && apiKey && apiSecret && tssId);
 
   let zugang = null;      // { token, bis }
@@ -134,7 +139,7 @@ export function erzeugeFiskaly(einstellung, { fetchFn = fetch, jetzt = Date.now 
     const http = e && e.http || 0;
     // Netz, Zeitlimit, Ueberlast, Stoerung bei fiskaly, TSE gesperrt oder (noch) nicht bereit: spaeter erneut.
     if (!http || http === 401 || http === 403 || http === 423 || http === 429 || http >= 500 || /^E_TSS_/.test(code))
-      return { http: 503, body: { ok: false, grund: 'tse_nicht_erreichbar', inWarteschlangeGestellt: false, anbieterCode: code || undefined } };
+      return { http: 503, body: { ok: false, grund: 'tse_nicht_erreichbar', inWarteschlangeGestellt: false, anbieterCode: code || undefined }, unklar: !http };
     return { http: 502, body: { ok: false, grund: 'tse_lehnt_ab', anbieterCode: code || ('HTTP_' + http) } };
   }
 

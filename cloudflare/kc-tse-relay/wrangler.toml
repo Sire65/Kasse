@@ -1,19 +1,23 @@
 # KC TSE-Relay (Cloud) - Feature KC-TSE-CLOUD-RELAY, Status DEV.
 # Geheimnisse stehen NICHT hier. Sie werden mit "wrangler secret put <NAME>" oder im
 # Cloudflare-Dashboard (Worker -> Einstellungen -> Variablen -> Verschluesseln) hinterlegt:
-#   RELAY_TOKEN         Passwort, das an der Kasse unter "Passwort Mini-PC (Token)" steht
-#   FISKALY_API_KEY     API Key aus dem fiskaly HUB
-#   FISKALY_API_SECRET  API Secret aus dem fiskaly HUB
+#   RELAY_TOKEN        Passwort der Kassen (steht an der Kasse unter "Passwort Mini-PC (Token)")
+#   VERWALTUNG_TOKEN   Passwort der Verwaltung (Anbieter eintragen). Muss sich von RELAY_TOKEN unterscheiden.
+#   KONFIG_SCHLUESSEL  langer Zufallstext; damit liegen die Zugangsdaten der Anbieter verschluesselt im KV
+# Die Zugangsdaten der TSE-Anbieter (API Key, Secret, ...) werden NICHT hier und nicht als Geheimnis am
+# Worker eingetragen, sondern ueber die Verwaltung (/verwaltung/anbieter). So kann der Anbieter ohne
+# neue Veroeffentlichung gewechselt werden.
 name = "kc-tse-relay"
 main = "src/index.js"
 compatibility_date = "2026-06-01"
 
+# Ablage fuer Anbieter-Einstellungen (verschluesselt), Aenderungsprotokoll und Merker je Vorgang.
+# Anlegen mit: wrangler kv namespace create TSE_KONFIG   -> die genannte id hier eintragen.
+[[kv_namespaces]]
+binding = "TSE_KONFIG"
+id = ""
+
 [vars]
-TSE_ANBIETER = "fiskaly"
-# TEST = Testumgebung (Signaturen ohne rechtliche Wirkung). LIVE nur nach ausdruecklicher Freigabe.
-FISKALY_UMGEBUNG = "TEST"
-# Kennung der TSE (UUID), entsteht bei "node einrichten.mjs tse-anlegen". Keine Geheimzahl.
-FISKALY_TSS_ID = ""
-# Leer = jede Herkunft darf anfragen (Schutz ist das Passwort). Sonst Liste mit Komma,
+# Leer = jede Herkunft darf anfragen (Schutz sind die Passwoerter). Sonst Liste mit Komma,
 # z. B. "https://sire65.github.io,http://192.168.8.10:8080"
 ERLAUBTE_HERKUNFT = ""

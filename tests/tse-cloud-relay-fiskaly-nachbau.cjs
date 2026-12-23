@@ -10,7 +10,13 @@ function erzeugeNachbau({ apiKey = 'test_key', apiSecret = 'test_secret', tssId,
   const fehler = (status, code) => json(status, { status_code: status, error: 'Fehler', code, message: code });
   const sicht = (t) => ({ _id: t.id, _type: 'TRANSACTION', number: t.number, state: t.state, client_id: t.client, revision: t.revision, latest_revision: t.revision, tss_id: tssId, tss_serial_number: 'nachbau-serie-0001', client_serial_number: 'x', time_start: t.start, time_end: t.ende, schema: t.schema, signature: t.signature, qr_code_data: t.signature ? 'V0;nachbau' : undefined });
 
+  // antwort_weg: der Vorgang wird signiert, aber die Antwort kommt nicht an (unklarer Ausgang).
   async function fetchFn(adresse, opt = {}) {
+    const r = await bearbeite(adresse, opt);
+    if (z.modus === 'antwort_weg' && opt.method === 'PUT' && /FINISHED/.test(opt.body || '')) throw new TypeError('fetch failed');
+    return r;
+  }
+  async function bearbeite(adresse, opt = {}) {
     const u = new URL(adresse), pfad = u.pathname.replace(/^\/api\/v2/, ''), methode = opt.method || 'GET';
     const body = opt.body ? JSON.parse(opt.body) : null;
     const auth = (opt.headers && opt.headers.Authorization) || '';

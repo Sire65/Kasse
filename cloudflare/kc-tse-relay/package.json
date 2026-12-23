@@ -1,11 +1,11 @@
 {
   "name": "kc-tse-relay",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "deploy": "wrangler deploy",
-    "test": "node ../../tests/tse-cloud-relay.test.cjs"
+    "test": "node ../../tests/tse-cloud-relay.test.cjs && node ../../tests/tse-cloud-relay-verbund.test.cjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

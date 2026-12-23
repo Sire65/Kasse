@@ -264,6 +264,7 @@ jobs:
           node tests/bon-pflichtangaben.test.cjs
           node tests/tse-relay.test.cjs
           node tests/tse-cloud-relay.test.cjs
+          node tests/tse-cloud-relay-verbund.test.cjs
           node tests/wechselgeld-gemeinsam.test.cjs
           node tests/halbe-portion-aktion.test.cjs
           node tests/rechnungsnummer-kasse.test.cjs
