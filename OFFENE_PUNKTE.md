@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 23.12.2026, Programmstand in diesem Repo: r177** (`0.31.3.6-r177-pruefung-acht`, noch nicht eingespielt: PR #269; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 23.12.2026, Programmstand in diesem Repo: r178** (`0.31.3.6-r178-pruefung-neun`, noch nicht eingespielt; r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -20,7 +20,11 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r173 eingespielt (PR #265, 23.12.)
 - [x] r175 (PR #267): Betragsfelder im Artikelformular des PC-Managers verstehen Komma und Punkt, unabhängig von der Systemsprache; Test `pruefung-fuenf-manager-speichern` wartet auf die Fenster-Entscheidung (schlug gelegentlich fehl)
 - [x] r177 (PR #269): Korrekturen aus der achten Prüfung (PC-Manager). Einzelheiten: `PRUEFUNG_ACHT.md`
-- [ ] r177 einspielen (PR #269, vom Betreiber am 23.12. freigegeben, sobald alle Prüfungen grün sind)
+- [x] r177 eingespielt (PR #269, 23.12.)
+- [x] r178: Korrekturen aus der neunten Prüfung (Kasse und PC-Manager). Einzelheiten: `PRUEFUNG_NEUN.md`
+- [ ] r178 einspielen (Freigabe des Betreibers fehlt noch)
+- [ ] Am Stand prüfen (r178): Bon mit Gutschein-Anteil reklamieren; reklamierten Bon stornieren (muss abgelehnt werden); Artikel einer Kombi löschen – Kombi fehlt an der Kasse
+- [ ] Update-Verfahren (r176): zweites Fenster blockiert, Wechsel bis zu fünf Minuten, kein Update über http (`PRUEFUNG_NEUN.md`, „Nicht behoben“)
 - [ ] TSE über Cloud (r174): Befunde T1 bis T11 aus `PRUEFUNG_ACHT.md` vor dem Einschalten beheben (der Schalter ist aus; für den laufenden Betrieb ohne Wirkung)
 - [ ] Am Stand prüfen (r173): Tablet über http – Verkauf und Hauptverwalter-PIN; halbe Portion reklamieren
 - [x] Entscheidungen aus der siebten Prüfung: am 23.12. entschieden. Umgesetzt mit r176 (`ENTSCHEIDUNGEN_23_12.md`): Reklamation zum bezahlten Preis vom Bon, EC-Taste und Schalter „Kartenzahlung“ ausgeblendet, Reiter „Core-Katalog“ nur für den Hauptverwalter, „Umsatz“-Zahlen mit Namen und „i“, Update der Kasse in einem Schritt. „So lassen“: siehe Abschnitt 6
@@ -87,7 +91,7 @@ Mit dem Steuerberater ist noch nichts geklärt. Die folgenden Punkte stammen aus
 - [x] Statistik im PC-Manager: Bedienung am Tablet – Wechsel der Warengruppe, Hänger, Bon-Speicherung (r171, `KASSE_HAENGER_MESSUNG.md`)
 - [ ] Club-App zeigt die Bedienung am Tablet noch nicht (anderes Repo)
 - [x] Handbuch: Kapitel 8 Artikel, Etiketten, Sicherung; Rest-Texte „Admin“ im PC-Manager ersetzt (aus r169, PR #260)
-- [ ] Geplanter Preis: Steht ein Artikel in der Preishistorie, überschreibt sie beim nächsten Öffnen einen im Reiter „Verkauf“ geänderten Preis (`applyScheduledPrices`, gefunden mit r169; im Handbuch 8.2 beschrieben)
+- [x] Geplanter Preis: Steht ein Artikel in der Preishistorie, überschreibt sie beim nächsten Öffnen einen im Reiter „Verkauf“ geänderten Preis (`applyScheduledPrices`, gefunden mit r169; im Handbuch 8.2 beschrieben) – behoben mit r178
 
 ## 6. Entschieden, nicht ändern
 
@@ -100,6 +104,8 @@ Mit dem Steuerberater ist noch nichts geklärt. Die folgenden Punkte stammen aus
 - N24: Tippflächen bleiben, wie sie sind
 - PIN vierstellig, `KCManagerAppVersion` „V0.31.2.5“
 - Becher 7 %, Pfand 19 %, Trinkgeld = TrinkgeldAN mit Schlüssel 5
+- Reklamation: Der Gutschein-Anteil eines Bons wird nicht bar erstattet (Betreiber 23.12., r178, KC-REKLAMATION-GUTSCHEIN-NICHT-BAR).
+- Eine Kombi wird nur verkauft, wenn alle Bestandteile im Sortiment sind (r178).
 
 ## 7. Letzte Gesamtprüfung (22.12., r162)
 

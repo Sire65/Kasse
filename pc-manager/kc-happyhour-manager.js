@@ -19,7 +19,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = '0.1.1';
+  const VERSION = '0.1.2';
   const el = (id) => document.getElementById(id);
   const HH = () => global.KCHappyHour;
   const geld = (n) => new Intl.NumberFormat('de-DE', {style: 'currency', currency: 'EUR'}).format(Number(n) || 0);
@@ -115,7 +115,8 @@
     const hh = betrag(roh);
     const normal = betrag(el('aPrice').value);
     if (!roh) return 'Der Artikel nimmt an der Happy Hour teil, hat aber keinen Happy-Hour-Preis.\n\nBitte den Preis eintragen, der während der Happy Hour gelten soll - oder das Häkchen wieder entfernen.';
-    if (!Number.isFinite(hh) || hh <= 0) return 'Der Happy-Hour-Preis muss eine Zahl größer als null sein.';
+    // r178 (Prüfung 9): der Text sagt jetzt, was erlaubt ist (seit r177 sind drei Nachkommastellen ungültig).
+    if (!Number.isFinite(hh) || hh <= 0) return 'Der Happy-Hour-Preis ist nicht gültig. Bitte eine Zahl größer als null mit höchstens zwei Nachkommastellen eingeben, z. B. 2,50. Es wurde nichts gespeichert.';
     if (Number.isFinite(normal) && hh >= normal) {
       return `Der Happy-Hour-Preis (${geld(hh)}) ist nicht günstiger als der normale Preis (${geld(normal)}).\n\nEine Happy Hour, die nichts spart, verwirrt am Stand nur. Bitte den Preis nach unten korrigieren.`;
     }
@@ -336,7 +337,10 @@
       document.querySelectorAll('.nav').forEach((x) => x.classList.toggle('active', x === knopf));
       document.querySelectorAll('.view').forEach((x) => {
         const an = x.dataset.viewPanel === 'happyhour';
-        x.classList.toggle('active', an); x.hidden = !an;
+        x.classList.toggle('active', an);
+        // r178 (Prüfung 9): hier wurden ALLE anderen Seiten auf hidden gesetzt. Seiten mit data-nur-hauptverwalter
+        // (Core-Katalog) blieben danach bis zum Neuladen leer. Versteckt wird nur noch die eigene Seite.
+        if (x === bereich) x.hidden = !an;
       });
       zeichne();
     };

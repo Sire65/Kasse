@@ -1,9 +1,9 @@
 # Finanzamt-Export (DSFinV-K) im PC-Manager
 
-Feature-ID: **KC-PCM-DSFINVK** · Stand 23.12.2026 · Programmstand r177 (`0.31.3.6-r177-pruefung-acht`)
-Kern `cores/dsfinvk-export-core/dsfinvk-export-core.js` 1.5.1 · amtliche Vorgabe `dsfinvk-vorgabe-2-4.js` (DSFinV-K 2.4) ·
+Feature-ID: **KC-PCM-DSFINVK** · Stand 23.12.2026 · Programmstand r178 (`0.31.3.6-r178-pruefung-neun`)
+Kern `cores/dsfinvk-export-core/dsfinvk-export-core.js` 1.5.2 · amtliche Vorgabe `dsfinvk-vorgabe-2-4.js` (DSFinV-K 2.4) ·
 PC-Manager `kc-dsfinvk-export.js` 1.2.3 · Status: **DEV** – nicht steuerlich geprüft, keine Aussage zur Ordnungsmäßigkeit
-(1.5.1, r173: Bon-Rabatt nur auf bestimmte Artikel wird bei diesen Artikeln abgezogen; Gutscheinnummer auch aus dem Manager-Speicher; Pfandregel „enthalten“ wie „automatisch“.)
+(1.5.2, r178: ein Bon mit Erstattungen über den Bon verweist in `references.csv` auf die Original-Bons, `REF_NAME` „Reklamation“, und trägt die Notiz „Reklamation zu Bon …“ – KC-REKLAMATION-BEZUG-AM-BON; 1.5.1, r173: Bon-Rabatt nur auf bestimmte Artikel wird bei diesen Artikeln abgezogen; Gutscheinnummer auch aus dem Manager-Speicher; Pfandregel „enthalten“ wie „automatisch“.)
 (Kopf nachgeführt mit KC-F-N26, Prüfung fünf: vorher standen hier Kern 1.0.0/1.2.0, r122 und „Schulung ohne Export“.)
 
 ## Wozu

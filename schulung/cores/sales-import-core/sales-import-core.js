@@ -1,6 +1,6 @@
 (function(global){
   "use strict";
-  const VERSION="0.5.8",text=(value,max=120)=>String(value??"").slice(0,max),num=value=>Number(value)||0;
+  const VERSION="0.5.9",text=(value,max=120)=>String(value??"").slice(0,max),num=value=>Number(value)||0;
   // 0.3.0 (23.09.2026): Warengruppe und Leihglaeser (bei Personal/Helfer weggelassenes Pfand) und die
   // Helfer-Gruppe bleiben erhalten - vorher warf der Import alles ausser id/name/qty/price weg, eine
   // Helfer-Auswertung im PC-Manager haette keine einzige Gruppe gesehen. Altes Format bleibt lesbar.
@@ -58,7 +58,8 @@
   // 0.5.6 (KC-F-N18, 22.12.2026, Prüfung fünf): Storno-Verweis (originalTransactionId/originalBon), Grund, Kundenkonto und
   // Gutscheinnummer fielen hier weg. Ein Finanzamt-Export aus dem Speicher des PC-Managers hatte dann eine leere references.csv,
   // keinen Grund und keine Gutscheinnummer. Jetzt bleiben sie erhalten – auch im kompakten Speicher (Stelle 13). Nur vorhandene Felder.
-  const BEZUG=[["originalTransactionId",100],["originalBon",40],["reason",200],["accountId",80],["accountName",100],["voucherCode",60]];
+  // 0.5.9 (KC-REKLAMATION-BEZUG-AM-BON, r178, Prüfung 9): Bezug einer Reklamation auf die Original-Bons (complaintOfIds/-Bons) bleibt erhalten.
+  const BEZUG=[["originalTransactionId",100],["originalBon",40],["reason",200],["accountId",80],["accountName",100],["voucherCode",60],["complaintOfIds",240],["complaintOfBons",80]];
   // 0.5.7 (KC-KASSE-BON-BUILD, r166, PRUEFUNG_FUENF N14): Programmstand der Kasse am Bon bleibt erhalten; im kompakten Speicher als
   // Nummer in der Liste "b" (Stelle 14), damit nicht jeder Bon den langen Text trägt. Bons ohne Angabe bleiben ohne (= unbekannt).
   const buildVon=row=>row?.kasseBuild&&row.kasseBuild!=="unbekannt"?{kasseBuild:text(row.kasseBuild,60)}:{};

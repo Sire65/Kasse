@@ -72,7 +72,7 @@ async function swLauf(datei, { frueher, fehlschlag }) {
     pr(`${d}: Assistent sagt, dass die Bonnummern der Kassen weiterlaufen`, js.includes('Die Bonnummern der Kassen laufen fortlaufend weiter') && html.includes('Die Bonnummern der Kassen laufen fortlaufend weiter') && !js.includes('wurde gestartet. Nächste Bonnummer:'));
     pr(`${d}: Feld „Erste Bonnummer“ ist nicht mehr sichtbar, bleibt aber für den Ablauf vorhanden`, html.includes('<label style="display:none">Erste Bonnummer<input id="newBonStart"'));
   }
-  for (const d of ['pos', 'schulung/pos']) pr(`${d}: schlanker Bon trägt originalType mit`, lies(d + '/app.js').includes('"originalTransactionId","originalBon","originalType"]'));
+  for (const d of ['pos', 'schulung/pos']) pr(`${d}: schlanker Bon trägt originalType mit`, lies(d + '/app.js').includes('"originalTransactionId","originalBon","originalType"')); // r178: dahinter folgen complaintOfIds/-Bons
 
   /* ---- 1. und 2. in der Kasse ---- */
   const PORT = Number(process.env.P || 8967); await new Promise((r) => s.listen(PORT, r));

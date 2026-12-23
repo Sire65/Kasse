@@ -15,7 +15,7 @@ const pr = H.pruefer(8), lies = H.lies;
     const a = lies(d + '/app.js'), h = lies(d + '/index.html');
     pr(`${d}: E Schalter „Kartenzahlung“ bleibt im Code, ist aber ausgeblendet`, a.includes('{key:"showCard",label:"Kartenzahlung",group:"Zahlung",default:false,hidden:true}') && a.includes('MANAGER_FEATURES.filter(f=>!f.hidden)'));
     pr(`${d}: C Menüknopf und Seite „Core-Katalog“ tragen data-nur-hauptverwalter`, h.includes('data-view="corecatalog" data-nur-hauptverwalter') && h.includes('data-view-panel="corecatalog" data-nur-hauptverwalter') && a.includes('KC-PCM-CORE-KATALOG-HAUPTVERWALTER'));
-    pr(`${d}: U Modul 1.0.0 eingebunden, Module mit neuer Kennung`, ['kc-umsatz-erklaerung.js?build=1.0.0', 'kc-mwst-manager.js?build=1.0.4', 'kc-dsfinvk-export.js?build=1.2.3', 'manager-sales-inventory-dashboard.js?build=0.1.3', 'styles.css?build=20261223-entscheidungen'].every((k) => h.includes(k)));
+    pr(`${d}: U Modul 1.0.0 eingebunden, Module mit neuer Kennung`, ['kc-umsatz-erklaerung.js?build=1.0.1', 'kc-mwst-manager.js?build=1.0.4', 'kc-dsfinvk-export.js?build=1.2.3', 'manager-sales-inventory-dashboard.js?build=0.1.3', 'styles.css?build=20261223-entscheidungen'].every((k) => h.includes(k)));
     pr(`${d}: U Finanzamt-Export nennt „Umsatz ohne Pfand“ mit „i“`, lies(d + '/kc-dsfinvk-export.js').includes('Umsatz ohne Pfand ${geld(b.zahlen.umsatz)}<button type="button" class="kc-umsatz-i" data-umsatz-i="export"') && lies(d + '/kc-dsfinvk-export.js').includes('<th>Umsatz ohne Pfand</th>'));
   }
   pr('Schulung: Erklär-Modul gleich dem echten', lies('pc-manager/kc-umsatz-erklaerung.js') === lies('schulung/pc-manager/kc-umsatz-erklaerung.js') && lies('pc-manager/kc-umsatz-erklaerung.js').includes('KC-PCM-UMSATZ-ERKLAERT'));

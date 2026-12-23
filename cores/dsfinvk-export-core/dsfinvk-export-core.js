@@ -12,7 +12,7 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.5.1",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.5.2",TAXONOMIE="2.4",WAEHRUNG="EUR";
   // 1.5.0 (KC-KASSE-BON-PFLICHTANGABEN, r170): Entnahme „Bank / Tresor“ = GV_TYP Geldtransit, Schlüssel 5 (DSFinV-K 2.4: „hat aus
   //   umsatzsteuerlicher Sicht keine Relevanz“). Alle anderen Gründe bleiben Auszahlung (Steuer je Sachverhalt, Steuerberater).
   //   Neu: vorgangsdaten() = processData nach Anhang I aus derselben Aufbereitung - Signatur und Export nennen dieselben Beträge.
@@ -162,7 +162,8 @@
       start:zeit(bon.startTime||bon.time||bon.endTime),ende:zeit(bon.endTime||bon.time),t:ms(bon.endTime||bon.time||bon.startTime),
       registerId:String(bon.registerId||""),build:String(bon.kasseBuild||"").trim()||"unbekannt",bediener:bon.operator||"",kunde:bon.accountName||"",kundeId:bon.accountId||"",
       pos,brutto:r2(pos.reduce((s,p)=>s+p.brutto,0)),zahlTyp,zahlName,zahlBetrag:r2(zahlBetrag),unbekannteZahlart,hinweise,
-      referenz:bon.originalTransactionId||null,notiz:bon.reason||""
+      // 1.5.2 (KC-REKLAMATION-BEZUG-AM-BON, r178): Bon mit Erstattungen über den Bon verweist in references.csv auf die Original-Bons.
+      referenz:bon.originalTransactionId||null,reklamationZu:bon.originalTransactionId?[]:String(bon.complaintOfIds||"").split(",").map(x=>x.trim()).filter(Boolean),notiz:bon.reason||(bon.complaintOfBons?`Reklamation zu Bon ${bon.complaintOfBons}`:"")
     };
   }
   // 1.3.2 (19.12.2026, Betreiber: „Trinkgeld bekommen die Mitglieder“, KC-TRINKGELD-AN): Trinkgeld gehört den Mitgliedern,
@@ -269,6 +270,7 @@
         Z["datapayment.csv"].push({...kb,ZAHLART_TYP:b.zahlTyp,ZAHLART_NAME:b.zahlName,ZAHLWAEH_CODE:WAEHRUNG,ZAHLWAEH_BETRAG:b.zahlBetrag,BASISWAEH_BETRAG:b.zahlBetrag});
         if(b.bonTyp==="Beleg"){const key=`${b.zahlTyp}\u0000${b.zahlName}`;zahl.set(key,{typ:b.zahlTyp,name:b.zahlName,betrag:(zahl.get(key)?.betrag||0)+b.zahlBetrag});zahlSumme+=b.zahlBetrag;if(b.zahlTyp==="Bar")barSumme+=b.zahlBetrag}
         if(b.referenz){const o=ort.get(b.referenz);Z["references.csv"].push({...kb,POS_ZEILE:"",REF_TYP:"Transaktion",REF_NAME:"",REF_DATUM:o?o.erstellt:"",REF_Z_KASSE_ID:o?o.kasse:"",REF_Z_NR:o?o.zNr:null,REF_BON_ID:b.referenz})}
+        for(const ref of b.reklamationZu||[]){const o=ort.get(ref);Z["references.csv"].push({...kb,POS_ZEILE:"",REF_TYP:"Transaktion",REF_NAME:"Reklamation",REF_DATUM:o?o.erstellt:"",REF_Z_KASSE_ID:o?o.kasse:"",REF_Z_NR:o?o.zNr:null,REF_BON_ID:ref})}
         const sig=tseSig.get(b.id);
         if(sig){
           signiert++;const serie=String(sig.tseSeriennummer);if(!tseIds.has(serie))tseIds.set(serie,tseIds.size+1);

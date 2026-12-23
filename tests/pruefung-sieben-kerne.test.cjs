@@ -18,9 +18,9 @@ const c = (x) => Math.round(Number(x || 0) * 100);
     pr(`${a}: Schulung gleich`, lies(a) !== '' && lies(a) === lies(b));
   for (const d of ['pos', 'schulung/pos']) {
     const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: geänderte Dateien mit neuer Kennung in Seite und Zwischenspeicher`, ['kc-krypto.js?build=1.1.0', 'kc-transaction-store.js?build=0.3.2', 'kc-reklamation.js?build=0.4.0', 'mwst-core.js?build=1.0.2'].concat(d === 'pos' ? ['kc-feierabend.js?build=1.0.2'] : []).every((x) => h.includes(x) && sw.includes(x)));
+    pr(`${d}: geänderte Dateien mit neuer Kennung in Seite und Zwischenspeicher`, ['kc-krypto.js?build=1.1.0', 'kc-transaction-store.js?build=0.3.2', 'kc-reklamation.js?build=0.4.1', 'mwst-core.js?build=1.0.2'].concat(d === 'pos' ? ['kc-feierabend.js?build=1.0.2'] : []).every((x) => h.includes(x) && sw.includes(x)));
   }
-  for (const d of ['pc-manager', 'schulung/pc-manager']) pr(`${d}: lädt Kerne 0.5.8 / 1.5.1 / 1.0.2`, ['sales-import-core.js?build=0.5.8', 'dsfinvk-export-core.js?build=1.5.1', 'mwst-core.js?build=1.0.2'].every((x) => lies(d + '/index.html').includes(x)));
+  for (const d of ['pc-manager', 'schulung/pc-manager']) pr(`${d}: lädt Kerne 0.5.9 / 1.5.2 / 1.0.2`, ['sales-import-core.js?build=0.5.9', 'dsfinvk-export-core.js?build=1.5.2', 'mwst-core.js?build=1.0.2'].every((x) => lies(d + '/index.html').includes(x)));
   pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-sieben-kerne.test.cjs'));
 
   console.log('— K1 PBKDF2 ohne Web-Crypto —');
@@ -72,10 +72,10 @@ const c = (x) => Math.round(Number(x || 0) * 100);
     pr(`${na} Gutscheinnummer bleibt nach Import und Speichern an der Zeile`, gs.items[1].gutscheinNr === 'GS-TEST-1' && gz.items[1].gutscheinNr === 'GS-TEST-1' && gz.items[1].gutschein === true);
     const schlank = S.unpack(JSON.parse(S.stringifyStorage([S.transaction({ transactionId: 's1', bon: '4', time: '2026-12-23T10:00:00Z', registerId: 'K1', total: 3, items: [{ id: 'a', name: 'A', qty: 1, price: 3 }] })])))[0];
     pr(`${na} Zeile ohne Gutschein bleibt schlank`, !('gutscheinNr' in schlank.items[0]) && !('rabattAufListe' in schlank.items[0]));
-    pr(`${na} Versionen 0.5.8 / 1.0.2`, S.VERSION === '0.5.8' && M.VERSION === '1.0.2');
+    pr(`${na} Versionen 0.5.9 / 1.0.2`, S.VERSION === '0.5.9' && M.VERSION === '1.0.2');
   }
   { const k = lies('cores/dsfinvk-export-core/dsfinvk-export-core.js');
-    pr('Export-Kern 1.5.1 liest die Gutscheinnummer auch aus dem Manager-Speicher und kennt den Rabatt-Bezug', /VERSION="1\.5\.1"/.test(k) && k.includes('it.voucherCredit?.code||it.gutscheinNr') && k.includes('rabattAufListe') && k.includes('bon.depositRule!=="manual"')); }
+    pr('Export-Kern 1.5.2 liest die Gutscheinnummer auch aus dem Manager-Speicher und kennt den Rabatt-Bezug', /VERSION="1\.5\.2"/.test(k) && k.includes('it.voucherCredit?.code||it.gutscheinNr') && k.includes('rabattAufListe') && k.includes('bon.depositRule!=="manual"')); }
 
   console.log('— K5 Admin-Zugang —');
   for (const d of ['', 'schulung/']) {

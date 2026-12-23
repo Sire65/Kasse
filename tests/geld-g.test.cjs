@@ -32,8 +32,8 @@ console.log('— Quelltext und Kerne —');
   const neujahr = { ...F.BONS[F.BONS.length - 1], transactionId: 'G11F', id: 'G11F', bon: '000099', bonNumber: '000099', time: '2026-12-31T23:30:00.000Z', endTime: '2026-12-31T23:30:00.000Z', startTime: '2026-12-31T23:30:00.000Z' };
   const mit = anzahl(K.baue({ ...basis, bons: [...F.BONS, neujahr] }));
   pr('G11f Beleg am 01.01. 00:30 (deutsche Zeit) zählt nicht als „ohne Abschluss“ im Zeitraum bis 31.12.', mit === ohne, `vorher ${ohne}, mit Neujahrsbeleg ${mit}`);
-  pr('G11f Export-Kern 1.5.1, Schulung byte-gleich, PC-Manager laden 1.5.1', K.VERSION === '1.5.1' && lies('schulung/cores/dsfinvk-export-core/dsfinvk-export-core.js') === lies('cores/dsfinvk-export-core/dsfinvk-export-core.js')
-    && ['pc-manager', 'schulung/pc-manager'].every((d) => lies(d + '/index.html').includes('dsfinvk-export-core.js?build=1.5.1')), K.VERSION);
+  pr('G11f Export-Kern 1.5.2, Schulung byte-gleich, PC-Manager laden 1.5.2', K.VERSION === '1.5.2' && lies('schulung/cores/dsfinvk-export-core/dsfinvk-export-core.js') === lies('cores/dsfinvk-export-core/dsfinvk-export-core.js')
+    && ['pc-manager', 'schulung/pc-manager'].every((d) => lies(d + '/index.html').includes('dsfinvk-export-core.js?build=1.5.2')), K.VERSION);
 
   // G7 PC-Manager Sonderbuchungen (ohne Bildschirm)
   const kontext = { console, Map, Set, Math, Number, String, Object, Array, JSON, Date };

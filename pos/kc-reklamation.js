@@ -20,6 +20,14 @@
  * Mit Bon zeigt Schritt 1 die Zeilen dieses Bons mit dem dort bezahlten Preis; mehr als gekauft (abzüglich schon
  * reklamiert) lässt sich nicht antippen. Ohne Bon bleibt der bisherige Weg (heutiger Normalpreis oder ½-Preis).
  * Gerechnet wird in app.js (kcReklamationBons, kcReklamationBonZeilen).
+ *
+ * 0.4.1 (r178, Prüfung 9):
+ *  K3 KC-REKLAMATION-GUTSCHEIN-NICHT-BAR (Entscheidung Betreiber 23.12.2026: „Gutschein-Anteil nicht bar erstatten“): Am gewählten Bon,
+ *     in der Bon-Liste und an jeder Kachel steht, was mit Gutschein bezahlt wurde; bar zurück geht nur der Rest. Ein ganz mit
+ *     Gutschein bezahlter Bon bleibt wählbar (für ERSATZ und NICHTS), AUSZAHLUNG ist dort gesperrt und sagt warum.
+ *  K6 KC-REKLAMATION-BON-SUCHE: Die Eingabetaste löst die Suche aus; im Übungsmodus sind Übungsbons („T-000001“ oder nur „1“) suchbar.
+ *  K7 KC-REKLAMATION-FENSTER-KEINE-RUHEPAUSE: Das Fenster ist als Dialog gekennzeichnet (aria-modal) – solange es offen ist, lädt
+ *     sich die Kasse nicht selbst neu (Update/„Kasse neu laden“ warten, wie bei den anderen Fenstern).
  */
 (function (global) {
   'use strict';
@@ -42,7 +50,7 @@
   const uhr = (t) => { try { return new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
   function bonWaehlen(id) {
     const b = bons().find((x) => x.id === id); if (!b) return;
-    bonWahl = { id: b.id, bon: b.bon, time: b.time, due: b.due }; bonListeOffen = false; bonAuswahl.clear(); auswahl.clear();
+    bonWahl = { id: b.id, bon: b.bon, time: b.time, due: b.due, gutscheinCents: b.gutscheinCents || 0, erstattbarCents: b.erstattbarCents || 0 }; bonListeOffen = false; bonAuswahl.clear(); auswahl.clear();
     zeichneSchritt1(true);
   }
   function ohneBon() { bonWahl = null; bonListeOffen = false; bonAuswahl.clear(); zeichneSchritt1(true); }
@@ -77,7 +85,7 @@
   function posten() {
     if (bonWahl) return bonZeilen().map((z, i) => ({ z, i, qty: Math.min(bonAuswahl.get(z.key) || 0, z.offen) })).filter((x) => x.qty > 0).map(({ z, i, qty }) => {
       const betrag = z.betragFuer(qty) / 100;
-      return { key: `@${i}`, bonZeile: z.key, id: z.id, optionId: z.option ? z.option.id : '', qty, preis: betrag / qty, betrag, halb: z.halb, halbMoeglich: false, name: z.name };
+      return { key: `@${i}`, bonZeile: z.key, id: z.id, optionId: z.option ? z.option.id : '', qty, preis: betrag / qty, betrag, halb: z.halb, halbMoeglich: false, name: z.name, gutschein: z.gutscheinCents > 0 };
     });
     return [...auswahl.entries()].filter(([, n]) => n > 0).map(([k, qty]) => {
       const [id, optionId, h] = k.split('|');
@@ -143,6 +151,8 @@
 .kc-rek-bonsuche{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .kc-rek-bonsuche input{min-height:44px;width:180px;padding:0 10px;border:2px solid #334155;border-radius:10px;font-size:16px}
 .kc-rek-k-aktion{font-size:12px;font-weight:800;color:#9a3412}
+.kc-rek-gutschein{flex:1 1 100%;margin:0;padding:6px 10px;border-radius:8px;background:#fef3c7;border:2px solid #b45309;color:#7c2d12;font-weight:800;font-size:15px}
+.kc-rek-ergebnisse button:disabled{opacity:.55;cursor:not-allowed}
 .kc-rek-kachel.leer{opacity:.5}
 .kc-rek-liste{background:#fff;border:2px solid #334155;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:16px}
 .kc-rek-liste div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
@@ -155,11 +165,20 @@
     if (ebene) return ebene;
     stil();
     ebene = document.createElement('div'); ebene.id = 'kcReklamationEbene'; ebene.className = 'kc-reklamation-ebene'; ebene.hidden = true; ebene.lang = 'de';   // fuer saubere Silbentrennung langer Artikelnamen
+    // KC-REKLAMATION-FENSTER-KEINE-RUHEPAUSE (r178, Prüfung 9, K7): Das Fenster galt für das Selbst-Update als „nichts offen“ – nach
+    // 2 Minuten ohne Antippen konnte die Kasse neu laden und die begonnene Reklamation verwerfen. Als Dialog gekennzeichnet wie die
+    // anderen Fenster der Kasse (kc-programm-version.js wartet auf [aria-modal="true"]:not([hidden])).
+    ebene.setAttribute('role', 'dialog'); ebene.setAttribute('aria-modal', 'true'); ebene.setAttribute('aria-label', 'Reklamation');
     // Betreiber-Wunsch (22.09.2026): ein klar beschrifteter Abbrechen-Weg, nicht nur ein
     // kleines Symbol - man muss auf einen Blick sehen koennen, wie man eine begonnene
     // Reklamation wieder verlaesst, ohne etwas zu buchen.
     ebene.innerHTML = '<div class="kc-rek-kopf"><button type="button" class="kc-rek-zurueck" data-rek="zurueck" aria-label="Zurück"><span>←</span> Zurück</button><strong class="kc-rek-titel"></strong><button type="button" class="kc-rek-schliessen" data-rek="schliessen" aria-label="Reklamation abbrechen"><span>✕</span> Abbrechen</button></div><div class="kc-rek-inhalt"></div>';
     document.body.appendChild(ebene);
+    // KC-REKLAMATION-BON-SUCHE (r178, Prüfung 9, K6): Eingabetaste im Feld „Bonnummer“ sucht (vorher passierte nichts).
+    ebene.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' || !ev.target || ev.target.id !== 'kcRekBonSuche') return;
+      ev.preventDefault(); bonSuche = (ev.target.value || '').trim(); zeichneSchritt1(true);
+    });
     ebene.addEventListener('click', (ev) => {
       const bw = ev.target.closest('[data-rek-bon]'); if (bw) { bonWaehlen(bw.dataset.rekBon); return; }
       const ba = ev.target.closest('[data-rek-bonaktion]'); if (ba) {
@@ -264,8 +283,8 @@
   function seitenleiste() {
     const l = posten();
     return `<h3>Reklamiert</h3>
-      <div class="kc-rek-zeilen">${l.length ? l.map((x) => `<div class="kc-rek-zeile"><b>${x.qty} × ${esc(x.name)}</b><small>${Math.abs(Math.round(x.betrag * 100) / x.qty % 1) < 1e-6 ? `${geld(x.preis)} je Stück · ` : ''}${geld(x.betrag)}${x.bonZeile ? ' · bezahlt laut Bon' : ''}</small><span class="kc-rek-pm">${x.halbMoeglich ? `<button type="button" class="kc-rek-halb${x.halb ? ' an' : ''}" data-rek-halb="${esc(x.key)}" aria-pressed="${x.halb ? 'true' : 'false'}" aria-label="${x.halb ? 'war eine ganze Portion' : 'war eine halbe Portion'}">½</button>` : ''}<button type="button" data-rek-minus="${esc(x.key)}" aria-label="eins weniger">−</button><button type="button" data-rek-plus="${esc(x.key)}" aria-label="eins mehr">+</button></span></div>`).join('')
-        : (bonWahl ? '<p class="kc-rek-hinweis">Artikel vom Bon antippen – jedes Antippen zählt 1 Stück.<br>Erstattet wird der Preis, der auf diesem Bon bezahlt wurde.</p>'
+      <div class="kc-rek-zeilen">${l.length ? l.map((x) => `<div class="kc-rek-zeile"><b>${x.qty} × ${esc(x.name)}</b><small>${Math.abs(Math.round(x.betrag * 100) / x.qty % 1) < 1e-6 ? `${geld(x.preis)} je Stück · ` : ''}${geld(x.betrag)}${x.bonZeile ? (x.gutschein ? ' · bar bezahlt laut Bon (ohne Gutschein)' : ' · bezahlt laut Bon') : ''}</small><span class="kc-rek-pm">${x.halbMoeglich ? `<button type="button" class="kc-rek-halb${x.halb ? ' an' : ''}" data-rek-halb="${esc(x.key)}" aria-pressed="${x.halb ? 'true' : 'false'}" aria-label="${x.halb ? 'war eine ganze Portion' : 'war eine halbe Portion'}">½</button>` : ''}<button type="button" data-rek-minus="${esc(x.key)}" aria-label="eins weniger">−</button><button type="button" data-rek-plus="${esc(x.key)}" aria-label="eins mehr">+</button></span></div>`).join('')
+        : (bonWahl ? '<p class="kc-rek-hinweis">Artikel vom Bon antippen – jedes Antippen zählt 1 Stück.<br>Erstattet wird der Preis, der auf diesem Bon bezahlt wurde.' + (bonWahl.gutscheinCents > 0 ? '<br>Der Gutschein-Anteil wird nicht bar erstattet.' : '') + '</p>'
           : '<p class="kc-rek-hinweis">Artikel antippen – jedes Antippen zählt 1 Stück.<br>Glühwein mit Schuss: unter dem Bild „+ Rum“ oder „+ Amaretto“.</p>')}</div>
       ${bonWahl && uebernommen.length ? '<p class="kc-rek-hinweis">Im offenen Bon stehen schon Artikel. Sie bleiben dort – bitte danach prüfen.</p>' : ''}
       ${!bonWahl && uebernommen.length ? '<p class="kc-rek-hinweis">Aus dem Bon übernommen – wird beim Abschluss aus dem Bon genommen.</p>' : ''}
@@ -292,18 +311,26 @@
   }
   // KC-REKLAMATION-BON-PREIS: Zeile über den Artikeln – Bon wählen oder gewählten Bon zeigen.
   function bonZeileHtml() {
-    if (bonWahl) return `<div class="kc-rek-bonzeile gewaehlt" data-rek-bonzeile="gewaehlt"><b>🧾 Bon ${esc(bonNr(bonWahl))}</b><small>${esc(uhr(bonWahl.time))} Uhr · ${geld(bonWahl.due)} · erstattet wird der bezahlte Preis</small><button type="button" data-rek-bonaktion="liste">Anderer Bon</button><button type="button" data-rek-bonaktion="ohne">Ohne Bon</button></div>`;
+    if (bonWahl) return `<div class="kc-rek-bonzeile gewaehlt" data-rek-bonzeile="gewaehlt"><b>🧾 Bon ${esc(bonNr(bonWahl))}</b><small>${esc(uhr(bonWahl.time))} Uhr · ${geld(bonWahl.due)} · erstattet wird der bezahlte Preis</small><button type="button" data-rek-bonaktion="liste">Anderer Bon</button><button type="button" data-rek-bonaktion="ohne">Ohne Bon</button>${gutscheinHinweis(bonWahl)}</div>`;
     return '<div class="kc-rek-bonzeile" data-rek-bonzeile="ohne"><button type="button" class="haupt" data-rek-bonaktion="liste">🧾 Bon des Kunden wählen</button><small>Mit Bon wird genau der bezahlte Preis erstattet (auch Happy Hour, Aktion, Rabatt). Ohne Bon gilt der heutige Normalpreis.</small></div>';
   }
+  // KC-REKLAMATION-GUTSCHEIN-NICHT-BAR (r178, K3): Hinweis am Bon – was mit Gutschein bezahlt wurde, geht nicht bar zurück.
+  function gutscheinHinweis(b) {
+    if (!(b.gutscheinCents > 0)) return '';
+    return `<p class="kc-rek-gutschein" data-rek-gutschein>🎟 Davon mit Gutschein bezahlt: ${geld(b.gutscheinCents / 100)} – wird nicht bar erstattet. ${b.erstattbarCents > 0 ? `Bar zurück höchstens ${geld(b.erstattbarCents / 100)}.` : 'Keine Barerstattung – ERSATZ ist möglich.'}</p>`;
+  }
+  const uebung = () => { try { return !!state.master.trainingMode; } catch (e) { return false; } };
+  const ziffern = (t) => String(t || '').replace(/\D/g, '');
   function zeichneBonListe() {
     $('.kc-rek-titel', ebene).textContent = 'Reklamation · Bon des Kunden wählen';
-    const alle = bons(), n = bonSuche.replace(/\D/g, '');
-    const liste = (bonSuche ? alle.filter((b) => (n && bonNr(b) === n.padStart(6, '0')) || String(b.bon).toLowerCase() === bonSuche.toLowerCase()) : alle.slice(0, 40));
+    // K6 (r178): verglichen werden die Ziffern der Bonnummer – so findet „1“ auch den Übungsbon „T-000001“.
+    const alle = bons(), n = ziffern(bonSuche), ueb = uebung();
+    const liste = (bonSuche ? alle.filter((b) => (n && ziffern(b.bon).padStart(6, '0') === n.padStart(6, '0')) || String(b.bon).toLowerCase() === bonSuche.toLowerCase()) : alle.slice(0, 40));
     $('.kc-rek-inhalt', ebene).innerHTML = '<div class="kc-rek-s1"><div class="kc-rek-bonsuche"><button type="button" data-rek-bonaktion="zurueck">← Zurück zu den Artikeln</button>' +
-      `<input type="text" id="kcRekBonSuche" inputmode="numeric" maxlength="40" placeholder="Bonnummer" value="${esc(bonSuche)}" aria-label="Bonnummer"><button type="button" data-rek-bonaktion="suchen">Suchen</button></div>` +
+      `<input type="text" id="kcRekBonSuche" inputmode="${ueb ? 'text' : 'numeric'}" enterkeyhint="search" maxlength="40" placeholder="${ueb ? 'Bonnummer, z. B. T-000001 oder 1' : 'Bonnummer'}" value="${esc(bonSuche)}" aria-label="Bonnummer"><button type="button" data-rek-bonaktion="suchen">Suchen</button></div>` +
       '<div class="kc-rek-bons">' + (liste.map((b) => {
         const offen = b.zeilen.reduce((s, z) => s + z.offen, 0);
-        return `<button type="button" data-rek-bon="${esc(b.id)}" ${offen ? '' : 'disabled'}><b>Bon ${esc(bonNr(b))}</b><span>${esc(uhr(b.time))} Uhr</span><span>${geld(b.due)}</span><small>${offen ? '' : 'schon reklamiert · '}${esc(b.zeilen.map((z) => `${z.gekauft} × ${z.name}`).join(', '))}</small></button>`;
+        return `<button type="button" data-rek-bon="${esc(b.id)}" ${offen ? '' : 'disabled'}><b>Bon ${esc(bonNr(b))}</b><span>${esc(uhr(b.time))} Uhr</span><span>${geld(b.due)}</span><small>${offen ? '' : 'schon reklamiert · '}${b.gutscheinCents > 0 ? (b.erstattbarCents > 0 ? `mit Gutschein bezahlt: ${geld(b.gutscheinCents / 100)} – nicht bar · ` : 'mit Gutschein bezahlt – keine Barerstattung · ') : ''}${esc(b.zeilen.map((z) => `${z.gekauft} × ${z.name}`).join(', '))}</small></button>`;
       }).join('') || `<p class="kc-rek-leer">${bonSuche ? 'Dieser Bon wurde an dieser Kasse nicht gefunden (anderer Bon, andere Kasse oder storniert).' : 'An dieser Kasse gibt es noch keinen Bon mit reklamierbaren Artikeln.'}</p>`) +
       '</div><p class="kc-rek-hinweis">Gezeigt werden die letzten 40 Bons dieser Kasse. Ältere über die Bonnummer suchen. Bons der anderen Kasse bitte dort reklamieren.</p></div>';
   }
@@ -315,7 +342,7 @@
         return `<div class="kc-rek-kachel${n ? ' gewaehlt' : ''}${z.offen ? '' : ' leer'}">
           <button type="button" class="kc-rek-k-haupt" data-rek-plus="@${i}" ${z.offen ? '' : 'disabled'} aria-label="${esc(z.name)} reklamieren, bisher ${n} von ${z.offen}">
             <span class="kc-rek-k-bild"><img src="${esc(z.image || 'assets/logo.webp')}" alt="" loading="lazy" draggable="false"></span>
-            <span class="kc-rek-k-text"><span class="kc-rek-k-name">${esc(z.name)}</span><span class="kc-rek-k-preis">bezahlt ${glatt ? `${geld(einzel)} je Stück` : `${geld(z.bezahltCents / 100)} für ${z.gekauft}`}</span>${z.aktion ? `<span class="kc-rek-k-aktion">${esc(z.aktion)}</span>` : ''}<span class="kc-rek-k-preis">${z.offen ? `noch ${z.offen} von ${z.gekauft}` : 'schon reklamiert'}</span></span>
+            <span class="kc-rek-k-text"><span class="kc-rek-k-name">${esc(z.name)}</span><span class="kc-rek-k-preis">bezahlt ${glatt ? `${geld(einzel)} je Stück` : `${geld(z.bezahltCents / 100)} für ${z.gekauft}`}</span>${z.aktion ? `<span class="kc-rek-k-aktion">${esc(z.aktion)}</span>` : ''}${z.gutscheinCents > 0 ? `<span class="kc-rek-k-aktion" data-rek-gutschein-zeile>davon Gutschein ${geld(z.gutscheinCents / 100)} · bar zurück ${geld(z.erstattbarCents / 100)}</span>` : ''}<span class="kc-rek-k-preis">${z.offen ? `noch ${z.offen} von ${z.gekauft}` : 'schon reklamiert'}</span></span>
           </button>
           ${n ? `<span class="kc-rek-k-zahl" aria-hidden="true">${n}</span>` : ''}
         </div>`;
@@ -325,7 +352,7 @@
   }
   function listeHtml(mitPreis) {
     return '<div class="kc-rek-liste">' + posten().map((x) => `<div><span>${x.qty} × ${esc(x.name)}</span>${mitPreis ? `<span>${geld(x.betrag)}</span>` : ''}</div>`).join('') +
-      (mitPreis ? `<div class="gesamt"><span>${bonWahl ? `Bezahlt laut Bon ${esc(bonNr(bonWahl))}` : 'Zusammen'}</span><span>${geld(summe())}</span></div>` : '') + '</div>';
+      (mitPreis ? `<div class="gesamt"><span>${bonWahl ? `${bonWahl.gutscheinCents > 0 ? 'Bar bezahlt' : 'Bezahlt'} laut Bon ${esc(bonNr(bonWahl))}${bonWahl.gutscheinCents > 0 ? ' (ohne Gutschein)' : ''}` : 'Zusammen'}</span><span>${geld(summe())}</span></div>` : '') + '</div>';
   }
   function zeichneSchritt2() {
     $('.kc-rek-titel', ebene).textContent = `Reklamation · Schritt 2 von 3 – Warum? (${stueck()} Stück)`;
@@ -336,13 +363,13 @@
   // 28.11.2026 (Betreiber: „in Reklamation muss der Button Auszahlung rot sein, weil es sich um eine Auszahlung handelt“):
   // AUSZAHLUNG rot wie überall, wo Geld rausgeht (Entnahme, Pfandrückgabe, Storno); ERSATZ bleibt grün.
   function zeichneSchritt3() {
-    const n = stueck();
+    const n = stueck(), nurGutschein = !!bonWahl && !(summe() > 0);   // K3 (r178): nichts bar bezahlt -> keine Auszahlung
     $('.kc-rek-titel', ebene).textContent = `Reklamation · Schritt 3 von 3 – Was bekommt der Kunde? (${grund})`;
     $('.kc-rek-zurueck', ebene).hidden = false; $('.kc-rek-zurueck', ebene).dataset.rek = 'zurueck';
-    $('.kc-rek-inhalt', ebene).innerHTML = listeHtml(true) +
+    $('.kc-rek-inhalt', ebene).innerHTML = listeHtml(true) + (bonWahl ? gutscheinHinweis(bonWahl) : '') +
       '<div class="kc-rek-ergebnisse">' +
       `<button type="button" data-rek-ergebnis="ersatz"><span class="kc-rek-erg-icon">🔄</span><b>ERSATZ</b><small>${n === 1 ? 'Neuer Artikel' : `${n} neue Artikel`}, kostenlos</small></button>` +
-      `<button type="button" data-rek-ergebnis="auszahlung" class="kc-rek-auszahlung" style="background:#b91c1c;box-shadow:0 0 0 3px #fecaca inset"><span class="kc-rek-erg-icon">💶</span><b>AUSZAHLUNG</b><small>${geld(summe())} zurück</small></button>` +
+      `<button type="button" data-rek-ergebnis="auszahlung" class="kc-rek-auszahlung" style="background:#b91c1c;box-shadow:0 0 0 3px #fecaca inset"${nurGutschein ? ' disabled' : ''}><span class="kc-rek-erg-icon">💶</span><b>AUSZAHLUNG</b><small>${nurGutschein ? 'Mit Gutschein bezahlt – keine Barerstattung' : `${geld(summe())} zurück`}</small></button>` +
       '<button type="button" data-rek-ergebnis="nichts"><span class="kc-rek-erg-icon">✔️</span><b>NICHTS</b><small>Kunde ist zufrieden</small></button>' +
       '</div>' +
       '<label class="kc-rek-bonfeld">Bonnummer (optional)<input type="text" id="kcRekBon" maxlength="40" placeholder="nicht nötig"' + (bonWahl ? ` value="${esc(bonNr(bonWahl))}" readonly` : '') + '></label>';
@@ -372,12 +399,12 @@
       // Buchung gescheitert: übernommene Bon-Zeilen zurück in den Bon, nichts geht verloren.
       if (bonVorher) { try { state.cart = bonVorher; renderCart(); } catch (e) { /* */ } }
       try { setSystemHint(err.message || 'Reklamation konnte nicht gespeichert werden', 'error'); } catch (e) { /* egal */ }
-      buttons.forEach((b) => { b.disabled = false; });
+      buttons.forEach((b) => { b.disabled = b.dataset.rekErgebnis === 'auszahlung' && !!bonWahl && !(summe() > 0); });   // K3: ohne Barbetrag bleibt AUSZAHLUNG gesperrt
       return;
     }
     schliessen();
   }
 
   // r142 (G12): die Versionsangabe stand seit 0.3.0 still, die Ladekennung (?build=) ging bis 0.3.2 - jetzt gleich (0.3.3).
-  global.KCReklamation = { version: '0.4.0', oeffnen, schliessen };
+  global.KCReklamation = { version: '0.4.1', oeffnen, schliessen };
 })(window);
