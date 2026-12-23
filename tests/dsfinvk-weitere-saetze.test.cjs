@@ -15,7 +15,7 @@ const lauf = (satz) => {
   const D = Object.fromEntries(r.dateien.map((d) => [d.name, d.text]));
   return { vat: csv(D['vat.csv']), lv: csv(D['lines_vat.csv']), befunde: r.bericht.befunde };
 };
-pr('Kern-Version 1.5.0, PC-Manager und Schulung binden 1.5.0 ein', K.VERSION === '1.5.0' && ['pc-manager', 'schulung/pc-manager'].every((d) => lies(d + '/index.html').includes('dsfinvk-export-core.js?build=1.5.0')));
+pr('Kern-Version 1.5.1, PC-Manager und Schulung binden 1.5.1 ein', K.VERSION === '1.5.1' && ['pc-manager', 'schulung/pc-manager'].every((d) => lies(d + '/index.html').includes('dsfinvk-export-core.js?build=1.5.1')));
 pr('Schulung hat denselben Kern', lies('cores/dsfinvk-export-core/dsfinvk-export-core.js') === lies('schulung/cores/dsfinvk-export-core/dsfinvk-export-core.js'));
 for (const [satz, schl] of [[7, '2'], [16, '11'], [5, '12'], [10.7, '3'], [5.5, '4']]) {
   const r = lauf(satz), v = r.vat.find((x) => x.UST_SCHLUESSEL === schl);

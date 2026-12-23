@@ -32,7 +32,7 @@ const echt = lesen();
 const marke = 'kc-schulung-sperre-config.js?build=' + echt.build;
 pruefe('Fassung der Einstellungen steht gleich in index.html, Sperrseite und Service Worker', ['index.html', 'schulung-gesperrt.html', 'service-worker.js'].every((n) => lies('schulung/pos/' + n).includes(marke)), marke);
 const sw = lies('schulung/pos/service-worker.js');
-pruefe('Sperrseite und Sperrskript sind ohne Netz verfügbar (Offline-Liste)', sw.includes('"./schulung-gesperrt.html"') && sw.includes('"./kc-schulung-sperre.js?build=1.0.0"') && sw.includes('"../shared/kc-krypto.js?build=1.0.0"'));
+pruefe('Sperrseite und Sperrskript sind ohne Netz verfügbar (Offline-Liste)', sw.includes('"./schulung-gesperrt.html"') && sw.includes('"./kc-schulung-sperre.js?build=1.0.0"') && sw.includes('"../shared/kc-krypto.js?build=1.1.0"'));
 const html = lies('schulung/pos/index.html');
 pruefe('Sperrskript lädt vor dem Programm', html.indexOf('kc-schulung-sperre.js') > 0 && html.indexOf('kc-schulung-sperre.js') < html.indexOf('ladeNacheinander(['));
 pruefe('Einstellungen: PIN nur als Prüfsumme, Stichtag lesbar', /^[0-9a-f]{64}$/.test(echt.pinHash) && echt.pinSalz.length >= 16 && !('pin' in echt) && !isNaN(Date.parse(echt.ab)));

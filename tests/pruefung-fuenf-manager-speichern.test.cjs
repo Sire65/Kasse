@@ -15,7 +15,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (5 min) übersc
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const h = lies(d + '/index.html');
-    pr(`${d}: Fenstersperre vor app.js geladen`, h.includes('<script src="kc-manager-fenster.js?build=1.0.0"></script><script src="app.js?build=20261222-niedrig'));
+    pr(`${d}: Fenstersperre vor app.js geladen`, h.includes('<script src="kc-manager-fenster.js?build=1.0.0"></script><script src="app.js?build=20261223-pruefung-sieben'));
     pr(`${d}: Verzehraufstellung 1.0.1 (meldet „nicht gespeichert“)`, h.includes('kc-verzehraufstellung.js?build=1.0.1') && /saveAll\(\) === false/.test(lies(d + '/kc-verzehraufstellung.js')));
     const a = lies(d + '/app.js'), s = a.slice(a.indexOf('function saveAll(){'), a.indexOf('function kcmSpeicherHinweis('));
     pr(`${d}: saveAll – jede Ablage einzeln abgesichert, Abschlüsse vor Verkäufen`, /for\(const \[schluessel,wert\] of ablagen\)\{try\{localStorage\.setItem/.test(s) && s.indexOf('"kcm_closings"') > 0 && s.indexOf('"kcm_closings"') < s.indexOf('"kcm_sales"'));

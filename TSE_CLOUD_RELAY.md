@@ -1,6 +1,6 @@
 # TSE-Relay in der Cloud (fiskaly) – Entwicklung
 
-Feature-IDs: **KC-TSE-CLOUD-RELAY**, **KC-PCM-TSE-ANBIETER** · Stand 23.12.2026 · Programmstand r173 · Dienst `cloudflare/kc-tse-relay` Version 0.2.0 ·
+Feature-IDs: **KC-TSE-CLOUD-RELAY**, **KC-PCM-TSE-ANBIETER** · Stand 23.12.2026 · Programmstand r174 · Dienst `cloudflare/kc-tse-relay` Version 0.2.0 ·
 Status: **DEV, nicht für den Echtbetrieb freigegeben, mit fiskaly selbst noch nicht geprüft**
 
 ## Zweck
@@ -66,7 +66,7 @@ Was dabei zu beachten ist:
 - Ein Dienst im WLAN des Standes (Mini-PC mit Stick, `http://192.168…`) ist aus der Cloud nicht erreichbar. Als Ersatz
   dafür müsste die Kasse selbst zwei Adressen kennen; das ist nicht gebaut.
 
-## Seite „TSE-Anbieter“ im PC-Manager (KC-PCM-TSE-ANBIETER 1.0.0, ab r173)
+## Seite „TSE-Anbieter“ im PC-Manager (KC-PCM-TSE-ANBIETER 1.0.0, ab r174)
 PC-Manager → **System & Sicherheit → TSE-Anbieter** (`pc-manager/kc-tse-anbieter.js`). Die Seite bedient die Verwaltung
 des Dienstes:
 

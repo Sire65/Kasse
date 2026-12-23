@@ -101,7 +101,7 @@
         document.getElementById('kcFaInhalt').innerHTML = '<div style="font-size:1.25rem;font-weight:800;color:#166534">✓ Der Kassen-PC ist aus.</div><p>Jetzt den <strong>Hauptschalter</strong> ausschalten. Schönen Feierabend!</p>';
         document.getElementById('kcFaKnoepfe').innerHTML = '<button type="button" id="kcFaZu2">Schließen</button>';
         document.getElementById('kcFaZu2').onclick = schliessen; clearInterval(pollTimer); pollTimer = 0;
-      } else meldung(`PC nicht erreichbar: ${e.message}`);
+      } else meldung(/Failed to fetch|NetworkError|Load failed|abort/i.test(String(e && e.message)) ? 'Der Kassen-PC ist nicht erreichbar. Bitte WLAN und Kassen-PC prüfen.' : `PC nicht erreichbar: ${e.message}`);   // r173: kein englischer Browsertext
     }
   }
   async function starten() {

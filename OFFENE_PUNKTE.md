@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 23.12.2026, Programmstand in diesem Repo: r172** (`0.31.3.6-r172-mitgliederdaten`; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 23.12.2026, Programmstand in diesem Repo: r173** (`0.31.3.6-r173-pruefung-sieben`, noch nicht eingespielt: PR #265, Zweig `claude/vigilant-hamilton-9f80sh`; eingespielt ist r172; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -16,6 +16,9 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r171 (PR #263): Inhalt von r169 (PR #260) und Abschnitt „Bedienung am Tablet“ in der Statistik (Abschnitt 5).
 
 - [x] r172: Der PC-Manager lädt die Angaben für die Mitgliedsausweise nach der Anmeldung aus Supabase.
+- [x] r173 (PR #265): Korrekturen aus der siebten Prüfung. Einzelheiten: `PRUEFUNG_SIEBEN_KORREKTUR.md`.
+- [ ] r173 einspielen (PR #265 nach Freigabe durch den Betreiber mergen), danach am Stand prüfen: Tablet über http – Verkauf und Hauptverwalter-PIN; halbe Portion reklamieren
+- [ ] Entscheidungen aus der siebten Prüfung (Liste in `PRUEFUNG_SIEBEN_KORREKTUR.md`, Abschnitt „Nicht geändert“): Testmodus für jeden Bediener, Reklamation zum Aktionspreis, EC-Taste und Schalter „Kartenzahlung“, Reiter „Core-Katalog“, Sende-Warteschlange in der Vollsicherung
 - [ ] Entscheidung Betreiber: Repo auf privat stellen? Vorher Pages und Selbst-Update der Kassen-PCs prüfen
 - [ ] Fernseher-Präsentation und Ausweise: Einverständnis der Mitglieder für die Fotos klären
 
@@ -58,7 +61,7 @@ Behoben und eingespielt mit r168 (PR #257). Einzelheiten: `PRUEFUNG_FUENF_KORREK
 Mit dem Steuerberater ist noch nichts geklärt. Die folgenden Punkte stammen aus einer Netzrecherche vom 22.12. und sind keine Steuerberatung.
 - [ ] K1: TSE anschaffen. § 146a AO schreibt sie für elektronische Kassen vor, eine Ausnahme für Vereine wurde nicht gefunden. Die Kasse ist vorbereitet (r170), nächste Schritte in `TSE_RELAY_KASSE_ENTWICKLUNG.md`, „Wenn die TSE da ist“
   - Cloud-Weg vorbereitet (23.12.2026): `TSE_CLOUD_RELAY.md`, Dienst `cloudflare/kc-tse-relay`. Nur mit Nachbau geprüft; offen: Testzugang fiskaly, Probelauf, Entscheidung Cloud oder Stick (Kosten)
-  - r173: mehrere Anbieter mit Wechsel bei Ausfall, Seite „TSE-Anbieter“ im PC-Manager (System & Sicherheit). Ebenfalls nur mit Nachbau geprüft
+  - r174 (noch nicht eingespielt): mehrere Anbieter mit Wechsel bei Ausfall, Seite „TSE-Anbieter“ im PC-Manager (System & Sicherheit). Ebenfalls nur mit Nachbau geprüft
 - [ ] K2: Anschrift, Beginn, Ende und Kassen-ID druckt die Kasse ab r170. Offen: Anschrift im PC-Manager eintragen (Abschnitt 3), TSE-Angaben kommen mit K1
 - [ ] M12: Entnahmegründe steuerlich einordnen. „Bank / Tresor“ ist ab r170 `Geldtransit`, alle anderen Gründe sind offen
 - [ ] Pfandspende
