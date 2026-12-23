@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 23.12.2026, Programmstand in diesem Repo: r172** (`0.31.3.6-r172-mitgliederdaten`; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 23.12.2026, Programmstand in diesem Repo: r173** (`0.31.3.6-r173-pruefung-sieben`, noch nicht eingespielt: liegt auf dem Zweig `claude/vigilant-hamilton-9f80sh`; eingespielt ist r172; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -16,6 +16,9 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r171 (PR #263): Inhalt von r169 (PR #260) und Abschnitt „Bedienung am Tablet“ in der Statistik (Abschnitt 5).
 
 - [x] r172: Der PC-Manager lädt die Angaben für die Mitgliedsausweise nach der Anmeldung aus Supabase.
+- [x] r173 (Zweig `claude/vigilant-hamilton-9f80sh`, noch kein PR): Korrekturen aus der siebten Prüfung. Einzelheiten: `PRUEFUNG_SIEBEN_KORREKTUR.md`.
+- [ ] r173 einspielen (PR und Merge nach Freigabe durch den Betreiber), danach am Stand prüfen: Tablet über http – Verkauf und Hauptverwalter-PIN; halbe Portion reklamieren
+- [ ] Entscheidungen aus der siebten Prüfung (Liste in `PRUEFUNG_SIEBEN_KORREKTUR.md`, Abschnitt „Nicht geändert“): Testmodus für jeden Bediener, Reklamation zum Aktionspreis, EC-Taste und Schalter „Kartenzahlung“, Reiter „Core-Katalog“, Sende-Warteschlange in der Vollsicherung
 - [ ] Entscheidung Betreiber: Repo auf privat stellen? Vorher Pages und Selbst-Update der Kassen-PCs prüfen
 - [ ] Fernseher-Präsentation und Ausweise: Einverständnis der Mitglieder für die Fotos klären
 

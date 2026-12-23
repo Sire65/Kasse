@@ -38,10 +38,16 @@
       req.onsuccess = () => {
         const db = req.result;
         db.onversionchange = () => { try { db.close(); } catch (e) { /* schon zu */ } dbPromise = null; };
+        // KC-BONSPEICHER-NEU-OEFFNEN (r173, Prüfung 7): Schloss der Browser die Verbindung von sich aus (Speicherfehler,
+        // Websitedaten gelöscht), blieb die tote Verbindung gemerkt – jeder Verkauf endete bis zum Neuladen mit „Nicht gebucht“.
+        db.onclose = () => { dbPromise = null; };
         resolve(db);
       };
       req.onerror = () => reject(req.error);
+      req.onblocked = () => reject(new Error('Speicher ist von einem anderen Fenster belegt'));
     });
+    // Scheitert das Öffnen, wird der Fehlversuch nicht gemerkt: der nächste Verkauf versucht es neu.
+    dbPromise.catch(() => { dbPromise = null; });
     return dbPromise;
   }
 
@@ -87,12 +93,26 @@
     return global.KCSecurityCard.leiteDatenschluesselAb(geraeteschluessel, ausgabe);
   }
 
+  let ohneSubtleGemeldet = false;
+  function ohneVerschluesselungGemeldet() {
+    if (ohneSubtleGemeldet) return; ohneSubtleGemeldet = true;
+    try { console.warn('KC-Bonspeicher: Verschlüsselung auf diesem Gerät nicht verfügbar (http) – Bons werden unverschlüsselt gespeichert.'); } catch (e) { /* egal */ }
+  }
+  const subtleDa = () => !!(global.crypto && global.crypto.subtle && typeof global.crypto.subtle.decrypt === 'function');
+
   async function verschluesseleZeile(row) {
     const geheimnis = kartenSchluessel();
     if (!geheimnis) {
       // Kein Schlüssel da (Gerät noch nicht eingerichtet). Bewusst unverschlüsselt speichern
       // statt den Verkauf zu verweigern: am Stand ist eine Kasse, die nicht kassiert, der
       // größere Schaden. Die Startklar-Prüfung weist diesen Zustand aus.
+      return row;
+    }
+    // KC-BONSPEICHER-OHNE-SUBTLE (r173, Prüfung 7): Mit Startkarte, aber über http (Tablet am Kassen-PC) gibt es kein
+    // crypto.subtle. Bisher endete dann JEDER Verkauf mit „Nicht gebucht“. Jetzt wie in shared/kc-krypto.js zugesagt:
+    // unverschlüsselt speichern statt das Kassieren zu verweigern. Die Startklar-Prüfung weist den Zustand aus.
+    if (!(global.crypto && global.crypto.subtle && typeof global.crypto.subtle.encrypt === 'function')) {
+      ohneVerschluesselungGemeldet();
       return row;
     }
     const key = await aesSchluessel(geheimnis, 'v2');
@@ -107,6 +127,7 @@
     if (!row?.kcEnc) return row; // unverschlüsselt gespeichert - unverändert zurückgeben
     const iv = new Uint8Array(row.iv);
     const data = new Uint8Array(row.data);
+    if (!subtleDa()) throw new Error('Dieser Verkauf ist verschlüsselt und auf diesem Gerät über http nicht lesbar. Bitte die Kasse am Kassen-PC oder über https öffnen.');
 
     if (row.kcV === 2) {
       const geheimnis = await schluesselFuerAusgabe(row.kcGen);
@@ -177,13 +198,25 @@
     if (storeName) return fuer(gesperrt, storeName, () => new Set()).size;
     let n = 0; gesperrt.forEach((set) => { n += set.size; }); return n;
   }
+  // KC-BONSPEICHER-NEU-OEFFNEN (r173): Ist die gemerkte Verbindung tot (InvalidStateError beim Start der Transaktion),
+  // wird sie verworfen und der Zugriff EINMAL mit einer frischen Verbindung wiederholt.
+  function mitDb(arbeit) {
+    const lauf = (zweiter) => openDb().then((db) => new Promise((resolve, reject) => {
+      try { arbeit(db, resolve, reject); }
+      catch (e) {
+        if (!zweiter && e && (e.name === 'InvalidStateError' || e.name === 'TransactionInactiveError')) { dbPromise = null; resolve(lauf(true)); }
+        else reject(e);
+      }
+    }));
+    return lauf(false);
+  }
   function getAll(storeName) {
-    return openDb().then((db) => new Promise((resolve, reject) => {
+    return mitDb((db, resolve, reject) => {
       const tx = db.transaction(storeName, 'readonly');
       const req = tx.objectStore(storeName).getAll();
       req.onsuccess = () => resolve(req.result || []);
       req.onerror = () => reject(req.error);
-    })).then(async (rows) => {
+    }).then(async (rows) => {
       const zu = fuer(gesperrt, storeName, () => new Set()), stand = fuer(geschrieben, storeName, () => new Map());
       zu.clear();
       const lesbar = [];
@@ -211,12 +244,12 @@
   // was in rows fehlt - und auch dann nie eine gesperrte (noch nicht lesbare) Zeile.
   async function performReplaceAll(storeName, rows, loeschen) {
     const stand = fuer(geschrieben, storeName, () => new Map()), zu = fuer(gesperrt, storeName, () => new Set());
-    const mitSchluessel = !!kartenSchluessel();
+    const mitSchluessel = !!kartenSchluessel() && subtleDa();   // r173: ohne crypto.subtle (http) bleibt es unverschlüsselt – nicht bei jedem Bon alles neu schreiben
     const liste = (Array.isArray(rows) ? rows : []).filter((r) => r && r.transactionId);
     const neu = liste.filter((r) => { const alt = stand.get(r.transactionId); return !alt || alt.row !== r || (mitSchluessel && !alt.enc); });
     const verschluesselt = await Promise.all(neu.map(verschluesseleZeile));
     const soll = new Set(liste.map((r) => r.transactionId));
-    return openDb().then((db) => new Promise((resolve, reject) => {
+    return mitDb((db, resolve, reject) => {
       const tx = db.transaction(storeName, 'readwrite');
       const store = tx.objectStore(storeName);
       const weg = [];
@@ -232,7 +265,7 @@
       };
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error || new Error('Speichervorgang abgebrochen'));
-    }));
+    });
   }
 
   // Schreib-Warteschlange pro Speicherbereich: verhindert, dass zwei schnell aufeinanderfolgende

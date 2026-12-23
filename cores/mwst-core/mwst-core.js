@@ -8,13 +8,13 @@
    - Pfand an der Zeile: Satz des einzelnen Pfandteils (deposits[].taxRate), sonst pfandTeile [[satz, centJeStueck]],
      sonst pfandSatz. Pfand ist nur dann eigener Anteil, wenn der Zeilenbetrag es enthält (wie im Finanzamt-Export).
    - Eigene Pfand-Artikel (Rückgabe, Pfandmarke): wie Ware, mit ihrem eigenen Steuersatz.
-   - Rabatt: mindert die rabattierte Ware anteilig je Steuersatz (Quelle sourceItemKey, sonst alle Waren des Bons).
+   - Rabatt: mindert die rabattierte Ware anteilig je Steuersatz (Quelle sourceItemKey bzw. sourceItemKeys/rabattAufListe, sonst alle Waren des Bons).
    - Gutschein-Einlösung ist Zahlung, kein Umsatz - zählt nicht.
    - Was keinem Satz sicher zuzuordnen ist (alter Bon ohne Satz), steht als „ohne Steuersatz“ - es wird nichts geraten.
    - Netto je Satz = Brutto / (1 + Satz), auf den Cent gerundet; MwSt = Brutto - Netto (je Satz auf der Summe). */
 (function (global) {
   'use strict';
-  const VERSION = '1.0.1';
+  const VERSION = '1.0.2';
   // 1.0.1 (20.12.2026, dritte Prüfung Paket B, KC-MWST-STORNO-INTERN): Der Storno eines Personal-/Helferbons (type reversal,
   // originalType personal/helfer) zählte negativ in der MwSt - der Bon selbst war nie drin. X-Bericht, Abschluss und
   // PC-Manager-Auswertung zeigten so zu wenig Umsatzsteuer. Jetzt bleibt auch der Storno draußen (wie beim Umsatz).
@@ -71,14 +71,16 @@
 
   // Einen Bon aufteilen. Rückgabe in Cent: {anteile: Map satz->brutto, ohne, rest, zeilen:[{index, anteile}]}.
   function bonCent(bon) {
-    const pfandImBetrag = bon?.depositRule ? bon.depositRule === 'automatic' : true;
+    // r173 (Prüfung 7): auch bei der Pfandregel „included“ steckt das Pfand im Zeilenbetrag (lineUnit) und hat seinen eigenen Satz.
+    // Vorher rechnete die Kasse es dort mit dem Satz der Ware, der PC-Manager (kennt die Regel nicht) getrennt – zwei Ergebnisse.
+    const pfandImBetrag = bon?.depositRule ? bon.depositRule !== 'manual' : true;
     const gesamt = new Map(), dazu = (k, v) => { if (v) gesamt.set(k, (gesamt.get(k) || 0) + v); };
     const waren = [], rabatte = [], zeilen = []; let gutscheinCent = 0;
     (Array.isArray(bon?.items) ? bon.items : []).forEach((it, index) => {
       const qty = Number(it.qty || 0);
       if (istGutschein(it)) { gutscheinCent += istZahl(it.lineTotal) ? cent(it.lineTotal) : istZahl(it.betrag) ? cent(it.betrag) : cent(Number(it.price || 0) * (qty || 1)); return; }
       const voll = istZahl(it.lineTotal) ? cent(it.lineTotal) : istZahl(it.betrag) ? cent(it.betrag) : cent(Number(it.price || 0) * qty);
-      if (istRabatt(it)) { rabatte.push({ cent: voll, quelle: it.sourceItemKey || null, auf: Number.isInteger(it.rabattAuf) ? it.rabattAuf : null, index }); return; }
+      if (istRabatt(it)) { rabatte.push({ cent: voll, quelle: it.sourceItemKey || null, auf: Number.isInteger(it.rabattAuf) ? it.rabattAuf : null, quellen: Array.isArray(it.sourceItemKeys) && it.sourceItemKeys.length ? it.sourceItemKeys.map(String) : null, aufListe: Array.isArray(it.rabattAufListe) && it.rabattAufListe.length ? it.rabattAufListe : null, index }); return; }
       const deps = (Array.isArray(it.deposits) ? it.deposits : []).reduce((s, d) => s + cent(d?.price), 0);
       const jeStueck = deps || (Array.isArray(it.pfandTeile) ? it.pfandTeile.reduce((s, x) => s + Math.round(Number(x[1])), 0) : 0) || cent(it.pfand);
       const mitBetrag = istZahl(it.lineTotal) || istZahl(it.betrag);
@@ -91,7 +93,8 @@
       zeilen.push({ index, anteile: zeile, pfand: pf });
     });
     for (const r of rabatte) {
-      let ziel = r.auf !== null ? waren.filter((w) => w.index === r.auf) : r.quelle ? waren.filter((w) => w.key === r.quelle) : waren;
+      // r173 (Prüfung 7): Bon-Rabatt mit Zeilenliste (aufListe / quellen) mindert nur diese Zeilen – nicht mehr alle Waren des Bons.
+      let ziel = r.auf !== null ? waren.filter((w) => w.index === r.auf) : r.quelle ? waren.filter((w) => w.key === r.quelle) : r.aufListe ? waren.filter((w) => r.aufListe.includes(w.index)) : r.quellen ? waren.filter((w) => w.key !== null && r.quellen.includes(String(w.key))) : waren;
       if (!ziel.length) ziel = waren;   // Bezug nicht (mehr) auffindbar: anteilig auf alle Waren
       const g = new Map(); ziel.forEach((w) => w.ware.forEach((v, k) => { if (k !== null) g.set(k, (g.get(k) || 0) + Math.abs(v)); }));
       const ohneSatz = ziel.some((w) => w.ware.has(null));

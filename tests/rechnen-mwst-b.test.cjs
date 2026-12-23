@@ -25,7 +25,7 @@ console.log('— Kerne —');
   const stornoP = { transactionId: 'p1s', type: 'reversal', originalType: 'personal', method: 'internal-personal', due: -3.5, items: [{ id: 'grot', qty: -1, price: 3.5, lineTotal: -3.5, taxRate: 19 }] };
   const stornoH = { ...stornoP, transactionId: 'h1s', originalType: 'helfer', method: 'internal-helfer' };
   const m = M.bons([verkauf, personal, stornoP, stornoH]);
-  pr('MwSt-Kern 1.0.1: Storno von Personal-/Helferbon zählt nicht (nur der Verkauf: 3,50 € zu 19 %)', M.VERSION === '1.0.1' && m.bons === 1 && c(m.brutto) === 350 && c(m.steuer) === 56, JSON.stringify({ v: M.VERSION, bons: m.bons, brutto: m.brutto, steuer: m.steuer }));
+  pr('MwSt-Kern 1.0.2: Storno von Personal-/Helferbon zählt nicht (nur der Verkauf: 3,50 € zu 19 %)', M.VERSION === '1.0.2' && m.bons === 1 && c(m.brutto) === 350 && c(m.steuer) === 56, JSON.stringify({ v: M.VERSION, bons: m.bons, brutto: m.brutto, steuer: m.steuer }));
   pr('MwSt-Kern: istIntern erkennt Personal, Helfer und deren Storno', typeof M.istIntern === 'function' && M.istIntern(personal) && M.istIntern(stornoP) && M.istIntern(stornoH) && !M.istIntern(verkauf));
   pr('Schulung hat denselben MwSt-Kern', lies('schulung/cores/mwst-core/mwst-core.js') === lies('cores/mwst-core/mwst-core.js'));
 
@@ -43,7 +43,7 @@ console.log('— Kerne —');
   const L = csv('lines.csv'), LV = csv('lines_vat.csv');
   const zwei = (v) => (Math.round(Number(String(v || '0').replace(',', '.')) * 100) / 100).toFixed(2).replace('.', ',');
   const gv = (id) => L.filter((z) => z.BON_ID === id).map((z) => `${z.GV_TYP}:${zwei((LV.find((q) => q.BON_ID === id && q.POS_ZEILE === z.POS_ZEILE) || {}).POS_BRUTTO)}`).join(',');
-  pr('Export-Kern 1.5.0, Schulung gleich', K.VERSION === '1.5.0' && lies('schulung/cores/dsfinvk-export-core/dsfinvk-export-core.js') === lies('cores/dsfinvk-export-core/dsfinvk-export-core.js'));
+  pr('Export-Kern 1.5.1, Schulung gleich', K.VERSION === '1.5.1' && lies('schulung/cores/dsfinvk-export-core/dsfinvk-export-core.js') === lies('cores/dsfinvk-export-core/dsfinvk-export-core.js'));
   pr('Export: Trinkgeld ist TrinkgeldAN (Schlüssel 5), kein „Steuersatz unbekannt“', gv('T1') === 'TrinkgeldAN:0,50' && !x.bericht.befunde.some((q) => q.code === 'STEUERSATZ-UNBEKANNT') && LV.find((q) => q.BON_ID === 'T1')?.UST_SCHLUESSEL === '5', JSON.stringify(x.bericht.befunde.filter((q) => q.stufe === 'fehler').map((q) => q.code + ':' + (q.anzahl || ''))));
   pr('Export: Pfandrückgabe = PfandRueckzahlung −2,00 · ihr Storno = PfandRueckzahlung +2,00 (nicht „Pfand“)', gv('R1') === 'PfandRueckzahlung:-2,00' && gv('R1S') === 'PfandRueckzahlung:2,00', `${gv('R1')} / ${gv('R1S')}`);
   pr('Export: Pfand-Verkauf = Pfand +2,00 · sein Storno = Pfand −2,00 (nicht „PfandRueckzahlung“)', gv('P1') === 'Pfand:2,00' && gv('P1S') === 'Pfand:-2,00', `${gv('P1')} / ${gv('P1S')}`);

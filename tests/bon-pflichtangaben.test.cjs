@@ -33,7 +33,7 @@ pr('processData: Artikel ohne Steuersatz wird nicht geraten', vd('bon', bon({ du
 }
 pr('Export-Kern in der Schulung gleich', lies('cores/dsfinvk-export-core/dsfinvk-export-core.js') === lies('schulung/cores/dsfinvk-export-core/dsfinvk-export-core.js'));
 for (const d of ['pos', 'schulung/pos']) pr(`${d}: keine falsche Angabe „ab 2028 geplante Pflicht“`, !/ab 2028 geplante Pflicht/.test(lies(d + '/index.html') + lies(d + '/app.js')));
-pr('Kern und TSE-Anbindung liegen im Zwischenspeicher', ['dsfinvk-export-core.js?build=1.5.0', 'kc-tse-relay.js?build=0.3.0'].every((x) => lies('pos/service-worker.js').includes(x) && lies('pos/index.html').includes(x)));
+pr('Kern und TSE-Anbindung liegen im Zwischenspeicher', ['dsfinvk-export-core.js?build=1.5.1', 'kc-tse-relay.js?build=0.3.0'].every((x) => lies('pos/service-worker.js').includes(x) && lies('pos/index.html').includes(x)));
 
 // ---- 2. Browser
 let pw; try { pw = require('playwright'); } catch (e) { console.log('  Playwright fehlt - Browser-Teil NICHT geprüft'); process.exit(f ? 1 : 0); }

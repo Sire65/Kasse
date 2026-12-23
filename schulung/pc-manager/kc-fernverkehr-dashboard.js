@@ -57,7 +57,7 @@
           ${zeichneLagGrafik(gruppen[id])}
         </div>`).join('');
     } catch (e) {
-      ziel.innerHTML = `<p class="kc-live-empty">Konnte nicht geladen werden: ${(globalThis.escAttr||String)(e.message)}</p>`;
+      ziel.innerHTML = `<p class="kc-live-empty">Konnte nicht geladen werden: ${/Failed to fetch|NetworkError|Load failed/i.test(String(e && e.message)) ? 'keine Verbindung zur Datenbank (Internet prüfen)' : (globalThis.escAttr||String)(e.message)}</p>`;   // r173: kein englischer Browsertext
     }
   }
 
