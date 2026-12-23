@@ -1,0 +1,80 @@
+// KC Kasse – Update in einem Schritt (KC-KASSE-UPDATE-ATOMAR, r176, 23.12.2026).
+// Entscheidung Betreiber 23.12.2026, AGENTS.md Regel 16: „erst alles laden, dann in einem Schritt umschalten“.
+//
+// Vorher übernahm ein neuer Service-Worker sofort nach dem Laden (skipWaiting) und löschte den alten Programmspeicher,
+// während die Kasse noch mit dem alten Programm lief – neu geladen wurde erst in der nächsten Ruhepause. Was die alte Seite
+// in dieser Zeit nachlud (Bilder, Stildateien, später geladene Module), kam schon aus dem neuen Stand: Mischstand.
+//
+// Jetzt:
+//   1. Der neue Service-Worker lädt ALLE Dateien in einen eigenen Speicher (wie bisher; fehlt eine, wird er verworfen).
+//   2. Danach WARTET er. Die laufende Kasse arbeitet unverändert mit dem alten, vollständigen Stand weiter.
+//   3. In der Ruhepause (Bon leer, kein Fenster offen, 2 Minuten keine Bedienung) bittet die Kasse um das Umschalten.
+//      Der Service-Worker schaltet um (alter Speicher weg, neuer aktiv) und die Kasse lädt sofort neu – ein Schritt.
+//   4. Sind zwei Fenster derselben Kasse offen, wird erst umgeschaltet, wenn beide darum gebeten haben.
+// Diese Datei ist zugleich das Kennzeichen im Programmspeicher: Fehlt sie im alten Speicher (Stand vor r176), kennt die
+// laufende Seite das Umschalten nicht – dann übernimmt der Service-Worker einmalig wie früher sofort.
+(function (global) {
+  'use strict';
+  if (global.KCUpdateAtomar) return;
+  let angefragt = 0, letzteAntwort = null, gemeldet = false;
+  const sw = () => { try { return navigator.serviceWorker || null; } catch (e) { return null; } };
+  async function registrierung() { try { return sw() ? (await sw().getRegistration()) || null : null; } catch (e) { return null; } }
+
+  // Wartet, bis ein gerade ladendes Update fertig geladen (oder verworfen) ist. Ergebnis: liegt ein fertiges Update bereit?
+  async function installAbwarten(ms) {
+    const reg = await registrierung(); if (!reg) return false;
+    const w = reg.installing; if (!w) return !!reg.waiting;
+    return new Promise((fertig) => {
+      const t = setTimeout(() => fertig(!!reg.waiting), ms || 60000);
+      w.addEventListener('statechange', () => { if (w.state !== 'installing') { clearTimeout(t); fertig(!!reg.waiting); } });
+    });
+  }
+  async function wartend() { const reg = await registrierung(); return !!(reg && reg.waiting); }
+
+  // Bittet den wartenden Service-Worker umzuschalten.
+  //   'nichts'       – es wartet kein Update (normales Neuladen ist unbedenklich)
+  //   'laedt'        – das Update lädt noch: nicht neu laden, später erneut fragen
+  //   'wartet'       – ein anderes Fenster derselben Kasse ist noch nicht so weit: später erneut fragen
+  //   'umgeschaltet' – der Service-Worker schaltet um; gleich danach neu laden (wechselAbwarten)
+  async function umschalten() {
+    const reg = await registrierung(); if (!reg) return 'nichts';
+    if (reg.installing) return 'laedt';
+    const w = reg.waiting; if (!w) return 'nichts';
+    angefragt = Date.now();
+    return new Promise((fertig) => {
+      let kanal; try { kanal = new MessageChannel(); } catch (e) { fertig('wartet'); return; }
+      const t = setTimeout(() => fertig('wartet'), 5000);
+      kanal.port1.onmessage = (ev) => { clearTimeout(t); letzteAntwort = ev.data || null; fertig(ev.data && ev.data.ok ? 'umgeschaltet' : 'wartet'); };
+      try { w.postMessage({ type: 'KC_UMSCHALTEN' }, [kanal.port2]); } catch (e) { clearTimeout(t); fertig('wartet'); }
+    });
+  }
+  // Nach 'umgeschaltet': warten, bis der neue Service-Worker diese Seite führt (höchstens ms).
+  function wechselAbwarten(ms) {
+    return new Promise((fertig) => {
+      const s = sw(); if (!s) return fertig(false);
+      const t = setTimeout(() => fertig(false), ms || 10000);
+      s.addEventListener('controllerchange', () => { clearTimeout(t); fertig(true); }, { once: true });
+    });
+  }
+
+  // Liegt ein fertiges Update bereit (auch ohne Kassen-PC, z. B. über https), wird das Neuladen in der Ruhepause angefordert.
+  function melden() {
+    if (gemeldet) return; gemeldet = true;
+    if (global.KCProgrammVersion && global.KCProgrammVersion.neuLadenAnfordern) { global.KCProgrammVersion.neuLadenAnfordern(); return; }
+    // Ohne das Versions-Modul: umschalten, sobald der Bon leer und kein Fenster offen ist (neu geladen wird in app.js).
+    const leer = () => { try { return !state.cart.length && !document.querySelector('dialog[open]'); } catch (e) { return false; } }; // eslint-disable-line no-undef
+    const versuch = async () => { if (leer() && (await umschalten()) !== 'wartet') return; setTimeout(versuch, 5000); };
+    versuch();
+  }
+  async function beobachten() {
+    const s = sw(); if (!s || !s.controller) return;   // erste Einrichtung: nichts Altes da, nichts umzuschalten
+    const reg = await registrierung(); if (!reg) return;
+    const pruefe = (w) => { if (!w) return; if (w.state === 'installed') melden(); else w.addEventListener('statechange', () => { if (w.state === 'installed' && sw().controller) melden(); }); };
+    if (reg.waiting) melden();
+    pruefe(reg.installing);
+    reg.addEventListener('updatefound', () => { gemeldet = false; pruefe(reg.installing); });
+  }
+  global.KCUpdateAtomar = { version: '1.0.0', umschalten, wartend, installAbwarten, wechselAbwarten, status: () => ({ angefragt, letzteAntwort, gemeldet }) };
+  const los = () => { setTimeout(beobachten, 3000); };
+  if (document.readyState === 'complete') los(); else global.addEventListener('load', los);
+})(window);

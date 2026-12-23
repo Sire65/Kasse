@@ -1,8 +1,8 @@
 # Finanzamt-Export (DSFinV-K) im PC-Manager
 
-Feature-ID: **KC-PCM-DSFINVK** · Stand 23.12.2026 · Programmstand r175 (`0.31.3.6-r175-betrag-komma`)
+Feature-ID: **KC-PCM-DSFINVK** · Stand 23.12.2026 · Programmstand r176 (`0.31.3.6-r176-entscheidungen`)
 Kern `cores/dsfinvk-export-core/dsfinvk-export-core.js` 1.5.1 · amtliche Vorgabe `dsfinvk-vorgabe-2-4.js` (DSFinV-K 2.4) ·
-PC-Manager `kc-dsfinvk-export.js` 1.2.2 · Status: **DEV** – nicht steuerlich geprüft, keine Aussage zur Ordnungsmäßigkeit
+PC-Manager `kc-dsfinvk-export.js` 1.2.3 · Status: **DEV** – nicht steuerlich geprüft, keine Aussage zur Ordnungsmäßigkeit
 (1.5.1, r173: Bon-Rabatt nur auf bestimmte Artikel wird bei diesen Artikeln abgezogen; Gutscheinnummer auch aus dem Manager-Speicher; Pfandregel „enthalten“ wie „automatisch“.)
 (Kopf nachgeführt mit KC-F-N26, Prüfung fünf: vorher standen hier Kern 1.0.0/1.2.0, r122 und „Schulung ohne Export“.)
 

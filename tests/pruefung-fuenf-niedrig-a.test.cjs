@@ -14,11 +14,11 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (6 min) übersc
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pos', 'schulung/pos']) {
     const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r175-betrag-komma')));
+    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r176-entscheidungen')));
   }
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const h = lies(d + '/index.html');
-    pr(`${d}: Audit-Kern vor app.js geladen, app.js neu`, h.indexOf('../cores/audit-core/audit-core.js') > -1 && h.indexOf('../cores/audit-core/audit-core.js') < h.indexOf('src="app.js?build=20261223-betrag-komma'));
+    pr(`${d}: Audit-Kern vor app.js geladen, app.js neu`, h.indexOf('../cores/audit-core/audit-core.js') > -1 && h.indexOf('../cores/audit-core/audit-core.js') < h.indexOf('src="app.js?build=20261223-entscheidungen'));
     pr(`${d}: kein Aufruf der nicht vorhandenen KCAuditCore.record mehr`, !/KCAuditCore\?*\.record/.test(lies(d + '/app.js')));
   }
   pr('Health-Core 1.1.0, Kasse und Schulung gleich', lies('cores/health-core/health-core.js').includes("VERSION='1.1.0'") && lies('cores/health-core/health-core.js') === lies('schulung/cores/health-core/health-core.js'));

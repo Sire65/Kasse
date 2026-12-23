@@ -515,11 +515,15 @@ body.kc-aufbau.kc-kassenfunktionen-offen #moreDialog .more-grid > button[data-ac
 #kcZahlenEbene .kc-bereich.tasten > #payBtn .pay-label { font-size: 22px; font-weight: 800; }
 #kcZahlenEbene .kc-bereich.tasten > #payBtn #payModeDetail { display: none; }
 #kcZahlenEbene .kc-bereich.tasten > button { grid-area: auto !important; } /* card-payment/keypad tragen Bereichsnamen aus dem alten Layout */
-#kcZahlenEbene .kc-bereich.tasten > #cardBtn { display: flex !important; opacity: .55; position: static !important; transform: none !important; }
-#kcZahlenEbene .kc-bereich.tasten > #cardBtn > b { font-size: 22px; }
-#kcZahlenEbene .kc-bereich.tasten > #cardBtn > span { font-size: 11px; }
-#kcZahlenEbene .kc-bereich.tasten > #cardBtn > small { font-size: 9px; }
-#kcZahlenEbene .kc-bereich.tasten > #cardBtn > small::after { content: ' · in Vorbereitung'; }
+/* KC-KASSE-EC-AUSGEBLENDET (r176, Entscheidung Betreiber 23.12.2026: EC nur bar, Taste ausblenden, Code bleibt): Die Taste
+   „EC-Karte · in Vorbereitung“ erscheint auf der Zahlen-Seite nur noch, wenn die Kasse EC einmal einschaltet (body ohne .hide-card).
+   Heute setzt app.js immer .hide-card. */
+body.hide-card #kcZahlenEbene #cardBtn { display: none !important; }
+body:not(.hide-card) #kcZahlenEbene .kc-bereich.tasten > #cardBtn { display: flex !important; opacity: .55; position: static !important; transform: none !important; }
+body:not(.hide-card) #kcZahlenEbene .kc-bereich.tasten > #cardBtn > b { font-size: 22px; }
+body:not(.hide-card) #kcZahlenEbene .kc-bereich.tasten > #cardBtn > span { font-size: 11px; }
+body:not(.hide-card) #kcZahlenEbene .kc-bereich.tasten > #cardBtn > small { font-size: 9px; }
+body:not(.hide-card) #kcZahlenEbene .kc-bereich.tasten > #cardBtn > small::after { content: ' · in Vorbereitung'; }
 #kcZahlenEbene .kc-bereich.tasten > #accountChargeBtn { font-size: 14px !important; font-weight: 800; }
 #kcZahlenEbene .kc-bereich.tasten > #tipBtn::before, #kcZahlenEbene .kc-bereich.tasten > #roundUpBtn::before { line-height: 1; }
 #kcZahlenEbene .kc-bereich.tasten > #payBtn > .pay-label { font-size: 22px; }

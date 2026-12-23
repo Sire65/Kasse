@@ -79,10 +79,22 @@
     laeuft = true;
     try {
       // Neuen Service-Worker holen (er lädt die geänderten Dateien), dann neu laden.
+      // KC-KASSE-UPDATE-ATOMAR (1.3.0, r176, Regel 16): erst alles laden, dann in einem Schritt umschalten. Vorher wurde 8 Sekunden
+      // gewartet und dann neu geladen – egal, ob der neue Stand schon vollständig da war. Jetzt wird abgewartet, bis das Update
+      // fertig geladen ist; lädt es noch, wird nicht neu geladen (nächster Versuch in 15 Sekunden).
+      const A = global.KCUpdateAtomar;
       const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
-      if (reg) { await reg.update().catch(() => {}); await new Promise((r) => setTimeout(r, 8000)); }
+      if (reg) { await reg.update().catch(() => {}); if (A) await A.installAbwarten(60000); else await new Promise((r) => setTimeout(r, 8000)); }
       if (!ruhig()) { laeuft = false; return; }
       if (!offlineFaehig() && !(await pcAntwortet())) { laeuft = false; return; } // Kassen-PC weg: spaeter erneut, nie ins Leere laden
+      if (A) {
+        const e = await A.umschalten();
+        if (e === 'laedt' || e === 'wartet') { laeuft = false; return; }   // noch nicht vollständig oder zweites Fenster nicht so weit
+        // Umgeschaltet ist erst, wenn der neue Service-Worker diese Seite führt. Dauert das (eine alte Anfrage läuft noch), wird NICHT
+        // neu geladen – sonst käme die Seite noch aus dem alten Speicher. Nächster Versuch in 15 Sekunden.
+        if (e === 'umgeschaltet' && !(await A.wechselAbwarten(10000))) { laeuft = false; return; }
+        if (e === 'umgeschaltet' && !bonLeer()) { laeuft = false; return; }   // in der Zwischenzeit getippt: Bon nie wegwerfen
+      }
       try { if (neu) sessionStorage.setItem('kc_programm_neu_geladen', neu); } catch (e) { /* */ }
       global.location.reload();
     } catch (e) { laeuft = false; }

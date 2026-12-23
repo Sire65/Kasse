@@ -51,13 +51,15 @@ Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederda
 
 ## Nicht geändert – Entscheidung des Betreibers nötig
 
-- Testmodus kann jeder Bediener einschalten (offen seit 08.10.).
-- Reklamation zum Happy-Hour- oder Aktionspreis (heute: Normalpreis oder halber Preis).
-- Taste „EC-Karte · in Vorbereitung“ auf der Zahlen-Seite und Schalter „Kartenzahlung“ im PC-Manager (EC ist entschieden: nein).
-- Reiter „Core-Katalog“ im PC-Manager (Entwickleransicht).
-- Drei verschiedene „Umsatz“-Zahlen im PC-Manager ohne Erklärung am Bildschirm.
-- PIN-Prüfwert ohne Salz, Fernbefehle ohne Signatur (geringes Risiko im Standnetz).
-- Update der Kasse (Service-Worker) wechselt nicht in jedem Fall in einem Schritt.
+**Am 23.12.2026 entschieden.** Umsetzung mit r176: `ENTSCHEIDUNGEN_23_12.md`.
+
+- Testmodus kann jeder Bediener einschalten (offen seit 08.10.). → bleibt so.
+- Reklamation zum Happy-Hour- oder Aktionspreis (heute: Normalpreis oder halber Preis). → r176: bezahlter Preis vom Original-Bon.
+- Taste „EC-Karte · in Vorbereitung“ auf der Zahlen-Seite und Schalter „Kartenzahlung“ im PC-Manager (EC ist entschieden: nein). → r176: ausgeblendet, Code bleibt.
+- Reiter „Core-Katalog“ im PC-Manager (Entwickleransicht). → r176: nur für den Hauptverwalter.
+- Drei verschiedene „Umsatz“-Zahlen im PC-Manager ohne Erklärung am Bildschirm. → r176: eindeutige Namen und „i“-Erklärung.
+- PIN-Prüfwert ohne Salz, Fernbefehle ohne Signatur (geringes Risiko im Standnetz). → bleibt so.
+- Update der Kasse (Service-Worker) wechselt nicht in jedem Fall in einem Schritt. → r176: erst alles laden, dann in einem Schritt umschalten.
 
 ## Tests
 

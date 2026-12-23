@@ -195,7 +195,7 @@ module.exports = {
       ['z', 'rg-kn-aufrunden', 'AUFRUNDEN', 'Der Kunde rundet auf. Das Fenster schlägt Beträge vor und zeigt dazu Trinkgeld und Rückgeld. Oder du tippst bei „Freier Zielbetrag“ einen eigenen Betrag ein.'],
       ['z', 'rg-kn-stimmt', 'STIMMT SO', 'Schließt bar ab, der Überschuss wird Trinkgeld. Grau, solange das gegebene Geld nicht reicht.'],
       ['z', 'rg-kn-bar', 'BAR', 'Schließt bar ab. Das Rückgeld steht in der Rechnung.'],
-      ['z', 'rg-kn-ec', 'EC-KARTE', 'Kartenzahlung. Noch nicht freigeschaltet – der Knopf ist grau („DEAKTIVIERT · in Vorbereitung“).'],
+      ['z', 'rg-kn-ec', 'EC-KARTE', 'Kartenzahlung gibt es nicht – bei uns nur bar. Die Taste ist seit r176 ausgeblendet.'],
       ['z', 'rg-kn-konto', 'KONTO', 'Bucht auf ein Kundenkonto.'],
       ['f', 'aufrunden', 'Aufrunden', 'öffnet sich über AUFRUNDEN', [
         'Oben steht, was zu zahlen ist und was schon gegeben wurde.',
