@@ -42,7 +42,7 @@ for (const pfad of ['pos/app.js', 'schulung/pos/app.js']) {
   // r144 (PRUEFUNG_FUENF H8): ersetzt weiterhin mit Löschen, jetzt verbindlich und abgewartet (kcSpeichern statt saveTransactions)
   assert(s.includes('await T.replaceAll(training?T.STORE_TRAINING:T.STORE_SALES,rows,{loeschen:true,verbindlich:true})') && s.includes('await kcSpeichern("Verkäufe",b.transactions||[],false);'), pfad + ': Backup ersetzt nicht mehr');
   assert(s.includes('let _autoFavMerker='), pfad + ': Auto-Favoriten werden wieder bei jedem Tipp neu gezaehlt');
-  for (const d of ['pos/index.html', 'pos/service-worker.js']) assert(fs.readFileSync(pfad.replace('app.js', d.split('/')[1]), 'utf8').includes('kc-transaction-store.js?build=0.3.1'), pfad + ': Build Speicher fehlt');
+  for (const d of ['pos/index.html', 'pos/service-worker.js']) assert(fs.readFileSync(pfad.replace('app.js', d.split('/')[1]), 'utf8').includes('kc-transaction-store.js?build=0.3.2'), pfad + ': Build Speicher fehlt');
 }
 console.log('kasse-pruefung-08-10 (Speicher): ok');
 // Zweite Runde (Betreiber: "nur Abstuerze, falsche Berechnungen, Fehlbedienung") - jeweils im Browser durchgespielt

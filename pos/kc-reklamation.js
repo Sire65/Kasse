@@ -47,13 +47,25 @@
     let g = []; try { g = categories(); } catch (e) { g = []; }
     return g.filter((x) => artikelDerGruppe(x).length);
   }
+  const halbMoeglich = (p) => !!(p && p.halfAllowed && Number(p.halfPrice || 0) > 0 && Number(p.halfPrice) < Number(p.price || 0));
+  // „½“ in der Liste: schaltet den ganzen Posten zwischen ganzer und halber Portion um.
+  function halbUmschalten(key) {
+    const [id, optionId, h] = key.split('|'), ziel = h === 'h' ? `${id}|${optionId || ''}` : `${id}|${optionId || ''}|h`;
+    const n = auswahl.get(key) || 0; if (!n) return;
+    auswahl.delete(key); auswahl.set(ziel, Math.min(99, (auswahl.get(ziel) || 0) + n));
+    zeichneSchritt1(false);
+  }
   function posten() {
     return [...auswahl.entries()].filter(([, n]) => n > 0).map(([k, qty]) => {
-      const [id, optionId] = k.split('|');
+      const [id, optionId, h] = k.split('|');
       const p = produkte().find((x) => x.id === id);
       const opt = optionen(p).find((c) => c.id === optionId) || null;
-      const preis = Number(p ? p.price : 0) + Number(opt ? opt.price : 0);
-      return {key: k, id, optionId: opt ? opt.id : '', qty, preis, name: p ? (opt ? `${p.name} + ${opt.name}` : p.name) : id};
+      // KC-REKLAMATION-HALBE-PORTION (r173, Prüfung 7): Für eine halbe Portion (1,75 €) wurde der volle Preis (3,50 €) ausgezahlt.
+      // Jetzt lässt sich ein Posten mit „½“ als halbe Portion kennzeichnen – dann gilt der ½-Preis des Artikels.
+      const halb = h === 'h' && halbMoeglich(p);
+      const preis = Number(p ? (halb ? p.halfPrice : p.price) : 0) + Number(opt ? opt.price : 0);
+      const name = p ? (opt ? `${p.name} + ${opt.name}` : p.name) : id;
+      return {key: k, id, optionId: opt ? opt.id : '', qty, preis, halb, halbMoeglich: halbMoeglich(p), name: halb ? `½ ${name}` : name};
     });
   }
   const stueck = () => posten().reduce((s, x) => s + x.qty, 0);
@@ -89,6 +101,7 @@
 .kc-rek-zeile small{grid-column:1;color:#475569;font-size:13px}
 .kc-rek-zeile .kc-rek-pm{grid-row:1 / span 2;grid-column:2;display:flex;gap:6px}
 .kc-rek-pm button{width:44px;height:44px;border-radius:10px;border:2px solid #334155;background:#fff;font-size:22px;font-weight:900;cursor:pointer}
+.kc-rek-pm button.kc-rek-halb.an{background:#b45309;border-color:#7c2d12;color:#fff}
 .kc-rek-hinweis{color:#64748b;font-size:14px;line-height:1.35}
 .kc-rek-summe{display:flex;justify-content:space-between;font-size:18px;font-weight:900;border-top:2px solid #e2e8f0;padding-top:8px}
 .kc-rek-weiter{min-height:56px;border:0;border-radius:12px;background:#b91c1c;color:#fff;font-size:18px;font-weight:900;cursor:pointer}
@@ -113,6 +126,7 @@
       const g = ev.target.closest('[data-rek-gruppe]'); if (g) { gruppe = g.dataset.rekGruppe; zeichneSchritt1(true); return; }
       const plus = ev.target.closest('[data-rek-plus]'); if (plus) { aendern(plus.dataset.rekPlus, +1); return; }
       const minus = ev.target.closest('[data-rek-minus]'); if (minus) { aendern(minus.dataset.rekMinus, -1); return; }
+      const halbK = ev.target.closest('[data-rek-halb]'); if (halbK) { halbUmschalten(halbK.dataset.rekHalb); return; }
       if (ev.target.closest('[data-rek-weiter]')) { if (stueck() > 0) { schritt = 2; zeichnen(); } return; }
       const gr = ev.target.closest('[data-rek-grund]'); if (gr) { grund = gr.dataset.rekGrund; schritt = 3; zeichnen(); return; }
       const erg = ev.target.closest('[data-rek-ergebnis]'); if (erg) { ergebnisWaehlen(erg.dataset.rekErgebnis); return; }
@@ -159,8 +173,10 @@
     const rest = new Map(auswahl);
     for (const u of uebernommen) {
       const i = st.cart.findIndex((x) => x.key === u.key); if (i < 0) continue;
-      const nimm = Math.min(u.qty, rest.get(u.wahl) || 0); if (!(nimm > 0)) continue;
-      rest.set(u.wahl, (rest.get(u.wahl) || 0) - nimm);
+      // r173: wurde der Posten im Fenster auf „½“ umgeschaltet, zählt er für die Bon-Zeile weiter mit
+      const wahl = (rest.get(u.wahl) || 0) > 0 ? u.wahl : `${u.wahl}|h`;
+      const nimm = Math.min(u.qty, rest.get(wahl) || 0); if (!(nimm > 0)) continue;
+      rest.set(wahl, (rest.get(wahl) || 0) - nimm);
       st.cart[i].qty = Number(st.cart[i].qty) - nimm;
       if (!(st.cart[i].qty > 0)) st.cart.splice(i, 1);
     }
@@ -196,7 +212,7 @@
   function seitenleiste() {
     const l = posten();
     return `<h3>Reklamiert</h3>
-      <div class="kc-rek-zeilen">${l.length ? l.map((x) => `<div class="kc-rek-zeile"><b>${x.qty} × ${esc(x.name)}</b><small>${geld(x.preis)} je Stück · ${geld(x.preis * x.qty)}</small><span class="kc-rek-pm"><button type="button" data-rek-minus="${esc(x.key)}" aria-label="eins weniger">−</button><button type="button" data-rek-plus="${esc(x.key)}" aria-label="eins mehr">+</button></span></div>`).join('')
+      <div class="kc-rek-zeilen">${l.length ? l.map((x) => `<div class="kc-rek-zeile"><b>${x.qty} × ${esc(x.name)}</b><small>${geld(x.preis)} je Stück · ${geld(x.preis * x.qty)}</small><span class="kc-rek-pm">${x.halbMoeglich ? `<button type="button" class="kc-rek-halb${x.halb ? ' an' : ''}" data-rek-halb="${esc(x.key)}" aria-pressed="${x.halb ? 'true' : 'false'}" aria-label="${x.halb ? 'war eine ganze Portion' : 'war eine halbe Portion'}">½</button>` : ''}<button type="button" data-rek-minus="${esc(x.key)}" aria-label="eins weniger">−</button><button type="button" data-rek-plus="${esc(x.key)}" aria-label="eins mehr">+</button></span></div>`).join('')
         : '<p class="kc-rek-hinweis">Artikel antippen – jedes Antippen zählt 1 Stück.<br>Glühwein mit Schuss: unter dem Bild „+ Rum“ oder „+ Amaretto“.</p>'}</div>
       ${uebernommen.length ? '<p class="kc-rek-hinweis">Aus dem Bon übernommen – wird beim Abschluss aus dem Bon genommen.</p>' : ''}
       <div class="kc-rek-summe"><span>${stueck()} Stück</span><span>${geld(summe())}</span></div>
@@ -251,7 +267,7 @@
       const ref = ($('#kcRekBon', ebene) || {}).value || '';
       try { bonVorher = JSON.parse(JSON.stringify(state.cart)); } catch (e) { bonVorher = null; }
       uebernommeneAusBonNehmen();   // vorher angetippte Artikel verlassen den Bon (kein Verkauf)
-      await kcReklamationBuchenPosten(l.map((x) => ({id: x.id, optionId: x.optionId, qty: x.qty})), grund, ergebnis, ref);
+      await kcReklamationBuchenPosten(l.map((x) => ({id: x.id, optionId: x.optionId, qty: x.qty, halb: !!x.halb})), grund, ergebnis, ref);
       const was = l.length === 1 ? `${l[0].qty} × ${l[0].name}` : `${n} Artikel`;
       const text = ergebnis === 'ersatz' ? `✔ ${was} als Ersatz gebucht - kostenlos.`
         : ergebnis === 'auszahlung' ? `✔ ${geld(betrag)} liegt im Warenkorb bereit - jetzt auszahlen.`
@@ -274,5 +290,5 @@
   }
 
   // r142 (G12): die Versionsangabe stand seit 0.3.0 still, die Ladekennung (?build=) ging bis 0.3.2 - jetzt gleich (0.3.3).
-  global.KCReklamation = { version: '0.3.3', oeffnen, schliessen };
+  global.KCReklamation = { version: '0.3.4', oeffnen, schliessen };
 })(window);

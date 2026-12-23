@@ -112,9 +112,79 @@
     return b;
   }
 
+  // ---- PBKDF2-HMAC-SHA-256 (r173, Prüfung 7) ---------------------------------------------
+  // Die Hauptverwalter-PIN aus dem PC-Manager ist mit PBKDF2 gestreckt. Über http am Tablet fehlt
+  // crypto.subtle - die Anmeldung brach dort ohne jede Meldung ab. Hier dasselbe gerechnet, mit
+  // identischem Ergebnis (Selbsttest: tests/pruefung-sieben-zugang.test.cjs gegen Node crypto).
+  function kompress(H, w) {
+    const dreh = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let i = 16; i < 64; i++) {
+      const s0 = dreh(w[i - 15], 7) ^ dreh(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = dreh(w[i - 2], 17) ^ dreh(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (dreh(e, 6) ^ dreh(e, 11) ^ dreh(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) >>> 0;
+      const t2 = ((dreh(a, 2) ^ dreh(a, 13) ^ dreh(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  const START = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  // Hash fortsetzen: `zustand` hat schon `vorher` Bytes (Vielfaches von 64) verarbeitet.
+  function fortsetzen(zustand, bytes, vorher) {
+    const H = new Uint32Array(zustand), w = new Uint32Array(64);
+    const gesamt = (((bytes.length + 9) >> 6) + 1) << 6, m = new Uint8Array(gesamt), sicht = new DataView(m.buffer);
+    m.set(bytes); m[bytes.length] = 0x80;
+    const bits = (vorher + bytes.length) * 8;
+    sicht.setUint32(gesamt - 8, Math.floor(bits / 4294967296)); sicht.setUint32(gesamt - 4, bits >>> 0);
+    for (let block = 0; block < gesamt; block += 64) { for (let i = 0; i < 16; i++) w[i] = sicht.getUint32(block + i * 4); kompress(H, w); }
+    return H;
+  }
+  function pbkdf2Gerechnet(passBytes, salzBytes, runden, laenge) {
+    let schluessel = passBytes.length > 64 ? rechneSha256(passBytes) : passBytes;
+    const innen = new Uint8Array(64), aussen = new Uint8Array(64);
+    for (let i = 0; i < 64; i++) { const k = schluessel[i] || 0; innen[i] = k ^ 0x36; aussen[i] = k ^ 0x5c; }
+    const w = new Uint32Array(64), wort = (b) => { const v = new DataView(b.buffer, b.byteOffset, 64); for (let i = 0; i < 16; i++) w[i] = v.getUint32(i * 4); };
+    const zi = new Uint32Array(START), za = new Uint32Array(START);
+    wort(innen); kompress(zi, w); wort(aussen); kompress(za, w);
+    const raus = new Uint8Array(laenge), h = new Uint32Array(8), u = new Uint32Array(8), t = new Uint32Array(8);
+    // Eine HMAC-Runde über 32 Bytes (8 Worte in u): zwei Kompressionen, kein Speicher wird neu angelegt.
+    const runde = () => {
+      for (let i = 0; i < 8; i++) w[i] = u[i]; w[8] = 0x80000000; for (let i = 9; i < 15; i++) w[i] = 0; w[15] = 768;
+      h.set(zi); kompress(h, w);
+      for (let i = 0; i < 8; i++) w[i] = h[i]; w[8] = 0x80000000; for (let i = 9; i < 15; i++) w[i] = 0; w[15] = 768;
+      h.set(za); kompress(h, w); u.set(h);
+    };
+    for (let blockNr = 1, pos = 0; pos < laenge; blockNr++) {
+      const erst = new Uint8Array(salzBytes.length + 4); erst.set(salzBytes); new DataView(erst.buffer).setUint32(salzBytes.length, blockNr);
+      const innenHash = fortsetzen(zi, erst, 64), ib = new Uint8Array(32); for (let i = 0; i < 8; i++) new DataView(ib.buffer).setUint32(i * 4, innenHash[i]);
+      u.set(fortsetzen(za, ib, 64)); t.set(u);
+      for (let r = 1; r < runden; r++) { runde(); for (let i = 0; i < 8; i++) t[i] ^= u[i]; }
+      const tb = new Uint8Array(32); for (let i = 0; i < 8; i++) new DataView(tb.buffer).setUint32(i * 4, t[i]);
+      raus.set(tb.subarray(0, Math.min(32, laenge - pos)), pos); pos += 32;
+    }
+    return raus;
+  }
+  // Liefert `laenge` Rohbytes. Über crypto.subtle, wenn verfügbar - sonst gerechnet (gleiches Ergebnis).
+  async function pbkdf2Sha256(text, salzBytes, runden, laenge = 32) {
+    const pass = alsBytes(text), n = Math.max(1, Number(runden) || 1);
+    if (echtVorhanden() && typeof global.crypto.subtle.deriveBits === 'function') {
+      try {
+        const material = await global.crypto.subtle.importKey('raw', pass, 'PBKDF2', false, ['deriveBits']);
+        return new Uint8Array(await global.crypto.subtle.deriveBits({ name: 'PBKDF2', salt: salzBytes, iterations: n, hash: 'SHA-256' }, material, laenge * 8));
+      } catch (e) { /* fällt unten auf die gerechnete Fassung zurück */ }
+    }
+    return pbkdf2Gerechnet(pass, salzBytes, n, laenge);
+  }
+
   global.KCKrypto = {
     sha256Hex,
     sha256Bytes,
+    pbkdf2Sha256,
+    _pbkdf2Gerechnet: (text, salzBytes, runden, laenge = 32) => pbkdf2Gerechnet(alsBytes(text), salzBytes, runden, laenge),
     zufall,
     // Fuer Startpruefung und Diagnose: laeuft dieses Geraet in einem sicheren Kontext?
     sichererKontext: () => global.isSecureContext === true,

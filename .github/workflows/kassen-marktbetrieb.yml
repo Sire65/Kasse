@@ -259,6 +259,9 @@ jobs:
           node tests/pruefung-fuenf-niedrig-a.test.cjs
           node tests/pruefung-fuenf-niedrig-b.test.cjs
           node tests/pruefung-fuenf-niedrig-c.test.cjs
+          node tests/pruefung-sieben-kerne.test.cjs
+          node tests/pruefung-sieben-kasse.test.cjs
+          node tests/pruefung-sieben-manager.test.cjs
           node tests/pruefung-fuenf-sicherheit.test.cjs
           node tests/pruefung-fuenf-niedrig-d.test.cjs
           node tests/bon-pflichtangaben.test.cjs

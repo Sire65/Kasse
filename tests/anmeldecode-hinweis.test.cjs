@@ -6,7 +6,7 @@ const W=path.join(__dirname,'..');
 let fehler=0;const pruefe=(n,b,z='')=>{console.log(`${b?'  OK  ':'FEHLER'}  ${n}${z?'  ['+z+']':''}`);if(!b)fehler++};
 const read=p=>fs.readFileSync(path.join(W,p),'utf8');
 for(const d of ['pos','schulung/pos']){
-  pruefe(d+': app.js r92 in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r172-mitgliederdaten')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r172-mitgliederdaten'));
+  pruefe(d+': app.js r92 in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r173-pruefung-sieben')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r173-pruefung-sieben'));
   pruefe(d+': Hinweis eingebaut',read(d+'/app.js').includes('KC-KASSE-ANMELDECODE-HINWEIS'));
 }
 let chromium;try{({chromium}=require('playwright'))}catch(e){console.log('  Browserteil uebersprungen');process.exit(fehler?1:0)}

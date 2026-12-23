@@ -26,7 +26,7 @@ const KC_BON_BUILD=BUILD==="?"?"unbekannt":BUILD;
 window.__kcBuild=BUILD;
 // KC-VERSIONSSTAND: dieselbe Kurzangabe wie im PC-Manager-Kopf ("Stand r115"); die volle Kennung steht im Hinweistext.
 function kcStandText(){const m=String(BUILD).match(/^(\d[\d.]*)-r(\d+)-/);return m?`V${m[1]} · Stand r${m[2]}`:`${VERSION} · Build ${BUILD}`}
-const DEV_ADMIN_ACCESS=window.KC_RUNTIME_FLAGS?.candidateTestAccess===true;
+const DEV_ADMIN_ACCESS=window.KC_RUNTIME_FLAGS?.developerAdminAccess===true;   // r173: eigener Schalter, nicht mehr candidateTestAccess===true
 // Bedienerstamm der Kasse: NUR Pseudonyme, niemals Klarnamen. Die Zuordnung
 // Klarname <-> Pseudonym liegt ausschliesslich im PC-Manager bzw. im Verwaltungsprogramm.
 // Die Mitgliedsnummer ist die Klammer: derselbe Schluessel steht im Ausweis-QR, in der
@@ -573,7 +573,8 @@ function activeOffers(now=new Date()){return OFFERS.filter(o=>o.active!==false&&
 function offerPrice(base,offer){
   const value=Math.max(0,Number(offer.priceValue||0));
   if(offer.priceMode==="fixed")return Math.max(0,Math.min(base,value));
-  return Math.max(0,Math.round(base*(1-Math.min(100,value)/100)*100)/100);
+  // r173 (Prüfung 7): in ganzen Cent rechnen – 3,50 € − 15 % ergab durch Gleitkomma 2,97 statt 2,98 (halber Cent wurde abgerundet).
+  return Math.max(0,Math.round(Math.round(base*100)*(100-Math.min(100,value))/100)/100);
 }
 function bestOfferForProduct(productId,now=new Date()){
   return activeOffers(now).filter(o=>(o.productIds||[]).includes(productId)).map(o=>({offer:o,price:offerPrice(Number(PRODUCTS.find(p=>p.id===productId)?.price||0),o)})).sort((a,b)=>a.price-b.price)[0]||null;
@@ -1651,9 +1652,11 @@ function grossTotal(){return fromCents(state.cart.reduce((sum,item)=>sum+toCents
 // 26.09.2026 (Betreiber: "der Endpreis soll immer auf 20 Cent aufgerundet werden, zugunsten
 // der Kasse, egal wie der Prozentsatz zustande kam"): siehe rabattBetragGerundet (weiter
 // unten definiert, wird hier bereits verwendet, da Funktionsdeklarationen gehoisted werden).
-function positionDiscountAmount(item){const percent=Math.max(0,Math.min(100,Number(item?.positionDiscount?.percent||0))),unit=Number(item?.price||0)+Number(item?.option?.price||0);if(!item||item.category==="Pfand"||item.manualDeposit||unit<=0||percent<=0)return 0;const basis=fromCents(toCents(unit*Number(item.qty||0)));return rabattBetragGerundet(basis,percent)}
+function positionDiscountAmount(item){const percent=Math.max(0,Math.min(100,Number(item?.positionDiscount?.percent||0))),unit=Number(item?.price||0)+Number(item?.option?.price||0);if(!item||item.category==="Pfand"||item.refund||item.manualDeposit||unit<=0||percent<=0)return 0;const basis=fromCents(toCents(unit*Number(item.qty||0)));return rabattBetragGerundet(basis,percent)}
 function totalPositionDiscountAmount(){return fromCents(state.cart.reduce((sum,item)=>sum+toCents(positionDiscountAmount(item)),0))}
-function discountBase(keysOverride=null){const selected=Array.isArray(keysOverride)?keysOverride:(Array.isArray(state.discount?.keys)?state.discount.keys:[]),restrict=selected.length>0;return fromCents(state.cart.reduce((sum,item)=>{const unit=Number(item.price||0)+Number(item.option?.price||0),eligible=item.category!=="Pfand"&&!item.manualDeposit&&unit>0&&!Number(item.positionDiscount?.percent||0)&&(!state.discount.haendlerausweis||haendlerArtikel(item));if(!eligible)return sum;if(restrict&&!selected.includes(item.key))return sum;return sum+toCents(unit*Number(item.qty||0))},0))}
+function discountBase(keysOverride=null){const selected=Array.isArray(keysOverride)?keysOverride:(Array.isArray(state.discount?.keys)?state.discount.keys:[]),restrict=selected.length>0;return fromCents(state.cart.reduce((sum,item)=>{const unit=Number(item.price||0)+Number(item.option?.price||0),eligible=item.category!=="Pfand"&&!item.refund&&!item.manualDeposit&&unit>0&&!Number(item.positionDiscount?.percent||0)&&(!state.discount.haendlerausweis||haendlerArtikel(item));if(!eligible)return sum;if(restrict&&!selected.includes(item.key))return sum;return sum+toCents(unit*Number(item.qty||0))},0))}
+/* KC-RABATT-STEUERBEZUG (r173): die Zeilen, aus denen discountBase() die Rabattbasis bildet – dieselben Bedingungen. */
+function discountBaseKeys(){const selected=Array.isArray(state.discount?.keys)?state.discount.keys:[],restrict=selected.length>0;return state.cart.filter(item=>{const unit=Number(item.price||0)+Number(item.option?.price||0);return item.category!=="Pfand"&&!item.refund&&!item.manualDeposit&&unit>0&&!Number(item.positionDiscount?.percent||0)&&(!state.discount.haendlerausweis||haendlerArtikel(item))&&(!restrict||selected.includes(item.key))}).map(item=>String(item.key))}
 function globalDiscountAmount(){const percent=Math.max(0,Math.min(100,Number(state.discount?.percent||0)));if(percent<=0)return 0;return rabattBetragGerundet(discountBase(),percent)}
 function discountAmount(){return fromCents(toCents(globalDiscountAmount())+toCents(totalPositionDiscountAmount()))}
 function total(){return fromCents(toCents(grossTotal())-toCents(discountAmount()))}
@@ -2054,7 +2057,7 @@ let discountDraftPercent=0,discountDraftReason="",discountDraftKeys=[],discountD
 function eligibleDiscountItems(){
   return state.cart.filter(item=>{
     const unit=Number(item.price||0)+Number(item.option?.price||0);
-    const eligible=item.category!=="Pfand"&&!item.manualDeposit&&unit>0&&(!state.discount.haendlerausweis||haendlerArtikel(item));
+    const eligible=item.category!=="Pfand"&&!item.refund&&!item.manualDeposit&&unit>0&&(!state.discount.haendlerausweis||haendlerArtikel(item));   // r173: Reklamationszeilen nie rabattfähig
     return eligible&&(!positionDiscountTargetKey||item.key===positionDiscountTargetKey);
   })
 }
@@ -2505,7 +2508,7 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
     const items=state.cart.map(item=>kcMitSteuersatz({...cloneData(item),unitTotal:+(lineUnit(item)+(state.master.depositRule==="automatic"?item.deposits.reduce((sum,d)=>sum+Number(d.price||0),0):0)).toFixed(2),lineTotal:+((lineUnit(item)+(state.master.depositRule==="automatic"?item.deposits.reduce((sum,d)=>sum+Number(d.price||0),0):0))*item.qty).toFixed(2)}));
     // KC-REKLAMATION-PROTOKOLL-MIT-BON: das vorgemerkte Reklamationsprotokoll gehört nicht in den Bon, es wird nach dem Speichern geschrieben.
     const rekProtokolle=[];items.forEach(i=>{if(i.complaint?.protokoll){rekProtokolle.push(i.complaint.protokoll);delete i.complaint.protokoll}});
-    if(globalDiscountValue>0)items.push({id:"DISCOUNT",name:`Rabatt ${Number(state.discount.percent).toLocaleString("de-DE")} %${state.discount.reason?` · ${state.discount.reason}`:""}${state.discount.haendlerausweis?` · Händler-Ausweis Nr. ${state.discount.haendlerausweis.nr}`:""}`,category:"Rabatt",price:-globalDiscountValue,qty:1,unitTotal:-globalDiscountValue,lineTotal:-globalDiscountValue,discountLine:true});
+    if(globalDiscountValue>0)items.push({id:"DISCOUNT",name:`Rabatt ${Number(state.discount.percent).toLocaleString("de-DE")} %${state.discount.reason?` · ${state.discount.reason}`:""}${state.discount.haendlerausweis?` · Händler-Ausweis Nr. ${state.discount.haendlerausweis.nr}`:""}`,category:"Rabatt",price:-globalDiscountValue,qty:1,unitTotal:-globalDiscountValue,lineTotal:-globalDiscountValue,discountLine:true,/* KC-RABATT-STEUERBEZUG (r173, Prüfung 7): der Bon-Rabatt mindert nur die Zeilen, auf die er gerechnet wurde – vorher wurde er bei der MwSt auf ALLE Zeilen verteilt */sourceItemKeys:discountBaseKeys()});
     state.cart.filter(item=>item.positionDiscount?.percent).forEach(item=>{const value=+positionDiscountAmount(item).toFixed(2);if(value>0)items.push({id:`POSITION-DISCOUNT-${item.id}`,name:`Positionsrabatt ${Number(item.positionDiscount.percent).toLocaleString("de-DE")} % · ${item.name}`,category:"Positionsrabatt",price:-value,qty:1,unitTotal:-value,lineTotal:-value,discountLine:true,sourceItemKey:item.key,reason:item.positionDiscount.reason||null,note:item.positionDiscount.note||null})});
     const rec={transactionId:crypto.randomUUID(),formatVersion:6,bon:current,bonNumber:current,startTime:state.cartStartedAt||endTime,time:endTime,endTime,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,kasseBuild:KC_BON_BUILD,type,training,method,payment:method,...(helperGroup?{helperGroup}:{}),...(method==="voucher"&&voucherCode?{voucherCode:String(voucherCode).slice(0,40)}:{}),grossDue,grossDueCents:toCents(grossDue),discount:{haendlerausweis:haendlerBeleg(),percent:Number(state.discount.percent||0),amount:discountValue,amountCents:toCents(discountValue),globalAmount:globalDiscountValue,positionAmount:positionDiscountValue,base:discountBase(),reason:state.discount.reason||null,note:state.discount.note||null,keys:Array.isArray(state.discount.keys)?state.discount.keys:[],positions:state.cart.filter(item=>item.positionDiscount?.percent).map(item=>({key:item.key,id:item.id,name:item.name,percent:Number(item.positionDiscount.percent),amount:positionDiscountAmount(item),reason:item.positionDiscount.reason||null}))},due,total:due,dueCents:toCents(due),given,givenCents:toCents(given),settlementTarget:+settlementTarget.toFixed(2),isPayout,payout,payoutCents:toCents(payout),change,changeCents:toCents(change),depositRule:state.master.depositRule,items,previousHash};
     {const gs=items.filter(i=>i.voucherCredit);if(gs.length)rec.voucherPayments=gs.map(i=>({code:i.voucherCredit.code,amount:+(-Number(i.lineTotal||0)).toFixed(2)}))}
@@ -2855,9 +2858,18 @@ async function serviceLogin(e){
   }
   let valid=false;
   if(access.pinKdf?.algorithm==="PBKDF2-SHA-256"){
-    const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(pin),"PBKDF2",false,["deriveBits"]);
-    const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt:unb64(access.pinKdf.salt),iterations:Number(access.pinKdf.iterations||250000),hash:"SHA-256"},material,256);
-    valid=b64(new Uint8Array(bits))===access.pinKdf.hash;
+    // KC-ADMIN-PIN-HTTP (r173, Prüfung 7): über http am Tablet fehlt crypto.subtle – die Anmeldung brach ohne Meldung ab.
+    // KCKrypto rechnet PBKDF2 dort selbst (gleiches Ergebnis). Ein Fehler wird sichtbar gemeldet, nie verschluckt.
+    try{
+      el("serviceError").textContent="PIN wird geprüft …";
+      const bits=await window.KCKrypto.pbkdf2Sha256(pin,unb64(access.pinKdf.salt),Number(access.pinKdf.iterations||250000),32);
+      valid=b64(bits)===access.pinKdf.hash;
+      el("serviceError").textContent="";
+    }catch(error){
+      el("serviceError").textContent="Die PIN konnte auf diesem Gerät nicht geprüft werden. Bitte mit dem QR-Code anmelden.";
+      appendAdminAudit("login","error",{loginMethod:"pin",message:String(error?.message||error)});
+      return;
+    }
   }else valid=await sha256Hex(`KCPIN1:${pin}`)===access.pinHash;
   if(!valid){
     registerAdminFailure("pin","PIN nicht richtig.",access.credentialId);
@@ -4171,7 +4183,7 @@ function kcSchlankerBon(rec){const o={kcSchlank:2};for(const k of ["transactionI
     // KC-MWST-PAKET: Kombi mit verschiedenen Sätzen wird nach den Einzelpreisen aufgeteilt - die Gewichte reisen mit;
     // Rabatt-Bezug (key/sourceItemKey), damit ein Positionsrabatt die richtige Ware mindert.
     const gw=globalThis.KCMwstCore?.satzGewichte?.(i);if(!Number.isFinite(i.taxRate)&&gw&&gw.length>1)x.satzGewichte=gw;
-    if(i.key)x.key=String(i.key).slice(0,60);if(i.sourceItemKey)x.sourceItemKey=String(i.sourceItemKey).slice(0,60);return x});
+    if(i.key)x.key=String(i.key).slice(0,60);if(i.sourceItemKey)x.sourceItemKey=String(i.sourceItemKey).slice(0,60);if(Array.isArray(i.sourceItemKeys)&&i.sourceItemKeys.length)x.sourceItemKeys=i.sourceItemKeys.slice(0,60).map(k=>String(k).slice(0,60));return x});
   if(Array.isArray(rec.voucherPayments)&&rec.voucherPayments.length)o.voucherPayments=rec.voucherPayments.map(v=>({code:String(v?.code||"").slice(0,40),amount:Number(v?.amount||0)}));
   // Grenze der Meldung (8 KB): wird es zu groß, zuerst die Pfand-Namen weglassen (die Kennung reicht zur Zuordnung).
   if(JSON.stringify(o).length>7800)o.items.forEach(x=>(x.deposits||[]).forEach(y=>{if(y.id)delete y.name}));
@@ -4766,7 +4778,7 @@ function xBerichtAbschnitte(s){
       ["Trinkgeld gesamt",money(tipBar+tipAusPfand),"summe"],
       ["· bar / Aufrundung / stimmt so",money(tipBar),"klein"],
       ["· aus Pfand behalten",money(tipAusPfand),"klein"],
-      ["Spenden (Pfand als Spende)",`${money(spendenSumme)} (${anz(spenden.length)})`]]},
+      /* r173 (Prüfung 7): ein Storno hebt die Spende auf und zählt nicht als weiterer Vorgang */["Spenden (Pfand als Spende)",`${money(spendenSumme)} (${anz(Math.max(0,spenden.filter(d=>Number(d.amount||0)>0).length-spenden.filter(d=>Number(d.amount||0)<0).length))})`]]},
     {titel:"♻ Pfand",zeilen:[
       ["Pfand ausgegeben",`${money(pfandAusBetrag)} (${pfandAusStk} Stk.)`],
       ["Pfand zurückgenommen",`${money(pfandZurueckBetrag)} (${pfandZurueckStk} Stk.)`],
@@ -5043,6 +5055,11 @@ async function prepareWithdrawalReceipt(file){
   return{name:safeText(file.name,120),type:"image/jpeg",size:Math.round(data.length*.75),data};
 }
 el("withdrawReceiptFile").onchange=async event=>{const file=event.target.files[0];if(!file)return;el("withdrawReceiptStatus").textContent="Beleg wird verarbeitet …";try{withdrawalReceiptAttachment=await prepareWithdrawalReceipt(file);withdrawalReceiptAvailable=true;el("withdrawReceiptStatus").textContent=`Erfasst: ${withdrawalReceiptAttachment.name}`;}catch(err){withdrawalReceiptAttachment=null;event.target.value="";el("withdrawReceiptStatus").textContent=`Fehler: ${err.message}`}};
+/* KC-REKLAMATIONSAUSGLEICH-STEUER (r173, Prüfung 7): Der Ausgleich (Auszahlung weicht vom Artikelpreis ab) stand „ohne Steuersatz“
+   im Bon – 3,50 € Ware, 3,00 € ausgezahlt ergab 19 % = −3,50 und ohne Satz = +0,50 statt 19 % = −3,00. Er bekommt jetzt den Satz
+   der reklamierten Ware; bei verschiedenen Sätzen anteilig nach deren Beträgen (satzGewichte, gemeinsamer MwSt-Kern). */
+function kcAusgleichSteuer(zeilen){const m=new Map();for(const z of zeilen||[]){if(!Number.isFinite(z?.taxRate))return {};const c=Math.abs(toCents(Number(z.price||0)*Number(z.qty||0)));if(c)m.set(z.taxRate,(m.get(z.taxRate)||0)+c)}
+  if(!m.size)return {};if(m.size===1)return {taxRate:[...m.keys()][0]};return {satzGewichte:[...m.entries()]}}
 async function recordComplaintRefund(amount){
   await _txHydrated;
   const embeddedTraining=new URLSearchParams(location.search).get("embeddedTraining")==="1";
@@ -5054,7 +5071,7 @@ async function recordComplaintRefund(amount){
   if(!complaintReason)throw new Error("Bitte einen Reklamationsgrund über die großen Tasten auswählen.");
   const articleTotal=fromCents(selected.reduce((sum,item)=>sum+toCents(Number(item.product.price||0)*item.qty),0)),adjustment=fromCents(toCents(amount)-toCents(articleTotal));
   const items=selected.map(({product,qty})=>kcMitSteuersatz({id:product.id,name:product.name,category:product.category,price:Number(product.price||0),qty:-qty,unitTotal:Number(product.price||0),lineTotal:fromCents(-toCents(Number(product.price||0)*qty)),refund:true}));
-  if(toCents(adjustment)!==0)items.push({id:"REFUND-ADJUSTMENT",name:"Reklamationsausgleich",category:"Reklamation",price:adjustment,qty:-1,unitTotal:adjustment,lineTotal:-adjustment,refund:true});
+  if(toCents(adjustment)!==0)items.push({id:"REFUND-ADJUSTMENT",name:"Reklamationsausgleich",category:"Reklamation",price:adjustment,qty:-1,unitTotal:adjustment,lineTotal:-adjustment,refund:true,...kcAusgleichSteuer(items)});
   // r143 (PRUEFUNG_FUENF H3, wie G8 beim Storno): Arbeitskopie. readTransactions() ist der Zwischenspeicher selbst - ohne Kopie
   // stand der Reklamationsbon schon VOR dem verbindlichen Speichern darin: scheiterte das Speichern (Speicher voll), zaehlte
   // die Auszahlung trotzdem in X-Bericht und Abschluss, die Bonnummer blieb stehen (doppelt) und der naechste Verkauf
@@ -5088,8 +5105,10 @@ function kcReklamationPostenAufloesen(posten){
     const produkt=PRODUCTS.find(p=>p.id===x.id);if(!produkt)throw new Error("Artikel nicht gefunden");
     const qty=Math.max(1,Math.floor(Number(x.qty)||1));
     const opt=x.optionId&&produkt.optionGroup?(OPTIONS[produkt.optionGroup]?.choices||[]).find(c=>c.id===x.optionId&&Number(c.price||0)>0)||null:null;
-    const preis=+(Number(produkt.price||0)+Number(opt?.price||0)).toFixed(2);
-    return {produkt,opt,qty,preis,name:opt?`${produkt.name} + ${opt.name}`:produkt.name};
+    // KC-REKLAMATION-HALBE-PORTION (r173, Prüfung 7): halbe Portion wird zum ½-Preis erstattet, nicht zum vollen Preis.
+    const halb=!!x.halb&&!!produkt.halfAllowed&&Number(produkt.halfPrice||0)>0&&Number(produkt.halfPrice)<Number(produkt.price||0);
+    const preis=+(Number(halb?produkt.halfPrice:produkt.price||0)+Number(opt?.price||0)).toFixed(2),name=opt?`${produkt.name} + ${opt.name}`:produkt.name;
+    return {produkt,opt,qty,preis,halb,name:halb?`½ ${name}`:name};
   });
 }
 async function kcReklamationBuchenPosten(posten,grund,ergebnis,bonReferenz){
@@ -5104,7 +5123,7 @@ async function kcReklamationBuchenPosten(posten,grund,ergebnis,bonReferenz){
     betrag=liste.reduce((s,x)=>s+x.preis*x.qty,0);
   }else if(ergebnis==="ersatz"){
     const gesichert={cart:state.cart,cartStartedAt:state.cartStartedAt,given:state.given,discount:state.discount,selectedCartKey:state.selectedCartKey,cashSelections:state.cashSelections};
-    state.cart=liste.map(({produkt,opt,qty,name})=>({key:`ersatz:${produkt.id}:${opt?.id||"base"}:${crypto.randomUUID()}`,id:produkt.id,name:`Ersatz – ${name}`,price:0,category:produkt.category,image:produkt.image,manualDeposit:false,qty,option:opt?{id:opt.id,name:opt.name,price:0}:null,deposits:[],halfAllowed:false,halfPrice:0,portionFactor:1,offerId:null,offerName:"",offerType:""}));
+    state.cart=liste.map(({produkt,opt,qty,name,halb})=>({key:`ersatz:${produkt.id}:${opt?.id||"base"}:${crypto.randomUUID()}`,id:produkt.id,name:`Ersatz – ${name}`,price:0,category:produkt.category,image:produkt.image,manualDeposit:false,qty,option:opt?{id:opt.id,name:opt.name,price:0}:null,deposits:[],halfAllowed:false,halfPrice:0,portionFactor:halb?0.5:1,offerId:null,offerName:"",offerType:""}));
     state.cartStartedAt=new Date().toISOString();state.given=0;state.discount={percent:0,reason:"",note:"",keys:[]};state.selectedCartKey=null;state.cashSelections=[];
     let rec=null;
     try{rec=await completeSale("ersatz-reklamation",{silent:true})}
@@ -5115,7 +5134,7 @@ async function kcReklamationBuchenPosten(posten,grund,ergebnis,bonReferenz){
     transactionId=rec.transactionId;bon=rec.bon;
   }
   // Protokoll fuer alle drei Ergebnisse; Bargeldbetrag 0 - das Geld laeuft ueber die Minus-Zeilen im Bon.
-  const articles=liste.map(({produkt,opt,qty,preis,name})=>({id:produkt.id,name,optionId:opt?.id||null,qty,unitPrice:preis,total:+(preis*qty).toFixed(2)}));
+  const articles=liste.map(({produkt,opt,qty,preis,name,halb})=>({id:produkt.id,name,optionId:opt?.id||null,qty,unitPrice:preis,total:+(preis*qty).toFixed(2),...(halb?{halb:true}:{})}));
   const articleTotal=+articles.reduce((s,a)=>s+a.total,0).toFixed(2);
   const rows=safeArray(WITHDRAWAL_KEY);
   const eintrag={withdrawalId:crypto.randomUUID(),time:new Date().toISOString(),registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,amount:0,amountCents:0,erstattungImBon:+betrag.toFixed(2),reason:"Reklamation",note:"",receiptAvailable:false,receiptAttachment:null,training:!!state.master.trainingMode,complaint:{reason:grund,outcome:ergebnis,reference:bonReferenz||null,articles,articleTotal,adjustment:0,refundTransactionId:transactionId,refundBon:bon}};
@@ -5201,7 +5220,7 @@ function addComplaintToCurrentCart(amount){
   if(toCents(amount)>toCents(currentDue))throw new Error(`Die Reklamation (${money(amount)}) ist höher als der aktuelle Zahlbetrag (${money(currentDue)}). Bitte als separate Reklamationsauszahlung buchen.`);
   selected.forEach(({product,qty})=>state.cart.push({key:`complaint:${product.id}:${crypto.randomUUID()}`,id:`REFUND-${product.id}`,name:`Reklamation · ${product.name}`,price:-Math.abs(Number(product.price||0)),category:"Reklamation",image:product.image,manualDeposit:false,qty,option:null,deposits:[],refund:true,lockedQuantity:true,complaint:{reason:complaintReason,reference,note,sourceProductId:product.id}}));
   const adjustment=fromCents(toCents(amount)-toCents(articleTotal));
-  if(toCents(adjustment)!==0)state.cart.push({key:`complaint-adjustment:${crypto.randomUUID()}`,id:"REFUND-ADJUSTMENT",name:"Reklamationsausgleich",price:-adjustment,category:"Reklamation",image:"",manualDeposit:false,qty:1,option:null,deposits:[],refund:true,lockedQuantity:true,complaint:{reason:complaintReason,reference,note,adjustment:true}});
+  if(toCents(adjustment)!==0)state.cart.push({key:`complaint-adjustment:${crypto.randomUUID()}`,id:"REFUND-ADJUSTMENT",name:"Reklamationsausgleich",price:-adjustment,category:"Reklamation",image:"",manualDeposit:false,qty:1,option:null,deposits:[],refund:true,lockedQuantity:true,complaint:{reason:complaintReason,reference,note,adjustment:true},...kcAusgleichSteuer(selected.map(({product,qty})=>kcMitSteuersatz({id:product.id,price:Number(product.price||0),qty})))});
   state.selectedCartKey=state.cart.at(-1)?.key||null;renderCart();notify("success",`Reklamation − ${money(amount)} wurde vom Zahlbetrag abgezogen`,"complaint-in-cart",6000)
 }
 el("saveWithdrawal").onclick=async()=>{
@@ -5532,6 +5551,7 @@ async function serviceQrLogin(e){
 }
 el("serviceQrLogin").onclick=serviceQrLogin;
 el("developerAdminLogin")?.addEventListener("click",developerAdminLogin);
+if(!DEV_ADMIN_ACCESS)document.querySelector(".developer-access-box")?.remove();   // r173: Knopf gar nicht erst zeigen
 el("serviceQrCode").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();serviceQrLogin(e)}});
 let serviceScanBuffer="",serviceScanTimer=null;
 el("serviceDialog").addEventListener("keydown",e=>{

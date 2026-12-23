@@ -9,8 +9,8 @@
   "releaseDate": "2026-07-24",
   "status": "Candidate",
   "stand": {
-    "nummer": 172,
-    "kasseBuild": "0.31.3.6-r172-mitgliederdaten",
+    "nummer": 173,
+    "kasseBuild": "0.31.3.6-r173-pruefung-sieben",
     "datum": "2026-12-23"
   },
   "releaseName": "Frei positionierte Symbole auf Bau- und TV-Bildschirm sowie eindeutige Auftragscodes",
@@ -115,7 +115,7 @@
       "label": "PC-Manager Analyse- und Bestandsdashboard mit Legende und Listenaktionen"
     },
     "salesImportCore": {
-      "requiredVersion": "0.5.7",
+      "requiredVersion": "0.5.8",
       "label": "Quota-sicherer kompakter Umsatzimport"
     },
     "eventSimulationCore": {
@@ -155,7 +155,7 @@
   "abgeglichenAm": "2026-09-02",
   "update": {
     "schema": "KC_UPDATE_V1",
-    "buildId": 2026122301,
+    "buildId": 2026122302,
     "channel": "candidate",
     "source": "github-main",
     "checkUrl": "https://raw.githubusercontent.com/Sire65/Kasse/main/latest-release-manifest.json"
