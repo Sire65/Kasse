@@ -7,7 +7,7 @@
 (function (global) {
   'use strict';
   if (global.KCUmsatzErklaerung) return;
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   const TEXTE = Object.freeze({
     kasse: {
       titel: 'Gesamtumsatz laut Kasse',
@@ -34,18 +34,18 @@
       wo: 'Berichte, Kasten über der Tabelle',
       kurz: 'Der Umsatz, auf den Mehrwertsteuer anfällt, getrennt nach Steuersatz.',
       drin: ['Speisen und Getränke mit ihrem Steuersatz', 'ausgegebenes Pfand mit seinem eigenen Steuersatz', 'Ware, die mit einem Gutschein bezahlt wurde'],
-      ab: ['zurückgezahltes Pfand', 'Rabatte', 'Stornos'],
+      ab: ['zurückgezahltes Pfand', 'Rabatte', 'Stornos und Auszahlungen für Reklamationen'],
       nicht: ['Übungsbons', 'Verzehr von Personal und Helfern (kein Entgelt)', 'verkaufte Gutscheine (die Steuer entsteht erst beim Einlösen)', 'Trinkgeld'],
       filter: 'Es gelten Kasse, Zeitraum, Zahlungsart und Bediener aus „Berichte“. Der Filter „Warengruppe“ gilt hier nicht, weil die Steuer je Bon gerechnet wird.',
-      gleich: 'Die Summe „Brutto“ kann vom „Gesamtumsatz laut Kasse“ abweichen, wenn Gutscheine verkauft wurden oder ein Warengruppen-Filter gesetzt ist.'
+      gleich: 'Die Summe „Brutto“ entspricht dem „Gesamtumsatz laut Kasse“. Sie weicht nur ab, wenn dort ein Warengruppen-Filter gesetzt ist.'
     },
     export: {
       titel: 'Umsatz ohne Pfand (Finanzamt-Export)',
       wo: 'Finanzamt-Export, Prüfbericht',
       kurz: 'Summe der Geschäftsvorfälle „Umsatz“ und „Rabatt“ aus den gewählten Tagesabschlüssen (brutto).',
       drin: ['Speisen und Getränke, mit Zusätzen'],
-      ab: ['Rabatte', 'Stornos'],
-      nicht: ['Pfand und Pfandrückzahlung (eigene Zeilen im Export)', 'Trinkgeld (eigene Zeile)', 'Gutscheine (eigene Zeilen)', 'Tage ohne Tagesabschluss'],
+      ab: ['Rabatte', 'Stornos und Auszahlungen für Reklamationen'],
+      nicht: ['Pfand und Pfandrückzahlung (eigene Zeilen im Export)', 'Trinkgeld (eigene Zeile)', 'Gutscheine (eigene Zeilen)', 'Verzehr von Personal und Helfern', 'Übungsbons', 'Tage ohne Tagesabschluss'],
       filter: 'Es gilt der Zeitraum des Exports. Gezählt werden nur Tage mit Tagesabschluss.',
       gleich: 'Diese Zahl ist kleiner als der „Gesamtumsatz laut Kasse“, weil das Pfand hier getrennt ausgewiesen wird.'
     }

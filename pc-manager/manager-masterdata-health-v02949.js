@@ -48,7 +48,9 @@
       const sicherung=`${artikel?'Artikel':'Warengruppen'}_vor_Import_${new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')}.json`;
       if(!global.confirm(`${data.length} ${was} aus der Datei ersetzen die bisherigen ${target.length} ${was}.${wegText}\n\nDie bisherige Liste wird vorher als Datei „${sicherung}“ gespeichert.\n\nJetzt ersetzen?`)){alert('Import abgebrochen – nichts wurde geändert.');return}
       if(target.length&&typeof global.download==='function')global.download(sicherung,JSON.stringify(target,null,2));
-      target.splice(0,target.length,...data);global.saveAll?.();
+      target.splice(0,target.length,...data);
+      // r178 (Prüfung 9): „fallen weg“ galt nur bis zum Neuladen – der Abgleich mit dem Katalog brachte sie zurück.
+      global.kcmGeloeschtAbgleichen?.(artikel?'article':'group',data,weg);global.saveAll?.();
       if(artikel){global.renderArticles?.();fillLabels()}else{global.renderGroups?.();global.fillCategories?.();colorPreview()}
       alert(`${data.length} ${was} übernommen.`)}catch(error){alert(`Import nicht möglich: ${error.message}`)}finally{input.remove()}};input.click();
   }

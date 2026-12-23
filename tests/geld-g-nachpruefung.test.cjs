@@ -30,7 +30,7 @@ console.log('— Kerne ohne Bildschirm —');
   delete neujahr.businessDate;
   const mit = K.baue({ ...basis, abschluesse: [...F.ABSCHLUESSE, neujahr] }).bericht.zahlen.abschluesse;
   pr('N9 Abschluss ohne Geschäftstag am 01.01. 00:30 (deutsche Zeit) gehört nicht in den Zeitraum bis 31.12.', mit === ohne, `ohne ${ohne}, mit ${mit}`);
-  pr('N9 Export-Kern 1.5.1, Schulung byte-gleich', K.VERSION === '1.5.1' && lies('schulung/cores/dsfinvk-export-core/dsfinvk-export-core.js') === lies('cores/dsfinvk-export-core/dsfinvk-export-core.js'), K.VERSION);
+  pr('N9 Export-Kern 1.5.2, Schulung byte-gleich', K.VERSION === '1.5.2' && lies('schulung/cores/dsfinvk-export-core/dsfinvk-export-core.js') === lies('cores/dsfinvk-export-core/dsfinvk-export-core.js'), K.VERSION);
 
   // N8 Personal-Storno durch Ben zählt bei Anna (Original)
   const kontext = { console, Map, Set, Math, Number, String, Object, Array, JSON, Date };

@@ -15,14 +15,14 @@ const zeilen = (text) => String(text || '').split(/\r?\n/).filter((z) => z.trim(
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pos', 'schulung/pos']) {
     const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r177-pruefung-acht')));
+    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r178-pruefung-neun')));
   }
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const h = lies(d + '/index.html');
-    pr(`${d}: Import-Kern 0.5.8 und Sonderbuchungen 1.0.7 geladen`, h.includes('sales-import-core.js?build=0.5.8') && h.includes('kc-sonderbuchungen.js?build=1.0.7'));
+    pr(`${d}: Import-Kern 0.5.9 und Sonderbuchungen 1.0.7 geladen`, h.includes('sales-import-core.js?build=0.5.9') && h.includes('kc-sonderbuchungen.js?build=1.0.7'));
   }
   pr('Import-Kern und Sonderbuchungen: Kasse und Schulung gleich', lies('cores/sales-import-core/sales-import-core.js') === lies('schulung/cores/sales-import-core/sales-import-core.js') && lies('pc-manager/kc-sonderbuchungen.js') === lies('schulung/pc-manager/kc-sonderbuchungen.js'));
-  pr('Release-Manifest verlangt Import-Kern 0.5.8', ['latest-release-manifest.json', 'schulung/latest-release-manifest.json'].every((m) => JSON.parse(lies(m)).coreRequirements?.salesImportCore?.requiredVersion === '0.5.8' || lies(m).includes('"requiredVersion": "0.5.8"')));
+  pr('Release-Manifest verlangt Import-Kern 0.5.9', ['latest-release-manifest.json', 'schulung/latest-release-manifest.json'].every((m) => JSON.parse(lies(m)).coreRequirements?.salesImportCore?.requiredVersion === '0.5.9' || lies(m).includes('"requiredVersion": "0.5.9"')));
   pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-fuenf-niedrig-c.test.cjs'));
 
   console.log('— N18 Import-Kern —');
@@ -33,7 +33,7 @@ const zeilen = (text) => String(text || '').split(/\r?\n/).filter((z) => z.trim(
     const F = require('./fixtures/dsfinvk-beispiel.js'), K = require('../cores/dsfinvk-export-core/dsfinvk-export-core.js'), V = require('../cores/dsfinvk-export-core/dsfinvk-vorgabe-2-4.js');
     const gespeichert = C.unpack(JSON.parse(C.stringifyStorage(F.BONS)));
     const st = gespeichert.find((b) => b.type === 'reversal') || {};
-    pr(`${kern}: 0.5.8, Storno behält Verweis, Original-Bon und Grund (kompakter Speicher)`, C.VERSION === '0.5.8' && st.originalTransactionId === 'b01' && st.originalBon === '000001' && st.reason === 'Storno: falsch getippt', JSON.stringify([st.originalTransactionId, st.originalBon, st.reason]));
+    pr(`${kern}: 0.5.9, Storno behält Verweis, Original-Bon und Grund (kompakter Speicher)`, C.VERSION === '0.5.9' && st.originalTransactionId === 'b01' && st.originalBon === '000001' && st.reason === 'Storno: falsch getippt', JSON.stringify([st.originalTransactionId, st.originalBon, st.reason]));
     const g = C.unpack(JSON.parse(C.stringifyStorage([{ transactionId: 'v1', bon: '9', time: '2026-12-21T10:00:00Z', registerId: 'K1', total: 5, due: 5, voucherCode: 'GS-9', accountId: 'A1', accountName: 'Verein', items: [] }])))[0];
     pr(`${kern}: Gutscheinnummer und Kundenkonto bleiben`, g.voucherCode === 'GS-9' && g.accountId === 'A1' && g.accountName === 'Verein');
     const ohne = C.unpack(JSON.parse(C.stringifyStorage([{ transactionId: 'p1', bon: '1', time: '2026-12-21T10:00:00Z', registerId: 'K1', total: 1, due: 1, items: [] }])))[0];

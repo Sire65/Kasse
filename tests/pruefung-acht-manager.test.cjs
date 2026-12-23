@@ -18,7 +18,7 @@ setTimeout(() => { console.log('FEHLER  Zeitlimit (6 min) überschritten'); proc
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const a = lies(d + '/app.js'), h = lies(d + '/index.html'), hh = lies(d + '/kc-happyhour-manager.js');
     pr(`${d}: Happy-Hour-Modul nutzt kcmBetrag (keine eigene Umwandlung mehr in der Prüfung)`, hh.includes('global.kcmBetrag(wert)') && !/const normal = Number\(String\(el\('aPrice'\)/.test(hh));
-    pr(`${d}: Merker gelöschter Artikel vorhanden und Teil der Vollsicherung`, a.includes('KC-ARTIKEL-GELOESCHT-BLEIBT') && /VOLLBACKUP_ZUSATZ_ABLAGEN=\[[^\]]*"kcm_articles_geloescht_v1"\]/s.test(a));
+    pr(`${d}: Merker gelöschter Artikel vorhanden und Teil der Vollsicherung`, a.includes('KC-ARTIKEL-GELOESCHT-BLEIBT') && /VOLLBACKUP_ZUSATZ_ABLAGEN=\[[^\]]*"kcm_articles_geloescht_v1"[^\]]*\]/s.test(a));
     pr(`${d}: Happy-Hour-Preis und neuer VK-Preis sind Textfelder`, /<input id="aHappyHourPrice" type="text"/.test(h) && /<input id="priceNew" type="text"/.test(h) && !/id="(aHappyHourPrice|priceNew|priceCurrent)" type="number"/.test(h));
   }
   pr('Schulung: Happy-Hour-Modul ist gleich dem echten', lies('pc-manager/kc-happyhour-manager.js') === lies('schulung/pc-manager/kc-happyhour-manager.js'));

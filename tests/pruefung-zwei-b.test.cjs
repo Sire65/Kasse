@@ -22,7 +22,7 @@ let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  O
     const core = box.window.KCSalesImportCore || box.KCSalesImportCore;
     const bon = { transactionId: 'a1', bon: '000001', time: '2026-12-19T12:00:00.000Z', registerId: 'KASSE-01', registerName: 'Kasse 1', operator: 'Team', type: 'sale', method: 'cash', total: 6, items: [{ id: 'gruenkohl', name: 'Grünkohl', qty: 1, price: 3, portionFactor: 0.5 }, { id: 'grot', name: 'Glühwein rot', qty: 1, price: 3.5 }] };
     const zurueck = core.parseStorage(core.stringifyStorage([bon]));
-    pr(`${ordner}: halbe Portion bleibt im Import und im kompakten Speicher erhalten`, zurueck[0].items[0].portionFactor === 0.5 && zurueck[0].items[1].portionFactor === undefined && core.VERSION === '0.5.8', JSON.stringify(zurueck[0].items));
+    pr(`${ordner}: halbe Portion bleibt im Import und im kompakten Speicher erhalten`, zurueck[0].items[0].portionFactor === 0.5 && zurueck[0].items[1].portionFactor === undefined && core.VERSION === '0.5.9', JSON.stringify(zurueck[0].items));
     const alt = core.parseStorage(JSON.stringify({ format: 'KC_SALES_COMPACT_V1', a: [['grot', 'Glühwein rot']], r: [['KASSE-01', 'Kasse 1']], o: ['Team'], m: ['cash'], y: ['sale'], d: [['x', '000001', '2026-12-19T12:00:00.000Z', 0, 0, 0, 0, 0, 3.5, [[0, 1, 3.5]]]] }));
     pr(`${ordner}: alter kompakter Speicher bleibt lesbar`, alt.length === 1 && alt[0].items[0].qty === 1 && alt[0].items[0].portionFactor === undefined);
   }
@@ -39,7 +39,7 @@ let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  O
   /* ---- PC-Manager (Quelltext + Funktion) ---- */
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const js = lies(d + '/app.js');
-    pr(`${d}: Artikel und Warengruppe löschen fragt nach`, js.includes('Artikel „${articles[aIndex]?.name') && js.includes('Warengruppe „${groups[gIndex]?.name'));
+    pr(`${d}: Artikel und Warengruppe löschen fragt nach`, js.includes('Artikel „${articles[aIndex]?.name') && js.includes('Warengruppe „${kcG?.name')); // r178: kcG = groups[gIndex]
     pr(`${d}: Vollbackup nimmt Stempelzeiten, TV-Präsentation, Lieferanten mit – aber keine Anmeldekennungen`, ['kcm_time_clock_events_v1', 'kcm_time_clock_config_v1', 'kcm_tv_presentation_v2', 'kcm_supplier_links_v1'].every((k) => js.split('VOLLBACKUP_ZUSATZ_ABLAGEN=[')[1].split('];')[0].includes(`"${k}"`)) && !/"kcm_time_clock_people_v1"|"kcm_security_cards_v1"/.test(js.split('VOLLBACKUP_ZUSATZ_ABLAGEN=[')[1].split('];')[0].replace(/\/\/[^\n]*/g, '')));
     pr(`${d}: Wiederherstellen nennt die Zahlen und sichert den jetzigen Stand vorher`, js.includes('Vollbackup_vor_Wiederherstellung_') && js.includes('Jetzt im PC-Manager: ${sales.length} Verkäufe') && js.indexOf('Vollbackup_vor_Wiederherstellung_') < js.indexOf('groups=(b.groups||groups).map(cleanGroup)'));
     pr(`${d}: „Datei entschlüsseln“ zeigt den Inhalt gefiltert an`, js.includes('escAttr(JSON.stringify(payload,null,2).slice(0,4000))') && js.includes('Format: ${escAttr(payload.format||"unbekannt")}'));

@@ -39,8 +39,8 @@ console.log('— Quelltext und Kern —');
     `aus ${z.pfandAus} / ${z.pfandAusStk} Stk, zurück ${z.pfandZurueck} / ${z.pfandZurueckStk} Stk`);
   const z2 = S.zusammensetzung([bons[0], bons[2]].flatMap((b) => S.bonZeilen(b)));
   pr('E1 ohne Storno unverändert: 2,00 € / 1 Stück ausgegeben, −2,00 € / 1 Stück zurück', z2.pfandAus === 2 && z2.pfandAusStk === 1 && z2.pfandZurueck === -2 && z2.pfandZurueckStk === 1, JSON.stringify(z2));
-  pr('E1 Import-Kern 0.5.8, Schulung byte-gleich, PC-Manager laden 0.5.8', S.VERSION === '0.5.8' && lies('schulung/cores/sales-import-core/sales-import-core.js') === lies('cores/sales-import-core/sales-import-core.js')
-    && ['pc-manager', 'schulung/pc-manager'].every((d) => lies(d + '/index.html').includes('sales-import-core.js?build=0.5.8')), S.VERSION);
+  pr('E1 Import-Kern 0.5.9, Schulung byte-gleich, PC-Manager laden 0.5.9', S.VERSION === '0.5.9' && lies('schulung/cores/sales-import-core/sales-import-core.js') === lies('cores/sales-import-core/sales-import-core.js')
+    && ['pc-manager', 'schulung/pc-manager'].every((d) => lies(d + '/index.html').includes('sales-import-core.js?build=0.5.9')), S.VERSION);
   const kernSoll = ['latest-release-manifest.json', 'schulung/latest-release-manifest.json'].map((d) => JSON.parse(lies(d)).components?.salesImportCore?.requiredVersion)
     .concat(['latest-release-manifest.js', 'schulung/latest-release-manifest.js'].map((d) => (lies(d).match(/salesImportCore: Object\.freeze\(\{ requiredVersion: '([^']+)'/) || [])[1]));
   pr('E1 Release-Manifest verlangt den neuen Import-Kern (kein REL-005)', kernSoll.every((v) => v === S.VERSION), kernSoll.join(' / '));
