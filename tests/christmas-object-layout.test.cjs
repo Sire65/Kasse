@@ -4,8 +4,8 @@ const sandbox={window:{}};vm.createContext(sandbox);vm.runInContext(source,sandb
 const content=sandbox.window.KC_WEIHNACHTSMARKT_PRESENTATION,presentation=content.create();
 assert.equal(content.VERSION,'1.3.0');assert.equal(content.TV_VERSION,'0.29.40');assert.equal(presentation.slides.length,28);
 assert.equal(presentation.slides[1].media.dataUrl,'../tv-content/weihnachtsmarkt-2026/members/gruppenfoto-koecheclub.jpg');
-// Auch hier: Namen aus den Mitgliedsdaten statt aus einer zweiten, handgepflegten Liste.
-const expectedMembers=[...fs.readFileSync('pc-manager/kc-mitgliedsdaten.js','utf8').matchAll(/name:\s*'([^']+)'/g)].map(m=>m[1]);
+// Auch hier keine handgepflegte Liste: verglichen wird mit der TV-Fassung (.kctv). Mitgliedsdaten kommen seit r172 aus Supabase.
+const expectedMembers=JSON.parse(fs.readFileSync('tv-content/weihnachtsmarkt-2026/Weihnachtsmarkt_Werne_2026_Bearbeitbar.kctv','utf8')).slides.filter(s=>s.type==='member').map(s=>s.title);
 // Verglichen wird die MENGE, nicht die Reihenfolge: In welcher Reihenfolge die Mitglieder
 // gezeigt werden, ist eine Frage der Gestaltung; WER gezeigt wird, ist eine Frage der Daten.
 const gezeigt=presentation.slides.slice(2,20).map(slide=>slide.title);

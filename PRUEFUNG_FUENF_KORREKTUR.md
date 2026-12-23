@@ -718,3 +718,32 @@ Aus r169 übernommen: Handbuch 1.1 mit Kapitel 8 und die Texte ohne „Admin“.
 - [x] `tests/kasse-statistik-bedientempo.test.cjs` (31, mit echtem Mini-PC-Baustein) und `tests/kasse-wechsel-anzeige.test.cjs` grün, beide in der CI-Liste
 - [ ] Migration zum Lesen in Supabase ausführen (bis dahin steht zu Hause „unbekannt“)
 - [ ] am Stand unter Live-Monitor → Statistik den Abschnitt „Bedienung am Tablet“ ansehen
+
+# r172 – Mitgliedsausweise laden ihre Angaben nach der Anmeldung
+
+Feature-ID: **KC-PCM-MITGLIEDERDATEN**. Auftrag des Betreibers vom 23.12.2026.
+
+| Befund | Korrektur |
+|---|---|
+| Die Angaben für den Ausweisdruck lagen als Programmdatei bei. | Datei entfernt. `pc-manager/kc-mitgliederdaten-laden.js` 1.0.0 holt die Angaben nach der Anmeldung aus der Mitgliederverwaltung (`kc_core_people`, `kc_core_club_memberships`). Wer lesen darf, regeln die bestehenden Zugriffsregeln der Datenbank. |
+| Die Datei war veraltet: bei fünf Mitgliedern fehlte die Anschrift, bei anderen war sie überholt. | Quelle ist jetzt die Verwaltung selbst. Stand und Herkunft stehen über den Ausweisen. |
+
+**Architekturentscheidung:** Eine verschlüsselte Datei im öffentlichen Repo wurde verworfen. Der Schlüssel wäre ein Passwort zum Eintippen, eine PIN ließe sich durchprobieren, und alte Kopien blieben mit einem bekannt gewordenen Passwort lesbar.
+
+- **Laden:** erst beim Öffnen der Ausweise oder der Empfängerliste, nur die nötigen Felder, ohne Ausgetretene.
+- **Ohne Internet:** verschlüsselte Kopie im Browser des PCs (IndexedDB, AES-256-GCM, Schlüssel nicht auslesbar), als älterer Stand markiert. Sie gilt nur für das Konto, das sie geladen hat, höchstens 30 Tage. Abmelden oder ein entzogenes Leserecht löscht sie.
+- **Kein Ausweis ohne Namen:** Sind keine Angaben geladen, wird nicht gedruckt, sondern der Grund genannt.
+- **Schulung:** lädt keine Mitgliederdaten.
+
+## Grenzen (bewusst)
+
+- Die Kopie schützt nicht vor jemandem, der am offenen und angemeldeten PC-Manager sitzt.
+- Ohne sichere Adresse (https oder localhost) legt der Browser keine Kopie an. Dann geht der Druck nur mit Internet.
+- Die Namen stehen weiter in der Fernseher-Präsentation, dort sind sie zum Zeigen gedacht.
+
+## Definition of Done (r172)
+
+- [x] Datei an der Quelle entfernt, in PC-Manager und Schulung; keine andere Programmdatei enthält die Anschriften oder Telefonnummern
+- [x] `tests/mitgliederdaten-geschuetzt.test.cjs` grün, in der CI-Liste. Supabase nachgebaut, erfundene Personen
+- [x] Leserecht des Manager-Kontos in Supabase geprüft
+- [ ] am PC-Manager mit echter Anmeldung die Ausweise öffnen und einen Probeausweis drucken

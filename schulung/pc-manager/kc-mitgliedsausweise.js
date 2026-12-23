@@ -23,9 +23,8 @@
   // Pseudonym ist für den Betrieb an der Kasse gedacht (es steht auf Bons und Anzeigen,
   // damit Gäste keine Namen mitlesen). Ein Ausweis mit "Pumuckl" wäre kein Ausweis.
   //
-  // Die Zuordnung stammt aus der zentralen Mitgliederverwaltung (kc_core_pos_aliases +
-  // kc_core_club_memberships) und ist hier hinterlegt, damit der Ausweisdruck auch ohne
-  // Verbindung funktioniert.
+  // Die Angaben lädt kc-mitgliederdaten-laden.js nach der Anmeldung aus der Mitgliederverwaltung (r172).
+  // In der Schulung fehlen sie absichtlich.
   const daten = (p) => (global.KCMitgliedsdaten || {})[String(p.memberNo || '').trim()] || {};
   const klarname = (p) => daten(p).name || '';
   const fotoVon = (id, fotos) => fotos[id] || MITGELIEFERT[id] || '';
@@ -129,11 +128,18 @@
     const ziel = el('kcAusweisListe');
     if (!ziel) return;
     const fotos = liesFotos();
+    const M = global.KCMitgliederdaten;
+    // Nur laden, wenn die Ausweise wirklich zu sehen sind. Das Ergebnis meldet 'kc-mitgliederdaten' (unten).
+    if (M && ziel.offsetParent) void M.laden();
     const alle = profile().filter((p) => p.id !== 'team');
     if (!alle.length) { ziel.innerHTML = '<p class="hint">Keine Mitglieder hinterlegt.</p>'; return; }
     const ohneFoto = alle.filter((p) => !fotoVon(p.id, fotos)).length;
     const ohneName = alle.filter((p) => !klarname(p)).length;
+    const m = M?.meldung();
+    const FARBE = { ok: '#166534', warnung: '#b45309', fehler: '#b91c1c' };
     ziel.innerHTML = `
+      ${m ? `<p class="hint" data-ausweis-quelle="${m.art}" style="color:${FARBE[m.art]};font-weight:700;">${m.art === 'ok' ? '✓' : '⚠️'} ${esc(m.text)}
+        <button type="button" data-ausweis-laden>Neu laden</button></p>` : '<p class="hint" data-ausweis-quelle="schulung">Schulung: Ausweise ohne echte Namen und Anschriften.</p>'}
       <p class="hint">${alle.length} Ausweise · ${ohneFoto ? `<b>${ohneFoto} ohne Foto</b>` : 'alle mit Foto'}${
         ohneName ? ` · <b>${ohneName} ohne Klarnamen</b>` : ''}</p>
       <div class="ausweis-grid">
@@ -147,6 +153,7 @@
         </div>`).join('')}
       </div>`;
 
+    ziel.querySelector('[data-ausweis-laden]')?.addEventListener('click', () => void M.laden(true));
     ziel.querySelectorAll('[data-ausweis-foto]').forEach((feld) => {
       feld.addEventListener('change', async () => {
         const datei = feld.files?.[0];
@@ -173,6 +180,9 @@
   // Druck im Scheckkartenformat, wie die Security Card. Mehrere Ausweise landen
   // nacheinander - so kann man alle 18 in einem Rutsch drucken.
   function drucke(ids) {
+    // Ohne geladene Angaben käme ein Ausweis ohne Namen aus dem Drucker.
+    const M = global.KCMitgliederdaten;
+    if (M && !M.bereit()) { global.KCManagerMessages?.warning?.(`Nicht gedruckt. ${M.meldung().text}`); void M.laden(true); return; }
     const fotos = liesFotos();
     const alle = profile().filter((p) => p.id !== 'team' && (!ids || ids.includes(p.id)));
     if (!alle.length) return;
@@ -237,6 +247,7 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', haengeEin);
   else haengeEin();
+  global.addEventListener('kc-mitgliederdaten', zeichne);
   new MutationObserver(haengeEin).observe(document.body, {childList: true, subtree: true});
   global.KCAusweise = {zeichne, drucke, liesFotos, verkleinere};
 })(window);

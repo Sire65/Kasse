@@ -285,6 +285,8 @@
   async function abmelden() {
     session = null;
     try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* ignorieren */ }
+    // r172: Mitgliederdaten samt verschlüsselter Kopie auf diesem PC löschen.
+    try { await global.KCMitgliederdaten?.vergessen?.(); } catch (e) { /* Abmelden geht vor */ }
     // Wer sich abmeldet, will nicht sofort wieder automatisch angemeldet werden.
     try { if (autoStatus?.eingerichtet) { const a = await standLokal('supabase-zugang-entfernen', 'POST', {}); if (a.ok) autoStatus = a.daten; } } catch (e) { /* zu Hause */ }
     letzterVerbindungsStatus = 'kein-login';
