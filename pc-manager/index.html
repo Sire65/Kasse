@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/manager-192.png">
 <link rel="apple-touch-icon" href="icons/manager-192.png">
-<link rel="stylesheet" href="styles.css?build=20261222-dashboard-breite">
+<link rel="stylesheet" href="styles.css?build=20261223-entscheidungen">
 <link rel="stylesheet" href="kc-sonderbuchungen.css?build=1.0.0"><link rel="stylesheet" href="kc-verzehraufstellung.css?build=1.0.0"><link rel="stylesheet" href="kc-dsfinvk-export.css?build=1.0.0"><link rel="stylesheet" href="kc-tse-anbieter.css?build=1.0.0"><link rel="stylesheet" href="pos-ui-profile-manager.css"><link rel="stylesheet" href="dev-quick-access.css"><link rel="stylesheet" href="weather-mobile-exchange-integration.css"><link rel="stylesheet" href="../cores/design-core/design-core-presentation.css">
 <link rel="stylesheet" href="../shared/kc-bargeld-statistik.css">
 <link rel="stylesheet" href="../shared/kc-geldkassette.css">
@@ -106,7 +106,7 @@
       <button class="nav" type="button" data-view="settings">Einstellungen</button>
       <button class="nav" type="button" data-view="featureconfig">Funktionskonfiguration</button>
       <button class="nav" type="button" data-view="workspace">Kassenoberfläche</button>
-      <button class="nav" type="button" data-view="corecatalog">Core-Katalog &amp; Zuordnung</button>
+      <button class="nav" type="button" data-view="corecatalog" data-nur-hauptverwalter>Core-Katalog &amp; Zuordnung</button>
       <button class="nav" type="button" data-view="devices">Geräte &amp; QR-Codes</button>
       <button class="nav" type="button" data-view="tseanbieter">TSE-Anbieter</button>
       <button class="nav" type="button" data-view="backup">Sicherung</button>
@@ -126,7 +126,7 @@
   <div class="page-head"><div><h1>Dashboard</h1><p>Gesamtüberblick über alle importierten Kassen.</p></div></div>
   <p id="kpiFilterHinweis" role="status" hidden style="margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#fff4e5;border:1px solid #f0b35a;color:#6b3d00;font-weight:600"></p>
   <div class="kpis">
-    <article><span>Gesamtumsatz</span><strong id="kpiRevenue">0,00 €</strong></article>
+    <article><span>Gesamtumsatz laut Kasse<button type="button" class="kc-umsatz-i" data-umsatz-i="kasse" aria-label="Erklärung: Gesamtumsatz laut Kasse – was ist enthalten?" title="Was ist enthalten?">i</button></span><strong id="kpiRevenue">0,00 €</strong></article>
     <article><span>Verkäufe</span><strong id="kpiSales">0</strong></article>
     <article><span>Ø Bon</span><strong id="kpiAverage">0,00 €</strong></article>
     <article><span>Pfandrückgaben</span><strong id="kpiDeposit">0</strong></article>
@@ -403,7 +403,7 @@
 </section>
 
 
-<section class="view" data-view-panel="corecatalog">
+<section class="view" data-view-panel="corecatalog" data-nur-hauptverwalter><!-- KC-PCM-CORE-KATALOG-HAUPTVERWALTER (r176): nur für den Hauptverwalter, siehe kcNurHauptverwalterAnwenden -->
   <div class="page-head"><div><h1>Core-Katalog &amp; Programmzuordnung</h1><p>Wiederverwendbare Framework-Cores zentral verwalten und beliebigen Programmen zuordnen. Eine Zuordnung ist noch keine Produktivfreigabe.</p></div></div>
   <article class="panel">
     <div class="catalog-core-head"><div><strong>SellerAuthCore</strong><span class="status-pill candidate">V0.1.0 Candidate</span></div><p>Optionaler Authentifizierungs-Core mit PIN, Betriebssystem-Biometrie/WebAuthn und erweiterbaren NFC/RFID/FIDO2-Adaptern. Biometrische Rohdaten werden nicht im Framework gespeichert.</p></div>
@@ -1293,7 +1293,9 @@
 <script src="kc-preisliste.js?build=0.2.0"></script>
 <script src="kc-verbindung-pruefen.js?build=0.2.0"></script>
 <script src="../shared/kc-bargeld-statistik.js?build=0.1.1"></script>
-<script src="kc-gutscheine-manager.js?build=0.1.3"></script><script src="kc-mwst-manager.js?build=1.0.3"></script>
+<script src="kc-gutscheine-manager.js?build=0.1.3"></script><script src="kc-mwst-manager.js?build=1.0.4"></script>
+<!-- KC-PCM-UMSATZ-ERKLAERT (r176): eindeutige Namen und „i“-Erklärung für die Umsatz-Zahlen -->
+<script src="kc-umsatz-erklaerung.js?build=1.0.0"></script>
 <script src="kc-bargeld-statistik-manager.js?build=0.1.0"></script>
 <script src="../shared/kc-uebergabeprotokoll.js?build=0.1.1"></script>
 <script src="kc-uebergabeprotokoll-manager.js?build=0.1.0"></script>
@@ -1303,7 +1305,7 @@
 <script src="kc-persoenlich-manager.js?build=1.0.0"></script>
 <script src="kc-kassenprotokoll-manager.js?build=1.0.0"></script>
 <!-- 18.12.2026 KC-PCM-DSFINVK: Finanzamt-Export (amtliche Vorgabe, Rechen-Kern, Ansicht) -->
-<script src="../cores/mwst-core/mwst-core.js?build=1.0.2"></script><script src="../cores/dsfinvk-export-core/dsfinvk-vorgabe-2-4.js?build=2.4"></script><script src="../cores/dsfinvk-export-core/dsfinvk-export-core.js?build=1.5.1"></script><script src="kc-dsfinvk-export.js?build=1.2.2"></script>
+<script src="../cores/mwst-core/mwst-core.js?build=1.0.2"></script><script src="../cores/dsfinvk-export-core/dsfinvk-vorgabe-2-4.js?build=2.4"></script><script src="../cores/dsfinvk-export-core/dsfinvk-export-core.js?build=1.5.1"></script><script src="kc-dsfinvk-export.js?build=1.2.3"></script>
 <!-- 23.12.2026 KC-PCM-TSE-ANBIETER: TSE-Anbieter beim TSE-Dienst eintragen -->
 <script src="kc-tse-anbieter.js?build=1.0.0"></script>
 <script src="kc-person-change-intake.js?build=1.1.1"></script>
@@ -1323,7 +1325,7 @@
 <script src="../cores/time-clock-core/time-clock-core.js?build=0.2.0"></script><script src="../shared/time-clock-duty-roster-adapter-v010.js"></script><script src="time-clock-manager.js?build=0.5.4"></script><script src="time-clock-supabase-sync.js?build=stempel-v3"></script>
 <script src="../cores/recipe-calculation-core/recipe-calculation-core.js?build=0.1.1"></script><script src="recipe-manager.js?build=2026-11-18-speichern"></script>
 <script src="../cores/table-core/table-core.js?build=1.2.0"></script><script src="manager-table-core.js?build=0.1.1"></script>
-<script src="../cores/sales-inventory-analysis-core/sales-inventory-analysis-core.js?build=0.1.4"></script><script src="manager-sales-inventory-dashboard.js?build=0.1.2"></script><script src="kc-verkaufstafel.js?build=1.0.1"></script><script src="manager-event-simulation-adapter.js"></script>
+<script src="../cores/sales-inventory-analysis-core/sales-inventory-analysis-core.js?build=0.1.4"></script><script src="manager-sales-inventory-dashboard.js?build=0.1.3"></script><script src="kc-verkaufstafel.js?build=1.0.1"></script><script src="manager-event-simulation-adapter.js"></script>
 
 <script src="kc-communication-client.js?build=0.2.0"></script>
 <script src="kc-finance-bridge.js?build=1.1.0"></script>

@@ -49,7 +49,7 @@ const p = (name, gut, zusatz = '') => { gut ? ok++ : rot++; console.log(`${gut ?
     const i = articles.findIndex(a => a.id === 'gruenkohl');
     if (i < 0) return {fehler: 'Artikel gruenkohl nicht gefunden'};
     loadArticle(i);
-    const vollpreis = window.kcmBetrag(document.getElementById('aPrice').value || 0); // r176: Anzeige mit Komma
+    const vollpreis = window.kcmBetrag(document.getElementById('aPrice').value || 0); // r177: Anzeige mit Komma
     document.getElementById('aHalfPrice50').click();
     const halbpreis = document.getElementById('aHalfPrice').value;
     const haken = document.getElementById('aHalfAllowed').checked;

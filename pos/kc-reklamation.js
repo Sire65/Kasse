@@ -14,6 +14,12 @@
  * bei Artikeln mit Schuss gibt es darunter "+ Rum" / "+ Amaretto". Rechts steht, was reklamiert
  * wird, mit − / + und Summe; "Weiter" führt zu Grund und Ergebnis. Mehrere Artikel in einem
  * Vorgang. Pfand-Rückgaben, Pfand und freie Beträge erscheinen hier nicht.
+ *
+ * 0.4.0 (r176, 23.12.2026, KC-REKLAMATION-BON-PREIS, Entscheidung Betreiber: „Reklamation erstattet genau den
+ * bezahlten Preis vom Original-Bon, auch bei Happy Hour oder Aktion“): In Schritt 1 gibt es „Bon des Kunden wählen“.
+ * Mit Bon zeigt Schritt 1 die Zeilen dieses Bons mit dem dort bezahlten Preis; mehr als gekauft (abzüglich schon
+ * reklamiert) lässt sich nicht antippen. Ohne Bon bleibt der bisherige Weg (heutiger Normalpreis oder ½-Preis).
+ * Gerechnet wird in app.js (kcReklamationBons, kcReklamationBonZeilen).
  */
 (function (global) {
   'use strict';
@@ -27,6 +33,19 @@
   ];
   let schritt = 1, grund = null, ebene = null, gruppe = null;
   const auswahl = new Map();   // "artikelId|optionId" -> Menge
+  // KC-REKLAMATION-BON-PREIS: gewählter Bon des Kunden ({id, bon, time, due}) und die Menge je Bon-Zeile.
+  let bonWahl = null, bonListeOffen = false, bonSuche = '';
+  const bonAuswahl = new Map();   // Schlüssel der Bon-Zeile -> Menge
+  function bons() { try { return kcReklamationBons(); } catch (e) { return []; } }
+  function bonZeilen() { if (!bonWahl) return []; const b = bons().find((x) => x.id === bonWahl.id); return b ? b.zeilen : []; }
+  const bonNr = (b) => String(b.bon || '').padStart(6, '0');
+  const uhr = (t) => { try { return new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+  function bonWaehlen(id) {
+    const b = bons().find((x) => x.id === id); if (!b) return;
+    bonWahl = { id: b.id, bon: b.bon, time: b.time, due: b.due }; bonListeOffen = false; bonAuswahl.clear(); auswahl.clear();
+    zeichneSchritt1(true);
+  }
+  function ohneBon() { bonWahl = null; bonListeOffen = false; bonAuswahl.clear(); zeichneSchritt1(true); }
 
   const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   function geld(v) { try { return money(v); } catch (e) { return Number(v || 0).toFixed(2).replace('.', ',') + ' €'; } }
@@ -56,6 +75,10 @@
     zeichneSchritt1(false);
   }
   function posten() {
+    if (bonWahl) return bonZeilen().map((z, i) => ({ z, i, qty: Math.min(bonAuswahl.get(z.key) || 0, z.offen) })).filter((x) => x.qty > 0).map(({ z, i, qty }) => {
+      const betrag = z.betragFuer(qty) / 100;
+      return { key: `@${i}`, bonZeile: z.key, id: z.id, optionId: z.option ? z.option.id : '', qty, preis: betrag / qty, betrag, halb: z.halb, halbMoeglich: false, name: z.name };
+    });
     return [...auswahl.entries()].filter(([, n]) => n > 0).map(([k, qty]) => {
       const [id, optionId, h] = k.split('|');
       const p = produkte().find((x) => x.id === id);
@@ -65,11 +88,11 @@
       const halb = h === 'h' && halbMoeglich(p);
       const preis = Number(p ? (halb ? p.halfPrice : p.price) : 0) + Number(opt ? opt.price : 0);
       const name = p ? (opt ? `${p.name} + ${opt.name}` : p.name) : id;
-      return {key: k, id, optionId: opt ? opt.id : '', qty, preis, halb, halbMoeglich: halbMoeglich(p), name: halb ? `½ ${name}` : name};
+      return {key: k, id, optionId: opt ? opt.id : '', qty, preis, betrag: preis * qty, halb, halbMoeglich: halbMoeglich(p), name: halb ? `½ ${name}` : name};
     });
   }
   const stueck = () => posten().reduce((s, x) => s + x.qty, 0);
-  const summe = () => posten().reduce((s, x) => s + x.preis * x.qty, 0);
+  const summe = () => Math.round(posten().reduce((s, x) => s + x.betrag, 0) * 100) / 100;
   const kurz = (c) => '+ ' + String(c.name).replace(/^Schuss\s+/i, '');
   function bild(p) { return (p && (p.image || (p.kombiBilder && p.kombiBilder.oben))) || 'assets/logo.webp'; }
 
@@ -106,6 +129,21 @@
 .kc-rek-summe{display:flex;justify-content:space-between;font-size:18px;font-weight:900;border-top:2px solid #e2e8f0;padding-top:8px}
 .kc-rek-weiter{min-height:56px;border:0;border-radius:12px;background:#b91c1c;color:#fff;font-size:18px;font-weight:900;cursor:pointer}
 .kc-rek-weiter:disabled{background:#cbd5e1;color:#64748b;cursor:not-allowed}
+.kc-rek-bonzeile{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:#fff;border:2px solid #334155;border-radius:12px;padding:8px 12px}
+.kc-rek-bonzeile.gewaehlt{border-color:#166534;background:#f0fdf4}
+.kc-rek-bonzeile b{font-size:16px;color:#0c1726}
+.kc-rek-bonzeile small{color:#475569;font-size:13px;flex:1 1 220px}
+.kc-rek-bonzeile button,.kc-rek-bonsuche button{min-height:44px;padding:0 16px;border:2px solid #334155;border-radius:10px;background:#fff;font-weight:800;font-size:15px;cursor:pointer;touch-action:manipulation}
+.kc-rek-bonzeile button.haupt{background:#123a5c;border-color:#123a5c;color:#fff}
+.kc-rek-bons{display:flex;flex-direction:column;gap:8px;overflow:auto;flex:1;min-height:0}
+.kc-rek-bons button{display:grid;grid-template-columns:auto 1fr auto;gap:2px 14px;align-items:center;text-align:left;min-height:60px;padding:8px 14px;border:2px solid #334155;border-radius:12px;background:#fff;font:inherit;color:#0f172a;cursor:pointer;touch-action:manipulation}
+.kc-rek-bons button b{font-size:17px}.kc-rek-bons button span{font-weight:800;font-size:17px}
+.kc-rek-bons button small{grid-column:1 / -1;color:#475569;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kc-rek-bons button:disabled{opacity:.55;cursor:not-allowed}
+.kc-rek-bonsuche{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.kc-rek-bonsuche input{min-height:44px;width:180px;padding:0 10px;border:2px solid #334155;border-radius:10px;font-size:16px}
+.kc-rek-k-aktion{font-size:12px;font-weight:800;color:#9a3412}
+.kc-rek-kachel.leer{opacity:.5}
 .kc-rek-liste{background:#fff;border:2px solid #334155;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:16px}
 .kc-rek-liste div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
 .kc-rek-liste .gesamt{border-top:2px solid #e2e8f0;margin-top:4px;padding-top:6px;font-weight:900}
@@ -123,6 +161,14 @@
     ebene.innerHTML = '<div class="kc-rek-kopf"><button type="button" class="kc-rek-zurueck" data-rek="zurueck" aria-label="Zurück"><span>←</span> Zurück</button><strong class="kc-rek-titel"></strong><button type="button" class="kc-rek-schliessen" data-rek="schliessen" aria-label="Reklamation abbrechen"><span>✕</span> Abbrechen</button></div><div class="kc-rek-inhalt"></div>';
     document.body.appendChild(ebene);
     ebene.addEventListener('click', (ev) => {
+      const bw = ev.target.closest('[data-rek-bon]'); if (bw) { bonWaehlen(bw.dataset.rekBon); return; }
+      const ba = ev.target.closest('[data-rek-bonaktion]'); if (ba) {
+        if (ba.dataset.rekBonaktion === 'liste') { bonListeOffen = true; bonSuche = ''; zeichneSchritt1(true); }
+        else if (ba.dataset.rekBonaktion === 'suchen') { bonSuche = (($('#kcRekBonSuche', ebene) || {}).value || '').trim(); zeichneSchritt1(true); }
+        else if (ba.dataset.rekBonaktion === 'zurueck') { bonListeOffen = false; zeichneSchritt1(true); }
+        else ohneBon();
+        return;
+      }
       const g = ev.target.closest('[data-rek-gruppe]'); if (g) { gruppe = g.dataset.rekGruppe; zeichneSchritt1(true); return; }
       const plus = ev.target.closest('[data-rek-plus]'); if (plus) { aendern(plus.dataset.rekPlus, +1); return; }
       const minus = ev.target.closest('[data-rek-minus]'); if (minus) { aendern(minus.dataset.rekMinus, -1); return; }
@@ -137,6 +183,12 @@
     return ebene;
   }
   function aendern(key, d) {
+    if (key.charAt(0) === '@') {   // Bon-Zeile: höchstens, was auf dem Bon noch reklamierbar ist
+      const z = bonZeilen()[Number(key.slice(1))]; if (!z) return;
+      const m = Math.max(0, Math.min(z.offen, (bonAuswahl.get(z.key) || 0) + d));
+      if (m) bonAuswahl.set(z.key, m); else bonAuswahl.delete(z.key);
+      zeichneSchritt1(false); return;
+    }
     const n = Math.max(0, (auswahl.get(key) || 0) + d);
     if (n) auswahl.set(key, Math.min(n, 99)); else auswahl.delete(key);
     zeichneSchritt1(false);
@@ -186,7 +238,7 @@
   }
   function oeffnen() {
     try { if (global.KCZahlZoom) global.KCZahlZoom.schliesse(); } catch (e) { /* */ }   // Geldzählen endet hier (Artikel wieder da)
-    bauen(); schritt = 1; grund = null; auswahl.clear();
+    bauen(); schritt = 1; grund = null; auswahl.clear(); bonWahl = null; bonListeOffen = false; bonSuche = ''; bonAuswahl.clear();
     const gr = kategorien(); gruppe = gr[0] || null;
     const ausBon = ausBonUebernehmen();
     if (ausBon && gr.includes(ausBon)) gruppe = ausBon;
@@ -212,9 +264,11 @@
   function seitenleiste() {
     const l = posten();
     return `<h3>Reklamiert</h3>
-      <div class="kc-rek-zeilen">${l.length ? l.map((x) => `<div class="kc-rek-zeile"><b>${x.qty} × ${esc(x.name)}</b><small>${geld(x.preis)} je Stück · ${geld(x.preis * x.qty)}</small><span class="kc-rek-pm">${x.halbMoeglich ? `<button type="button" class="kc-rek-halb${x.halb ? ' an' : ''}" data-rek-halb="${esc(x.key)}" aria-pressed="${x.halb ? 'true' : 'false'}" aria-label="${x.halb ? 'war eine ganze Portion' : 'war eine halbe Portion'}">½</button>` : ''}<button type="button" data-rek-minus="${esc(x.key)}" aria-label="eins weniger">−</button><button type="button" data-rek-plus="${esc(x.key)}" aria-label="eins mehr">+</button></span></div>`).join('')
-        : '<p class="kc-rek-hinweis">Artikel antippen – jedes Antippen zählt 1 Stück.<br>Glühwein mit Schuss: unter dem Bild „+ Rum“ oder „+ Amaretto“.</p>'}</div>
-      ${uebernommen.length ? '<p class="kc-rek-hinweis">Aus dem Bon übernommen – wird beim Abschluss aus dem Bon genommen.</p>' : ''}
+      <div class="kc-rek-zeilen">${l.length ? l.map((x) => `<div class="kc-rek-zeile"><b>${x.qty} × ${esc(x.name)}</b><small>${Math.abs(Math.round(x.betrag * 100) / x.qty % 1) < 1e-6 ? `${geld(x.preis)} je Stück · ` : ''}${geld(x.betrag)}${x.bonZeile ? ' · bezahlt laut Bon' : ''}</small><span class="kc-rek-pm">${x.halbMoeglich ? `<button type="button" class="kc-rek-halb${x.halb ? ' an' : ''}" data-rek-halb="${esc(x.key)}" aria-pressed="${x.halb ? 'true' : 'false'}" aria-label="${x.halb ? 'war eine ganze Portion' : 'war eine halbe Portion'}">½</button>` : ''}<button type="button" data-rek-minus="${esc(x.key)}" aria-label="eins weniger">−</button><button type="button" data-rek-plus="${esc(x.key)}" aria-label="eins mehr">+</button></span></div>`).join('')
+        : (bonWahl ? '<p class="kc-rek-hinweis">Artikel vom Bon antippen – jedes Antippen zählt 1 Stück.<br>Erstattet wird der Preis, der auf diesem Bon bezahlt wurde.</p>'
+          : '<p class="kc-rek-hinweis">Artikel antippen – jedes Antippen zählt 1 Stück.<br>Glühwein mit Schuss: unter dem Bild „+ Rum“ oder „+ Amaretto“.</p>')}</div>
+      ${bonWahl && uebernommen.length ? '<p class="kc-rek-hinweis">Im offenen Bon stehen schon Artikel. Sie bleiben dort – bitte danach prüfen.</p>' : ''}
+      ${!bonWahl && uebernommen.length ? '<p class="kc-rek-hinweis">Aus dem Bon übernommen – wird beim Abschluss aus dem Bon genommen.</p>' : ''}
       <div class="kc-rek-summe"><span>${stueck()} Stück</span><span>${geld(summe())}</span></div>
       <button type="button" class="kc-rek-weiter" data-rek-weiter ${stueck() ? '' : 'disabled'}>Weiter → Grund</button>`;
   }
@@ -223,20 +277,55 @@
     // Betreiber: "oben rechts 2x Schließkreuz, das irritiert" - auf Schritt 1 kein Zurück.
     $('.kc-rek-zurueck', ebene).hidden = true;
     const alt = $('.kc-rek-kacheln', ebene), scroll = alt && !neu ? alt.scrollTop : 0;
+    if (bonListeOffen) { zeichneBonListe(); return; }
+    if (bonWahl) { zeichneBonArtikel(scroll); return; }
     const gruppen = kategorien();
     if (!gruppen.includes(gruppe)) gruppe = gruppen[0] || null;
     const liste = gruppe ? artikelDerGruppe(gruppe) : [];
     $('.kc-rek-inhalt', ebene).innerHTML =
-      '<div class="kc-rek-s1"><div class="kc-rek-gruppen">' +
+      '<div class="kc-rek-s1">' + bonZeileHtml() + '<div class="kc-rek-gruppen">' +
       gruppen.map((g) => `<button type="button" data-rek-gruppe="${esc(g)}" class="${g === gruppe ? 'aktiv' : ''}">${esc(g)}</button>`).join('') +
       '</div><div class="kc-rek-s1-haupt"><div class="kc-rek-kacheln">' +
       (liste.map(kachel).join('') || '<p class="kc-rek-leer">Keine Artikel in dieser Gruppe.</p>') +
       `</div><aside class="kc-rek-auswahl">${seitenleiste()}</aside></div></div>`;
     const neuK = $('.kc-rek-kacheln', ebene); if (neuK) neuK.scrollTop = scroll;
   }
+  // KC-REKLAMATION-BON-PREIS: Zeile über den Artikeln – Bon wählen oder gewählten Bon zeigen.
+  function bonZeileHtml() {
+    if (bonWahl) return `<div class="kc-rek-bonzeile gewaehlt" data-rek-bonzeile="gewaehlt"><b>🧾 Bon ${esc(bonNr(bonWahl))}</b><small>${esc(uhr(bonWahl.time))} Uhr · ${geld(bonWahl.due)} · erstattet wird der bezahlte Preis</small><button type="button" data-rek-bonaktion="liste">Anderer Bon</button><button type="button" data-rek-bonaktion="ohne">Ohne Bon</button></div>`;
+    return '<div class="kc-rek-bonzeile" data-rek-bonzeile="ohne"><button type="button" class="haupt" data-rek-bonaktion="liste">🧾 Bon des Kunden wählen</button><small>Mit Bon wird genau der bezahlte Preis erstattet (auch Happy Hour, Aktion, Rabatt). Ohne Bon gilt der heutige Normalpreis.</small></div>';
+  }
+  function zeichneBonListe() {
+    $('.kc-rek-titel', ebene).textContent = 'Reklamation · Bon des Kunden wählen';
+    const alle = bons(), n = bonSuche.replace(/\D/g, '');
+    const liste = (bonSuche ? alle.filter((b) => (n && bonNr(b) === n.padStart(6, '0')) || String(b.bon).toLowerCase() === bonSuche.toLowerCase()) : alle.slice(0, 40));
+    $('.kc-rek-inhalt', ebene).innerHTML = '<div class="kc-rek-s1"><div class="kc-rek-bonsuche"><button type="button" data-rek-bonaktion="zurueck">← Zurück zu den Artikeln</button>' +
+      `<input type="text" id="kcRekBonSuche" inputmode="numeric" maxlength="40" placeholder="Bonnummer" value="${esc(bonSuche)}" aria-label="Bonnummer"><button type="button" data-rek-bonaktion="suchen">Suchen</button></div>` +
+      '<div class="kc-rek-bons">' + (liste.map((b) => {
+        const offen = b.zeilen.reduce((s, z) => s + z.offen, 0);
+        return `<button type="button" data-rek-bon="${esc(b.id)}" ${offen ? '' : 'disabled'}><b>Bon ${esc(bonNr(b))}</b><span>${esc(uhr(b.time))} Uhr</span><span>${geld(b.due)}</span><small>${offen ? '' : 'schon reklamiert · '}${esc(b.zeilen.map((z) => `${z.gekauft} × ${z.name}`).join(', '))}</small></button>`;
+      }).join('') || `<p class="kc-rek-leer">${bonSuche ? 'Dieser Bon wurde an dieser Kasse nicht gefunden (anderer Bon, andere Kasse oder storniert).' : 'An dieser Kasse gibt es noch keinen Bon mit reklamierbaren Artikeln.'}</p>`) +
+      '</div><p class="kc-rek-hinweis">Gezeigt werden die letzten 40 Bons dieser Kasse. Ältere über die Bonnummer suchen. Bons der anderen Kasse bitte dort reklamieren.</p></div>';
+  }
+  function zeichneBonArtikel(scroll) {
+    const zeilen = bonZeilen();
+    $('.kc-rek-inhalt', ebene).innerHTML = '<div class="kc-rek-s1">' + bonZeileHtml() + '<div class="kc-rek-s1-haupt"><div class="kc-rek-kacheln">' +
+      (zeilen.map((z, i) => {
+        const n = Math.min(bonAuswahl.get(z.key) || 0, z.offen), einzel = z.bezahltCents / z.gekauft / 100, glatt = z.bezahltCents % z.gekauft === 0;
+        return `<div class="kc-rek-kachel${n ? ' gewaehlt' : ''}${z.offen ? '' : ' leer'}">
+          <button type="button" class="kc-rek-k-haupt" data-rek-plus="@${i}" ${z.offen ? '' : 'disabled'} aria-label="${esc(z.name)} reklamieren, bisher ${n} von ${z.offen}">
+            <span class="kc-rek-k-bild"><img src="${esc(z.image || 'assets/logo.webp')}" alt="" loading="lazy" draggable="false"></span>
+            <span class="kc-rek-k-text"><span class="kc-rek-k-name">${esc(z.name)}</span><span class="kc-rek-k-preis">bezahlt ${glatt ? `${geld(einzel)} je Stück` : `${geld(z.bezahltCents / 100)} für ${z.gekauft}`}</span>${z.aktion ? `<span class="kc-rek-k-aktion">${esc(z.aktion)}</span>` : ''}<span class="kc-rek-k-preis">${z.offen ? `noch ${z.offen} von ${z.gekauft}` : 'schon reklamiert'}</span></span>
+          </button>
+          ${n ? `<span class="kc-rek-k-zahl" aria-hidden="true">${n}</span>` : ''}
+        </div>`;
+      }).join('') || '<p class="kc-rek-leer">Dieser Bon ist nicht mehr vorhanden.</p>') +
+      `</div><aside class="kc-rek-auswahl">${seitenleiste()}</aside></div></div>`;
+    const neuK = $('.kc-rek-kacheln', ebene); if (neuK) neuK.scrollTop = scroll;
+  }
   function listeHtml(mitPreis) {
-    return '<div class="kc-rek-liste">' + posten().map((x) => `<div><span>${x.qty} × ${esc(x.name)}</span>${mitPreis ? `<span>${geld(x.preis * x.qty)}</span>` : ''}</div>`).join('') +
-      (mitPreis ? `<div class="gesamt"><span>Zusammen</span><span>${geld(summe())}</span></div>` : '') + '</div>';
+    return '<div class="kc-rek-liste">' + posten().map((x) => `<div><span>${x.qty} × ${esc(x.name)}</span>${mitPreis ? `<span>${geld(x.betrag)}</span>` : ''}</div>`).join('') +
+      (mitPreis ? `<div class="gesamt"><span>${bonWahl ? `Bezahlt laut Bon ${esc(bonNr(bonWahl))}` : 'Zusammen'}</span><span>${geld(summe())}</span></div>` : '') + '</div>';
   }
   function zeichneSchritt2() {
     $('.kc-rek-titel', ebene).textContent = `Reklamation · Schritt 2 von 3 – Warum? (${stueck()} Stück)`;
@@ -256,7 +345,7 @@
       `<button type="button" data-rek-ergebnis="auszahlung" class="kc-rek-auszahlung" style="background:#b91c1c;box-shadow:0 0 0 3px #fecaca inset"><span class="kc-rek-erg-icon">💶</span><b>AUSZAHLUNG</b><small>${geld(summe())} zurück</small></button>` +
       '<button type="button" data-rek-ergebnis="nichts"><span class="kc-rek-erg-icon">✔️</span><b>NICHTS</b><small>Kunde ist zufrieden</small></button>' +
       '</div>' +
-      '<label class="kc-rek-bonfeld">Bonnummer (optional)<input type="text" id="kcRekBon" maxlength="40" placeholder="nicht nötig"></label>';
+      '<label class="kc-rek-bonfeld">Bonnummer (optional)<input type="text" id="kcRekBon" maxlength="40" placeholder="nicht nötig"' + (bonWahl ? ` value="${esc(bonNr(bonWahl))}" readonly` : '') + '></label>';
   }
 
   async function ergebnisWaehlen(ergebnis) {
@@ -266,8 +355,8 @@
     try {
       const ref = ($('#kcRekBon', ebene) || {}).value || '';
       try { bonVorher = JSON.parse(JSON.stringify(state.cart)); } catch (e) { bonVorher = null; }
-      uebernommeneAusBonNehmen();   // vorher angetippte Artikel verlassen den Bon (kein Verkauf)
-      await kcReklamationBuchenPosten(l.map((x) => ({id: x.id, optionId: x.optionId, qty: x.qty, halb: !!x.halb})), grund, ergebnis, ref);
+      if (!bonWahl) uebernommeneAusBonNehmen();   // vorher angetippte Artikel verlassen den Bon (kein Verkauf)
+      await kcReklamationBuchenPosten(l.map((x) => (x.bonZeile ? {bonId: bonWahl.id, bonZeile: x.bonZeile, qty: x.qty} : {id: x.id, optionId: x.optionId, qty: x.qty, halb: !!x.halb})), grund, ergebnis, bonWahl ? bonWahl.bon : ref);
       const was = l.length === 1 ? `${l[0].qty} × ${l[0].name}` : `${n} Artikel`;
       const text = ergebnis === 'ersatz' ? `✔ ${was} als Ersatz gebucht - kostenlos.`
         : ergebnis === 'auszahlung' ? `✔ ${geld(betrag)} liegt im Warenkorb bereit - jetzt auszahlen.`
@@ -290,5 +379,5 @@
   }
 
   // r142 (G12): die Versionsangabe stand seit 0.3.0 still, die Ladekennung (?build=) ging bis 0.3.2 - jetzt gleich (0.3.3).
-  global.KCReklamation = { version: '0.3.4', oeffnen, schliessen };
+  global.KCReklamation = { version: '0.4.0', oeffnen, schliessen };
 })(window);

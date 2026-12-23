@@ -9,7 +9,7 @@
    Die MwSt-Darstellung auf dem Bon wird in der Bonvorlage gewählt (rVat) und an die Kassen gegeben. */
 (function (global) {
   'use strict';
-  const VERSION = '1.0.3';
+  const VERSION = '1.0.4';   // 1.0.4 (r176, KC-PCM-UMSATZ-ERKLAERT): Überschrift mit „i“-Erklärung
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const geld = (v) => Number(v || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
@@ -118,7 +118,7 @@
     // leicht für den ganzen Umsatz).
     const wahl = (id) => { const s = $(id); return s && s.value ? (s.options?.[s.selectedIndex]?.text || s.value) : ''; };
     const filter = [rid && `Kasse ${wahl('rRegister')}`, (von || bis) && `Zeitraum ${von || '…'} bis ${bis || '…'}`, zahl && `Zahlart ${wahl('rPayment')}`, bediener && `Bediener enthält „${$('rOperator').value.trim()}“`].filter(Boolean);
-    box.innerHTML = `<h3>🧮 Umsatz nach Steuersatz</h3>
+    box.innerHTML = `<h3>🧮 Umsatz nach Steuersatz (Brutto, Netto, MwSt)<button type="button" class="kc-umsatz-i" data-umsatz-i="steuer" aria-label="Erklärung: Umsatz nach Steuersatz – was ist enthalten?" title="Was ist enthalten?">i</button></h3>
       <p class="kc-mwst-filter" id="kcMwstFilter">${filter.length ? `<b>Aktive Filter:</b> ${filter.map(esc).join(' · ')}` : 'Keine Filter: alle Kassen, ganzer Zeitraum, alle Zahlarten, alle Bediener.'}</p>
       <table class="kc-mwst-tab"><thead><tr><th>Steuersatz</th><th>Brutto</th><th>Netto</th><th>MwSt</th></tr></thead><tbody>
       ${m.saetze.map((x) => `<tr><td>${pct(x.satz)}</td><td>${geld(x.brutto)}</td><td>${geld(x.netto)}</td><td>${geld(x.steuer)}</td></tr>`).join('') || '<tr><td colspan="4">Keine Umsätze im gewählten Zeitraum.</td></tr>'}

@@ -103,7 +103,7 @@
   }
 
   // Liefert einen Klartext, wenn etwas nicht stimmt - sonst nichts.
-  // r176 (Prüfung 8): dieselbe Umwandlung wie das Artikelformular. Vorher las dieses Modul „3,50 €“ und „1.234,56“
+  // r177 (Prüfung 8): dieselbe Umwandlung wie das Artikelformular. Vorher las dieses Modul „3,50 €“ und „1.234,56“
   // als 0 - ein Happy-Hour-Preis über dem Normalpreis ging dann durch die Prüfung.
   function betrag(wert) {
     return typeof global.kcmBetrag === 'function' ? global.kcmBetrag(wert) : Number(String(wert).replace(',', '.'));

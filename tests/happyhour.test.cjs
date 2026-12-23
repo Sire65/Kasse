@@ -261,7 +261,7 @@ function planFuerJetzt(minutenNochGueltig) {
   meldungen.length = 0;
   await mgr.evaluate(() => {
     document.getElementById('aHappyHour').checked = true;
-    document.getElementById('aHappyHourPrice').value = String(window.kcmBetrag(document.getElementById('aPrice').value) + 1); // r176: das Feld zeigt jetzt „3,50“ statt „3.5“
+    document.getElementById('aHappyHourPrice').value = String(window.kcmBetrag(document.getElementById('aPrice').value) + 1); // r177: das Feld zeigt jetzt „3,50“ statt „3.5“
     document.querySelector('#articleToolbar [data-cmd="save"]').click();
   });
   await mgr.waitForTimeout(400);

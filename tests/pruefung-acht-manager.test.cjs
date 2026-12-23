@@ -1,4 +1,4 @@
-/* r176 (23.12.2026) – Korrekturen aus der achten Prüfung, PC-Manager (im Browser, echt und Schulung).
+/* r177 (23.12.2026) – Korrekturen aus der achten Prüfung, PC-Manager (im Browser, echt und Schulung).
    Aufruf: node tests/pruefung-acht-manager.test.cjs
    A1 Happy-Hour-Prüfung rechnet mit derselben Betragsumwandlung wie das Artikelformular („3,50 €“ wurde als 0 gelesen,
       ein Happy-Hour-Preis über dem Normalpreis ging durch).

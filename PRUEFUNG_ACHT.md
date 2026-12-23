@@ -1,6 +1,6 @@
 # Achte Prüfung – Kasse und PC-Manager (23.12.2026)
 
-Geprüft wurde der Stand r175 auf `main`. Korrigiert wurde mit r176.
+Geprüft wurde der Stand r175 auf `main`. Korrigiert wurde mit r177.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten.
 
 ## Was geprüft wurde
@@ -13,7 +13,7 @@ Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederda
 - PC-Manager im Browser: alle Menüpunkte, Vollsicherung und Wiederherstellung, beschädigte Ablagen, Artikelformular.
 - Neuer Teil „TSE über Cloud“ (r174) gegen den Nachbau im Repo.
 
-## Mit r176 behoben (PC-Manager, echt und Schulung)
+## Mit r177 behoben (PC-Manager, echt und Schulung)
 
 | Nr. | Befund | Korrektur |
 | --- | --- | --- |

@@ -17,7 +17,7 @@ const ANSICHTEN = process.env.NUR ? [[1024, 768]] : [[1024, 768], [1024, 700], [
 for (const d of ['pos', 'schulung/pos']) {
   pr(`${d}: Erinnerung identisch mit der Kasse`, read(d + '/kc-abschluss-erinnerung.js') === read('pos/kc-abschluss-erinnerung.js') && read(d + '/kc-abschluss-erinnerung.css') === read('pos/kc-abschluss-erinnerung.css'));
   pr(`${d}: Oberflächen-Skript identisch mit der Kasse`, read(d + '/kc-oberflaechen-anwenden.js') === read('pos/kc-oberflaechen-anwenden.js'));
-  for (const k of ['kc-abschluss-erinnerung.js?build=1.5.0', 'kc-abschluss-erinnerung.css?build=1.4.0', 'kc-oberflaechen-anwenden.js?build=0.9.28', 'kc-oberflaechen-anwenden.css?build=0.9.28']) {
+  for (const k of ['kc-abschluss-erinnerung.js?build=1.5.0', 'kc-abschluss-erinnerung.css?build=1.4.0', 'kc-oberflaechen-anwenden.js?build=0.9.28', 'kc-oberflaechen-anwenden.css?build=0.9.29']) {
     pr(`${d}: ${k} in Seite und Zwischenspeicher`, read(d + '/index.html').includes(k) && read(d + '/service-worker.js').includes('"./' + k + '"'));
   }
 }
