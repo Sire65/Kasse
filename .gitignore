@@ -19,3 +19,7 @@ test-results/
 supabase-manager-zugang.json
 router-zugang.json
 stand-zugang.json
+
+# KC-TSE-CLOUD-RELAY: lokale Geheimnisse von wrangler nie einchecken
+.dev.vars
+.wrangler/
