@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/manager-192.png">
 <link rel="apple-touch-icon" href="icons/manager-192.png">
 <link rel="stylesheet" href="styles.css?build=20261222-dashboard-breite">
-<link rel="stylesheet" href="kc-sonderbuchungen.css?build=1.0.0"><link rel="stylesheet" href="kc-verzehraufstellung.css?build=1.0.0"><link rel="stylesheet" href="kc-dsfinvk-export.css?build=1.0.0"><link rel="stylesheet" href="pos-ui-profile-manager.css"><link rel="stylesheet" href="dev-quick-access.css"><link rel="stylesheet" href="weather-mobile-exchange-integration.css"><link rel="stylesheet" href="../cores/design-core/design-core-presentation.css">
+<link rel="stylesheet" href="kc-sonderbuchungen.css?build=1.0.0"><link rel="stylesheet" href="kc-verzehraufstellung.css?build=1.0.0"><link rel="stylesheet" href="kc-dsfinvk-export.css?build=1.0.0"><link rel="stylesheet" href="kc-tse-anbieter.css?build=1.0.0"><link rel="stylesheet" href="pos-ui-profile-manager.css"><link rel="stylesheet" href="dev-quick-access.css"><link rel="stylesheet" href="weather-mobile-exchange-integration.css"><link rel="stylesheet" href="../cores/design-core/design-core-presentation.css">
 <link rel="stylesheet" href="../shared/kc-bargeld-statistik.css">
 <link rel="stylesheet" href="../shared/kc-geldkassette.css">
 <link rel="stylesheet" href="kc-happyhour-manager.css">
@@ -108,6 +108,7 @@
       <button class="nav" type="button" data-view="workspace">Kassenoberfläche</button>
       <button class="nav" type="button" data-view="corecatalog">Core-Katalog &amp; Zuordnung</button>
       <button class="nav" type="button" data-view="devices">Geräte &amp; QR-Codes</button>
+      <button class="nav" type="button" data-view="tseanbieter">TSE-Anbieter</button>
       <button class="nav" type="button" data-view="backup">Sicherung</button>
       <button class="nav" type="button" data-view="practice">Praxistest</button>
       <button class="nav" type="button" onclick="location.href='../market-start-reset/?source=manager'">Marktstart 2026</button>
@@ -1155,6 +1156,41 @@
   </div>
   <div id="kcDsfBericht"><p>Zeitraum wählen und „Daten prüfen“ drücken. Exportiert werden nur Vorgänge, die zu einem Tagesabschluss gehören.</p></div>
 </section>
+<!-- KC-PCM-TSE-ANBIETER (23.12.2026): Anbieter der TSE beim TSE-Dienst eintragen, siehe kc-tse-anbieter.js und TSE_CLOUD_RELAY.md -->
+<section class="view" data-view-panel="tseanbieter">
+  <div class="page-head"><div><h1>TSE-Anbieter</h1><p>Hier wird eingetragen, bei welchem Anbieter die Kassen ihre Vorgänge signieren lassen, mit welchen Zugangsdaten und in welcher Reihenfolge. Fällt der erste Anbieter aus, übernimmt der nächste eingeschaltete.</p></div></div>
+  <div class="kc-tsa-hinweis">Entwicklung – nicht für den Echtbetrieb freigegeben. Die Anbindung ist bisher nur mit Nachbauten geprüft.</div>
+  <div class="kc-tsa-karte">
+    <h2>Verbindung zum TSE-Dienst</h2>
+    <div class="kc-tsa-zeile">
+      <label>Adresse des TSE-Dienstes<input id="kcTsaAdresse" type="url" placeholder="https://…" autocomplete="off" spellcheck="false"></label>
+      <label>Verwaltungs-Passwort<input id="kcTsaPasswort" type="password" autocomplete="off"></label>
+      <button id="kcTsaVerbinden" type="button">Verbinden</button>
+      <button id="kcTsaTrennen" type="button" class="secondary">Trennen</button>
+    </div>
+    <p class="kc-tsa-klein">Das Passwort und alle Zugangsdaten werden im PC-Manager nicht gespeichert. Gemerkt wird nur die Adresse.</p>
+  </div>
+  <div id="kcTsaMeldung" class="kc-tsa-status" role="status" hidden></div>
+  <div id="kcTsaGesamt" class="kc-tsa-status"></div>
+  <div id="kcTsaBereich" hidden>
+    <p id="kcTsaNurLesen" class="kc-tsa-status warn" hidden>Am Dienst fehlt die Ablage für Zugangsdaten. Die Anbieter lassen sich hier nur ansehen, nicht ändern.</p>
+    <div id="kcTsaListe"></div>
+    <div class="kc-tsa-karte">
+      <div class="kc-tsa-zeile">
+        <label>Anbieter hinzufügen<select id="kcTsaArt"></select></label>
+        <button id="kcTsaNeu" type="button">Hinzufügen</button>
+      </div>
+      <p class="kc-tsa-klein">Jeder Anbieter ist eine eigene TSE. Ein Ersatzanbieter muss vorher fertig eingerichtet sein, jede Kasse muss dort angemeldet sein, und im Echtbetrieb muss er beim Finanzamt gemeldet sein.</p>
+    </div>
+    <div class="kc-tsa-aktionen">
+      <button id="kcTsaPruefen" type="button">Prüfen</button>
+      <button id="kcTsaSpeichern" type="button" class="kc-tsa-haupt" disabled>Eintragen</button>
+      <button id="kcTsaZurueck" type="button" class="secondary">Vorherigen Stand wiederherstellen</button>
+    </div>
+    <p class="kc-tsa-klein">Erst „Prüfen“: Der Dienst zeigt, was die Änderung bewirkt, und speichert noch nichts. Danach „Eintragen“. Die Änderung gilt für alle Kassen sofort.</p>
+    <div class="kc-tsa-karte"><h2>Letzte Änderungen</h2><div id="kcTsaProtokoll"></div></div>
+  </div>
+</section>
 <!-- KC-KASSENPROTOKOLL (17.12.2026): Meldungen der Info-Zeile aller Kassen, siehe kc-kassenprotokoll-manager.js -->
 <section class="view" data-view-panel="kassenprotokoll">
   <div class="page-head"><div><h1>Kassenprotokoll</h1><p>Was an den Kassen oben in der Info-Zeile gemeldet wurde. Reine Bedien-Routine (Artikel antippen, Verkauf abgeschlossen) wird nicht aufbewahrt.</p></div></div>
@@ -1268,6 +1304,8 @@
 <script src="kc-kassenprotokoll-manager.js?build=1.0.0"></script>
 <!-- 18.12.2026 KC-PCM-DSFINVK: Finanzamt-Export (amtliche Vorgabe, Rechen-Kern, Ansicht) -->
 <script src="../cores/mwst-core/mwst-core.js?build=1.0.1"></script><script src="../cores/dsfinvk-export-core/dsfinvk-vorgabe-2-4.js?build=2.4"></script><script src="../cores/dsfinvk-export-core/dsfinvk-export-core.js?build=1.5.0"></script><script src="kc-dsfinvk-export.js?build=1.2.2"></script>
+<!-- 23.12.2026 KC-PCM-TSE-ANBIETER: TSE-Anbieter beim TSE-Dienst eintragen -->
+<script src="kc-tse-anbieter.js?build=1.0.0"></script>
 <script src="kc-person-change-intake.js?build=1.1.1"></script>
 <!-- 26.11.2026 KC-MANAGER-VERKAEUFE-ABHOLEN: Verkäufe vom Manager-Dienst automatisch in die Auswertungen (Dashboard/Analyse) -->
 <script src="kc-verkaeufe-abholen.js?build=0.3.0"></script>

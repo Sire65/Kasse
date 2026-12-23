@@ -1,0 +1,27 @@
+/* KC-PCM-TSE-ANBIETER 1.0.0: Ansicht „TSE-Anbieter“ im PC-Manager */
+.kc-tsa-hinweis{padding:10px 14px;border-radius:8px;margin:10px 0;border:2px solid #b7791f;background:#fff7e0;color:#6b4300;font-weight:600}
+.kc-tsa-karte{border:1px solid #d7dce3;border-radius:10px;background:#fff;padding:14px 16px;margin:12px 0}
+.kc-tsa-karte h2{margin:0 0 8px;font-size:17px}
+.kc-tsa-zeile{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end}
+.kc-tsa-zeile label{display:flex;flex-direction:column;gap:4px;font-size:14px;min-width:220px;flex:1}
+.kc-tsa-zeile label.kurz{flex:0 0 150px;min-width:150px}
+.kc-tsa-zeile label.haken{flex:0 0 auto;min-width:0;flex-direction:row;align-items:center;gap:8px;padding-bottom:8px}
+.kc-tsa-zeile input[type=text],.kc-tsa-zeile input[type=password],.kc-tsa-zeile input[type=url],.kc-tsa-zeile select{padding:8px 10px;font-size:15px;border:1px solid #9aa3af;border-radius:6px}
+.kc-tsa-status{padding:12px 14px;border-radius:8px;margin:12px 0;border:2px solid #9aa3af;background:#f3f4f6;color:#1f2937}
+.kc-tsa-status.ok{border-color:#1b7f3b;background:#e9f7ee;color:#14532d}
+.kc-tsa-status.warn{border-color:#b7791f;background:#fff7e0;color:#6b4300}
+.kc-tsa-status.fehler{border-color:#b3261e;background:#fdecea;color:#7f1d1d}
+.kc-tsa-anbieter{border-left:6px solid #9aa3af}
+.kc-tsa-anbieter.kc-tsa-gut{border-left-color:#1b7f3b}.kc-tsa-anbieter.kc-tsa-schlecht{border-left-color:#b3261e}.kc-tsa-anbieter.kc-tsa-aus{border-left-color:#9aa3af;background:#f7f8fa}
+.kc-tsa-kopf{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:10px}
+.kc-tsa-rang{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:#1f2937;color:#fff;font-weight:700}
+.kc-tsa-marke{padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid #9aa3af;background:#f3f4f6;color:#374151}
+.kc-tsa-marke.ok{border-color:#1b7f3b;background:#e9f7ee;color:#14532d}.kc-tsa-marke.fehler{border-color:#b3261e;background:#fdecea;color:#7f1d1d}.kc-tsa-marke.warn{border-color:#b7791f;background:#fff7e0;color:#6b4300}
+.kc-tsa-kopf .kc-tsa-knoepfe{margin-left:auto;display:flex;gap:6px}
+.kc-tsa-knoepfe button{min-width:44px;min-height:40px}
+.kc-tsa-aktionen{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.kc-tsa-klein{font-size:13px;color:#4b5563;margin:6px 0 0}
+.kc-tsa-protokoll{width:100%;border-collapse:collapse;font-size:14px}.kc-tsa-protokoll td,.kc-tsa-protokoll th{text-align:left;padding:6px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top}
+.kc-tsa-zeile button,.kc-tsa-aktionen button,.kc-tsa-knoepfe button{padding:9px 14px;border:1px solid #173765;border-radius:7px;background:#fff;color:#173765;font-weight:700;font-size:15px;cursor:pointer}
+.kc-tsa-aktionen button.kc-tsa-haupt,#kcTsaVerbinden,#kcTsaPruefen{background:#173765;color:#fff}
+.kc-tsa-zeile button:disabled,.kc-tsa-aktionen button:disabled,.kc-tsa-knoepfe button:disabled{opacity:.45;cursor:not-allowed}
