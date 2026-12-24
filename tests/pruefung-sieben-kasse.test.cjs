@@ -18,7 +18,7 @@ const ohneWebCrypto = async (ctx) => {
 };
 
 (async () => {
-  for (const d of ['pos', 'schulung/pos']) pr(`${d}: Reklamation 0.4.1 geladen`, H.lies(d + '/kc-reklamation.js').includes("version: '0.4.1'") && H.lies(d + '/index.html').includes('kc-reklamation.js?build=0.4.1'));
+  for (const d of ['pos', 'schulung/pos']) pr(`${d}: Reklamation 0.4.2 geladen`, H.lies(d + '/kc-reklamation.js').includes("version: '0.4.2'") && H.lies(d + '/index.html').includes('kc-reklamation.js?build=0.4.2'));
   pr('Test läuft in der Kassen-Prüfung (CI)', H.lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-sieben-kasse.test.cjs'));
 
   // —— ohne Web-Crypto (wie Tablet über http) ——

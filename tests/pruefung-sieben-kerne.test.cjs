@@ -18,7 +18,7 @@ const c = (x) => Math.round(Number(x || 0) * 100);
     pr(`${a}: Schulung gleich`, lies(a) !== '' && lies(a) === lies(b));
   for (const d of ['pos', 'schulung/pos']) {
     const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: geänderte Dateien mit neuer Kennung in Seite und Zwischenspeicher`, ['kc-krypto.js?build=1.1.0', 'kc-transaction-store.js?build=0.3.2', 'kc-reklamation.js?build=0.4.1', 'mwst-core.js?build=1.0.2'].concat(d === 'pos' ? ['kc-feierabend.js?build=1.0.2'] : []).every((x) => h.includes(x) && sw.includes(x)));
+    pr(`${d}: geänderte Dateien mit neuer Kennung in Seite und Zwischenspeicher`, ['kc-krypto.js?build=1.1.0', 'kc-transaction-store.js?build=0.3.2', 'kc-reklamation.js?build=0.4.2', 'mwst-core.js?build=1.0.2'].concat(d === 'pos' ? ['kc-feierabend.js?build=1.0.2'] : []).every((x) => h.includes(x) && sw.includes(x)));
   }
   for (const d of ['pc-manager', 'schulung/pc-manager']) pr(`${d}: lädt Kerne 0.5.9 / 1.5.2 / 1.0.2`, ['sales-import-core.js?build=0.5.9', 'dsfinvk-export-core.js?build=1.5.2', 'mwst-core.js?build=1.0.2'].every((x) => lies(d + '/index.html').includes(x)));
   pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-sieben-kerne.test.cjs'));

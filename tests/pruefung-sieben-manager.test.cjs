@@ -17,7 +17,7 @@ const KAPUTT_VERKAEUFE = '{"format":"KC_SALES_COMPACT_V1","a":[["x","X"]],"d":[[
   console.log('— Quelltext —');
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const a = lies(d + '/app.js'), h = lies(d + '/index.html');
-    pr(`${d}: app.js mit neuer Kennung geladen`, h.includes('app.js?build=20261223-pruefung-neun'));
+    pr(`${d}: app.js mit neuer Kennung geladen`, h.includes('app.js?build=20261224-pruefung-zehn'));
     pr(`${d}: Ablagen werden abgesichert gelesen (kein ungeschütztes JSON.parse beim Start)`, (a.match(/^let [^\n]*kcmLies\("kcm_/gm) || []).length >= 20 && !/^let (groups|articles|closings|cashCounts|settings|registers)=JSON\.parse\(localStorage/m.test(a) && a.includes('let sales=kcmLiesVerkaeufe(),'));
     pr(`${d}: Wiederherstellung prüft saveAll und meldet unlesbare Datei deutsch`, a.includes('if(!saveAll()){el("restoreStatus").textContent="Die Sicherung konnte nicht vollständig gespeichert werden') && a.includes('Die Datei ist keine lesbare Sicherung'));
     pr(`${d}: M4 Zahlart-Filter ohne „Karte“`, !/<option value="card">/.test(h) && /<option value="cash">Bar bezahlte Bons/.test(h));
