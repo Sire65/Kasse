@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 24.12.2026, Programmstand in diesem Repo: r179** (`0.31.3.6-r179-pruefung-zehn`, noch nicht eingespielt; r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 24.12.2026, Programmstand in diesem Repo: r180** (`0.31.3.6-r180-pruefung-elf`, noch nicht eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -24,7 +24,13 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r178: Korrekturen aus der neunten Prüfung (Kasse und PC-Manager). Einzelheiten: `PRUEFUNG_NEUN.md`
 - [x] r178 eingespielt (PR #270, 23.12.)
 - [x] r179: Korrekturen aus der zehnten Prüfung (Kasse und PC-Manager). Einzelheiten: `PRUEFUNG_ZEHN.md`
-- [ ] r179 einspielen (Freigabe des Betreibers fehlt noch)
+- [x] r179 eingespielt (PR #271, 24.12.); Zeitlimit der Kassen-Prüfung „pruefung“ auf 60 Minuten (PR #272)
+- [x] r180: Korrekturen aus der elften Prüfung (Kasse und PC-Manager). Einzelheiten: `PRUEFUNG_ELF.md`
+- [ ] r180 einspielen
+- [ ] Am Stand prüfen (r180): Schulungskasse öffnen, danach echte Kasse – muss echte Bons buchen; Helfer-Bon mit Glasrückgabe (muss abgelehnt werden)
+- [ ] Tablets, die vor r180 die Schulungskasse geöffnet hatten: einmal `pos/index.html?schulung=0` öffnen, Trainingsmodus ausschalten
+- [ ] Offen aus der elften Prüfung (`PRUEFUNG_ELF.md`, „Nicht behoben“): geplante Preisänderung löschen, X-Bericht der Schulungskasse, fehlende Ablagen in der Vollsicherung, Knöpfe ohne Meldung
+- [ ] Update-Test `r176-update-atomar` hängt an Wartezeiten (auf dem Prüfrechner gelegentlich rot); auf das Ereignis des Umschaltens warten lassen
 - [ ] Am Stand prüfen (r179): Bon mit Erstattungszeile über SONDER → PERSONAL buchen (muss abgelehnt werden)
 - [ ] Tests mit festem Port 47502 auf freie Ports umstellen (stoßen auf dem Prüfrechner gelegentlich zusammen, `PRUEFUNG_ZEHN.md`)
 - [ ] Am Stand prüfen (r178): Bon mit Gutschein-Anteil reklamieren; reklamierten Bon stornieren (muss abgelehnt werden); Artikel einer Kombi löschen – Kombi fehlt an der Kasse

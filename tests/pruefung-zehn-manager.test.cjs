@@ -14,7 +14,7 @@ setTimeout(() => { console.log('FEHLER  Zeitlimit (8 min) überschritten'); proc
 (async () => {
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     for (const g of ['kc-happyhour-manager.js', 'manager-message-integration-v010.js']) if (d !== 'pc-manager') pr(`${d}: ${g} ist gleich dem echten`, lies('pc-manager/' + g) === lies(d + '/' + g));
-    pr(`${d}: Happy-Hour-Modul 0.1.3 eingebunden`, lies(d + '/index.html').includes('kc-happyhour-manager.js?build=0.1.3') && lies(d + '/kc-happyhour-manager.js').includes("const VERSION = '0.1.3';"));
+    pr(`${d}: Happy-Hour-Modul 0.1.4 eingebunden`, lies(d + '/index.html').includes('kc-happyhour-manager.js?build=0.1.4') && lies(d + '/kc-happyhour-manager.js').includes("const VERSION = '0.1.4';"));
   }
   pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-zehn-manager.test.cjs'));
   let pw; try { pw = require('playwright'); } catch (e) { console.log('  Browser-Teil übersprungen: Playwright fehlt'); }
@@ -107,7 +107,7 @@ setTimeout(() => { console.log('FEHLER  Zeitlimit (8 min) überschritten'); proc
         await p.clock.runFor(65000);
         const nach = await p.evaluate(() => ({ wert: document.querySelector('#kcHappyHourBody input[type="time"]').value, gleich: window.__p10 === document.querySelector('#kcHappyHourBody').firstElementChild }));
         pr('pc-manager: Z5 ungespeicherte Eingabe steht nach 65 Sekunden noch da', nach.wert === start.neu, `${start.alt} → ${nach.wert}`);
-        await p.evaluate(() => document.getElementById('hhSpeichern').click()); await p.clock.runFor(500);
+        await p.evaluate(() => { const z = document.querySelectorAll('#kcHappyHourBody input[type="time"]'); if (!z[1].value || z[1].value <= z[0].value) z[1].value = '23:00'; document.getElementById('hhSpeichern').click(); }); await p.clock.runFor(500);
         await p.evaluate(() => { window.__p10 = document.querySelector('#kcHappyHourBody').firstElementChild; }); await p.clock.runFor(65000);
         const neuGez = await p.evaluate(() => window.__p10 !== document.querySelector('#kcHappyHourBody').firstElementChild);
         pr('pc-manager: Z5 Gegenprobe – ohne offene Eingabe wird weiter alle 30 Sekunden neu gezeichnet', neuGez);

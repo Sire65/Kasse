@@ -2,6 +2,8 @@
  * Aufruf: pos/index.html?schulung=1 (Schulungs-QR aus der Markttag-Uebersicht).
  * 0.1.2 (KC-SCHULUNG-FEST, r167): In der Schulungskasse (schulung/pos/, KC_SCHULUNG_FEST) laeuft die Schulung immer, auch ohne
  *   ?schulung=1; ?schulung=0 hat dort keine Wirkung. In der echten Kasse bleibt ?schulung=0 der Rueckweg.
+ * 0.1.3 (KC-SCHULUNG-NICHT-ERBEN, r180): Der Merker der Schulungskasse (fest:true) gilt nicht fuer die echte Kasse im selben
+ *   Browser - sie blieb sonst im Uebungsmodus haengen. Ein Schulungstablet ueber ?schulung=1 bleibt wie bisher eines.
  * - eigene Kennung je Tablet (SCHULUNG-nn, vom Webserver vergeben, danach gemerkt)
  * - Trainingsmodus fest an und nicht abschaltbar: alle Bons in der T-Liste, nie im Umsatz
  * - keine Kopplung an einen Kassendienst (Kassenkonflikt-Sperre bleibt fuer Kasse 1/2)
@@ -12,7 +14,9 @@
   const q = new URLSearchParams(location.search);
   const LAGER = 'kc.schulung.v1', FEST = global.KC_SCHULUNG_FEST === true;
   let st; try { st = JSON.parse(localStorage.getItem(LAGER) || 'null'); } catch (e) { st = null; }
-  if ((q.get('schulung') === '1' || FEST) && !(st && st.aktiv)) { st = { aktiv: true, kennung: '', name: '', seit: new Date().toISOString() }; localStorage.setItem(LAGER, JSON.stringify(st)); }
+  if (!FEST && st && st.fest === true && q.get('schulung') !== '1') { localStorage.removeItem(LAGER); st = null; }   // KC-SCHULUNG-NICHT-ERBEN (r180)
+  if ((q.get('schulung') === '1' || FEST) && !(st && st.aktiv)) { st = { aktiv: true, kennung: '', name: '', seit: new Date().toISOString(), ...(FEST ? { fest: true } : {}) }; localStorage.setItem(LAGER, JSON.stringify(st)); }
+  if (!FEST && st && st.fest === true) { delete st.fest; localStorage.setItem(LAGER, JSON.stringify(st)); }   // ueber ?schulung=1 bewusst zum Schulungstablet gemacht
   if (q.get('schulung') === '0' && st && !FEST) { localStorage.removeItem(LAGER); st = null; }
   if (!st || !st.aktiv) return;
   const speichern = () => { try { localStorage.setItem(LAGER, JSON.stringify(st)); } catch (e) { /* voll */ } };

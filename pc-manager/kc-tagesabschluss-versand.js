@@ -18,12 +18,13 @@
       const daten = await antwort.json();
       const abschluesse = (Array.isArray(daten.abschluesse) ? daten.abschluesse : []).filter((a) => a.status === 'fertig' && !bereitsVersendet().includes(a.closingId)).filter((a) => !seit || (a.receivedAt || a.createdAt) > seit);
       localStorage.setItem(KC_LETZTER_ABSCHLUSSABRUF_KEY, new Date().toISOString());
-      if (!abschluesse.length) { if (ergebnisFeld) ergebnisFeld.textContent = 'Keine neuen Tagesabschlüsse seit dem letzten Abruf.'; return; }
+      if (!abschluesse.length) { if (ergebnisFeld) ergebnisFeld.textContent = 'Keine neuen Tagesabschlüsse seit dem letzten Abruf.'; /* KC-PRUEFUNG-ELF: die Meldezeile riet sonst „Neuer Eintrag wurde angelegt“ */ if (manuell) window.KCManagerMessages?.info?.('Keine neuen Tagesabschlüsse seit dem letzten Abruf. Es wurde nichts verschickt.'); return; }
       const adapter = global.createKCCommunicationAdapter(kc); let versendet = 0, fehler = null;
       for (const a of abschluesse) { try { const text = abschlussAlsText(a); const datei = new File([text], `Tagesabschluss_${a.registerId}_${a.createdAt.slice(0, 10)}.txt`, { type: 'text/plain' }); await adapter.emitWithFiles('closing_report_ready', { registerId: a.registerId, registerName: a.registerName, expectedCash: a.expectedCash, totalSales: a.totalSales, emailText: text }, [datei], { testOnly: false, correlationId: `closing-${a.closingId}` }); merkeVersendet(a.closingId); versendet++; } catch (err) { fehler = err; } }
       if (ergebnisFeld) { if (fehler && !versendet) ergebnisFeld.textContent = (fehler.code === 'EVENT_NOT_DEFINED' || fehler.code === 'SOURCE_PROGRAM_NOT_ENABLED') ? 'Noch nicht versendet: "closing_report_ready" ist zentral noch nicht freigeschaltet.' : `Versand fehlgeschlagen: ${fehler.message}`; else if (fehler) ergebnisFeld.textContent = `${versendet} von ${abschluesse.length} Tagesabschlüssen verschickt, ${abschluesse.length - versendet} fehlgeschlagen.`; else ergebnisFeld.textContent = `${versendet} Tagesabschluss/-schlüsse mit Anhang an den Kassenwart verschickt.`; }
-      if (manuell) window.KCManagerMessages?.[fehler && !versendet ? 'warn' : 'success']?.(ergebnisFeld?.textContent || '');
-    } catch (err) { const text = 'Manager-Dienst gerade nicht erreichbar (läuft das schwarze Fenster?).'; if (ergebnisFeld) ergebnisFeld.textContent = text; if (manuell) window.KCManagerMessages?.warn?.(text); }
+      // KC-PRUEFUNG-ELF: die Methode heißt warning (warn gibt es nicht – die Warnung kam nie an); auch ein Teil-Fehlschlag ist eine Warnung.
+      if (manuell) window.KCManagerMessages?.[fehler ? 'warning' : 'success']?.(ergebnisFeld?.textContent || '');
+    } catch (err) { const text = 'Manager-Dienst gerade nicht erreichbar (läuft das schwarze Fenster?).'; if (ergebnisFeld) ergebnisFeld.textContent = text; if (manuell) window.KCManagerMessages?.warning?.(text); /* KC-PRUEFUNG-ELF: warning statt warn */ }
     finally { if (knopf) knopf.disabled = false; }
   }
   el('sendClosingReports')?.addEventListener('click', () => tagesabschluesseHolenUndVersenden(true));

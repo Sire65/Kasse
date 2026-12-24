@@ -14,7 +14,7 @@
     ['kc-finance-bridge.js?build=1.0.0','data-kc-finance-bridge'],
     ['kc-supabase-tabellen.js?build=1.2.0','data-kc-supabase-tabellen'],
     ['kc-finance-uebergaben.js?build=1.4.2','data-kc-finance-uebergaben'],
-    ['kc-tagesabschluss-versand.js?build=1.0.0','data-kc-tagesabschluss-versand'],
+    ['kc-tagesabschluss-versand.js?build=1.0.1','data-kc-tagesabschluss-versand'],
     ['time-clock-supabase-sync.js?build=1.0.0','data-kc-timeclock-sync'],
     ['kc-schulung-kachel.js?build=1.0.0','data-kc-schulung-kachel'],
     ['kc-claude-merge-ui.js?build=1.0.0','data-kc-claude-merge-ui'],

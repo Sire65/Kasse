@@ -102,7 +102,28 @@ const DEFAULT_PRODUCTS=[
  {id:"glaszangebundleminus",taxRate:19,name:"Glas + Feuerzange Rückgabe",price:-4.00,category:"Pfand",image:"assets/glas_feuerzangerueckgabe_version_3.webp",color:"#9f1239",info:{shortDescription:"Komplettrückgabe von Pfandglas und Feuerzange"}},
  {id:"becher",taxRate:7,name:"Außer-Haus-Becher",price:1.00,category:"Sonstiges",image:"assets/becher_auth.jpg"}
 ];
-let PRODUCTS=JSON.parse(localStorage.getItem("kc_products_v050")||"null")||DEFAULT_PRODUCTS;
+// KC-SPEICHER-BESCHAEDIGT (r180, elfte Prüfung): War einer der Stammdaten-Einträge im Speicher des Tablets beschädigt (kein lesbares
+// JSON oder falsche Art), startete die Kasse gar nicht (weißer Bildschirm). Jetzt startet sie mit den Standardwerten dieses Eintrags,
+// hebt den beschädigten Inhalt unter "<Name>__beschaedigt" auf und sagt es deutlich - nie stillschweigend. Bons sind davon getrennt.
+const KC_SPEICHER_SCHADEN=[];
+function kcLagerLesen(key,art){
+  const roh=localStorage.getItem(key);if(roh===null||roh==="")return null;
+  let v;try{v=JSON.parse(roh)}catch(e){v=undefined}
+  const passt=v===null||(art==="liste"?Array.isArray(v):(!!v&&typeof v==="object"&&!Array.isArray(v)));
+  if(v===undefined||!passt){KC_SPEICHER_SCHADEN.push(key);try{localStorage.setItem(key+"__beschaedigt",roh)}catch(e){console.warn("Beschädigter Speicher nicht aufgehoben",key)}return null}
+  return v;
+}
+const kcSpeicherSchadenMelden=()=>setTimeout(()=>{
+  if(!KC_SPEICHER_SCHADEN.length)return;
+  const worte={kc_products_v050:"Artikel",kc_groups_v050:"Warengruppen",kc_packages_v100:"Kombi-Pakete",kc_offers_v100:"Angebote",kc_master_v040:"Einstellungen der Kasse",kc_master_v030:"Einstellungen der Kasse"};
+  const was=[...new Set(KC_SPEICHER_SCHADEN.map(k=>worte[k]||k))].join(", ");
+  const text=`Gespeicherte Daten waren beschädigt: ${was}. Die Kasse läuft dafür mit Standardwerten. Bitte Stammdaten vom Kassen-PC neu holen und Preise prüfen, bevor kassiert wird.`;
+  try{setSystemHint(text,"warn")}catch(e){}
+  try{showMessage("Speicher beschädigt","",text)}catch(e){console.error(text)}
+},1200);
+// Die Kasse wird nachgeladen, wenn die Seite schon fertig ist - dann kommt kein "load" mehr.
+if(document.readyState==="complete")kcSpeicherSchadenMelden();else window.addEventListener("load",kcSpeicherSchadenMelden);
+let PRODUCTS=kcLagerLesen("kc_products_v050","liste")||DEFAULT_PRODUCTS;
 // KC-MWST-PAKET (19.12.2026): Bei den eingebauten Standardartikeln der Kasse fehlte der Steuersatz (u. a. bei allen Speisen) -
 // ohne Artikelpaket vom PC-Manager stand auf keinem Bon ein Satz. Gespeicherte Artikel ohne Satz bekommen ihn hier aus dem
 // Standardstamm DERSELBEN Artikelkennung. Ein vorhandener Satz (z. B. aus dem PC-Manager) wird nie verändert; nichts wird geraten.
@@ -441,7 +462,7 @@ sortOrderNachtragen(PRODUCTS);
 window.KCImagesV3.apply(PRODUCTS);
 localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS));
 const DEFAULT_GROUPS=[{id:"WG01",name:"Getränke",shortName:"Getränke",sortOrder:10,color:"#173765",active:true,notes:"Warme und kalte Getränke"},{id:"WG02",name:"Speisen",shortName:"Speisen",sortOrder:20,color:"#8b4a23",active:true,notes:"Speisen und Eintöpfe"},{id:"WG03",name:"Pfand",shortName:"Pfand",sortOrder:30,color:"#29689a",active:true,notes:"Pfand und Rückgaben"},{id:"WG04",name:"Sonstiges",shortName:"Sonstiges",sortOrder:40,color:"#596675",active:true,notes:"Weitere Artikel"}];
-let GROUPS=JSON.parse(localStorage.getItem("kc_groups_v050")||"null")||DEFAULT_GROUPS;
+let GROUPS=kcLagerLesen("kc_groups_v050","liste")||DEFAULT_GROUPS;
 
 const PACKAGE_STORAGE_KEY="kc_packages_v100";
 const PACKAGE_AI_STATE_KEY="kc_package_ai_state_v100";
@@ -449,7 +470,7 @@ const DEFAULT_PACKAGES=[
  {id:"PKG-GK-GR",name:"Grünkohl + Glühwein rot",componentIds:["gruenkohl","grot"],price:11.00,category:"Kombi",active:true,autoManaged:false,source:"manual",note:"Startpackage"},
  {id:"PKG-GK-EI",name:"Grünkohl + Eierlikörpunsch",componentIds:["gruenkohl","eier"],price:12.00,category:"Kombi",active:true,autoManaged:false,source:"manual",note:"Startpackage"}
 ];
-let PACKAGES=JSON.parse(localStorage.getItem(PACKAGE_STORAGE_KEY)||"null")||DEFAULT_PACKAGES;
+let PACKAGES=kcLagerLesen(PACKAGE_STORAGE_KEY,"liste")||DEFAULT_PACKAGES;
 // 24.09.2026 (Betreiber): zwei weitere Kombis mit Gruenkohl-Wurst. Jedes Geraet bekommt sie EINMAL
 // ergaenzt - auch wenn es schon eine gespeicherte Kombi-Liste hat. Preis wie bei den bestehenden
 // Kombis = Summe der Einzelpreise (Pfand kommt ueber die Einzelteile extra dazu). Wer eine davon
@@ -551,7 +572,7 @@ const DEFAULT_OFFERS=[
  {id:"OFFER-HH-GLUEHWEIN",name:"Happy Hour Glühwein (Vorlage, ausgeschaltet)",type:"happyhour",productIds:["grot","gweiss"],priceMode:"percent",priceValue:10,
   startDate:"",endDate:"",startTime:"17:00",endTime:"18:00",weekdays:[1,2,3,4,5,6,0],active:false,manualStart:true,note:"Vorlage – die Happy Hour wird im PC-Manager gepflegt."}
 ];
-let OFFERS=JSON.parse(localStorage.getItem(OFFER_STORAGE_KEY)||"null")||DEFAULT_OFFERS;
+let OFFERS=kcLagerLesen(OFFER_STORAGE_KEY,"liste")||DEFAULT_OFFERS;
 let OFFER_OVERRIDES=JSON.parse(localStorage.getItem(OFFER_OVERRIDE_KEY)||"null")||{};
 let lastOfferRuntimeSignature="";
 function saveOffers(){localStorage.setItem(OFFER_STORAGE_KEY,JSON.stringify(OFFERS))}
@@ -597,7 +618,23 @@ function offerCategoryNames(now=new Date()){
   const names=[];if(dynamicOfferProducts("offer",now).length)names.push("Angebote");if(dynamicOfferProducts("happyhour",now).length)names.push("Happy Hour");return names;
 }
 
-const previousMaster=JSON.parse(localStorage.getItem("kc_master_v040")||localStorage.getItem("kc_master_v030")||"null")||{};
+const previousMaster=kcLagerLesen("kc_master_v040","objekt")||kcLagerLesen("kc_master_v030","objekt")||{};
+// KC-SCHULUNG-NICHT-ERBEN (r180, elfte Prüfung): Schulungskasse (schulung/pos/) und echte Kasse teilen sich im selben Browser den
+// Speicher. Die Schulung schrieb "Übungsmodus an" und ihre Kennung in die gemeinsamen Stammdaten - die echte Kasse buchte danach
+// Übungsbons. Jetzt merkt sich die Schulungskasse beim ersten Start, was vorher galt, und die echte Kasse stellt es beim Start wieder her.
+const KC_SCHULUNG_VORHER="kc.schulung.fest.vorher";
+try{
+  if(window.KC_SCHULUNG_FEST===true){
+    if(!localStorage.getItem(KC_SCHULUNG_VORHER))localStorage.setItem(KC_SCHULUNG_VORHER,JSON.stringify({trainingMode:previousMaster.trainingMode===true,registerId:previousMaster.registerId??null,registerName:previousMaster.registerName??null}));
+  }else{
+    const vorher=JSON.parse(localStorage.getItem(KC_SCHULUNG_VORHER)||"null");
+    if(vorher&&typeof vorher==="object"&&!Array.isArray(vorher)){
+      ["trainingMode","registerId","registerName"].forEach(k=>{if(vorher[k]===undefined||vorher[k]===null)delete previousMaster[k];else previousMaster[k]=vorher[k]});
+      localStorage.setItem("kc_master_v040",JSON.stringify(previousMaster));
+    }
+    if(vorher!==null)localStorage.removeItem(KC_SCHULUNG_VORHER);
+  }
+}catch(e){console.warn("Schulung: Stand vor der Schulung",e)}
 const state={master:{...DEFAULTS,...previousMaster,...(window.KCSyncConnection?.config?.registerId?{registerId:window.KCSyncConnection.config.registerId}:{})},cart:[],cartStartedAt:null,activeCategory:"Getränke",given:0,cashSelections:[],discount:{percent:0,reason:"",note:"",keys:[]},keypadBuffer:"",lastAdded:null,selectedCartKey:null,operatorConfirmedForSale:previousMaster.requireOperatorConfirmation!==true,role:"cashier",scanBuffer:"",scanTimer:null,pendingProduct:null,groupIndex:0,articleIndex:0,groupEditMode:false,articleEditMode:false,productPage:0,lastSelectedProduct:null,workflowMode:null,keypadMode:"cash"};
 // KC-SCHULUNG-FEST (r167, PRUEFUNG_FUENF N25): In der Schulungskasse (schulung/pos/index.html setzt KC_SCHULUNG_FEST) ist der
 // Übungsmodus nicht abschaltbar - weder über Knöpfe und Stoßzeiten noch über Stammdaten, Sicherung oder Adresse. Darum hier an
@@ -1650,7 +1687,7 @@ function addConfiguredProduct(p,option){
     renderProducts();renderCart();notify("success",found?`${p.name} – Package-Menge jetzt ${found.qty}`:`Package ${p.name} vollständig hinzugefügt`,`package:${key}`);
     return;
   }
-  const key=`${p.id}:${option?.id||"base"}:${p.offerId||"normal"}`;const found=state.cart.find(x=>x.key===key);const item={key,id:p.id,name:p.name,price:p.price,normalPrice:p.price,halfAllowed:p.halfAllowed===true,halfPrice:Number(p.halfPrice||0),portionFactor:1,originalPrice:p.originalPrice||p.price,offerId:p.offerId||null,offerName:p.offerName||"",offerType:p.offerType||"",category:p.category,image:p.image,manualDeposit:!!p.manualDeposit,qty:1,option:option?{...option}:null,deposits:[]};if(p.depositComponents&&state.master.depositRule!=="manual")item.deposits=p.depositComponents.map(d=>({...d}));if(!state.cart.length)state.cartStartedAt=new Date().toISOString();if(found)found.qty++;else state.cart.push(item);state.lastAdded=key;state.selectedCartKey=key;state.lastSelectedProduct=p.id;renderProducts();renderCart();notify("success",found?`${p.name} – Menge jetzt ${found.qty}`:`${p.name} wurde dem Einkaufswagen hinzugefügt`,`add:${key}`)}
+  const key=`${p.id}:${option?.id||"base"}:${p.offerId||"normal"}`;const found=state.cart.find(x=>x.key===key);const item={key,id:p.id,name:p.name,price:p.price,normalPrice:p.price,halfAllowed:p.halfAllowed===true,halfPrice:Number(p.halfPrice||0),portionFactor:1,originalPrice:p.originalPrice||p.price,offerId:p.offerId||null,offerName:p.offerName||"",offerType:p.offerType||"",category:p.category,image:p.image,manualDeposit:!!p.manualDeposit,qty:1,option:option?{...option}:null,deposits:[]};{const kcSatz=kcSteuersatz(p.id);if(kcSatz!==null)item.satzBeimErfassen=kcSatz}/* KC-STEUERSATZ-BEIM-ERFASSEN (r180) */if(p.depositComponents&&state.master.depositRule!=="manual")item.deposits=p.depositComponents.map(d=>({...d}));if(!state.cart.length)state.cartStartedAt=new Date().toISOString();if(found)found.qty++;else state.cart.push(item);state.lastAdded=key;state.selectedCartKey=key;state.lastSelectedProduct=p.id;renderProducts();renderCart();notify("success",found?`${p.name} – Menge jetzt ${found.qty}`:`${p.name} wurde dem Einkaufswagen hinzugefügt`,`add:${key}`)}
 function signedMoney(value){const amount=Number(value||0);return amount<0?`− ${money(Math.abs(amount))}`:money(amount)}
 function lineUnit(x){return x.price+(x.option?.price||0)+(state.master.depositRule==="included"?x.deposits.reduce((s,d)=>s+d.price,0):0)}
 function grossTotal(){return fromCents(state.cart.reduce((sum,item)=>sum+toCents(lineUnit(item)*item.qty)+(state.master.depositRule==="automatic"?toCents(item.deposits.reduce((value,deposit)=>value+Number(deposit.price||0),0)*item.qty):0),0))}
@@ -1887,6 +1924,10 @@ function staffBlockedCartItems(){
     // reklamiert. Solange eine Erstattungszeile im Bon liegt, ist die Gratis-Buchung gesperrt (Zeile entfernen oder normal abrechnen).
     if(item.refund){if(!namen.includes(item.name))namen.push(item.name);return}
     if(gutscheinZeile(item)){if(!namen.includes(item.name))namen.push(item.name);return}
+    // KC-PFANDRUECKGABE-NICHT-GRATIS (r180, elfte Prüfung): Eine Pfand-Rückgabe (Minus-Zeile) ist ebenfalls eine Auszahlung. Zusammen mit
+    // Ware als Helfer-/Personal-Bon gebucht, minderte sie den Wert der Verpflegung (3,50 - 2,00 = 1,50) und zählte als zurückgenommenes
+    // Pfand, obwohl kein Geld ausgezahlt wurde. Gesperrt wie die Erstattungszeile: Rückgabe getrennt normal abrechnen.
+    if(!item.discountLine&&Number(item.price)<0){if(!namen.includes(item.name))namen.push(item.name);return}
     if(item.isPackage&&Array.isArray(item.components))return item.components.forEach(component=>pruefe(component.id,component.name));
     pruefe(item.id,item.name);
   });
@@ -4182,7 +4223,11 @@ function kcMitSteuersatz(item){try{if(!item||item.discountLine||item.voucherCred
     if(Array.isArray(item.deposits))item.deposits=item.deposits.map(d=>{const c=item.components.find(x=>x.id===d?.componentId);return c&&Number.isFinite(c.taxRate)?{...d,taxRate:c.taxRate}:d});return item}
   const t=kcSteuersatz(item.id);if(t!==null){item.taxRate=t;
     // Pfand folgt dem Steuersatz der Ware, zu der es gehoert (Glühwein 19 % -> Glaspfand 19 %, Speise 7 % -> Geschirrpfand 7 %).
-    if(Array.isArray(item.deposits))item.deposits=item.deposits.map(d=>({...d,taxRate:t}))}}catch(e){console.warn("Steuersatz am Bon",e)}return item}
+    if(Array.isArray(item.deposits))item.deposits=item.deposits.map(d=>({...d,taxRate:t}))}
+  // KC-STEUERSATZ-BEIM-ERFASSEN (r180, elfte Prüfung): Wird der Artikel aus dem Stamm gelöscht, während er im offenen Bon liegt, stand die
+  // Zeile ohne Steuersatz im Bon. Jetzt gilt dann der Satz vom Zeitpunkt des Erfassens (nur wenn der Stamm keinen mehr liefert).
+  else if(Number.isFinite(item.satzBeimErfassen)){const s=item.satzBeimErfassen;item.taxRate=s;if(Array.isArray(item.deposits))item.deposits=item.deposits.map(d=>({...d,taxRate:s}))}
+  delete item.satzBeimErfassen}catch(e){console.warn("Steuersatz am Bon",e)}return item}
 // KC-REKLAMATION-BEZUG-AM-BON (r178, Prüfung 9): Ein Bon mit Erstattungen über den Bon merkt sich, zu welchen Bons sie gehören
 // (höchstens 6). Der Bezug stand bisher nur an der Zeile und ging auf dem Weg in den PC-Manager und in den Finanzamt-Export verloren.
 function kcReklamationBezugAmBon(items){const ids=[],bons=[];(items||[]).forEach(i=>{const c=i?.complaint;if(c?.bonTransactionId&&!ids.includes(String(c.bonTransactionId))&&ids.length<6){ids.push(String(c.bonTransactionId));if(c.reference)bons.push(String(c.reference))}});return ids.length?{complaintOfIds:ids.join(","),complaintOfBons:bons.join(", ")}:{}}
@@ -4634,7 +4679,9 @@ function kcAbdeckungAus(s){
   const bons=[...new Set((s.tx||[]).map(kcBonVon).filter(n=>n!==null))].sort((a,b)=>a-b),bereiche=[];
   bons.forEach(n=>{const l=bereiche[bereiche.length-1];if(l&&n===l[1]+1)l[1]=n;else bereiche.push([n,n])});
   const ids=(liste,feld)=>(liste||[]).map(x=>x&&x[feld]).filter(Boolean);
-  return {v:1,bons:bereiche,tx:(s.tx||[]).filter(t=>kcBonVon(t)===null).map(t=>t.transactionId).filter(Boolean),wg:ids(s.movements,"transferId"),en:ids(s.withdrawals,"withdrawalId"),tg:ids(s.tips,"id")};
+  // KC-ABSCHLUSS-UHR-GUTSCHEIN (r180, elfte Prüfung): auch Gutscheinverkäufe (gs), Gutschein-Stornos (gx) und Spenden (sp) merken -
+  // sie hatten keine Abdeckung und zählten nach dem Zurückstellen der Uhr im nächsten Abschluss noch einmal.
+  return {v:1,bons:bereiche,tx:(s.tx||[]).filter(t=>kcBonVon(t)===null).map(t=>t.transactionId).filter(Boolean),wg:ids(s.movements,"transferId"),en:ids(s.withdrawals,"withdrawalId"),tg:ids(s.tips,"id"),gs:(s.voucherIssuedIds||[]).map(String),gx:(s.voucherCancelledIds||[]).map(String),sp:ids(s.donations,"id")};
 }
 function kcAbdeckungSpeichern(closingId,abdeckung){
   try{const o=kcAbdeckungLesen();o[closingId]=abdeckung;localStorage.setItem("kc_abschluss_abdeckung_v1",JSON.stringify(o));return true}
@@ -4648,14 +4695,19 @@ function kcUhrKonflikt(alle,prior,startAt,jetzt){
   const abd=kcAbdeckungLesen(),mit=alle.filter(c=>abd[c.closingId]&&abd[c.closingId].v===1),ohne=alle.filter(c=>!(abd[c.closingId]&&abd[c.closingId].v===1));
   // Abschlüsse ohne Abdeckung (vor r146) bleiben bei der Uhrzeit: alles bis zu ihrer spätesten Grenze gilt als abgeschlossen.
   const altGrenze=ohne.map(kcAbschlussGrenze).filter(Boolean).sort().pop()||null;
-  const bereiche=[],mengen={tx:new Set(),wg:new Set(),en:new Set(),tg:new Set()};
+  const bereiche=[],mengen={tx:new Set(),wg:new Set(),en:new Set(),tg:new Set(),gs:new Set(),gx:new Set(),sp:new Set()};
+  // r180: Abschlüsse vor r180 kennen gs/gx/sp nicht - für sie gilt bei diesen drei Arten weiter ihre Uhrzeit-Grenze.
+  const grenzeOhne=k=>mit.filter(c=>!Array.isArray(abd[c.closingId][k])).map(kcAbschlussGrenze).filter(Boolean).sort().pop()||null;
+  const ohneFeld={gs:grenzeOhne("gs"),gx:grenzeOhne("gx"),sp:grenzeOhne("sp")};
   mit.forEach(c=>{const a=abd[c.closingId];(a.bons||[]).forEach(b=>{if(Array.isArray(b))bereiche.push([Number(b[0]),Number(b[1])])});Object.keys(mengen).forEach(k=>(a[k]||[]).forEach(id=>mengen[k].add(String(id))))});
   const bonDrin=n=>bereiche.some(([a,b])=>n>=a&&n<=b);
-  const feld={tx:"transactionId",wg:"transferId",en:"withdrawalId",tg:"id"};
+  const feld={tx:"transactionId",wg:"transferId",en:"withdrawalId",tg:"id",gs:"code",gx:"code",sp:"id"};
   // abgedeckt: true = steckt schon in einem Abschluss. Ohne Bonnummer/Kennung bleibt es bei der alten Uhrzeit-Regel.
   const abgedeckt=(art,rec,zeit)=>{
     if(art==="tx"){const n=kcBonVon(rec);if(n!==null)return bonDrin(n)}
-    const id=rec&&rec[feld[art]];if(id)return mengen[art].has(String(id));
+    const id=rec&&rec[feld[art]];
+    if(id&&art in ohneFeld)return mengen[art].has(String(id))||(!!ohneFeld[art]&&!(String(zeit)>ohneFeld[art]));
+    if(id)return mengen[art].has(String(id));
     return !(String(zeit)>startAt);
   };
   return {neueGrenze:altGrenze,abgedeckt,info:{letzterAbschluss:startAt,jetzt,altGrenze,altInZukunft:!!altGrenze&&altGrenze>jetzt,ohneAbdeckung:mit.length===0}};
@@ -4702,11 +4754,14 @@ function closingSnapshot(endAt=null){
   // 08.10.2026 (Gesamtpruefung): Gutschein-VERKAUF bringt Bargeld, aber keinen Umsatz - fehlte bisher im
   // erwarteten Kassenbestand (Ueberschuss beim Zaehlen). Gutschein-EINLOESEN ist Umsatz ohne Bargeld.
   // KC-GUTSCHEIN-STORNO: stornierte Gutscheine mindern das Soll in dem Zeitraum, in dem das Geld zurückgegeben wurde.
-  const voucherSalesCash=(window.KCGutschein?.alle?.()||[]).filter(g=>!g.training&&(!g.registerId||g.registerId===state.master.registerId)).reduce((sum,g)=>sum+(inRange(g.issuedAt)?Number(g.amount||0):0)-(g.cancelledAt&&inRange(g.cancelledAt)?Number(g.cancelledAmount??g.amount??0):0),0);
+  const voucherIssuedIds=[],voucherCancelledIds=[];
+  const voucherSalesCash=(window.KCGutschein?.alle?.()||[]).filter(g=>!g.training&&(!g.registerId||g.registerId===state.master.registerId)).reduce((sum,g)=>{const aus=drin("gs",g,g.issuedAt),zur=!!g.cancelledAt&&drin("gx",g,g.cancelledAt);if(aus&&g.code)voucherIssuedIds.push(g.code);if(zur&&g.code)voucherCancelledIds.push(g.code);return sum+(aus?Number(g.amount||0):0)-(zur?Number(g.cancelledAmount??g.amount??0):0)},0);
+  // KC-ABSCHLUSS-UHR-GUTSCHEIN (r180): Spenden mit derselben Zuordnung wie Trinkgeld (im Normalfall unverändert die Uhrzeit-Grenze)
+  const donations=(()=>{try{return donationRecords().filter(d=>d.registerId===state.master.registerId&&!d.training&&drin("sp",d,String(d.time||"")))}catch(e){return []}})();
   const voucherRedeemed=tx.filter(t=>t.type!=="personal"&&t.type!=="helfer").reduce((sum,t)=>sum+(String(t.method||t.payment)==="voucher"?Number(t.due??t.total??0):0)+(t.voucherPayments||[]).reduce((s2,v)=>s2+Number(v.amount||0),0),0);
   const totalSales=tx.filter(t=>t.type!=="personal"&&t.type!=="helfer"&&t.originalType!=="personal"&&t.originalType!=="helfer").reduce((sum,t)=>sum+Number(t.due??t.total??0)+(t.voucherPayments||[]).reduce((s,v)=>s+Number(v.amount||0),0),0);
   const receiptExpected=withdrawals.filter(w=>w.receiptAvailable===true).length;
-  return {startAt:ab,endAt,...(konflikt?{uhrKonflikt:konflikt.info}:{}),tx,movements,withdrawals,tips,staffCount:staffTx.reduce((n,t)=>n+stornoZahl(t),0),staffTotal:+staffTotal.toFixed(2),helperCount:helperTx.reduce((n,t)=>n+stornoZahl(t),0),helperTotal:+helperTotal.toFixed(2),helperBreakdown,cashIn:+cashIn.toFixed(2),cashSales:+cashSales.toFixed(2),accountSales:+accountSales.toFixed(2),accountBreakdown,totalSales:+totalSales.toFixed(2),cashTips:+cashTipsDrawer.toFixed(2),tipTotal:+cashTips.toFixed(2),cashOut:+cashOut.toFixed(2),expectedCash:+(cashIn+cashSales+cashTipsDrawer-cashOut+voucherSalesCash).toFixed(2),voucherSalesCash:+voucherSalesCash.toFixed(2),voucherRedeemed:+voucherRedeemed.toFixed(2),receiptExpected};
+  return {startAt:ab,endAt,...(konflikt?{uhrKonflikt:konflikt.info}:{}),tx,movements,withdrawals,tips,donations,voucherIssuedIds,voucherCancelledIds,staffCount:staffTx.reduce((n,t)=>n+stornoZahl(t),0),staffTotal:+staffTotal.toFixed(2),helperCount:helperTx.reduce((n,t)=>n+stornoZahl(t),0),helperTotal:+helperTotal.toFixed(2),helperBreakdown,cashIn:+cashIn.toFixed(2),cashSales:+cashSales.toFixed(2),accountSales:+accountSales.toFixed(2),accountBreakdown,totalSales:+totalSales.toFixed(2),cashTips:+cashTipsDrawer.toFixed(2),tipTotal:+cashTips.toFixed(2),cashOut:+cashOut.toFixed(2),expectedCash:+(cashIn+cashSales+cashTipsDrawer-cashOut+voucherSalesCash).toFixed(2),voucherSalesCash:+voucherSalesCash.toFixed(2),voucherRedeemed:+voucherRedeemed.toFixed(2),receiptExpected};
 }
 // Ruhiger Hinweis im Abschluss, wenn fuer heute kein Anfangsbestand eingelesen wurde. Der
 // Uebergabecode gilt den ganzen Tag - er kann an dieser Stelle also noch nachgeholt werden,
@@ -4752,14 +4807,16 @@ function xBerichtAbschnitte(s){
   const tipSumme=f=>s.tips.filter(f).reduce((sum,t)=>sum+Number(t.amount||0),0);
   const tipAusPfand=tipSumme(t=>String(t.source||"").startsWith("pfand-behalten"));
   const tipBar=tipSumme(t=>!String(t.source||"").startsWith("pfand-behalten"));
-  const spenden=(()=>{try{return donationRecords().filter(d=>d.registerId===state.master.registerId&&!d.training&&(!s.startAt||String(d.time||"")>s.startAt)&&(!s.endAt||String(d.time||"")<=s.endAt))}catch(e){return []}})();   // KC-XBERICHT-SPENDEN-ZEITRAUM (r139, D4): Grenzen wie Trinkgeld/Verkäufe
+  const spenden=Array.isArray(s.donations)?s.donations:(()=>{try{return donationRecords().filter(d=>d.registerId===state.master.registerId&&!d.training&&(!s.startAt||String(d.time||"")>s.startAt)&&(!s.endAt||String(d.time||"")<=s.endAt))}catch(e){return []}})();   // KC-XBERICHT-SPENDEN-ZEITRAUM (r139, D4): Grenzen wie Trinkgeld/Verkäufe
   const spendenSumme=spenden.reduce((sum,d)=>sum+Number(d.amount||0),0);
   // Pfand: ausgegeben = Pfand an Artikeln + eigene Pfand-Artikel mit Plus-Preis;
   // zurueck = Pfand-Artikel mit Minus-Preis; Leihglaeser = bei Personal/Helfer weggelassenes Pfand
   let pfandAusStk=0,pfandAusBetrag=0,pfandZurueckStk=0,pfandZurueckBetrag=0,leihglaeser=0;
   s.tx.forEach(t=>(t.items||[]).forEach(i=>{
     const qty=Number(i.qty||0);
-    if(Array.isArray(i.deposits)&&i.deposits.length&&!i.refund){pfandAusStk+=qty*i.deposits.length;pfandAusBetrag+=qty*i.deposits.reduce((a,d)=>a+Number(d.price||0),0)}
+    // KC-XBERICHT-PFANDREGEL-AM-BON (r180, elfte Prüfung): Bei Pfandregel "manuell" am Bon wurde das Pfand der Zeile nicht berechnet -
+    // dann darf es hier auch nicht als ausgegeben zählen (die Regel kann wechseln, während ein Bon offen ist).
+    if(t.depositRule!=="manual"&&Array.isArray(i.deposits)&&i.deposits.length&&!i.refund){pfandAusStk+=qty*i.deposits.length;pfandAusBetrag+=qty*i.deposits.reduce((a,d)=>a+Number(d.price||0),0)}
     if(Array.isArray(i.leihPfand))leihglaeser+=qty*i.leihPfand.length;
     if(i.category==="Pfand"&&Number(i.price)>0){pfandAusStk+=qty;pfandAusBetrag+=Number(i.price)*qty}
     // KC-PFAND-STORNO (r137): Der Storno einer Rückgabe hat Menge -1 bei Preis -2,00 - er zählte als WEITERE Rückgabe
@@ -5973,6 +6030,8 @@ function applyQuickQuantity(q){
   const now=Date.now();
   rememberQuantityChange(item);
   if(quickQuantityKey===item.key&&now-quickQuantityLastAt<4000){item.qty+=value}else{item.qty=value}
+  // KC-KASSE-MENGE-GANZ (r180, elfte Prüfung): dieselbe Grenze wie bei "Andere Menge" - die Schnellmenge hatte keine Obergrenze.
+  if(!Number.isInteger(item.qty)||item.qty>999){item.qty=Math.min(999,Math.max(1,Math.round(item.qty)||1));setSystemHint("Menge höchstens 999","warn")}
   quickQuantityKey=item.key;
   quickQuantityLastAt=now;
   renderCart();
