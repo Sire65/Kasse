@@ -1,8 +1,9 @@
 (function (global) {
   'use strict';
+  // 0.5.5 (r180, elfte Prüfung): „Ist-Zeiten übernehmen“ meldet Erfolg und Fehlschlag selbst in der Meldezeile.
   // 0.5.4 (r140, Paket E12): Die Kennung blieb seit r120 auf 0.5.1 stehen, während sich die Datei änderte (Build-Tag 0.5.2 in r137,
   // 0.5.3 in r139). Jetzt stimmen Kennung, Build-Tag und Release-Manifest wieder überein (0.5.4, kein REL-005).
-  const VERSION = '0.5.4', CONFIG_KEY = 'kcm_time_clock_config_v1', PEOPLE_KEY = 'kcm_time_clock_people_v1', EVENTS_KEY = 'kcm_time_clock_events_v1';
+  const VERSION = '0.5.5', CONFIG_KEY = 'kcm_time_clock_config_v1', PEOPLE_KEY = 'kcm_time_clock_people_v1', EVENTS_KEY = 'kcm_time_clock_events_v1';
   // Teil B der Dienstzeiten: die Kassen melden ihre Buchungen laufend an den Manager-Dienst
   // (Loopback 47392, /zeiterfassung/melden). Bisher landeten sie dort in der Datenbank und
   // BLIEBEN LIEGEN - diese Seite kannte nur den Weg ueber eine von Hand ausgetauschte Datei.
@@ -442,7 +443,8 @@
         if (payload.schema !== 'KC_TIME_CLOCK_EVENT_DELTA_V1' || !Array.isArray(payload.events)) throw new Error('Die Datei ist kein Zeiterfassungs-Delta.');
         const merged = core.mergeEvents(events, payload.events); events = merged.events; save(); render();
         tell(`${merged.added} neue Zeitereignisse wurden übernommen; Dubletten wurden ignoriert.`);
-      } catch (error) { tell(error.message, 'warn'); }
+        global.KCManagerMessages?.[merged.added ? 'success' : 'info']?.(`${merged.added} neue Zeitereignisse wurden übernommen; Dubletten wurden ignoriert.`);
+      } catch (error) { tell(error.message, 'warn'); /* KC-PRUEFUNG-ELF: ohne Datei oder mit falscher Datei meldete die Leiste „Aktion wurde ausgeführt“ */ global.KCManagerMessages?.warning?.(`Ist-Zeiten nicht übernommen: ${error.message}`); }
     };
     document.getElementById('tcAbrufJetzt').onclick = async () => {
       zeigeAbrufStand('Wird abgerufen …', '');

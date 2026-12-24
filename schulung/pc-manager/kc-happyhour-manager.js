@@ -19,7 +19,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = '0.1.3';
+  const VERSION = '0.1.4';
   const el = (id) => document.getElementById(id);
   const HH = () => global.KCHappyHour;
   const geld = (n) => new Intl.NumberFormat('de-DE', {style: 'currency', currency: 'EUR'}).format(Number(n) || 0);
@@ -175,22 +175,28 @@
     return reihen.join('');
   }
 
-  function zeichne() {
+  // KC-PRUEFUNG-ELF: „+ Tag hinzufügen“ und „Zeile entfernen“ speicherten sofort und ungeprüft. Sie ändern jetzt nur das
+  // Formular: zeichne(entwurf) zeichnet die Eingabefelder aus dem ungespeicherten Entwurf, der Kopf („läuft gerade“)
+  // zeigt weiter den gespeicherten Plan. entwurfOffen hält das automatische Neuzeichnen an, bis gespeichert ist.
+  let ungespeichert = false, entwurfOffen = false;
+  function zeichne(entwurf) {
     const koerper = el('kcHappyHourBody');
     if (!koerper) return;
-    const plan = planLesen();
+    const gespeichert = planLesen();
+    entwurfOffen = !!(entwurf && typeof entwurf === 'object' && Array.isArray(entwurf.ausnahmen));
+    const plan = entwurfOffen ? {aktiv: entwurf.aktiv === true, zeitraum: {von: entwurf.zeitraum?.von || '', bis: entwurf.zeitraum?.bis || ''}, standard: entwurf.standard || [], ausnahmen: entwurf.ausnahmen} : gespeichert;
     const artikel = global.articles || [];
     const teilnehmer = HH().teilnehmer(artikel);
     const angehakt = artikel.filter((a) => a && a.hhAktiv === true);
-    const jetzt = HH().laeuftGerade(plan, new Date());
-    const heute = HH().fensterFuerTag(plan, new Date());
+    const jetzt = HH().laeuftGerade(gespeichert, new Date());
+    const heute = HH().fensterFuerTag(gespeichert, new Date());
     const pruefung = HH().pruefePlan(plan);
 
     koerper.innerHTML = `
       <div class="hh-jetzt ${jetzt.aktiv ? 'hh-jetzt-an' : ''}">
         <b>${jetzt.aktiv
           ? `Die Happy Hour läuft gerade – bis ${esc(jetzt.fenster.bis)} Uhr.`
-          : (plan.aktiv ? 'Die Happy Hour läuft gerade nicht.' : 'Die Happy Hour ist ausgeschaltet.')}</b>
+          : (gespeichert.aktiv ? 'Die Happy Hour läuft gerade nicht.' : 'Die Happy Hour ist ausgeschaltet.')}</b>
         <span>Heute gilt: ${esc(HH().fensterText(heute))}${jetzt.naechstes ? ` · nächstes Fenster ab ${esc(jetzt.naechstes.von)} Uhr` : ''}</span>
       </div>
 
@@ -267,12 +273,13 @@
       }
       return raus;
     };
-    const ausFormular = () => {
+    // alleZeilen = true: auch Zeilen ohne Datum (für das Formular und die Prüfung vor dem Speichern).
+    const ausFormular = (alleZeilen) => {
       const ausnahmen = [...koerper.querySelectorAll('[data-hh="ausnahmeDatum"]')].map((feld) => {
         const nr = feld.dataset.tag;
         const aus = koerper.querySelector(`[data-hh="ausnahmeAus"][data-tag="${nr}"]`)?.checked === true;
         return aus ? {datum: feld.value, aus: true} : {datum: feld.value, fenster: sammleFenster('ausnahme', nr)};
-      }).filter((a) => a.datum);
+      }).filter((a) => alleZeilen || a.datum);
       return {
         aktiv: el('hhAktiv').checked,
         zeitraum: {von: el('hhVon').value, bis: el('hhBis').value},
@@ -284,24 +291,36 @@
     el('hhSpeichern').onclick = () => {
       const entwurf = ausFormular();
       const pruef = HH().pruefePlan(entwurf);
-      if (!pruef.ok) { alert('Der Zeitplan wurde NICHT gespeichert:\n\n' + pruef.fehler.join('\n')); return; }
+      // KC-PRUEFUNG-ELF: Was das Speichern still verworfen hätte, wird jetzt gemeldet – leere oder halb ausgefüllte
+      // Ausnahmezeilen, zwei Ausnahmen für denselben Tag, und ungültige Zeiten auch bei ausgeschalteter Happy Hour.
+      const eigene = [], gesehen = new Set();
+      ausFormular(true).ausnahmen.forEach((a, i) => {
+        const zeiten = !a.aus && Array.isArray(a.fenster) && a.fenster.length > 0;
+        if (!a.datum) { eigene.push(a.aus || zeiten ? `Einzelne Tage, ${i + 1}. Zeile: bitte das Datum eintragen.` : `Einzelne Tage, ${i + 1}. Zeile ist leer. Bitte das Datum eintragen oder die Zeile entfernen.`); return; }
+        if (gesehen.has(a.datum)) eigene.push(`Für den ${a.datum} gibt es mehr als eine Ausnahme. Bitte nur eine Zeile je Tag eintragen.`);
+        gesehen.add(a.datum);
+        if (!a.aus && !zeiten) eigene.push(`Ausnahme am ${a.datum}: es ist weder „keine Happy Hour an dem Tag“ angehakt noch eine Uhrzeit eingetragen. Bitte eines von beiden eintragen oder die Zeile entfernen.`);
+      });
+      if (!entwurf.aktiv) eigene.push(...HH().pruefePlan({...entwurf, aktiv: true}).fehler.filter((f) => /^(Standardzeiten|Ausnahme am )/.test(f)));
+      const fehler = [...pruef.fehler, ...eigene.filter((f) => !pruef.fehler.includes(f))];
+      if (fehler.length) { alert('Der Zeitplan wurde NICHT gespeichert:\n\n' + fehler.join('\n')); return; }
       if (!planSchreiben(HH().normalisiere(entwurf))) { alert('Der Zeitplan konnte nicht gespeichert werden.'); return; }
       zeichne();
       const stand = el('hhStand');
       if (stand) stand.textContent = 'Gespeichert um ' + new Date().toLocaleTimeString('de-DE') + ' – bitte noch an die Kassen senden.';
     };
     el('hhAusnahmeNeu').onclick = () => {
-      const entwurf = ausFormular();
-      entwurf.ausnahmen.push({datum: el('hhVon').value || HH().alsDatum(new Date()), fenster: []});
-      planSchreiben(HH().normalisiere({...entwurf, ausnahmen: entwurf.ausnahmen.map((a) => (a.fenster && !a.fenster.length && !a.aus ? {...a, aus: true} : a))}));
-      zeichne();
+      // KC-PRUEFUNG-ELF: nur eine leere Zeile ins Formular – gespeichert (und geprüft) wird erst über „Zeitplan speichern“.
+      const entwurf = ausFormular(true);
+      entwurf.ausnahmen.push({datum: '', fenster: []});
+      zeichne(entwurf);
     };
     koerper.querySelectorAll('[data-hh="ausnahmeWeg"]').forEach((knopf) => {
       knopf.onclick = () => {
-        const entwurf = ausFormular();
+        // KC-PRUEFUNG-ELF: Zeilen ohne Datum zählen mit (sonst traf „Zeile entfernen“ die falsche Zeile); entfernt wird nur im Formular.
+        const entwurf = ausFormular(true);
         entwurf.ausnahmen.splice(Number(knopf.dataset.tag), 1);
-        planSchreiben(HH().normalisiere(entwurf));
-        zeichne();
+        zeichne(entwurf);
       };
     });
     koerper.querySelectorAll('[data-hh="ausnahmeAus"]').forEach((box) => {
@@ -347,9 +366,9 @@
     // Die Anzeige "läuft gerade" soll stimmen, ohne dass man neu lädt.
     // r179 (Prüfung 10): Das Neuzeichnen alle 30 Sekunden setzte ungespeicherte Eingaben (Haken, Zeiten, Datum) zurück.
     // Es läuft nur noch, wenn die Seite offen ist und seit dem letzten Zeichnen nichts eingegeben wurde.
-    let ungespeichert = false;
+    // KC-PRUEFUNG-ELF: ein im Formular hinzugefügter/entfernter Tag gilt ebenfalls als ungespeicherte Eingabe (entwurfOffen).
     ['input', 'change'].forEach((art) => bereich.addEventListener(art, () => { ungespeichert = true; }, true));
-    el('kcHappyHourBody') && new MutationObserver(() => { ungespeichert = false; }).observe(el('kcHappyHourBody'), { childList: true });
+    el('kcHappyHourBody') && new MutationObserver(() => { ungespeichert = entwurfOffen; }).observe(el('kcHappyHourBody'), { childList: true });
     setInterval(() => { if (!bereich.hidden && bereich.classList.contains('active') && !ungespeichert) zeichne(); }, 30000);
   }
 

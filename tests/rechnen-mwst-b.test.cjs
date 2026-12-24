@@ -43,7 +43,7 @@ console.log('— Kerne —');
   const L = csv('lines.csv'), LV = csv('lines_vat.csv');
   const zwei = (v) => (Math.round(Number(String(v || '0').replace(',', '.')) * 100) / 100).toFixed(2).replace('.', ',');
   const gv = (id) => L.filter((z) => z.BON_ID === id).map((z) => `${z.GV_TYP}:${zwei((LV.find((q) => q.BON_ID === id && q.POS_ZEILE === z.POS_ZEILE) || {}).POS_BRUTTO)}`).join(',');
-  pr('Export-Kern 1.5.2, Schulung gleich', K.VERSION === '1.5.2' && lies('schulung/cores/dsfinvk-export-core/dsfinvk-export-core.js') === lies('cores/dsfinvk-export-core/dsfinvk-export-core.js'));
+  pr('Export-Kern 1.5.3, Schulung gleich', K.VERSION === '1.5.3' && lies('schulung/cores/dsfinvk-export-core/dsfinvk-export-core.js') === lies('cores/dsfinvk-export-core/dsfinvk-export-core.js'));
   pr('Export: Trinkgeld ist TrinkgeldAN (Schlüssel 5), kein „Steuersatz unbekannt“', gv('T1') === 'TrinkgeldAN:0,50' && !x.bericht.befunde.some((q) => q.code === 'STEUERSATZ-UNBEKANNT') && LV.find((q) => q.BON_ID === 'T1')?.UST_SCHLUESSEL === '5', JSON.stringify(x.bericht.befunde.filter((q) => q.stufe === 'fehler').map((q) => q.code + ':' + (q.anzahl || ''))));
   pr('Export: Pfandrückgabe = PfandRueckzahlung −2,00 · ihr Storno = PfandRueckzahlung +2,00 (nicht „Pfand“)', gv('R1') === 'PfandRueckzahlung:-2,00' && gv('R1S') === 'PfandRueckzahlung:2,00', `${gv('R1')} / ${gv('R1S')}`);
   pr('Export: Pfand-Verkauf = Pfand +2,00 · sein Storno = Pfand −2,00 (nicht „PfandRueckzahlung“)', gv('P1') === 'Pfand:2,00' && gv('P1S') === 'Pfand:-2,00', `${gv('P1')} / ${gv('P1S')}`);

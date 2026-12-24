@@ -12,7 +12,7 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.5.2",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.5.3",TAXONOMIE="2.4",WAEHRUNG="EUR";
   // 1.5.0 (KC-KASSE-BON-PFLICHTANGABEN, r170): Entnahme „Bank / Tresor“ = GV_TYP Geldtransit, Schlüssel 5 (DSFinV-K 2.4: „hat aus
   //   umsatzsteuerlicher Sicht keine Relevanz“). Alle anderen Gründe bleiben Auszahlung (Steuer je Sachverhalt, Steuerberater).
   //   Neu: vorgangsdaten() = processData nach Anhang I aus derselben Aufbereitung - Signatur und Export nennen dieselben Beträge.
@@ -117,7 +117,7 @@
       const qty=num(it.qty),voll=istZahl(it.lineTotal)?Number(it.lineTotal):istZahl(it.betrag)?Number(it.betrag):num(it.price)*qty;
       const basis={artNr:String(it.id||""),text:it.name||"",gruppe:it.category||"",menge:qty};
       if(it.voucherCredit||it.gutschein){dazu({...basis,gv:"MehrzweckgutscheinEinloesung",schluessel:5,brutto:r2(voll),gutscheinNr:it.voucherCredit?.code||it.gutscheinNr||"",menge:1});continue}
-      if(it.discountLine||it.category==="Rabatt"||it.category==="Positionsrabatt"){pos.push({...basis,gv:"Rabatt",brutto:r2(voll),menge:1,rabatt:true,quelle:it.sourceItemKey||null,auf:Number.isInteger(it.rabattAuf)?it.rabattAuf:null,quellen:Array.isArray(it.sourceItemKeys)&&it.sourceItemKeys.length?it.sourceItemKeys.map(String):null,aufListe:Array.isArray(it.rabattAufListe)&&it.rabattAufListe.length?it.rabattAufListe:null});continue}
+      if(it.discountLine||it.category==="Rabatt"||it.category==="Positionsrabatt"){pos.push({...basis,gv:"Rabatt",brutto:r2(voll),menge:1,rabatt:true,zeile,quelle:it.sourceItemKey||null,auf:Number.isInteger(it.rabattAuf)?it.rabattAuf:null,quellen:Array.isArray(it.sourceItemKeys)&&it.sourceItemKeys.length?it.sourceItemKeys.map(String):null,aufListe:Array.isArray(it.rabattAufListe)&&it.rabattAufListe.length?it.rabattAufListe:null});continue}
       const jeStueck=Array.isArray(it.deposits)?it.deposits.reduce((s,d)=>s+num(d?.price),0):num(it.pfand);
       const pfand=pfandImBetrag&&jeStueck&&(istZahl(it.lineTotal)||istZahl(it.betrag))?r2(jeStueck*qty):0,ware=r2(voll-pfand);
       if(istPfandName(it)&&!pfand){const original=typ==="reversal"?-ware:ware;dazu({...basis,gv:original<0?"PfandRueckzahlung":"Pfand",schluessel:schluesselFuer(it),brutto:ware});continue}
@@ -132,9 +132,14 @@
     }
     // Rabatt: Steuerschlüssel der rabattierten Ware. Betrifft er Ware mit verschiedenen Sätzen, ist er nicht bestimmbar (7).
     // 1.3.0: Betrifft er Ware mit verschiedenen (bekannten) Sätzen, wird er anteilig aufgeteilt - wie auf dem Bon.
+    let kernZeilen;
     for(const p of pos.filter(x=>x.rabatt)){
       let ziel=p.auf!==null&&p.auf!==undefined?waren.filter(w=>w.zeile===p.auf):p.quelle?waren.filter(w=>w.key===p.quelle):p.aufListe?waren.filter(w=>p.aufListe.includes(w.zeile)):p.quellen?waren.filter(w=>w.key!==null&&p.quellen.includes(String(w.key))):waren;if(!ziel.length)ziel=waren;   /* r173: Bon-Rabatt nur auf seine Zeilen */
       const s=new Set(ziel.map(w=>w.schluessel));
+      // 1.5.3 (r180, elfte Prüfung): die Aufteilung des Rabatts vom MwSt-Kern übernehmen (dieselbe, die Kasse und PC-Manager zeigen).
+      // Die eigene Neuverteilung unten konnte bei gleichen Rundungsresten einen Cent anders zwischen 19 % und 7 % legen.
+      if(s.size>1&&!s.has(7)&&M&&typeof M.bonCent==="function"){let kern=null;try{if(kernZeilen===undefined)kernZeilen=M.bonCent(bon).zeilen||null;const z=(kernZeilen||[]).find(x=>x.rabatt&&x.index===p.zeile);if(z&&!z.anteile.has(null)){const e=[...z.anteile.entries()].filter(([,c])=>c).map(([satz,c])=>[schluesselAusSatz(satz),c]);if(e.length&&e.every(([k])=>s.has(k))&&e.reduce((a,[,c])=>a+c,0)===Math.round(p.brutto*100))kern=e}}catch(err){kern=null}
+        if(kern){const je=new Map();kern.forEach(([k,c])=>je.set(k,(je.get(k)||0)+c));const teile=[...je.entries()].map(([k,c])=>({...p,text:`${p.text} (Anteil ${UST[k]?String(UST[k][0]).replace(".",","):""} %)`,schluessel:k,brutto:r2(c/100)}));pos.splice(pos.indexOf(p),1,...teile);continue}}
       if(s.size>1&&!s.has(7)&&M){const g=new Map();ziel.forEach(w=>g.set(w.schluessel,(g.get(w.schluessel)||0)+Math.abs(Math.round(w.brutto*100))));
         const m=M.verteilen(Math.round(p.brutto*100),[...g.entries()]);
         if(m){const teile=[...m.entries()].filter(([,c])=>c).map(([k,c])=>({...p,text:`${p.text} (Anteil ${UST[k]?String(UST[k][0]).replace(".",","):""} %)`,schluessel:k,brutto:r2(c/100)}));pos.splice(pos.indexOf(p),1,...teile);continue}}

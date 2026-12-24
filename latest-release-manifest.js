@@ -11,7 +11,7 @@
     uiSchemaVersion: '0.31.3.6-r18-ui.1',
     releaseDate: '2026-07-24',
     status: 'Candidate',
-    stand: Object.freeze({ nummer: 179, kasseBuild: '0.31.3.6-r179-pruefung-zehn', datum: '2026-12-24' }),
+    stand: Object.freeze({ nummer: 180, kasseBuild: '0.31.3.6-r180-pruefung-elf', datum: '2026-12-24' }),
     releaseName: 'Frei positionierte Symbole auf Bau- und TV-Bildschirm sowie eindeutige Auftragscodes',
     priority: Object.freeze({ component: 'tv-presentation-manager', label: 'TV-Präsentation im Manager', freezeOtherFeatures: true }),
     components: Object.freeze({
@@ -31,7 +31,7 @@
       eventProgramTuvRules: Object.freeze({ requiredVersion: '1.0.0', label: 'TÜV-Regelsatz Programmübergabe' }),
       christmasPresentationTemplate: Object.freeze({ requiredVersion: '1.3.0', label: 'Weihnachtsmarkt-Vorlage mit bestätigter Mitglieder-Fotozuordnung', runtimeRequired: true }),
       timeClockCore: Object.freeze({ requiredVersion: '0.2.0', label: 'Studio TimeClockCore' }),
-      timeClockManager: Object.freeze({ requiredVersion: '0.5.4', label: 'Zeiterfassung im PC-Manager' }),
+      timeClockManager: Object.freeze({ requiredVersion: '0.5.5', label: 'Zeiterfassung im PC-Manager' }),
       timeClockDutyRosterAdapter: Object.freeze({ requiredVersion: '0.2.0', label: 'Dienstplan Soll-/Ist-Schnittstelle' }),
       timeClockPOS: Object.freeze({ requiredVersion: '0.1.1', label: 'Schnellerfassung an der Kasse mit Candidate-Testzugang', runtimeRequired: false }),
       recipeManager: Object.freeze({ requiredVersion: '0.2.1', label: 'Rezepturpflege mit Grünkohl-/Sauerkraut-Arbeitsständen' }),
@@ -49,6 +49,6 @@
     sourceOfTruth: 'latest-release-manifest.js',
     sourceRelease: 'KC_MarktKasse_Suite_V0_31_3_6_Repair_15_Fluid_Text_Input_Candidate',
     updatedAt: '2026-09-18T17:58:00+02:00',
-    update: Object.freeze({ schema: 'KC_UPDATE_V1', buildId: 2026122401, channel: 'candidate', source: 'github-main', checkUrl: 'https://raw.githubusercontent.com/Sire65/Kasse/main/latest-release-manifest.json' })
+    update: Object.freeze({ schema: 'KC_UPDATE_V1', buildId: 2026122402, channel: 'candidate', source: 'github-main', checkUrl: 'https://raw.githubusercontent.com/Sire65/Kasse/main/latest-release-manifest.json' })
   });
 })(window);

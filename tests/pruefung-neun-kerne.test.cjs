@@ -15,13 +15,13 @@ for (const d of ['pos', 'schulung/pos']) {
   const r = fn([{ id: 'a' }, { complaint: { bonTransactionId: 'u1', reference: '000007' } }, { complaint: { bonTransactionId: 'u1', reference: '000007' } }, { complaint: { bonTransactionId: 'u2', reference: '000009' } }, { complaint: { reason: 'ohne Bon' } }]);
   pr(`${d}: zwei Original-Bons, jeder einmal; Bon ohne Reklamation bleibt ohne Feld`, r.complaintOfIds === 'u1,u2' && r.complaintOfBons === '000007, 000009' && JSON.stringify(fn([{ id: 'a' }])) === '{}', JSON.stringify(r));
 }
-for (const d of ['pc-manager', 'schulung/pc-manager']) pr(`${d}: lädt Kerne 0.5.9 / 1.5.2`, ['sales-import-core.js?build=0.5.9', 'dsfinvk-export-core.js?build=1.5.2'].every((x) => lies(d + '/index.html').includes(x)));
+for (const d of ['pc-manager', 'schulung/pc-manager']) pr(`${d}: lädt Kerne 0.5.9 / 1.5.3`, ['sales-import-core.js?build=0.5.9', 'dsfinvk-export-core.js?build=1.5.3'].every((x) => lies(d + '/index.html').includes(x)));
 for (const k of ['sales-import-core', 'dsfinvk-export-core']) pr(`${k}: Schulung hat denselben Kern`, lies(`cores/${k}/${k}.js`) === lies(`schulung/cores/${k}/${k}.js`));
 pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-neun-kerne.test.cjs'));
 
 global.window = global; require('../cores/sales-import-core/sales-import-core.js');
 const C = global.KCSalesImportCore, F = require('./fixtures/dsfinvk-beispiel.js'), K = require('../cores/dsfinvk-export-core/dsfinvk-export-core.js'), V = require('../cores/dsfinvk-export-core/dsfinvk-vorgabe-2-4.js');
-pr('Versionen 0.5.9 / 1.5.2', C.VERSION === '0.5.9' && K.VERSION === '1.5.2', `${C.VERSION} / ${K.VERSION}`);
+pr('Versionen 0.5.9 / 1.5.3', C.VERSION === '0.5.9' && K.VERSION === '1.5.3', `${C.VERSION} / ${K.VERSION}`);
 const orig = F.BONS.find((b) => (b.type || 'sale') === 'sale' && !b.training && (b.items || []).some((i) => Number(i.price) > 0)), ware = orig.items.find((i) => Number(i.price) > 0);
 const rek = { ...orig, transactionId: 'rek-p9', bon: '000900', bonNumber: '000900', method: 'cash', payment: 'cash', total: -Number(ware.price), due: -Number(ware.price), grossDue: -Number(ware.price),
   complaintOfIds: orig.transactionId, complaintOfBons: String(orig.bon), items: [{ key: 'r1', id: 'REFUND-' + ware.id, name: 'Reklamation · ' + ware.name, qty: 1, price: -Number(ware.price), lineTotal: -Number(ware.price), taxRate: ware.taxRate, category: 'Reklamation', refund: true, complaint: { reason: 'Kalt', reference: String(orig.bon), bonTransactionId: orig.transactionId } }] };
