@@ -199,7 +199,7 @@ jobs:
   # 18.12.2026: eigener Job, läuft parallel zu "betrieb". Im selben Job hätten diese Tests die 45-Minuten-Grenze gerissen.
   pruefung:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45 # 22.12.2026: PR #253 lief 28 Min., mit den Tests zu r163–r166 bei 30 abgebrochen (kein Testfehler) → 45
+    timeout-minutes: 60 # 24.12.2026: mit den Tests zu r178/r179 auf main bei 45:10 abgebrochen (kein Testfehler) → 60 · 22.12.2026: PR #253 lief 28 Min., mit den Tests zu r163–r166 bei 30 abgebrochen (kein Testfehler) → 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
