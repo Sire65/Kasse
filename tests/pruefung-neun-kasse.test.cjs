@@ -30,7 +30,7 @@ const pfandText = (t) => { if (t.depositRule === 'manual') return 'nichts'; cons
   for (const d of ['pos', 'schulung/pos']) {
     const app = H.lies(d + '/app.js'), rek = H.lies(d + '/kc-reklamation.js');
     pr(`${d}: Kennungen und „r178, Prüfung 9“ im Programm`, ['KC-STORNO-NACH-REKLAMATION', 'KC-REKLAMATION-BON-GESPERRT', 'KC-REKLAMATION-VOR-DEM-BUCHEN', 'KC-REKLAMATION-KOMBI-STEUERSATZ', 'KC-REKLAMATION-GUTSCHEIN-NICHT-BAR', 'KC-REKLAMATION-RABATT-CENTGENAU', 'KC-REKLAMATION-STEUERSATZ-VOM-BON'].every((k) => app.includes(k)) && ['KC-REKLAMATION-GUTSCHEIN-NICHT-BAR', 'KC-REKLAMATION-BON-SUCHE', 'KC-REKLAMATION-FENSTER-KEINE-RUHEPAUSE'].every((k) => rek.includes(k)) && app.includes('r178, Prüfung 9') && rek.includes('r178, Prüfung 9'));
-    pr(`${d}: Reklamation 0.4.1 im Modul`, rek.includes("version: '0.4.1'"));
+    pr(`${d}: Reklamation 0.4.2 im Modul`, rek.includes("version: '0.4.2'"));
   }
   pr('Schulungskasse hat denselben Programmtext (Reklamation)', H.lies('pos/kc-reklamation.js') === H.lies('schulung/pos/kc-reklamation.js'));
 

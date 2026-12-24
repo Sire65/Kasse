@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 23.12.2026, Programmstand in diesem Repo: r178** (`0.31.3.6-r178-pruefung-neun`, noch nicht eingespielt; r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 24.12.2026, Programmstand in diesem Repo: r179** (`0.31.3.6-r179-pruefung-zehn`, noch nicht eingespielt; r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -22,7 +22,11 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r177 (PR #269): Korrekturen aus der achten Prüfung (PC-Manager). Einzelheiten: `PRUEFUNG_ACHT.md`
 - [x] r177 eingespielt (PR #269, 23.12.)
 - [x] r178: Korrekturen aus der neunten Prüfung (Kasse und PC-Manager). Einzelheiten: `PRUEFUNG_NEUN.md`
-- [ ] r178 einspielen (Freigabe des Betreibers fehlt noch)
+- [x] r178 eingespielt (PR #270, 23.12.)
+- [x] r179: Korrekturen aus der zehnten Prüfung (Kasse und PC-Manager). Einzelheiten: `PRUEFUNG_ZEHN.md`
+- [ ] r179 einspielen (Freigabe des Betreibers fehlt noch)
+- [ ] Am Stand prüfen (r179): Bon mit Erstattungszeile über SONDER → PERSONAL buchen (muss abgelehnt werden)
+- [ ] Tests mit festem Port 47502 auf freie Ports umstellen (stoßen auf dem Prüfrechner gelegentlich zusammen, `PRUEFUNG_ZEHN.md`)
 - [ ] Am Stand prüfen (r178): Bon mit Gutschein-Anteil reklamieren; reklamierten Bon stornieren (muss abgelehnt werden); Artikel einer Kombi löschen – Kombi fehlt an der Kasse
 - [ ] Update-Verfahren (r176): zweites Fenster blockiert, Wechsel bis zu fünf Minuten, kein Update über http (`PRUEFUNG_NEUN.md`, „Nicht behoben“)
 - [ ] TSE über Cloud (r174): Befunde T1 bis T11 aus `PRUEFUNG_ACHT.md` vor dem Einschalten beheben (der Schalter ist aus; für den laufenden Betrieb ohne Wirkung)

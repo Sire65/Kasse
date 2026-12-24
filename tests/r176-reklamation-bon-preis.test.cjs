@@ -13,7 +13,7 @@ const pr = H.pruefer(8);
 
 (async () => {
   for (const d of ['pos', 'schulung/pos']) {
-    pr(`${d}: Reklamation 0.4.1 in Modul, Seite und Zwischenspeicher`, H.lies(d + '/kc-reklamation.js').includes("version: '0.4.1'") && H.lies(d + '/index.html').includes('kc-reklamation.js?build=0.4.1') && H.lies(d + '/service-worker.js').includes('kc-reklamation.js?build=0.4.1'));
+    pr(`${d}: Reklamation 0.4.2 in Modul, Seite und Zwischenspeicher`, H.lies(d + '/kc-reklamation.js').includes("version: '0.4.2'") && H.lies(d + '/index.html').includes('kc-reklamation.js?build=0.4.2') && H.lies(d + '/service-worker.js').includes('kc-reklamation.js?build=0.4.2'));
     pr(`${d}: Feature-ID im Programm`, H.lies(d + '/app.js').includes('KC-REKLAMATION-BON-PREIS') && H.lies(d + '/kc-reklamation.js').includes('KC-REKLAMATION-BON-PREIS'));
   }
   pr('Test läuft in der Kassen-Prüfung (CI)', H.lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/r176-reklamation-bon-preis.test.cjs'));

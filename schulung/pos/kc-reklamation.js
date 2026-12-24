@@ -21,6 +21,7 @@
  * reklamiert) lässt sich nicht antippen. Ohne Bon bleibt der bisherige Weg (heutiger Normalpreis oder ½-Preis).
  * Gerechnet wird in app.js (kcReklamationBons, kcReklamationBonZeilen).
  *
+ * 0.4.2 (r179, Prüfung 10): Bon-Liste je Durchlauf nur einmal holen (träge bei mehreren Tausend Bons).
  * 0.4.1 (r178, Prüfung 9):
  *  K3 KC-REKLAMATION-GUTSCHEIN-NICHT-BAR (Entscheidung Betreiber 23.12.2026: „Gutschein-Anteil nicht bar erstatten“): Am gewählten Bon,
  *     in der Bon-Liste und an jeder Kachel steht, was mit Gutschein bezahlt wurde; bar zurück geht nur der Rest. Ein ganz mit
@@ -44,7 +45,10 @@
   // KC-REKLAMATION-BON-PREIS: gewählter Bon des Kunden ({id, bon, time, due}) und die Menge je Bon-Zeile.
   let bonWahl = null, bonListeOffen = false, bonSuche = '';
   const bonAuswahl = new Map();   // Schlüssel der Bon-Zeile -> Menge
-  function bons() { try { return kcReklamationBons(); } catch (e) { return []; } }
+  // r179 (Prüfung 10): Ein Neuzeichnen fragte die Bon-Liste mehrfach ab (jedes Mal über alle Bons). Innerhalb EINES
+  // Durchlaufs wird sie jetzt einmal geholt; der Merker gilt nur bis zum Ende des laufenden Schritts (Mikrotask).
+  let bonsMerker = null;
+  function bons() { if (bonsMerker) return bonsMerker; try { bonsMerker = kcReklamationBons(); } catch (e) { bonsMerker = []; } Promise.resolve().then(() => { bonsMerker = null; }); return bonsMerker; }
   function bonZeilen() { if (!bonWahl) return []; const b = bons().find((x) => x.id === bonWahl.id); return b ? b.zeilen : []; }
   const bonNr = (b) => String(b.bon || '').padStart(6, '0');
   const uhr = (t) => { try { return new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
@@ -406,5 +410,5 @@
   }
 
   // r142 (G12): die Versionsangabe stand seit 0.3.0 still, die Ladekennung (?build=) ging bis 0.3.2 - jetzt gleich (0.3.3).
-  global.KCReklamation = { version: '0.4.1', oeffnen, schliessen };
+  global.KCReklamation = { version: '0.4.2', oeffnen, schliessen };
 })(window);

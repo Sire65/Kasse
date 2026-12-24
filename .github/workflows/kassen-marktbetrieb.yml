@@ -267,6 +267,8 @@ jobs:
           node tests/pruefung-neun-kasse.test.cjs
           node tests/pruefung-neun-kombi.test.cjs
           node tests/pruefung-neun-kerne.test.cjs
+          node tests/pruefung-zehn-kasse.test.cjs
+          node tests/pruefung-zehn-manager.test.cjs
           node tests/r176-reklamation-bon-preis.test.cjs
           node tests/r176-manager-entscheidungen.test.cjs
           node tests/r176-update-atomar.test.cjs

@@ -19,7 +19,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = '0.1.2';
+  const VERSION = '0.1.3';
   const el = (id) => document.getElementById(id);
   const HH = () => global.KCHappyHour;
   const geld = (n) => new Intl.NumberFormat('de-DE', {style: 'currency', currency: 'EUR'}).format(Number(n) || 0);
@@ -345,7 +345,12 @@
       zeichne();
     };
     // Die Anzeige "läuft gerade" soll stimmen, ohne dass man neu lädt.
-    setInterval(() => { if (!bereich.hidden) zeichne(); }, 30000);
+    // r179 (Prüfung 10): Das Neuzeichnen alle 30 Sekunden setzte ungespeicherte Eingaben (Haken, Zeiten, Datum) zurück.
+    // Es läuft nur noch, wenn die Seite offen ist und seit dem letzten Zeichnen nichts eingegeben wurde.
+    let ungespeichert = false;
+    ['input', 'change'].forEach((art) => bereich.addEventListener(art, () => { ungespeichert = true; }, true));
+    el('kcHappyHourBody') && new MutationObserver(() => { ungespeichert = false; }).observe(el('kcHappyHourBody'), { childList: true });
+    setInterval(() => { if (!bereich.hidden && bereich.classList.contains('active') && !ungespeichert) zeichne(); }, 30000);
   }
 
   function start() {
