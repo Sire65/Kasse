@@ -60,10 +60,10 @@ console.log('— Quelltext und Kerne —');
     pr('G11a Verkaufstafel 1.0.1: gekürzter Bon ab r142 ohne Hinweis, älterer mit Hinweis', VT && VT.VERSION === '1.0.1' && gekuerzt(2) === 0 && gekuerzt(true) === 1 && lies('pc-manager/index.html').includes('kc-verkaufstafel.js?build=1.0.1'), `${gekuerzt(2)}/${gekuerzt(true)}`); }
 
   // Versionen und Einbindung
-  pr('G11b Dashboard 0.1.3 = Manifest (kein REL-005), Schulung gleich', ['latest-release-manifest.json', 'schulung/latest-release-manifest.json'].every((m) => JSON.parse(lies(m)).components.managerSalesInventoryDashboard.requiredVersion === '0.1.3')
-    && ['latest-release-manifest.js', 'schulung/latest-release-manifest.js'].every((m) => lies(m).includes("managerSalesInventoryDashboard: Object.freeze({ requiredVersion: '0.1.3'"))
-    && lies('pc-manager/manager-sales-inventory-dashboard.js').includes('const VERSION="0.1.3"') && lies('schulung/pc-manager/manager-sales-inventory-dashboard.js') === lies('pc-manager/manager-sales-inventory-dashboard.js')
-    && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('manager-sales-inventory-dashboard.js?build=0.1.3')));
+  pr('G11b Dashboard 0.1.4 = Manifest (kein REL-005), Schulung gleich', ['latest-release-manifest.json', 'schulung/latest-release-manifest.json'].every((m) => JSON.parse(lies(m)).components.managerSalesInventoryDashboard.requiredVersion === '0.1.4')
+    && ['latest-release-manifest.js', 'schulung/latest-release-manifest.js'].every((m) => lies(m).includes("managerSalesInventoryDashboard: Object.freeze({ requiredVersion: '0.1.4'"))
+    && lies('pc-manager/manager-sales-inventory-dashboard.js').includes('const VERSION="0.1.4"') && lies('schulung/pc-manager/manager-sales-inventory-dashboard.js') === lies('pc-manager/manager-sales-inventory-dashboard.js')
+    && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('manager-sales-inventory-dashboard.js?build=0.1.4')));
   pr('G11e MwSt-Manager 1.0.3 mit Bediener-Filter, Schulung gleich', lies('pc-manager/kc-mwst-manager.js').includes("const VERSION = '1.0.4'") && lies('schulung/pc-manager/kc-mwst-manager.js') === lies('pc-manager/kc-mwst-manager.js')
     && ['pc-manager', 'schulung/pc-manager'].every((x) => lies(x + '/index.html').includes('kc-mwst-manager.js?build=1.0.4')));
   pr('G5 .kcpos-Datei (Kasse und Schulung) nutzt kassenArtikel', ['pc-manager/app.js', 'schulung/pc-manager/app.js'].every((x) => lies(x).includes('groups,articles:kassenArtikel(articles),accounts}')));

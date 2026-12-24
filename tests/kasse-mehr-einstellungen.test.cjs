@@ -137,7 +137,7 @@ const BILD = process.env.BILD || '';
       await c.close();
     }
     for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennungen in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => { const t = fs.readFileSync(path.join(W, d, x), 'utf8');
-      return ['app.js?build=0.31.3.6-r180-pruefung-elf', 'kc-bedienung-farbig.js?build=0.2.0', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-ansicht-umschalter.js?build=0.1.2', 'kc-oberflaechen-anwenden.js?build=0.9.28'].every((k) => t.includes(k)); }));
+      return ['app.js?build=0.31.3.6-r181-elf-rest', 'kc-bedienung-farbig.js?build=0.2.0', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-ansicht-umschalter.js?build=0.1.2', 'kc-oberflaechen-anwenden.js?build=0.9.28'].every((k) => t.includes(k)); }));
   } finally { await b.close(); s.close(); }
   console.log(f ? `FEHLER: ${f}` : 'PASS kasse-mehr-einstellungen'); process.exit(f ? 1 : 0);
 })();

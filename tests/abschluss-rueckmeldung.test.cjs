@@ -17,7 +17,7 @@ const read=p=>fs.readFileSync(path.join(W,p),'utf8');
 for(const d of ['pos','schulung/pos']){
   const app=read(d+'/app.js');
   pruefe(d+': Knopf „Abschließen“ mit Rückmeldung, Fern-Abschluss weiter über createClosing',app.includes('el("createClosingCode").onclick=()=>abschliessenMitRueckmeldung();')&&read('pos/kc-abschluss-fern.js').includes('ergebnis = createClosing({ bisZeit: auftrag.bisZeit, warnungen: auftrag.warnungen })'));
-  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r180-pruefung-elf')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r180-pruefung-elf'));
+  pruefe(d+': neue app.js in Seite und Zwischenspeicher',read(d+'/index.html').includes('app.js?build=0.31.3.6-r181-elf-rest')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r181-elf-rest'));
 }
 pruefe('Kasse und Schulung: gleiche Rückmeldung',read('pos/app.js').match(/function abschliessenMitRueckmeldung[\s\S]*?\n}\n/)[0]===read('schulung/pos/app.js').match(/function abschliessenMitRueckmeldung[\s\S]*?\n}\n/)[0]);
 
@@ -32,6 +32,8 @@ const warteText=async(pg,re)=>{for(let i=0;i<40;i++){const m=await meldung(pg);i
   const browser=await chromium.launch();
   for(const seite of ['pos','schulung/pos']){
     const pg=await browser.newPage({viewport:{width:1280,height:800}});
+    /* r181 (KC-SCHULUNG-KEINE-ECHTEN-ZAHLEN): hier wird der Abschluss mit echten Bons geprüft (gleicher Programmtext wie die Kasse) - deshalb ohne den festen Übungsmodus der Schulungskasse */
+    await pg.addInitScript(()=>{Object.defineProperty(window,'KC_SCHULUNG_FEST',{value:false,writable:false})});
     // KC-KASSE-ABSCHLUSS-PRUEFUNG: Dieser Test prüft etwas anderes und schließt absichtlich mehrmals kurz hintereinander ab.
     // Die Plausibilitätsprüfung (eigener Test tests/abschluss-pruefung.test.cjs) meldet hier deshalb nichts.
     await pg.addInitScript(()=>{let v;Object.defineProperty(window,'KCAbschlussPruefung',{configurable:true,get:()=>v,set:x=>{v=x&&Object.assign({},x,{pruefe:()=>[]})}})});

@@ -1,6 +1,6 @@
 (function(global){
   "use strict";
-  const VERSION="0.1.3",CORE=global.KCSalesInventoryAnalysisCore,STOCK_KEY="kcm_manager_stock_v1",LEDGER_KEY="kcm_manager_stock_ledger_v1",PIE_COLORS=["#1769aa","#e5a11a","#15803d","#c24135","#7557a8","#0f8b8d","#c45f9b","#64748b"];
+  const VERSION="0.1.4",CORE=global.KCSalesInventoryAnalysisCore,STOCK_KEY="kcm_manager_stock_v1",LEDGER_KEY="kcm_manager_stock_ledger_v1",PIE_COLORS=["#1769aa","#e5a11a","#15803d","#c24135","#7557a8","#0f8b8d","#c45f9b","#64748b"];
   if(!CORE)return;
   const $=id=>document.getElementById(id),money=value=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(value||0),num=value=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(value||0);
   const sales=()=>global.KCSalesImportCore?.parseStorage?.(localStorage.getItem("kcm_sales"))||JSON.parse(localStorage.getItem("kcm_sales")||"[]"),articles=()=>global.articles||JSON.parse(localStorage.getItem("kcm_articles")||"[]");
@@ -46,6 +46,8 @@
   function renderSlideTypes(){const host=$("kcSlideTypeSummary");if(!host)return;let presentation={slides:[]};try{presentation=JSON.parse(localStorage.getItem("kcm_tv_presentation_v2")||'{"slides":[]}')}catch{}const counts={};(presentation.slides||[]).forEach(slide=>{const label=CORE.labelSlideType(slide.type);counts[label]=(counts[label]||0)+1});host.innerHTML=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([label,count])=>`<span><b>${(globalThis.escAttr||String)(label)}</b>${count}</span>`).join("")||"<p>Noch keine Präsentationsfolien gespeichert.</p>"}
   function translateSlideTypes(){document.querySelectorAll("[data-slide-type]").forEach(node=>node.textContent=CORE.labelSlideType(node.dataset.slideType))}
   document.readyState==="loading"?document.addEventListener("DOMContentLoaded",()=>setTimeout(install,500),{once:true}):setTimeout(install,300);
-  global.KCManagerSalesInventoryDashboard={version:VERSION,renderAnalysis,renderInventory};
+  /* KC-PRUEFUNG-ELF-REST: Wird im PC-Manager eine Artikelnummer geändert, bekam der Bestand das nicht mit – neue Verkäufe unter der neuen Nummer minderten den Bestand nicht mehr. Die neue Nummer bekommt dieselbe Verbrauchsregel; die alte bleibt stehen, damit die alten Verkäufe weiter zählen. Liefert die Zahl der angepassten Bestandsartikel. */
+  function artikelnummerGeaendert(alt,neu){alt=String(alt??"");neu=String(neu??"");if(!alt||!neu||alt===neu)return 0;let n=0;stock.forEach(item=>{const regel=item&&item.perSale;if(regel&&Object.prototype.hasOwnProperty.call(regel,alt)&&!Object.prototype.hasOwnProperty.call(regel,neu)){regel[neu]=regel[alt];n++}});if(n){saveStock();try{if($("kcStockTable"))renderInventory()}catch(e){}}return n}
+  global.KCManagerSalesInventoryDashboard={version:VERSION,renderAnalysis,renderInventory,artikelnummerGeaendert};
   global.KCReleaseManifest?.register?.("managerSalesInventoryDashboard",VERSION);
 })(window);

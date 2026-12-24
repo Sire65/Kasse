@@ -17,7 +17,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (5 min) übersc
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pos', 'schulung/pos']) {
     const a = lies(d + '/app.js'), h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => lies(d + '/' + x).includes('app.js?build=0.31.3.6-r180-pruefung-elf')));
+    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => lies(d + '/' + x).includes('app.js?build=0.31.3.6-r181-elf-rest')));
     pr(`${d}: Fernbefehl-Modul 1.8.2 und Abschluss-Prüfung 1.1.0 geladen`, h.includes('kc-sync-remote-command.js?build=1.8.2') && h.includes('kc-abschluss-pruefung.js?build=1.1.0') && sw.includes('kc-sync-remote-command.js?build=1.8.2') && sw.includes('kc-abschluss-pruefung.js?build=1.1.0'));
     pr(`${d}: M6 Fernbefehle – gesperrtes Fenster fragt nicht ab`, /async function pruefeAufBefehl\(\) \{[\s\S]{0,600}KCKasseFenster\?\.gesperrt\?\.\(\)\) return;/.test(lies(d + '/kc-sync-remote-command.js')));
     pr(`${d}: M6 createClosing prüft die Fenster-Sperre`, /function createClosing\(opts=\{\}\)\{\s*letzterAbschlussFehler="";[\s\S]{0,300}KCKasseFenster\?\.gesperrt\?\.\(\)/.test(a));
@@ -37,6 +37,8 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (5 min) übersc
       for (const seite of ['pos', 'schulung/pos']) {
         console.log(`— ${seite}: M7 Geräteuhr —`);
         const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 }, timezoneId: 'Europe/Berlin' });
+        /* r181 (KC-SCHULUNG-KEINE-ECHTEN-ZAHLEN): hier wird der Abschluss mit echten Bons geprüft (gleicher Programmtext wie die Kasse) - deshalb ohne den festen Übungsmodus der Schulungskasse */
+        await ctx.addInitScript(()=>{Object.defineProperty(window,'KC_SCHULUNG_FEST',{value:false,writable:false})});
         await ctx.route('**/*', (q) => (q.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? q.continue() : q.abort()));
         await ctx.route(/\/kc-sync-master-data(\?.*)?$/, (q) => q.fulfill({ status: 200, contentType: 'application/json', body: '{"vorhanden":false}' }));
         await ctx.route(/\/kc-sync-(record-event|hoechste-bon|sicherung)(\?.*)?$/, (q) => q.abort());
