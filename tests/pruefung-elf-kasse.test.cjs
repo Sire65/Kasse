@@ -14,7 +14,7 @@ const pr = H.pruefer(12);
   for (const d of ['pos', 'schulung/pos']) {
     const a = H.lies(d + '/app.js'), s = H.lies(d + '/kc-schulung.js'), h = H.lies(d + '/index.html'), sw = H.lies(d + '/service-worker.js');
     pr(`${d}: Kennungen im Programm`, ['KC-ABSCHLUSS-UHR-GUTSCHEIN', 'KC-PFANDRUECKGABE-NICHT-GRATIS', 'KC-XBERICHT-PFANDREGEL-AM-BON', 'KC-STEUERSATZ-BEIM-ERFASSEN', 'KC-SCHULUNG-NICHT-ERBEN', 'KC-SPEICHER-BESCHAEDIGT'].every((k) => a.includes(k)));
-    pr(`${d}: Schulungs-Modul 0.1.3 in Seite und Zwischenspeicher`, s.includes('0.1.3 (KC-SCHULUNG-NICHT-ERBEN') && [h, sw].every((x) => x.includes('kc-schulung.js?build=0.1.3')));
+    pr(`${d}: Schulungs-Modul (seit 0.1.3, jetzt 0.1.4) in Seite und Zwischenspeicher`, s.includes('0.1.3 (KC-SCHULUNG-NICHT-ERBEN') && [h, sw].every((x) => x.includes('kc-schulung.js?build=0.1.4')));
   }
   pr('Schulungskasse hat denselben Programmtext (Schulungs-Modul, Export-Kern)', H.lies('pos/kc-schulung.js') === H.lies('schulung/pos/kc-schulung.js') && H.lies('cores/dsfinvk-export-core/dsfinvk-export-core.js') === H.lies('schulung/cores/dsfinvk-export-core/dsfinvk-export-core.js'));
   pr('Test läuft in der Kassen-Prüfung (CI)', H.lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-elf-kasse.test.cjs'));

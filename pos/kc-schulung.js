@@ -2,6 +2,7 @@
  * Aufruf: pos/index.html?schulung=1 (Schulungs-QR aus der Markttag-Uebersicht).
  * 0.1.2 (KC-SCHULUNG-FEST, r167): In der Schulungskasse (schulung/pos/, KC_SCHULUNG_FEST) laeuft die Schulung immer, auch ohne
  *   ?schulung=1; ?schulung=0 hat dort keine Wirkung. In der echten Kasse bleibt ?schulung=0 der Rueckweg.
+ * 0.1.4 (r181): Ein Schulungstablet (?schulung=1) nennt beim Versuch, den Trainingsmodus auszuschalten, den Rueckweg (?schulung=0).
  * 0.1.3 (KC-SCHULUNG-NICHT-ERBEN, r180): Der Merker der Schulungskasse (fest:true) gilt nicht fuer die echte Kasse im selben
  *   Browser - sie blieb sonst im Uebungsmodus haengen. Ein Schulungstablet ueber ?schulung=1 bleibt wie bisher eines.
  * - eigene Kennung je Tablet (SCHULUNG-nn, vom Webserver vergeben, danach gemerkt)
@@ -34,7 +35,7 @@
   }
   /* Trainingsmodus darf hier niemand ausschalten - Schalter abfangen */
   function schalterSperren() {
-    ['trainingModeTopBtn', 'trainingModeBtn'].forEach((id) => { const b = document.getElementById(id); if (b && !b.dataset.kcSchulung) { b.dataset.kcSchulung = '1'; b.addEventListener('click', (e) => { e.stopImmediatePropagation(); e.preventDefault(); trainingFest(); global.setSystemHint?.('Schulung: Trainingsmodus bleibt an'); }, true); } });
+    ['trainingModeTopBtn', 'trainingModeBtn'].forEach((id) => { const b = document.getElementById(id); if (b && !b.dataset.kcSchulung) { b.dataset.kcSchulung = '1'; b.addEventListener('click', (e) => { e.stopImmediatePropagation(); e.preventDefault(); trainingFest(); global.setSystemHint?.(FEST ? 'Schulung: Trainingsmodus bleibt an' : 'Schulung: Trainingsmodus bleibt an. Dieses Tablet ist als Schulungstablet eingerichtet – zurück zur echten Kasse: Adresse der Kasse mit ?schulung=0 öffnen, dann den Trainingsmodus ausschalten.', FEST ? undefined : 'warn'); }, true); } });
   }
   /* 02.12.2026 (Betreiber): im Band steht nur noch TRAINING. Mit Kennung und Name wurde es so breit,
      dass es auf dem alten Samsung-Tablet (ca. 960 Punkte breit) das Schloss in der Kopfzeile verdeckte -

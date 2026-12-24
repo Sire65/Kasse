@@ -16,7 +16,7 @@ for(const d of ['pos','schulung/pos']){
     h.includes('<script src="kc-abschluss-pruefung.js?build=1.1.0"></script>')&&sw.includes('"./kc-abschluss-pruefung.js?build=1.1.0"')
     &&h.includes('kc-abschluss-fern.js?build=1.1.1')&&sw.includes('kc-abschluss-fern.js?build=1.1.1')
     &&h.includes('kc-sync-remote-command.js?build=1.8.2')&&sw.includes('kc-sync-remote-command.js?build=1.8.2')
-    &&h.includes("'app.js?build=0.31.3.6-r180-pruefung-elf'")&&sw.includes('app.js?build=0.31.3.6-r180-pruefung-elf')
+    &&h.includes("'app.js?build=0.31.3.6-r181-elf-rest'")&&sw.includes('app.js?build=0.31.3.6-r181-elf-rest')
     &&h.includes("'kc-abschluss-schnell.js?build=1.0.1'")&&sw.includes('kc-abschluss-schnell.js?build=1.0.1'));
   for(const f of ['kc-abschluss-pruefung.js','kc-abschluss-fern.js','kc-sync-remote-command.js','kc-abschluss-schnell.js'])
     pruefe(d+': '+f+' gleich wie Kasse',read(d+'/'+f)===read('pos/'+f));
@@ -78,6 +78,8 @@ const tag=(d)=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${S
   try{
   for(const seite of ['pos','schulung/pos']){
     const pg=await browser.newPage({viewport:{width:1280,height:800}});
+    /* r181 (KC-SCHULUNG-KEINE-ECHTEN-ZAHLEN): hier wird der Abschluss mit echten Bons geprüft (gleicher Programmtext wie die Kasse) - deshalb ohne den festen Übungsmodus der Schulungskasse */
+    await pg.addInitScript(()=>{Object.defineProperty(window,'KC_SCHULUNG_FEST',{value:false,writable:false})});
     const errs=[];pg.on('pageerror',e=>errs.push(e.message));
     let befehl=null;
     await pg.route('**/kc-sync-pending-command*',r=>{const b=befehl;befehl=null;r.fulfill({contentType:'application/json',body:JSON.stringify({befehl:b})})});

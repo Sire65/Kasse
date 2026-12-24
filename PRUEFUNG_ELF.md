@@ -53,21 +53,44 @@ und kleine. Ein Befund war eine Lücke in einer Korrektur von r179 (Warengruppe 
 - Wird eine Nummer oder Bezeichnung beim Speichern angepasst, sagt die Meldung, wie sie jetzt lautet.
 - Hinweis, wenn der Normalpreis unter den Happy-Hour-Preis fällt oder ein Kombi-Bestandteil stillgelegt wird.
 
+## Nachtrag r181 – restliche Punkte behoben
+
+Kasse:
+- Schulungskasse: Liegen echte Bons der Kasse auf demselben Gerät, zeigt sie keinen X-Bericht mehr und schließt nicht ab
+  (Klartext: nur in der echten Kasse). Auf einem reinen Schulungsgerät bleibt alles wie bisher (KC-SCHULUNG-KEINE-ECHTEN-ZAHLEN).
+- Menge ab 100: einmalige Rückfrage mit Betrag, bei „Andere Menge“ und am Zahlenblock (KC-KASSE-MENGE-RUECKFRAGE).
+- Voller Speicher beim Tagesabschluss: Klartext mit dem nächsten Schritt statt der englischen Browsermeldung; nichts wird halb
+  gespeichert (KC-ABSCHLUSS-SPEICHER-VOLL).
+- Schulungstablet (`?schulung=1`, Schulungs-Modul 0.1.4): Beim Versuch, den Trainingsmodus auszuschalten, nennt die Kasse den Rückweg (`?schulung=0`).
+
+PC-Manager:
+- Neue Funktion KC-PCM-PREISPLAN-LOESCHEN: Eine geplante, noch nicht wirksame Preisänderung lässt sich mit Rückfrage löschen.
+  Wirksame Einträge bleiben (Historie).
+- Halbe Portionen hängen an einem Kennzeichen der Warengruppe, nicht mehr an Name oder Nummer. Nach einer Nummernänderung kommt die
+  Standardgruppe unter der alten Nummer nicht mehr leer zurück.
+- Artikelnummer ändern: TV-Folien, Lieferanten-Zuordnung, Ausgabegefäße, Einkaufszutaten und die Bestandsregel ziehen mit. Hängt der
+  Artikel an einem Rezept oder an der Artikelauswahl einer Kassenoberfläche, wird die Änderung mit Klartext abgelehnt – es gibt keinen
+  halb umgezogenen Stand. Bestands-Modul 0.1.4, Lieferanten-Modul 1.0.2.
+- Vollsicherung: Die Rückfrage nennt die Kombi-Pakete. Neu enthalten: Rezept-Beschaffung, Teilnahme, auf-/zugeklappte Bereiche,
+  TV-Importe, „Verkäufe zählen ab“, Name für Abschluss-Vermerke, Änderungsprotokoll der Kassenverwaltung, Merker des Tagesprogramms.
+  Alte Sicherungen lassen diese Ablagen unberührt.
+- Knöpfe „QR-Zugang sperren“, „Empfohlene Grundeinstellung“, „Standard wiederherstellen“, „Standardlogo verwenden“ und
+  „Code erstellen“ geben jetzt eine zutreffende Meldung.
+
+Tests: `tests/pruefung-elf-rest-kasse.test.cjs`, `tests/pruefung-elf-rest-manager.test.cjs`.
+
 ## Nicht behoben
 
-- Eine geplante Preisänderung lässt sich weiterhin nicht löschen (wäre eine neue Funktion).
-- Die Schulungskasse zeigt im X-Bericht die echten Zahlen, wenn auf demselben Gerät auch echt kassiert wurde.
+- Nicht in der Vollsicherung (bewusst, zu entscheiden): Empfängergruppen der Nachrichten (Mitgliedsbezug) und TV-Aufträge
+  (Freischaltcode). Die Sicherung ist Klartext.
+- Nummernänderung eines Artikels: Zeilen in der Vereinsdatenbank unter der alten Nummer (Lieferant, Ausgabegefäße, Artikelinfo,
+  Etiketten), Kombis und Favoriten auf anderen Geräten und die Ausverkauft-Liste ziehen nicht mit. Artikel mit Rezept lassen sich
+  nicht umnummerieren.
+- „Code erstellen“ beim Verwaltungscode: Das Feld ist ein Passwortfeld, der erzeugte Code ist nicht lesbar. Die Meldung sagt das.
 - Tablets, die vor r180 die Schulungskasse geöffnet hatten, einmal mit `pos/index.html?schulung=0` öffnen und den
   Trainingsmodus ausschalten.
-- Menge 999 wird ohne Rückfrage angenommen. Bei vollem Speicher scheitert der Abschluss (Bons werden weiter gebucht).
-- Wird die Gruppennummer von „Speisen“ oder „Getränke“ geändert, gehen die halben Portionen beim Umbenennen weiter verloren.
-- Nummernänderung eines Artikels: Rezepte, Bestand, Lieferanten-Zuordnung und Kombis auf anderen Geräten ziehen nicht mit.
-- Die Rückfrage beim Zurückspielen einer Sicherung nennt die Kombi-Pakete nicht.
-- Einige Ablagen des PC-Managers fehlen in der Vollsicherung (Rezept-Beschaffung, Teilnahme, Nachrichten-Gruppen, Tagesprogramm,
-  TV-Aufträge).
-- Knöpfe ohne Meldung: „QR-Zugang sperren“ ohne Zugang, „Empfohlene Grundeinstellung“, „Standard wiederherstellen“,
-  „Standardlogo verwenden“, „Code erstellen“.
 - Personal- und Helfer-Bons stehen im Finanzamt-Export in `lines.csv`, aber nicht in `businesscases.csv` (steuerliche Frage).
+- Update-Verfahren: zweites Fenster blockiert, Wechsel bis zu fünf Minuten (Verhalten des Browsers, `PRUEFUNG_NEUN.md`).
 
 ## Nicht geprüft
 

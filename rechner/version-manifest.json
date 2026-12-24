@@ -6,12 +6,12 @@
   "displayVersion": "Rechner 1.0.0 · Kasse V0.31.3.6 Repair 12 · Bilderversion 3",
   "basisKasse": {
     "version": "0.31.3.6.12",
-    "betriebsBuild": "0.31.3.6-r180-pruefung-elf"
+    "betriebsBuild": "0.31.3.6-r181-elf-rest"
   },
   "quellen": {
-    "pos/index.html": "e1fbbfcbd4762d71",
-    "pos/service-worker.js": "5d64bf24ec373369",
+    "pos/index.html": "b6e9896ed781516d",
+    "pos/service-worker.js": "81871f724cef5193",
     "pos/manifest.webmanifest": "767a46d347920e45",
-    "pos/version-manifest.json": "9810460653b8b8bd"
+    "pos/version-manifest.json": "a32ae0955bae0139"
   }
 }

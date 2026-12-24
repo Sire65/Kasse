@@ -4883,7 +4883,17 @@ function xBerichtHtml(abschnitte){
 function xBerichtDruckHtml(abschnitte){
   return abschnitte.map(a=>`<div class="rule"></div><div class="block-titel">${escapeHtml(a.titel.replace(/^[^A-Za-zÄÖÜäöü]+/,""))}</div>${a.zeilen.map(([t,w,art])=>`<div class="line${art==="summe"?" total":""}"><span>${escapeHtml(t)}</span><b>${escapeHtml(w)}</b></div>`).join("")}`).join("");
 }
+// KC-SCHULUNG-KEINE-ECHTEN-ZAHLEN (r181, elfte Prüfung): Wurde im selben Browser auch echt kassiert, lief die Schulungskasse unter der
+// Kennung der echten Kasse - ihr X-Bericht zeigte deren Zahlen, ein Übungs-Abschluss hätte den echten Zeitraum abgeschlossen.
+// Liegen echte Bons dieser Kennung auf dem Gerät, gibt es X-Bericht und Abschluss nur in der echten Kasse. Die Schulungskasse bucht
+// selbst nie echte Bons - auf einem reinen Schulungsgerät bleibt deshalb alles wie bisher (auch nach Übungs-Abschlüssen).
+const KC_SCHULUNG_ECHT_TEXT="Auf diesem Gerät liegen echte Bons dieser Kasse. X-Bericht und Tagesabschluss gibt es dafür nur in der echten Kasse – die Schulungskasse zeigt und schließt sie nicht.";
+function kcSchulungEchteDaten(){
+  if(!KC_UEBUNG_FEST)return false;
+  try{const id=state.master.registerId;return readTransactions().some(t=>t&&(!t.registerId||t.registerId===id))}catch(e){return false}
+}
 function openXBerichtDialog(){
+  if(kcSchulungEchteDaten()){setSystemHint(KC_SCHULUNG_ECHT_TEXT,"warn");return showMessage("Nur in der echten Kasse","",KC_SCHULUNG_ECHT_TEXT)}
   const s=closingSnapshot();
   el("xBerichtInhalt").innerHTML=xBerichtHtml(xBerichtAbschnitte(s));
   el("xBerichtDialog").showModal();
@@ -4892,6 +4902,7 @@ function openXBerichtDialog(){
 // damit direkt auf denselben Bondrucker, statt eine eigene, abweichende Papierbreite zu
 // erzwingen. Ohne Drucker zeigt der Browser stattdessen den normalen "Als PDF speichern"-Weg.
 el("printXBericht").onclick=()=>{
+  if(kcSchulungEchteDaten())return setSystemHint(KC_SCHULUNG_ECHT_TEXT,"warn");
   const s=closingSnapshot(),jetzt=new Date();
   const w=window.open("","_blank");if(!w)return setSystemHint("Popup wurde vom Browser blockiert - bitte erlauben","warn");
   w.document.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>X-Bericht</title>
@@ -4917,6 +4928,7 @@ el("printXBericht").onclick=()=>{
   w.document.close();
 };
 function openClosingDialog(){
+  if(kcSchulungEchteDaten()){setSystemHint(KC_SCHULUNG_ECHT_TEXT,"warn");return showMessage("Nur in der echten Kasse","",KC_SCHULUNG_ECHT_TEXT)}
   pflegeAnfangsbestandHinweis();
   try{if(el("closingDetails"))el("closingDetails").innerHTML=xBerichtHtml(xBerichtAbschnitte(closingSnapshot()).slice(1))}catch(e){/* Details sind Zusatz - der Abschluss darf daran nie scheitern */}
   window.KCClosingCountUI?.setMode?.("defer");
@@ -4930,6 +4942,7 @@ function createClosing(opts={}){
   letzterAbschlussFehler="";
   // KC-KASSE-EIN-FENSTER (r146, PRUEFUNG_FUENF M6): ein gesperrtes Zweitfenster hat einen veralteten Stand - es schließt nie ab
   if(window.KCKasseFenster?.gesperrt?.()){letzterAbschlussFehler="Diese Kasse ist in einem anderen Fenster geöffnet – der Abschluss wird dort gemacht.";setSystemHint(letzterAbschlussFehler,"warn");return null}
+  if(kcSchulungEchteDaten()){letzterAbschlussFehler=KC_SCHULUNG_ECHT_TEXT;setSystemHint(letzterAbschlussFehler,"warn");return null} // KC-SCHULUNG-KEINE-ECHTEN-ZAHLEN
   // KC-KASSE-ABSCHLUSS-PRUEFUNG: opts.bisZeit = nur bis zum Markttagwechsel abschließen (Rest bleibt für den nächsten Abschluss)
   const bisZeit=opts&&typeof opts.bisZeit==="string"&&!Number.isNaN(Date.parse(opts.bisZeit))&&opts.bisZeit<new Date().toISOString()?opts.bisZeit:null;
   // KC-KASSE-ABSCHLUSS-MARKTTAG (06.12.2026): nachgeholter Abschluss -> gewaehlter Markttag (Tag der Verkaeufe), sonst heute wie bisher
@@ -4949,7 +4962,12 @@ function createClosing(opts={}){
   // KC-KASSE-ABSCHLUSS-FERN (08.12.2026): von zu Hause ausgelöst -> ausgeloest:"fern". Ohne Feld = am Gerät (wie bisher, Feld für Feld unverändert)
   try{if(window.KCAbschlussFern?.ausloeser?.()==="fern")payload.ausgeloest="fern"}catch(e){}
   payload.checksum=checksumObject(payload);const code=encodePayload("KCLOSE1:",payload);
-  const closings=safeArray(CLOSING_KEY);closings.push(payload);localStorage.setItem(CLOSING_KEY,JSON.stringify(closings));
+  // KC-ABSCHLUSS-SPEICHER-VOLL (r181, elfte Prüfung): Ist der Speicher des Tablets voll, stand im Abschluss-Fenster nur die englische
+  // Browsermeldung. Jetzt Klartext mit dem nächsten Schritt; es wird nichts halb gespeichert, die Bons zählen beim nächsten Versuch mit.
+  // Jeder andere Fehler läuft wie bisher in die vorhandene Meldung "NICHT gespeichert: <Grund>".
+  const closings=safeArray(CLOSING_KEY);closings.push(payload);
+  try{localStorage.setItem(CLOSING_KEY,JSON.stringify(closings))}
+  catch(err){if(!(err&&(err.name==="QuotaExceededError"||err.name==="NS_ERROR_DOM_QUOTA_REACHED"||err.code===22||err.code===1014)))throw err;throw new Error("Der Speicher dieses Tablets ist voll. Es ist nichts verloren – bitte den Kassenwart holen (Speicher freigeben) und den Abschluss dann noch einmal machen.")}
   // KC-ABSCHLUSS-UHRZEIT (r146, M7): uhrunabhängig merken, was dieser Abschluss enthält (Zusatz - der Abschluss scheitert nie daran)
   try{kcAbdeckungSpeichern(closingId,kcAbdeckungAus(s))}catch(err){console.error("Abschluss-Abdeckung",err)}
   el("closingPayload").value=code;
@@ -6002,6 +6020,7 @@ let quickQuantityLastAt=0;
 // "Menge eingeben" und den Zahlenblock doch vervielfachen - aus 3,50 EUR Auszahlung wurden 17,50 EUR, im Reklamations-
 // protokoll standen weiter 3,50 EUR. Die Sperre (lockedQuantity) gilt jetzt auf ALLEN Mengenwegen, nicht nur bei + und -.
 const MENGE_GESPERRT="Reklamationspositionen werden im Reklamationsdialog geändert";
+let kcMengeBestaetigt=null; // KC-KASSE-MENGE-RUECKFRAGE: {k,m} nur während der bestätigten Übernahme
 function applyQuantity(q){
   const item=selectedCartItem();
   if(!item)return;
@@ -6011,6 +6030,9 @@ function applyQuantity(q){
   // KC-KASSE-MENGE-GANZ (19.12.2026): "Andere Menge" nahm 2,5 und 1000 an - jetzt wie der Zahlenblock nur ganze Zahlen 1 bis 999.
   const menge=Number(String(q).replace(",","."));
   if(!Number.isInteger(menge)||menge<1||menge>999)return setSystemHint("Menge muss eine ganze Zahl zwischen 1 und 999 sein","warn");
+  // KC-KASSE-MENGE-RUECKFRAGE (r181, elfte Prüfung): eine dreistellige Menge ist fast immer ein Tippfehler (999 x 5,50 = 5.494,50) -
+  // ab 100 fragt die Kasse einmal nach, bevor sie die Menge übernimmt.
+  if(menge>=100&&!(kcMengeBestaetigt&&kcMengeBestaetigt.k===item.key&&kcMengeBestaetigt.m===menge)){const k=item.key;return askConfirm("Große Menge",`${item.name}: Menge ${menge} – das sind ${money(fromCents(toCents(lineUnit(item)*menge)))}. Stimmt das?`,()=>{kcMengeBestaetigt={k,m:menge};state.selectedCartKey=k;try{applyQuantity(menge)}finally{kcMengeBestaetigt=null}})}
   rememberQuantityChange(item);
   item.qty=menge;
   quickQuantityKey=null;
@@ -6284,7 +6306,9 @@ function applyKeypadValue(){
     if(item.lockedQuantity)return setSystemHint(gutscheinZeile(item)?"Gutschein-Betrag steht fest":MENGE_GESPERRT,"warn");
     if(istHalbeZeile(item))return setSystemHint(HALB_GESPERRT,"warn");
     if(!Number.isInteger(qty)||qty<1||qty>999)return setSystemHint("Menge muss eine ganze Zahl zwischen 1 und 999 sein","warn");
-    rememberQuantityChange(item);item.qty=qty;renderCart();setSystemHint(`${item.name}: Menge auf ${qty} gesetzt`);
+    const kcSetzen=()=>{rememberQuantityChange(item);item.qty=qty;renderCart();setSystemHint(`${item.name}: Menge auf ${qty} gesetzt`)};
+    // KC-KASSE-MENGE-RUECKFRAGE (r181): ab 100 einmal nachfragen (wie bei "Andere Menge")
+    if(qty>=100)askConfirm("Große Menge",`${item.name}: Menge ${qty} – das sind ${money(fromCents(toCents(lineUnit(item)*qty)))}. Stimmt das?`,kcSetzen);else kcSetzen();
   }else if(mode==="discount"){
     const item=selectedCartItem(),percent=Math.max(0,Math.min(100,value));
     if(!item)return setSystemHint("Bitte zuerst eine Bonposition markieren","warn");

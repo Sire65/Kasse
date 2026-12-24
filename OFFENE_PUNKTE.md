@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 24.12.2026, Programmstand in diesem Repo: r180** (`0.31.3.6-r180-pruefung-elf`, noch nicht eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 24.12.2026, Programmstand in diesem Repo: r181** (`0.31.3.6-r181-elf-rest`, noch nicht eingespielt; r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -26,7 +26,13 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r179: Korrekturen aus der zehnten Prüfung (Kasse und PC-Manager). Einzelheiten: `PRUEFUNG_ZEHN.md`
 - [x] r179 eingespielt (PR #271, 24.12.); Zeitlimit der Kassen-Prüfung „pruefung“ auf 60 Minuten (PR #272)
 - [x] r180: Korrekturen aus der elften Prüfung (Kasse und PC-Manager). Einzelheiten: `PRUEFUNG_ELF.md`
-- [ ] r180 einspielen
+- [x] r180 einspielen (PR #273)
+- [x] r181: restliche Punkte aus der elften Prüfung (Kasse und PC-Manager). Einzelheiten: `PRUEFUNG_ELF.md`, Abschnitt „Nachtrag r181“
+- [ ] r181 einspielen
+- [ ] Am Stand prüfen (r181): geplante Preisänderung anlegen und löschen; Artikelnummer ändern und an der Kasse verkaufen; Warengruppe mit neuer Nummer an der Kasse (halbe Portion); Menge 100 an der Kasse (Rückfrage)
+- [ ] Entscheiden: Empfängergruppen der Nachrichten und TV-Aufträge in die Vollsicherung? (bewusst draußen: Mitgliedsbezug bzw. Freischaltcode, die Sicherung ist Klartext)
+- [ ] Entscheiden (steuerlich): Personal- und Helfer-Bons in `businesscases.csv` des Finanzamt-Exports
+- [ ] Nummernänderung eines Artikels: Zeilen in der Vereinsdatenbank unter der alten Nummer (Lieferant, Ausgabegefäße, Artikelinfo, Etiketten) und Kombis/Favoriten auf anderen Geräten ziehen nicht mit
 - [ ] Am Stand prüfen (r180): Schulungskasse öffnen, danach echte Kasse – muss echte Bons buchen; Helfer-Bon mit Glasrückgabe (muss abgelehnt werden)
 - [ ] Tablets, die vor r180 die Schulungskasse geöffnet hatten: einmal `pos/index.html?schulung=0` öffnen, Trainingsmodus ausschalten
 - [ ] Offen aus der elften Prüfung (`PRUEFUNG_ELF.md`, „Nicht behoben“): geplante Preisänderung löschen, X-Bericht der Schulungskasse, fehlende Ablagen in der Vollsicherung, Knöpfe ohne Meldung

@@ -58,7 +58,10 @@ function wire(){
  // 1.0.1 (r140, E9): Die Zuordnung wurde bei jedem Klick auf „Speichern“ gespeichert - auch wenn der Artikel abgelehnt wurde
  // (z. B. kein Steuersatz gewählt). Jetzt erst, wenn der PC-Manager den Artikel wirklich gespeichert hat.
  document.addEventListener('kc:artikel-gespeichert',e=>saveCurrent(e.detail?.id));
- $('aId')?.addEventListener('change',loadCurrent);
+ // KC-PRUEFUNG-ELF-REST: Wird die Nummer eines vorhandenen Artikels geändert, lud das Feld die Zuordnung für die neue (noch
+ // unbekannte) Nummer – die gezeigte Zuordnung wich einem Vorschlag oder verschwand. Bei einer Nummernänderung bleibt die
+ // gezeigte Zuordnung jetzt stehen und wird beim Speichern unter der neuen Nummer abgelegt. Bei „Neu“ wie bisher.
+ $('aId')?.addEventListener('change',()=>{let alt='';try{alt=typeof aIndex!=='undefined'&&typeof articles!=='undefined'&&aIndex>=0&&articles[aIndex]?String(articles[aIndex].id??''):''}catch(e){}if(alt&&alt!==String($('aId')?.value||'').trim())return;loadCurrent()});
 }
 const obs=new MutationObserver(()=>{if(mount())obs.disconnect()});obs.observe(document.documentElement,{childList:true,subtree:true});if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount);else mount();
 global.KCSupplierLink={reload:()=>{fill();return loadCurrent()},save:saveCurrent,fromKCVerwaltung};

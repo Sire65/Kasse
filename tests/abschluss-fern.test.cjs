@@ -25,7 +25,7 @@ for(const d of ['pc-manager','schulung/pc-manager']){
   pruefe(d+': vorher Bestätigung mit Auswirkung (Regel 10), Befehl abschluss_fern',/await frage\(\{\n      titel: 'Tagesabschluss von hier auslösen für:'/.test(j)&&/fernSenden\(kasse, 'abschluss_fern'\)/.test(j)&&/Später/.test(j));
   pruefe(d+': ohne Rückmeldung nie „erledigt“ (Regel 11)',/Status unbekannt – nicht als erledigt werten/.test(j));
 }
-pruefe('Kasse: createClosing setzt ausgeloest:"fern" nur auf Anfrage des Fern-Moduls',['pos','schulung/pos'].every(d=>read(d+'/app.js').includes('if(window.KCAbschlussFern?.ausloeser?.()==="fern")payload.ausgeloest="fern"')&&read(d+'/index.html').includes('app.js?build=0.31.3.6-r180-pruefung-elf')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r180-pruefung-elf')));
+pruefe('Kasse: createClosing setzt ausgeloest:"fern" nur auf Anfrage des Fern-Moduls',['pos','schulung/pos'].every(d=>read(d+'/app.js').includes('if(window.KCAbschlussFern?.ausloeser?.()==="fern")payload.ausgeloest="fern"')&&read(d+'/index.html').includes('app.js?build=0.31.3.6-r181-elf-rest')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r181-elf-rest')));
 pruefe('Live-Monitor 0.8.0 zeigt „von zu Hause“',['pc-manager','schulung/pc-manager'].every(d=>read(d+'/kc-live-monitor.js').includes("l[0].ausgeloest === 'fern' ? ' · von zu Hause'")&&read(d+'/index.html').includes('kc-live-monitor.js?build=0.9.1')));
 pruefe('PC-Manager: Spalte „Wie“ und Rückmeldungen am Gerät',/<th>Wie<\/th>/.test(read('pc-manager/kc-abschluesse-manager.js'))&&/am_geraet_gemacht/.test(read('pc-manager/kc-abschluesse-manager.js')));
 pruefe('PC-Manager: beide Fassungen gleich',read('pc-manager/kc-abschluesse-manager.js')===read('schulung/pc-manager/kc-abschluesse-manager.js'));
@@ -46,6 +46,8 @@ const sichtbar=pg=>pg.evaluate(()=>!!document.getElementById('kcAbschlussFernOve
   try{
   for(const seite of ['pos','schulung/pos']){
     const pg=await browser.newPage({viewport:{width:1280,height:800}});
+    /* r181 (KC-SCHULUNG-KEINE-ECHTEN-ZAHLEN): hier wird der Abschluss mit echten Bons geprüft (gleicher Programmtext wie die Kasse) - deshalb ohne den festen Übungsmodus der Schulungskasse */
+    await pg.addInitScript(()=>{Object.defineProperty(window,'KC_SCHULUNG_FEST',{value:false,writable:false})});
     // KC-KASSE-ABSCHLUSS-PRUEFUNG: hier wird der Fern-Ablauf selbst geprüft (mehrere Abschlüsse kurz hintereinander). Die
     // Plausibilitätsprüfung samt Warnung an den PC-Manager prüft tests/abschluss-pruefung.test.cjs.
     await pg.addInitScript(()=>{let v;Object.defineProperty(window,'KCAbschlussPruefung',{configurable:true,get:()=>v,set:x=>{v=x&&Object.assign({},x,{pruefe:()=>[]})}})});

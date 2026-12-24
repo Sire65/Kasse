@@ -37,6 +37,8 @@ const verkauf=(pg,zeit,id)=>pg.evaluate(([zeit,id])=>{saveTransactions([...readT
   const heute=tag(new Date().toISOString()),gestern=tag(gesternIso());
   for(const seite of ['pos','schulung/pos']){
     const pg=await browser.newPage({viewport:{width:1280,height:800}});
+    /* r181 (KC-SCHULUNG-KEINE-ECHTEN-ZAHLEN): hier wird der Abschluss mit echten Bons geprüft (gleicher Programmtext wie die Kasse) - deshalb ohne den festen Übungsmodus der Schulungskasse */
+    await pg.addInitScript(()=>{Object.defineProperty(window,'KC_SCHULUNG_FEST',{value:false,writable:false})});
     const errs=[];pg.on('pageerror',e=>errs.push(e.message));
     await pg.route(u=>!/^http:\/\/127\.0\.0\.1:8796\//.test(u.href),r=>r.abort());
     await pg.goto(`http://127.0.0.1:8796/${seite}/index.html`);await pg.waitForTimeout(3500);
