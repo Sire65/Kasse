@@ -67,7 +67,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (8 min) übersc
     try { d._liveMonitorServer?.close?.(); d._wss?.close?.(); } catch (e) { /* egal */ }
   }
   const am = lies('pc-manager/kc-abschluesse-manager.js');
-  pr('PC-Manager holt ältere Seiten einmal nach und nennt die Gesamtzahl', /abschluesse\/liste\?ab=\$\{ab\}/.test(am) && /Angezeigt die neuesten/.test(am) && /VERSION: '0\.4\.2'/.test(am));
+  pr('PC-Manager holt ältere Seiten einmal nach und nennt die Gesamtzahl', /abschluesse\/liste\?ab=\$\{ab\}/.test(am) && /Angezeigt die neuesten/.test(am) && /VERSION: '0\.4\.4'/.test(am));
 
   let pw; try { pw = require('playwright'); } catch (e) { console.log('  Browser-Teil übersprungen: Playwright fehlt'); }
   if (pw) {
