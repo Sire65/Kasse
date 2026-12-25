@@ -4729,6 +4729,29 @@ function kcAbdeckungSpeichern(closingId,abdeckung){
   try{const o=kcAbdeckungLesen();o[closingId]=abdeckung;localStorage.setItem("kc_abschluss_abdeckung_v1",JSON.stringify(o));return true}
   catch(err){console.error("Abschluss-Abdeckung nicht gespeichert",err);return false}
 }
+// KC-ABSCHLUSS-ABDECKUNG-NACHZIEHEN (r182, zwölfte Prüfung): Abschlüsse aus der Zeit vor r180 kennen für Gutscheinverkäufe (gs),
+// Gutschein-Stornos (gx) und Spenden (sp) keine Liste, nur ihre Uhrzeit-Grenze. Wurde danach die Uhr zurückgestellt, lag ein NEUER
+// Gutschein/eine NEUE Spende vor dieser Grenze und zählte in keinem Abschluss mehr. Deshalb wird die Liste einmalig nachgetragen,
+// solange die Uhr stimmt: genau das, was die Uhrzeit-Grenze heute als abgeschlossen ansieht. Danach entscheidet die Kennung.
+// Steht die Uhr beim Nachtragen schon vor der Grenze, wird für diesen Abschluss nichts nachgetragen (dort bleibt die alte Regel).
+let kcAbdeckungNachgezogen=false;
+function kcAbdeckungNachziehen(){
+  if(kcAbdeckungNachgezogen)return;
+  try{
+    if(!window.KCGutschein?.alle)return;
+    const abd=kcAbdeckungLesen(),jetzt=new Date().toISOString();let anders=false,offen=false;
+    safeArray(CLOSING_KEY).forEach(c=>{const a=c&&abd[c.closingId];if(!a||a.v!==1)return;if(Array.isArray(a.gs)&&Array.isArray(a.gx)&&Array.isArray(a.sp))return;
+      const g=kcAbschlussGrenze(c);if(!g)return;if(String(g)>jetzt){offen=true;return}
+      const gut=(window.KCGutschein.alle()||[]).filter(x=>x&&!x.training&&x.code&&(!x.registerId||x.registerId===c.registerId));
+      if(!Array.isArray(a.gs))a.gs=gut.filter(x=>x.issuedAt&&!(String(x.issuedAt)>g)).map(x=>String(x.code));
+      if(!Array.isArray(a.gx))a.gx=gut.filter(x=>x.cancelledAt&&!(String(x.cancelledAt)>g)).map(x=>String(x.code));
+      if(!Array.isArray(a.sp))a.sp=donationRecords().filter(d=>d&&d.id&&d.registerId===c.registerId&&!d.training&&!(String(d.time||"")>g)).map(d=>String(d.id));
+      anders=true});
+    if(anders)localStorage.setItem("kc_abschluss_abdeckung_v1",JSON.stringify(abd));
+    if(!offen)kcAbdeckungNachgezogen=true;
+  }catch(err){console.warn("Abschluss-Abdeckung nicht nachgetragen",err)}
+}
+try{window.addEventListener("load",()=>setTimeout(kcAbdeckungNachziehen,1500))}catch(e){}
 // Liefert null (Normalfall) oder {neueGrenze, abgedeckt(art,rec), info} für den Uhrzeit-Konflikt.
 function kcUhrKonflikt(alle,prior,startAt,jetzt){
   if(!startAt)return null;
@@ -4755,6 +4778,7 @@ function kcUhrKonflikt(alle,prior,startAt,jetzt){
   return {neueGrenze:altGrenze,abgedeckt,info:{letzterAbschluss:startAt,jetzt,altGrenze,altInZukunft:!!altGrenze&&altGrenze>jetzt,ohneAbdeckung:mit.length===0}};
 }
 function closingSnapshot(endAt=null){
+  kcAbdeckungNachziehen(); // KC-ABSCHLUSS-ABDECKUNG-NACHZIEHEN (r182)
   const prior=safeArray(CLOSING_KEY).filter(c=>c.registerId===state.master.registerId).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0];
   // KC-KASSE-ABSCHLUSS-PRUEFUNG (12.12.2026): Ein Abschluss „nur bis zum Markttagwechsel“ endet VOR seinem Erstellzeitpunkt
   // (periodEnd < createdAt). Der nächste Abschluss beginnt deshalb bei periodEnd. Bei allen bisherigen Abschlüssen ist

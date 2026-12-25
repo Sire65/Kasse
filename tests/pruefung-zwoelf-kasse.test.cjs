@@ -6,7 +6,8 @@
    K5 KC-KOMBI-STEUERSATZ-BEIM-ERFASSEN: Kombi im offenen Bon behält die Steuersätze, wenn ein Bestandteil umnummeriert/gelöscht wird.
    K6 KC-LAMPE-OFFENER-BON: die Verbindungs-Lampe lädt die Kasse nicht neu, solange Artikel im Bon liegen.
    K7 KC-AUFRUNDEN-NUR-ZAHL: Aufrunden auf einen Betrag, der keine Zahl ist, wird abgelehnt.
-   K8 KC-FERNABSCHLUSS-NICHT-IN-SCHULUNG: die Schulungskasse lehnt den Tagesabschluss von zu Hause ab und zeigt kein Soll. */
+   K8 KC-FERNABSCHLUSS-NICHT-IN-SCHULUNG: die Schulungskasse lehnt den Tagesabschluss von zu Hause ab und zeigt kein Soll.
+   K9 KC-ABSCHLUSS-ABDECKUNG-NACHZIEHEN: alter Abschluss (vor r180) + Uhr zurück: neuer Gutschein/neue Spende zählt im nächsten Abschluss. */
 'use strict';
 const H = require('./hilfe-kasse-browser.cjs');
 const pr = H.pruefer(10);
@@ -185,6 +186,41 @@ const SEITEN = ['pos', 'schulung/pos'];
   await H.mitKasse(['pos'], async (p, seite, js) => {
     const r = await fern(p);
     pr('K8 Gegenprobe – echte Kasse: Anfrage zeigt das Fenster mit Soll und meldet „wartet“ (wie bisher)', r.fenster && r.sollImFenster && r.meldungen.some((m) => m[1] === 'wartet' && Number.isFinite(m[3])) && !r.meldungen.some((m) => m[2] === 'schulung') && !r.hinweis, JSON.stringify(r));
+  });
+  // K9
+  for (const d of SEITEN) pr(`${d}: K9 Kennung KC-ABSCHLUSS-ABDECKUNG-NACHZIEHEN`, H.lies(d + '/app.js').includes('KC-ABSCHLUSS-ABDECKUNG-NACHZIEHEN') && H.lies(d + '/app.js').includes('kcAbdeckungNachziehen(); // KC-ABSCHLUSS-ABDECKUNG-NACHZIEHEN'));
+  const uhrLauf = (p, uhrSchonZurueck) => p.evaluate(async (schonZurueck) => {
+    const aus = {}, c = (x) => Math.round(Number(x || 0) * 100), zu = () => document.querySelectorAll('dialog[open]').forEach((d) => { try { d.close(); } catch (e) { /* */ } });
+    const P = (id) => PRODUCTS.find((x) => x.id === id), leeren = () => { zu(); state.cart = []; resetDiscount(); state.given = 0; }, dazu = (x) => addConfiguredProduct(saleProductView(x), null);
+    const verkaufen = async () => { state.given = 5000; const r = await completeSale('cash', { silent: true }); zu(); return r; };
+    const RD = Date; let off = 0; window.Date = class extends RD { constructor(...a) { if (a.length) super(...a); else super(RD.now() + off); } static now() { return RD.now() + off; } };
+    const warte = (ms = 25) => new Promise((r) => setTimeout(r, ms));
+    const st = () => { const x = closingSnapshot(); return { n: x.tx.length, gV: c(x.voucherSalesCash), sp: (x.donations || []).reduce((a, d) => a + c(d.amount), 0), konf: !!x.uhrKonflikt }; };
+    const abd = () => JSON.parse(localStorage.getItem('kc_abschluss_abdeckung_v1') || '{}');
+    // alter Abschluss: Verkauf + Gutschein 20 €, dann die Listen gs/gx/sp entfernen (Stand vor r180) und „neu starten“
+    leeren(); dazu(P('grot')); await verkaufen(); const alt = KCGutschein.ausstellen(20, 'gutschein'); await warte(); createClosing({}); zu(); await warte();
+    const a0 = abd(); Object.keys(a0).forEach((k) => { delete a0[k].gs; delete a0[k].gx; delete a0[k].sp; }); localStorage.setItem('kc_abschluss_abdeckung_v1', JSON.stringify(a0)); kcAbdeckungNachgezogen = false;
+    if (schonZurueck) off = -3 * 3600e3;
+    aus.start = st(); const a1 = Object.values(abd())[0]; aus.nachgetragen = { gs: a1.gs || null, gx: a1.gx || null, sp: a1.sp || null, alt: String((alt && alt.code) || '') };
+    off = -3 * 3600e3; aus.zurueck = st();
+    KCGutschein.ausstellen(10, 'gutschein'); leeren(); dazu(P('glasminus')); await pfandAlsSpendeVerbuchen(); zu(); leeren(); dazu(P('grot')); await verkaufen(); await warte();
+    aus.neu = st(); const r = createClosing({}); zu(); aus.z = r && r.payload ? { gV: c(r.payload.voucherSalesCash), n: r.payload.transactionCount } : null; await warte();
+    off = 0; aus.normal = st();
+    const cl = safeArray(CLOSING_KEY); aus.summe = { gV: cl.reduce((x, y) => x + c(y.voucherSalesCash), 0), soll: KCGutschein.alle().filter((g) => !g.training).reduce((x, g) => x + c(g.amount), 0), spenden: donationRecords().reduce((x, d) => x + c(d.amount), 0) };
+    window.Date = RD; return aus;
+  }, uhrSchonZurueck);
+  await H.mitKasse(['pos'], async (p, seite, js) => {
+    const r = await uhrLauf(p, false);
+    pr('K9 beim ersten Blick mit richtiger Uhr: Listen des alten Abschlusses nachgetragen (alter Gutschein steht drin)', Array.isArray(r.nachgetragen.gs) && Array.isArray(r.nachgetragen.gx) && Array.isArray(r.nachgetragen.sp) && r.nachgetragen.gs.includes(r.nachgetragen.alt) && r.start.gV === 0, JSON.stringify(r.nachgetragen));
+    pr('K9 Uhr 3 Stunden zurück: nichts Altes taucht wieder auf', r.zurueck.gV === 0 && r.zurueck.n === 0 && r.zurueck.sp === 0, JSON.stringify(r.zurueck));
+    pr('K9 neuer Gutschein 10 € und neue Spende bei zurückgestellter Uhr: stehen im Stand (früher 0)', r.neu.gV === 1000 && r.neu.sp > 0 && r.neu.n >= 1, JSON.stringify(r.neu));
+    pr('K9 der Abschluss enthält den Gutscheinverkauf 10 €; danach ist nichts mehr offen', r.z && r.z.gV === 1000 && r.normal.gV === 0 && r.normal.sp === 0 && r.normal.n === 0, JSON.stringify({ z: r.z, n: r.normal }));
+    pr('K9 Summe der Abschlüsse = alle verkauften Gutscheine (30 €), nichts doppelt, nichts verloren', r.summe.gV === r.summe.soll && r.summe.soll === 3000, JSON.stringify(r.summe));
+    pr('keine Skriptfehler (K9)', js.length === 0, js.slice(0, 2).join(' | '));
+  });
+  await H.mitKasse(['pos'], async (p, seite, js) => {
+    const r = await uhrLauf(p, true);
+    pr('K9 Gegenprobe – Uhr steht beim Nachtragen schon vor dem alten Abschluss: es wird nichts nachgetragen (alte Regel bleibt), nichts doppelt', r.nachgetragen.gs === null && r.start.gV === 0 && r.summe.gV <= r.summe.soll && js.length === 0, JSON.stringify({ n: r.nachgetragen, s: r.summe }));
   });
   pr.ende();
 })();
