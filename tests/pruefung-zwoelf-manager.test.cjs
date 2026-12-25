@@ -1,7 +1,8 @@
 /* r182 (25.12.2026) – Korrekturen aus der zwölften Prüfung, PC-Manager (im Browser, echt und Schulung).
    Aufruf: node tests/pruefung-zwoelf-manager.test.cjs
    Z1 KC-PCM-KCPOS-GROSS: Konfigurationsdatei (.kcpos) entsteht auch mit großem Inhalt (Logo, Artikelbild, viele Artikel),
-      lässt sich wieder entschlüsseln, und ein Fehlschlag wird gemeldet. */
+      lässt sich wieder entschlüsseln, und ein Fehlschlag wird gemeldet.
+   Z2 KC-PCM-HAPPYHOUR-STAMM-BLEIBT: Änderungen an Happy-Hour-Artikeln und an der Gruppe bleiben nach dem Neuladen. */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const W = path.join(__dirname, '..');
@@ -27,6 +28,28 @@ ABSCHNITTE.push({
     await p.evaluate(() => { window.__enc = encryptObject; encryptObject = async () => { throw new Error('Testfehler'); }; });
     const kaputt = await versuch(); await p.evaluate(() => { encryptObject = window.__enc; });
     pr(`${d}: Z1 Fehlschlag: keine Datei, Fehlermeldung „es wurde keine Datei gespeichert“`, !kaputt.datei && kaputt.meldung.some((m) => m.type === 'error' && /keine Datei gespeichert/.test(m.message)), JSON.stringify(kaputt.meldung).slice(0, 160));
+  },
+});
+
+ABSCHNITTE.push({
+  code: (d, app) => { pr(`${d}: Z2 Kennung KC-PCM-HAPPYHOUR-STAMM-BLEIBT`, app.includes('KC-PCM-HAPPYHOUR-STAMM-BLEIBT') && app.includes("filter(x=>x.category==='Happy Hour')),managerArtikelGespeichert)")); },
+  browser: async (k) => {
+    const { p, d } = k;
+    const stand = () => p.evaluate(() => ({ art: articles.filter((x) => /^hh-/.test(x.id)).map((x) => [x.id, x.name, x.price, x.active !== false, x.category]), grp: groups.filter((g) => g.name === 'Happy Hour' || g.id === 'WG-HH').map((g) => [g.id, g.name, g.sortOrder]) }));
+    const vorher = await stand();
+    pr(`${d}: Z2 Ausgangslage: Happy-Hour-Artikel und Gruppe vorhanden`, vorher.art.length >= 2 && vorher.grp.length === 1, JSON.stringify(vorher).slice(0, 200));
+    await p.evaluate(() => { const a = articles.find((x) => x.id === 'hh-grot'); a.price = 1.11; a.name = 'HH geändert'; a.active = false; const g = groups.find((x) => x.name === 'Happy Hour'); g.sortOrder = 5; saveAll(); });
+    await k.lade(); const nach = await stand(); const a = nach.art.find((x) => x[0] === 'hh-grot'), b = nach.art.find((x) => x[0] !== 'hh-grot');
+    pr(`${d}: Z2 nach dem Neuladen: Preis 1,11, neuer Name und „inaktiv“ sind noch da`, !!a && a[1] === 'HH geändert' && a[2] === 1.11 && a[3] === false, JSON.stringify(a));
+    pr(`${d}: Z2 nach dem Neuladen: Sortierung der Gruppe bleibt, der zweite Artikel ist unverändert`, nach.grp.length === 1 && nach.grp[0][2] === 5 && JSON.stringify(b) === JSON.stringify(vorher.art.find((x) => x[0] === b[0])), JSON.stringify(nach.grp));
+    // Umbenennen der Gruppe wird abgelehnt (die Kasse erkennt sie am Namen)
+    const tUm = await p.evaluate(() => new Date().toISOString());
+    const um = await p.evaluate(() => { const i = groups.findIndex((g) => g.name === 'Happy Hour'); document.querySelector('.nav[data-view="groups"]')?.click(); loadGroup(i); el('gName').value = 'Glückliche Stunde'; const kn = document.querySelector('#groupToolbar button[data-cmd="save"]'); if (kn) kn.click(); return { knopf: !!kn, i }; }); await p.waitForTimeout(600); um.name = await p.evaluate((i) => groups[i].name, um.i); um.meldung = await k.meldungenSeit(tUm);
+    pr(`${d}: Z2 Gruppe „Happy Hour“ umbenennen: abgelehnt mit Begründung, Name bleibt`, um.knopf && um.name === 'Happy Hour' && um.meldung.some((m) => m.type === 'warning' && /Happy Hour.*nicht umbenannt/.test(m.message) && /Es wurde nichts geändert/.test(m.message)), JSON.stringify(um).slice(0, 220));
+    // Gegenprobe: gelöschter Happy-Hour-Artikel kommt nicht zurück (wie bisher)
+    await p.evaluate(() => { const i = articles.findIndex((x) => x.id === 'hh-gweiss'); const x = articles[i]; articles.splice(i, 1); kcmArtikelGeloeschtMerken(x.id, true); saveAll(); });
+    await k.lade(); const ende = await stand();
+    pr(`${d}: Z2 Gegenprobe – gelöschter Happy-Hour-Artikel kommt nicht zurück`, !ende.art.some((x) => x[0] === 'hh-gweiss') && ende.art.some((x) => x[0] === 'hh-grot' && x[2] === 1.11), JSON.stringify(ende.art));
   },
 });
 
