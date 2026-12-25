@@ -3,7 +3,8 @@
    Z1 KC-PCM-KCPOS-GROSS: Konfigurationsdatei (.kcpos) entsteht auch mit großem Inhalt (Logo, Artikelbild, viele Artikel),
       lässt sich wieder entschlüsseln, und ein Fehlschlag wird gemeldet.
    Z2 KC-PCM-HAPPYHOUR-STAMM-BLEIBT: Änderungen an Happy-Hour-Artikeln und an der Gruppe bleiben nach dem Neuladen.
-   Z3 KC-PCM-ANALYSE-NUMMERNWECHSEL: Filter der Analyse-Seite finden alte Verkäufe auch nach einer Nummernänderung. */
+   Z3 KC-PCM-ANALYSE-NUMMERNWECHSEL: Filter der Analyse-Seite finden alte Verkäufe auch nach einer Nummernänderung.
+   Z4 KC-PCM-BESTAND-TEXT: Bemerkung, Grund, Einheit, Messwert und Name im Bestand werden nur als Text ausgegeben. */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const W = path.join(__dirname, '..');
@@ -80,6 +81,28 @@ ABSCHNITTE.push({
     await analyse(); const wieder = await lesen('GW-2028', ''), alt = await lesen('gweiss', '');
     pr(`${d}: Z3 Gegenprobe – neuer Artikel mit der alten Nummer: keine Umleitung mehr`, /^0,00/.test(wieder) && alt === vorA, `${wieder} | ${alt}`);
     pr(`${d}: Z3 Zuordnung alt → neu ist Teil der Vollsicherung`, await p.evaluate(() => vollbackupZusatzUmfang().includes('kcm_artikelnummer_alias_v1')));
+  },
+});
+
+ABSCHNITTE.push({
+  code: (d) => { const m = lies(d + '/manager-sales-inventory-dashboard.js'); pr(`${d}: Z4 Kennung KC-PCM-BESTAND-TEXT, keine ungeschützte Ausgabe von Grund/Bemerkung/Einheit/Messwert mehr`, m.includes('KC-PCM-BESTAND-TEXT') && !/<td>\$\{row\.(reason|note)/.test(m) && !/<td>\$\{item\.(unit|measure)/.test(m)); },
+  browser: async (k) => {
+    const { p, d } = k;
+    const BOESE = 'Lieferung <b data-zw="1">fett</b> & Co <img src=x onerror="window.__zw=1">';
+    const zumBestand = async () => { await p.evaluate(() => { [...document.querySelectorAll('.nav')].find((x) => x.dataset.view === 'dashboard').click(); document.querySelector('[data-kc-dashboard="inventory"]')?.click(); }); await p.waitForTimeout(400); };
+    // erst normal über die Oberfläche buchen (legt die Ablagen an) – zugleich die Gegenprobe mit harmlosem Text
+    await zumBestand();
+    const buch = await p.evaluate(() => { const n = document.getElementById('kcStockNote'), q = document.getElementById('kcStockQuantity'), kn = document.getElementById('kcStockBook'); if (!n || !q || !kn) return { felder: false }; n.value = 'Müller & Söhne'; q.value = '3'; kn.click(); return { felder: true }; }); await p.waitForTimeout(500);
+    const j = await p.evaluate(() => document.getElementById('kcStockLedger').textContent.includes('Müller & Söhne'));
+    pr(`${d}: Z4 Gegenprobe – normale Bemerkung „Müller & Söhne“ steht lesbar im Journal`, buch.felder && j, JSON.stringify(buch));
+    const schluessel = await p.evaluate(() => Object.keys(localStorage).filter((x) => /stock/i.test(x)));
+    // dann die Ablagen mit bösem Text füllen (wie aus einer zurückgespielten Sicherung) und neu laden
+    await p.evaluate((t) => { const st = JSON.parse(localStorage.getItem('kcm_manager_stock_v1')); st[0].unit = t; st[0].measure = t; st[0].name = t; localStorage.setItem('kcm_manager_stock_v1', JSON.stringify(st)); const lk = 'kcm_manager_stock_ledger_v1'; const l = JSON.parse(localStorage.getItem(lk) || '[]'); l.push({ id: 'zw-1', time: new Date().toISOString(), stockId: st[0].id, quantity: 1, reason: t, note: t }); l.push({ id: 'zw-2', time: new Date().toISOString(), stockId: t, quantity: 1, reason: 'Zugang', note: '' }); localStorage.setItem(lk, JSON.stringify(l)); }, BOESE);
+    await k.lade(); await p.evaluate(() => { window.__zw = 0; [...document.querySelectorAll('.nav')].find((x) => x.dataset.view === 'dashboard').click(); document.querySelector('[data-kc-dashboard="inventory"]')?.click(); }); await p.waitForTimeout(900);
+    const r = await p.evaluate((t) => { const b = document.querySelector('#kcStockTable')?.closest('section,div.kc-dashboard-panel,main') || document.body; return { ausgefuehrt: window.__zw || 0, elemente: document.querySelectorAll('[data-zw]').length + document.querySelectorAll('img[src="x"]').length, tabelle: document.getElementById('kcStockTable')?.textContent.includes(t), journal: document.getElementById('kcStockLedger')?.textContent.split(t).length - 1, karten: document.getElementById('kcStockCards')?.textContent.includes(t), zeilen: document.getElementById('kcStockLedger')?.querySelectorAll('tr').length }; }, BOESE);
+    pr(`${d}: Z4 Ablagen des Bestands gefunden und Journal angezeigt`, schluessel.includes('kcm_manager_stock_v1') && r.zeilen >= 2, JSON.stringify({ schluessel, z: r.zeilen }));
+    pr(`${d}: Z4 nichts wird ausgeführt, kein fremdes Element entsteht`, r.ausgefuehrt === 0 && r.elemente === 0, JSON.stringify(r));
+    pr(`${d}: Z4 der Text steht wörtlich da (Tabelle, Karten, Journal: Name, Grund, Bemerkung)`, r.tabelle && r.karten && r.journal >= 4, JSON.stringify(r));
   },
 });
 
