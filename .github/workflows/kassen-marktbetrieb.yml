@@ -273,6 +273,8 @@ jobs:
           node tests/pruefung-elf-manager.test.cjs
           node tests/pruefung-elf-rest-kasse.test.cjs
           node tests/pruefung-elf-rest-manager.test.cjs
+          node tests/pruefung-zwoelf-manager.test.cjs
+          node tests/pruefung-zwoelf-kasse.test.cjs
           node tests/r176-reklamation-bon-preis.test.cjs
           node tests/r176-manager-entscheidungen.test.cjs
           node tests/r176-update-atomar.test.cjs
