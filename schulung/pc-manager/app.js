@@ -1074,6 +1074,28 @@ function applyScheduledPrices(){
   priceHistory.forEach(x=>{if(x.validFrom>now)x.status="scheduled"});
   saveAll();
 }
+/* KC-PCM-PREISPLAN-OHNE-NEUSTART (r183, dreizehnte Prüfung): Eine geplante Preisänderung wurde nur beim Öffnen des PC-Managers wirksam.
+   Lief er durch, blieb der alte Preis stehen, und auch „an alle Kassen senden“ schickte ihn. Jetzt wird alle 20 Sekunden (und beim Zurückkehren
+   ins Fenster) nachgesehen. Gesendet wird wie bisher nur auf Knopfdruck – die Meldung sagt das. Ein gesperrtes Zweitfenster ändert nichts. */
+function kcmPreiseFaelligPruefen(){
+  if(window.KCManagerFenster?.gesperrt?.())return [];
+  const jetzt=new Date().toISOString(),faellig=new Set(priceHistory.filter(x=>x&&x.status!=="active"&&x.validFrom&&x.validFrom<=jetzt).map(x=>String(x.articleId)));
+  if(!faellig.size)return [];
+  const vorher=new Map(articles.filter(a=>faellig.has(String(a.id))).map(a=>[a,Number(a.price)]));
+  if(!vorher.size)return [];
+  // Steht der Artikel gerade im Formular und wurde das Preisfeld nicht angefasst, zieht es mit – sonst schriebe das nächste Speichern den alten Preis zurück.
+  const offen=articles[aIndex],feld=el("aPrice"),unberuehrt=!!offen&&vorher.has(offen)&&!!feld&&el("aId")?.value===String(offen.id)&&kcmBetrag(feld.value)===vorher.get(offen);
+  applyScheduledPrices();
+  const neu=[...vorher].filter(([a,alt])=>Number(a.price)!==alt).map(([a])=>a);
+  if(unberuehrt)feld.value=kcmBetragText(offen.price||0);
+  neu.forEach(a=>queueSync("article","upsert",a));
+  if(neu.length)saveAll();
+  renderArticles();renderPriceHistory();
+  if(neu.length)kcmMeldung(`Geplanter Preis gilt ab jetzt: ${neu.slice(0,5).map(a=>`${a.name} ${money(a.price)}`).join(", ")}${neu.length>5?` und ${neu.length-5} weitere`:""}. Die Kassen verkaufen noch zum alten Preis – bitte jetzt „an alle Kassen senden“ drücken (Seite Artikel).`,"warning");
+  return neu;
+}
+setInterval(()=>{try{kcmPreiseFaelligPruefen()}catch(e){console.error("Geplante Preise",e)}},20000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)try{kcmPreiseFaelligPruefen()}catch(e){console.error("Geplante Preise",e)}});
 /* KC-PCM-PREISPLAN-LOESCHEN (KC-PRUEFUNG-ELF-REST): Eine geplante, noch nicht wirksame Preisänderung ließ sich nicht löschen. Jeder Eintrag mit Gültigkeit in der Zukunft hat jetzt einen Knopf „Löschen“ (mit Rückfrage). Wirksame Einträge bleiben als Historie stehen. Der Preis des Artikels und die übrigen Einträge werden nicht angefasst; das Löschen geht wie das Anlegen an den Abgleich (queueSync). */
 function kcmGeplantePreisaenderungLoeschen(id){
   const i=priceHistory.findIndex(x=>x&&String(x.id)===String(id)),x=priceHistory[i];
