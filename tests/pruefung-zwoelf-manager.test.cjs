@@ -6,7 +6,8 @@
    Z3 KC-PCM-ANALYSE-NUMMERNWECHSEL: Filter der Analyse-Seite finden alte Verkäufe auch nach einer Nummernänderung.
    Z4 KC-PCM-BESTAND-TEXT: Bemerkung, Grund, Einheit, Messwert und Name im Bestand werden nur als Text ausgegeben.
    Z5 KC-PCM-GRUNDEINSTELLUNG-MELDUNG: „Empfohlene Grundeinstellung“ zählt richtig und sagt, was wirklich passiert.
-   Z6 KC-PCM-WIEDERHERSTELLEN-GANZ-ODER-GAR-NICHT: passt eine Sicherung nicht in den Speicher, bleibt der alte Stand vollständig. */
+   Z6 KC-PCM-WIEDERHERSTELLEN-GANZ-ODER-GAR-NICHT: passt eine Sicherung nicht in den Speicher, bleibt der alte Stand vollständig.
+   Z7 KC-PCM-NUMMER-MIT-ALTLAST: Rückfrage, bevor ein Artikel die Nummer (und die Altlasten) eines gelöschten Artikels übernimmt. */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const W = path.join(__dirname, '..');
@@ -151,6 +152,30 @@ ABSCHNITTE.push({
     await spielen(neu(() => {}), 5000); await k.frei().catch(() => {}); await p.waitForTimeout(500);
     const gut = await p.evaluate(() => ({ club: settings.clubName, kombi: localStorage.getItem('kc_packages_v100') }));
     pr(`${d}: Z6 Gegenprobe – passende Sicherung wird vollständig eingespielt (Verein und Kombi aus der Sicherung)`, gut.club === 'AUS-SICHERUNG' && /"NEU"/.test(gut.kombi), JSON.stringify(gut).slice(0, 200));
+  },
+});
+
+ABSCHNITTE.push({
+  code: (d, app) => { pr(`${d}: Z7 Kennung KC-PCM-NUMMER-MIT-ALTLAST in Programm und Bestands-Modul`, app.includes('KC-PCM-NUMMER-MIT-ALTLAST') && lies(d + '/manager-sales-inventory-dashboard.js').includes('regelnFuerArtikel')); },
+  browser: async (k) => {
+    const { p, d } = k;
+    const nummer = async (von, nach, ja) => { k.st.ja = ja; k.dialoge.length = 0; await p.evaluate(([v, n]) => { [...document.querySelectorAll('.nav')].find((x) => x.dataset.view === 'articles').click(); loadArticle(articles.findIndex((a) => a.id === v)); el('aId').value = n; document.querySelector('#articleToolbar button[data-cmd="save"]').click(); }, [von, nach]); await p.waitForTimeout(700); k.st.ja = true; await k.frei(); return k.dialoge.slice(); };
+    const da = (id) => p.evaluate((i) => articles.some((a) => a.id === i), id);
+    const last = await p.evaluate(() => ({ feuer: kcmNummerAltlasten('feuer'), frei: kcmNummerAltlasten('ZW-FREI-1'), hatFeuer: articles.some((a) => a.id === 'feuer'), hatApfel: articles.some((a) => a.id === 'apfel') }));
+    pr(`${d}: Z7 Ausgangslage: Artikel „feuer“ und „apfel“ vorhanden, an „feuer“ hängen Bestandsregeln, an einer freien Nummer nichts`, last.hatFeuer && last.hatApfel && last.feuer.some((x) => /Bestandsregel/.test(x)) && last.frei.length === 0, JSON.stringify(last));
+    // „feuer“ löschen (mit Sicherheitsabfrage), dann „apfel“ auf „feuer“ umnummerieren
+    await p.evaluate(() => { [...document.querySelectorAll('.nav')].find((x) => x.dataset.view === 'articles').click(); loadArticle(articles.findIndex((a) => a.id === 'feuer')); document.querySelector('#articleToolbar button[data-cmd="delete"]').click(); }); await p.waitForTimeout(600); await k.frei();
+    pr(`${d}: Z7 „feuer“ ist gelöscht`, !(await da('feuer')));
+    const nein = await nummer('apfel', 'feuer', false);
+    pr(`${d}: Z7 Nummer des gelöschten Artikels: Rückfrage nennt die Altlasten`, nein.some((t) => /gehörte schon einmal zu einem anderen Artikel/.test(t) && /Bestandsregel/.test(t) && /Abbrechen = nichts speichern/.test(t)), JSON.stringify(nein).slice(0, 260));
+    pr(`${d}: Z7 „Abbrechen“: nichts gespeichert, Artikel behält seine Nummer`, (await da('apfel')) && !(await da('feuer')));
+    const ja = await nummer('apfel', 'feuer', true);
+    pr(`${d}: Z7 „OK“: Nummer wird übernommen (wie bisher, jetzt aber bewusst)`, ja.some((t) => /gehörte schon einmal/.test(t)) && (await da('feuer')) && !(await da('apfel')));
+    // Gegenprobe: freie Nummer ohne Altlast -> keine Rückfrage; unveränderte Nummer -> keine Rückfrage
+    const freiNr = await nummer('feuer', 'ZW-FREI-1', false);
+    pr(`${d}: Z7 Gegenprobe – freie Nummer ohne Altlast: keine Rückfrage, gespeichert`, !freiNr.some((t) => /gehörte schon einmal/.test(t)) && (await da('ZW-FREI-1')), JSON.stringify(freiNr).slice(0, 200));
+    const gleich = await nummer('ZW-FREI-1', 'ZW-FREI-1', false);
+    pr(`${d}: Z7 Gegenprobe – Speichern ohne Nummernänderung: keine Rückfrage`, !gleich.some((t) => /gehörte schon einmal/.test(t)), JSON.stringify(gleich).slice(0, 200));
   },
 });
 

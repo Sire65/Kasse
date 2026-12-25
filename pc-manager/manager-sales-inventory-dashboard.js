@@ -58,6 +58,8 @@
   document.readyState==="loading"?document.addEventListener("DOMContentLoaded",()=>setTimeout(install,500),{once:true}):setTimeout(install,300);
   /* KC-PRUEFUNG-ELF-REST: Wird im PC-Manager eine Artikelnummer geändert, bekam der Bestand das nicht mit – neue Verkäufe unter der neuen Nummer minderten den Bestand nicht mehr. Die neue Nummer bekommt dieselbe Verbrauchsregel; die alte bleibt stehen, damit die alten Verkäufe weiter zählen. Liefert die Zahl der angepassten Bestandsartikel. */
   function artikelnummerGeaendert(alt,neu){alt=String(alt??"");neu=String(neu??"");if(!alt||!neu||alt===neu)return 0;let n=0;stock.forEach(item=>{const regel=item&&item.perSale;if(regel&&Object.prototype.hasOwnProperty.call(regel,alt)&&!Object.prototype.hasOwnProperty.call(regel,neu)){regel[neu]=regel[alt];n++}});if(n){saveStock();try{if($("kcStockTable"))renderInventory()}catch(e){}}return n}
-  global.KCManagerSalesInventoryDashboard={version:VERSION,renderAnalysis,renderInventory,artikelnummerGeaendert};
+  // KC-PCM-NUMMER-MIT-ALTLAST (0.1.5, r182): wie viele Bestandsartikel haben für diese Artikelnummer einen Verbrauch je Verkauf?
+  function regelnFuerArtikel(id){id=String(id??"");return id?stock.filter(item=>item&&item.perSale&&Object.prototype.hasOwnProperty.call(item.perSale,id)&&Number(item.perSale[id])>0).length:0}
+  global.KCManagerSalesInventoryDashboard={version:VERSION,renderAnalysis,renderInventory,artikelnummerGeaendert,regelnFuerArtikel};
   global.KCReleaseManifest?.register?.("managerSalesInventoryDashboard",VERSION);
 })(window);
