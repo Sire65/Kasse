@@ -12,8 +12,13 @@
   const rohSales=()=>global.KCSalesImportCore?.parseStorage?.(localStorage.getItem("kcm_sales"))||JSON.parse(localStorage.getItem("kcm_sales")||"[]");
   const sales=()=>{const roh=rohSales(),m=aliasKarte();if(!m||!Array.isArray(roh))return roh;const hat=i=>i&&Object.prototype.hasOwnProperty.call(m,String(i.id));return roh.map(tx=>tx&&Array.isArray(tx.items)&&tx.items.some(hat)?{...tx,items:tx.items.map(i=>hat(i)?{...i,id:m[String(i.id)]}:i)}:tx)},articles=()=>global.articles||JSON.parse(localStorage.getItem("kcm_articles")||"[]");
   function completeStock(items){const saved=Array.isArray(items)?items:[],map=new Map(saved.map(item=>[item.id,item])),rows=CORE.DEFAULT_STOCK.map(base=>({...base,...(map.get(base.id)||{}),perSale:{...base.perSale,...(map.get(base.id)?.perSale||{})}}));saved.filter(item=>item?.id&&!CORE.DEFAULT_STOCK.some(base=>base.id===item.id)).forEach(item=>rows.push(item));return CORE.normalizeStock(rows)}
-  let stock=completeStock(JSON.parse(localStorage.getItem(STOCK_KEY)||"null")),ledger=JSON.parse(localStorage.getItem(LEDGER_KEY)||"[]");
-  function saveStock(){stock=completeStock(stock);localStorage.setItem(STOCK_KEY,JSON.stringify(stock));localStorage.setItem(LEDGER_KEY,JSON.stringify(ledger))}
+  // KC-PCM-BESTAND-ABLAGE-BESCHAEDIGT (0.1.5, r182, zwölfte Prüfung): Eine unlesbare Bestands-Ablage ließ das ganze Modul beim Start
+  // abbrechen (Bestand und Analyse fehlten ohne Meldung). Jetzt gilt derselbe Weg wie bei den übrigen Ablagen des PC-Managers:
+  // Inhalt als Kopie aufheben, rote Meldung zeigen, mit dem Standard weiterarbeiten. Ohne Kopie wird nie überschrieben.
+  function liesListe(name,ersatz){const roh=localStorage.getItem(name);if(roh===null||roh==="")return ersatz;try{const v=JSON.parse(roh);if(v===null)return ersatz;if(!Array.isArray(v))throw new Error("Form");return v}catch(e){try{if(typeof kcmBeschaedigtMerken==="function"){kcmBeschaedigtMerken(name,roh);if(typeof kcmBeschaedigtHinweis==="function")kcmBeschaedigtHinweis()}}catch(x){}return ersatz}}
+  const ohneKopie=name=>{try{return typeof KCM_BESCHAEDIGT!=="undefined"&&KCM_BESCHAEDIGT[name]&&!KCM_BESCHAEDIGT[name].kopie}catch(e){return false}};
+  let stock=completeStock(liesListe(STOCK_KEY,null)),ledger=liesListe(LEDGER_KEY,[]);
+  function saveStock(){stock=completeStock(stock);if(!ohneKopie(STOCK_KEY))localStorage.setItem(STOCK_KEY,JSON.stringify(stock));if(!ohneKopie(LEDGER_KEY))localStorage.setItem(LEDGER_KEY,JSON.stringify(ledger))}
   function options(list,value,label){return `<option value="">${label}</option>`+list.map(item=>`<option value="${(globalThis.escAttr||String)(item.value)}" ${item.value===value?"selected":""}>${(globalThis.escAttr||String)(item.label)}</option>`).join("")}
   function install(){
     const dashboard=document.querySelector('[data-view-panel="dashboard"]'),kpis=dashboard?.querySelector(".kpis"),grid=dashboard?.querySelector(".dashboard-grid");if(!dashboard||!kpis||!grid||$("kcAnalysisDashboard"))return;

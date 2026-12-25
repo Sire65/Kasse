@@ -9,7 +9,8 @@
    Z6 KC-PCM-WIEDERHERSTELLEN-GANZ-ODER-GAR-NICHT: passt eine Sicherung nicht in den Speicher, bleibt der alte Stand vollständig.
    Z7 KC-PCM-NUMMER-MIT-ALTLAST: Rückfrage, bevor ein Artikel die Nummer (und die Altlasten) eines gelöschten Artikels übernimmt.
    Z8 KC-PCM-ALTER-PREIS: „Alter Preis“ einer Preisänderung ist der heutige Artikelpreis, auch nach einer Änderung im Formular.
-   Z9 KC-PCM-HALBGRUPPE-NUR-ECHTE: eine neue Gruppe mit der frei gewordenen Nummer WG01/WG02 bekommt keine halben Portionen. */
+   Z9 KC-PCM-HALBGRUPPE-NUR-ECHTE: eine neue Gruppe mit der frei gewordenen Nummer WG01/WG02 bekommt keine halben Portionen.
+   Z10 KC-PCM-BESTAND-ABLAGE-BESCHAEDIGT: eine unlesbare Bestands-Ablage legt das Modul nicht mehr lahm, sie wird gemeldet. */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const W = path.join(__dirname, '..');
@@ -229,6 +230,24 @@ ABSCHNITTE.push({
     // Gegenprobe alte Daten: Gruppe mit Nummer WG01 ohne Kennzeichen (Stand vor r181) gilt weiter als Halbgruppe
     const alt = await p.evaluate(() => { const g = cleanGroup({ id: 'WG01', name: 'Trinken' }), n = cleanGroup({ id: 'WG01', name: 'Trinken', halfGroup: false }); return [g.halfGroup, n.halfGroup]; });
     pr(`${d}: Z9 Gegenprobe – alte Daten ohne Kennzeichen (WG01 „Trinken“): weiterhin halbe Portionen; ausdrückliches „false“ bleibt`, alt[0] === true && alt[1] === false, JSON.stringify(alt));
+  },
+});
+
+ABSCHNITTE.push({
+  code: (d, app) => { pr(`${d}: Z10 Kennung KC-PCM-BESTAND-ABLAGE-BESCHAEDIGT in Modul und Programm (lesbare Namen)`, lies(d + '/manager-sales-inventory-dashboard.js').includes('KC-PCM-BESTAND-ABLAGE-BESCHAEDIGT') && app.includes('kcm_manager_stock_v1:"Bestand"')); },
+  browser: async (k) => {
+    const { p, d } = k;
+    for (const [schluessel, wert, name] of [['kcm_manager_stock_v1', '[{"id":"zucker","na', 'Bestand'], ['kcm_manager_stock_ledger_v1', '{"kein":"Feld"}', 'Bestandsbuchungen']]) {
+      await p.evaluate(([s, w]) => { Object.keys(localStorage).filter((x) => x.startsWith('kcm_beschaedigt:')).forEach((x) => localStorage.removeItem(x)); localStorage.setItem(s, w); }, [schluessel, wert]);
+      k.js.length = 0; await k.lade();
+      const r = await p.evaluate(([s]) => { [...document.querySelectorAll('.nav')].find((x) => x.dataset.view === 'dashboard').click(); document.querySelector('[data-kc-dashboard="inventory"]')?.click(); return { modul: !!window.KCManagerSalesInventoryDashboard, kopie: localStorage.getItem('kcm_beschaedigt:' + s), meldung: document.getElementById('kcmAblageBeschaedigt')?.textContent || '' }; }, [schluessel]); await p.waitForTimeout(400);
+      const zeilen = await p.evaluate(() => document.querySelectorAll('#kcStockTable tr').length);
+      pr(`${d}: Z10 ${schluessel} unlesbar: Modul läuft, Bestandstabelle wird angezeigt, keine Skriptfehler`, r.modul && zeilen > 0 && k.js.length === 0, JSON.stringify({ modul: r.modul, zeilen, js: k.js.slice(0, 1) }));
+      pr(`${d}: Z10 ${schluessel} unlesbar: rote Meldung nennt „${name}“, Inhalt als Kopie aufgehoben`, r.kopie === wert && new RegExp(name).test(r.meldung), JSON.stringify({ kopie: r.kopie, m: r.meldung.slice(0, 120) }));
+      await p.evaluate(([s]) => { localStorage.removeItem(s); localStorage.removeItem('kcm_beschaedigt:' + s); }, [schluessel]);
+    }
+    await k.lade(); const heil = await p.evaluate(() => ({ modul: !!window.KCManagerSalesInventoryDashboard, meldung: !!document.getElementById('kcmAblageBeschaedigt'), kopien: Object.keys(localStorage).filter((x) => x.startsWith('kcm_beschaedigt:')).length }));
+    pr(`${d}: Z10 Gegenprobe – heile Ablagen: keine Meldung, keine Kopie`, heil.modul && !heil.meldung && heil.kopien === 0, JSON.stringify(heil));
   },
 });
 

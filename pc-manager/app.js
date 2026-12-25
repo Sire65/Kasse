@@ -642,7 +642,7 @@ function saveAll(){
   kcmSpeicherHinweis(nichtGespeichert);
   return nichtGespeichert.length===0;
 }
-const KCM_ABLAGE_NAMEN={kcm_closings:"Tagesabschlüsse",kcm_cashcounts:"Zählungen",kcm_cash_movements:"Wechselgeld/Geldbewegungen",kcm_cash_audit:"Geld-Protokoll",kcm_withdrawals:"Entnahmen",kcm_tips:"Trinkgeld",kcm_sales:"Verkäufe",kcm_sync_queue:"Sende-Warteschlange"};
+const KCM_ABLAGE_NAMEN={kcm_closings:"Tagesabschlüsse",kcm_cashcounts:"Zählungen",kcm_cash_movements:"Wechselgeld/Geldbewegungen",kcm_cash_audit:"Geld-Protokoll",kcm_withdrawals:"Entnahmen",kcm_tips:"Trinkgeld",kcm_sales:"Verkäufe",kcm_sync_queue:"Sende-Warteschlange",/* KC-PCM-BESTAND-ABLAGE-BESCHAEDIGT (r182) */kcm_manager_stock_v1:"Bestand",kcm_manager_stock_ledger_v1:"Bestandsbuchungen"};
 function kcmSpeicherHinweis(liste){
   window.KCManagerSpeicherFehler=liste.slice();
   let box=document.getElementById("kcmSpeicherFehler");
