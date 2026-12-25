@@ -1,5 +1,6 @@
 /* r183 (25.12.2026) – Korrekturen aus der dreizehnten Prüfung, Kasse. Aufruf: node tests/pruefung-dreizehn-kasse.test.cjs [D1 …]
-   D1 KC-SICHERUNG-BEIDE-ABSCHLUSSLISTEN: Sicherung aus der Schulungskasse trägt echte und Übungs-Abschlüsse getrennt. */
+   D1 KC-SICHERUNG-BEIDE-ABSCHLUSSLISTEN: Sicherung aus der Schulungskasse trägt echte und Übungs-Abschlüsse getrennt.
+   D3 KC-GUTSCHEIN-STORNO-GETRENNT: echte Gutscheine nur in der echten Kasse stornieren, Übungs-Gutscheine nur in der Übung. */
 'use strict';
 const H = require('./hilfe-kasse-browser.cjs');
 const pr = H.pruefer(10);
@@ -38,6 +39,25 @@ TEILE.D1 = async () => {
     const t4 = await e.evaluate((b) => { localStorage.setItem('kc_closings_schulung', '[{"closingId":"UEB-2"}]'); return einspielen(b); }, echt), n4 = await e.evaluate(() => lage());
     pr('D1 Gegenprobe – ältere Sicherung der echten Kasse: wie bisher, Übungsliste des Geräts bleibt', /vollständig ersetzt/.test(t4) && n4.echt === 1 && n4.soll === vor.soll && n4.uebung === 1, JSON.stringify({ n4, t4 }));
     pr('keine Skriptfehler (D1)', js.length === 0, js.slice(0, 2).join(' | '));
+  }, { uebung: true });
+};
+
+TEILE.D3 = async () => {
+  for (const d of SEITEN) pr(`${d}: D3 Kennung KC-GUTSCHEIN-STORNO-GETRENNT`, H.lies(d + '/kc-gutschein.js').includes('KC-GUTSCHEIN-STORNO-GETRENNT'));
+  await H.mitKasse(['pos'], async (p, seite, js, ctx) => {
+    const basis = new URL(p.url()).origin + '/'; await p.evaluate(HILFE);
+    const code = await p.evaluate(() => KCGutschein.ausstellen(20, 'gutschein').code), soll = await p.evaluate(() => lage().soll); await p.close();
+    const s = await oeffne(ctx, basis, 'schulung/pos', js);
+    const a = await s.evaluate((code) => { const u = KCGutschein.ausstellen(11, 'gutschein').code, u2 = KCGutschein.ausstellen(7, 'gutschein').code, r = KCGutschein.stornieren(code, 'T'), r2 = KCGutschein.stornieren(u, 'T'), g = KCGutschein.finde(code);
+      return { u, u2, r, uebungOk: r2.ok, stand: [g.balance, !!g.cancelledAt], sperre: [!!KCGutschein.stornoSperre(g), !!KCGutschein.stornoSperre(KCGutschein.finde(u2))] }; }, code);
+    pr('D3 Schulungskasse: echter Gutschein wird abgelehnt, Guthaben bleibt 20,00', a.r.ok === false && /echter Gutschein/.test(a.r.grund) && /nichts geändert/.test(a.r.grund) && a.stand[0] === 20 && !a.stand[1] && a.sperre[0], JSON.stringify(a));
+    pr('D3 Schulungskasse: Übungs-Gutschein lässt sich weiter stornieren (üben)', a.uebungOk === true && !a.sperre[1]);
+    await s.close(); const e = await oeffne(ctx, basis, 'pos', js);
+    const b = await e.evaluate(([code, u2]) => { const vor = lage().soll, r = KCGutschein.stornieren(u2, 'T'), mitte = lage().soll, r2 = KCGutschein.stornieren(code, 'T'); return { vor, r, mitte, echt: r2.ok, betrag: r2.betrag, nach: lage().soll }; }, [code, a.u2]);
+    pr('D3 echte Kasse: Soll nach der Übung unverändert', b.vor === soll && soll === 2000, JSON.stringify([soll, b.vor]));
+    pr('D3 echte Kasse: Übungs-Gutschein wird nicht „ausgezahlt“', b.r.ok === false && /kein Geld zurückgeben/.test(b.r.grund) && b.mitte === soll, JSON.stringify(b.r));
+    pr('D3 Gegenprobe – echter Gutschein in der echten Kasse: Storno wie bisher, Soll sinkt um 20,00', b.echt === true && b.betrag === 20 && b.nach === 0, JSON.stringify(b));
+    pr('keine Skriptfehler (D3)', js.length === 0, js.slice(0, 2).join(' | '));
   }, { uebung: true });
 };
 

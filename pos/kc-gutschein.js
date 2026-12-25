@@ -98,6 +98,14 @@
     try { return JSON.parse(localStorage.getItem('kc_master_v040') || '{}').trainingMode === true; } catch (e) { return false; }
   }
   const UEBUNG_TEXT = 'Das ist ein Übungs-Gutschein aus dem Trainingsmodus. Er gilt nicht im echten Verkauf.';
+  // KC-GUTSCHEIN-STORNO-GETRENNT (r183, dreizehnte Prüfung): In der Übung ließ sich ein ECHTER Gutschein stornieren - er war danach
+  // wertlos und das Kassen-Soll der echten Kasse sank. Umgekehrt hieß es im echten Betrieb bei einem Übungs-Gutschein „bar
+  // zurückgeben“, obwohl nie Geld geflossen ist. Storniert wird nur dort, wo der Gutschein hingehört.
+  function stornoSperre(g) {
+    if (!g || (g.training === true) === uebungJetzt()) return '';
+    return g.training === true ? 'Das ist ein Übungs-Gutschein. Er ist kein Geld wert – bitte kein Geld zurückgeben. Es wurde nichts geändert.'
+      : 'Das ist ein echter Gutschein. Er lässt sich nur in der echten Kasse stornieren, nicht in der Übung. Es wurde nichts geändert.';
+  }
   function uebungsSperre(g) { return g && g.training === true && !uebungJetzt() ? UEBUNG_TEXT : ''; }
 
   function ausstellen(betrag, art) {
@@ -234,6 +242,7 @@
     const g = liste.find((x) => x.code.toUpperCase() === String(code || '').trim().toUpperCase());
     if (!g) return {ok: false, grund: 'Gutschein nicht gefunden.'};
     if (g.cancelledAt) return {ok: false, grund: 'Dieser Gutschein ist schon storniert.'};
+    if (stornoSperre(g)) return {ok: false, grund: stornoSperre(g)};
     if (g.balance < g.amount - 0.004 || (g.redemptions || []).length) return {ok: false, grund: 'Von diesem Gutschein wurde schon etwas eingelöst – er kann nicht mehr storniert werden.'};
     const hier = kasseKennung();
     if (g.registerId && hier && g.registerId !== hier) return {ok: false, grund: 'Stornieren geht nur an der Kasse, die den Gutschein ausgestellt hat.'};
@@ -297,7 +306,7 @@
   }
 
   global.KCGutschein = {
-    stornieren, abgleichen, vereinigen,
+    stornieren, stornoSperre, abgleichen, vereinigen,
     ausstellen, einloesen, gutschreiben, gutschreibenFuerBon, finde, alle: lies, zustand, ZUSTAND_TEXT, melden,
     BETRAEGE, GUELTIG_JAHRE, abgelaufen, uebungsSperre,
     // Offene Verpflichtungen: Summe aller Restwerte. Das ist KEIN Gewinn, sondern Ware, die
@@ -660,7 +669,7 @@
         <span class="kc-gs-zustand">${K.ZUSTAND_TEXT[z]}</span>
         <span class="kc-gs-datum">bis ${datum(g.expiresAt)}${z !== 'storniert' && g.redemptions.length ? ` \u00b7 ${g.redemptions.length}\u00d7 eingelöst` : ''}</span>
         ${g.fremd ? '<small class="kc-gs-fremd" style="grid-column:1/-1">an einer anderen Kasse ausgestellt</small>' : ''}
-        ${z === 'offen' && !g.redemptions.length && !g.fremd ? `<button type="button" class="kc-gs-storno" data-gs-storno="${esc(g.code)}" style="grid-column:1/-1;justify-self:end;min-height:44px;padding:6px 14px;border:1px solid #b91c1c;border-radius:8px;background:#fff;color:#b91c1c;font-weight:800">Stornieren</button>` : ''}
+        ${z === 'offen' && !g.redemptions.length && !g.fremd && !K.stornoSperre(g) ? `<button type="button" class="kc-gs-storno" data-gs-storno="${esc(g.code)}" style="grid-column:1/-1;justify-self:end;min-height:44px;padding:6px 14px;border:1px solid #b91c1c;border-radius:8px;background:#fff;color:#b91c1c;font-weight:800">Stornieren</button>` : ''}
       </div>`;
     }).join('') : '<p class="kc-gs-leer">Keine Gutscheine für diese Auswahl.</p>';
     el('gsSumme').textContent = `Offenes Guthaben insgesamt: ${geld(K.offeneVerpflichtung())}`;
