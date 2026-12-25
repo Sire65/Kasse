@@ -179,6 +179,9 @@
   function anfrage(opts) {
     const o = opts || {};
     if (offen || doc.getElementById('kcAbschlussFernOverlay')) return;
+    // KC-FERNABSCHLUSS-NICHT-IN-SCHULUNG (r182, zwölfte Prüfung): Die Schulungskasse zeigte auf eine Anfrage von zu Hause das echte
+    // Soll und hätte den Abschluss angeboten. Sie nimmt an Fern-Abschlüssen nicht teil und meldet das dem Kassenwart im Klartext.
+    if (global.KC_SCHULUNG_FEST === true) { zeigeHinweis('Tagesabschluss von zu Hause angefragt – das hier ist die Schulungskasse (Übung). Es wurde nichts abgeschlossen.'); return melde('nicht_moeglich', { grund: 'schulung' }); }
     if (typeof openClosingDialog !== 'function' || typeof createClosing !== 'function') return melde('nicht_moeglich', { grund: 'kasse_veraltet' });
     let s = schnappschuss();
     if (!s) return melde('nicht_moeglich', { grund: 'kein_stand' });

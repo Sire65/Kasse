@@ -5,7 +5,8 @@
    K4 KC-GELDABLAGE-BESCHAEDIGT: beschädigte Geld-Ablagen (Trinkgeld, Gutscheine, Abschlüsse …) werden gemeldet, nie still geleert.
    K5 KC-KOMBI-STEUERSATZ-BEIM-ERFASSEN: Kombi im offenen Bon behält die Steuersätze, wenn ein Bestandteil umnummeriert/gelöscht wird.
    K6 KC-LAMPE-OFFENER-BON: die Verbindungs-Lampe lädt die Kasse nicht neu, solange Artikel im Bon liegen.
-   K7 KC-AUFRUNDEN-NUR-ZAHL: Aufrunden auf einen Betrag, der keine Zahl ist, wird abgelehnt. */
+   K7 KC-AUFRUNDEN-NUR-ZAHL: Aufrunden auf einen Betrag, der keine Zahl ist, wird abgelehnt.
+   K8 KC-FERNABSCHLUSS-NICHT-IN-SCHULUNG: die Schulungskasse lehnt den Tagesabschluss von zu Hause ab und zeigt kein Soll. */
 'use strict';
 const H = require('./hilfe-kasse-browser.cjs');
 const pr = H.pruefer(10);
@@ -161,6 +162,29 @@ const SEITEN = ['pos', 'schulung/pos'];
     pr(`${seite}: K7 Gegenprobe – gültiges Aufrunden: 1 Bon, Trinkgeld = Ziel − Summe, Bon-Summe unverändert`, r.gut.bons === 1 && r.gut.tip === r.gut.soll && r.gut.due === r.gut.erwartet, JSON.stringify(r.gut));
     pr(`${seite}: K7 Gegenprobe – Ziel als Text „10“ gilt weiter als Zahl`, r.text.bons === 1 && r.text.tip > 0, JSON.stringify(r.text));
     pr(`${seite}: keine Skriptfehler (K7)`, js.length === 0, js.slice(0, 2).join(' | '));
+  });
+  // K8
+  for (const d of SEITEN) pr(`${d}: K8 Kennung KC-FERNABSCHLUSS-NICHT-IN-SCHULUNG, Modul 1.1.2 in Seite und Zwischenspeicher`, H.lies(d + '/kc-abschluss-fern.js').includes('KC-FERNABSCHLUSS-NICHT-IN-SCHULUNG') && [d + '/index.html', d + '/service-worker.js'].every((x) => H.lies(x).includes('kc-abschluss-fern.js?build=1.1.2')));
+  for (const d of ['pc-manager', 'schulung/pc-manager']) pr(`${d}: K8 PC-Manager kennt den Grund „Schulungskasse“ (Abschlüsse 0.4.3)`, H.lies(d + '/kc-abschluesse-manager.js').includes("schulung: 'das ist die Schulungskasse") && H.lies(d + '/index.html').includes('kc-abschluesse-manager.js?build=0.4.3'));
+  const fern = async (p) => p.evaluate(async () => {
+    const meldungen = []; window.KCSyncLiveEvent = window.KCSyncLiveEvent || {}; window.KCSyncLiveEvent.send = (art, daten) => { meldungen.push([art, daten.status, daten.grund || '', daten.expectedCash]); };
+    document.querySelectorAll('dialog[open]').forEach((x) => { try { x.close(); } catch (e) { /* */ } });
+    state.cart = []; resetDiscount(); addConfiguredProduct(saleProductView(PRODUCTS.find((x) => x.id === 'grot')), null); state.given = 50; await completeSale('cash', { silent: true });
+    document.querySelectorAll('dialog[open]').forEach((x) => { try { x.close(); } catch (e) { /* */ } }); state.cart = [];
+    const vorher = [...JSON.parse(localStorage.getItem('kc_closings') || '[]'), ...JSON.parse(localStorage.getItem('kc_closings_schulung') || '[]')].length;
+    KCAbschlussFern.anfrage(); await new Promise((r) => setTimeout(r, 500));
+    const f = document.getElementById('kcAbschlussFernOverlay'), text = document.body.innerText;
+    const aus = { meldungen, fenster: !!f, sollImFenster: f ? /Soll in der Kasse/.test(f.textContent) : false, hinweis: /Schulungskasse \(Übung\)\. Es wurde nichts abgeschlossen/.test(text), abschluesse: [...JSON.parse(localStorage.getItem('kc_closings') || '[]'), ...JSON.parse(localStorage.getItem('kc_closings_schulung') || '[]')].length - vorher };
+    if (f) f.remove(); return aus;
+  });
+  await H.mitKasse(['schulung/pos'], async (p, seite, js) => {
+    const r = await fern(p);
+    pr('K8 Schulungskasse: Anfrage wird mit Grund „schulung“ abgelehnt, kein Fenster, kein Soll gemeldet', r.meldungen.length === 1 && r.meldungen[0][1] === 'nicht_moeglich' && r.meldungen[0][2] === 'schulung' && r.meldungen[0][3] === undefined && !r.fenster, JSON.stringify(r));
+    pr('K8 Schulungskasse: Hinweis an der Kasse, es wird nichts abgeschlossen', r.hinweis && r.abschluesse === 0 && js.length === 0, JSON.stringify({ h: r.hinweis, a: r.abschluesse, js: js.slice(0, 1) }));
+  }, { uebung: true });
+  await H.mitKasse(['pos'], async (p, seite, js) => {
+    const r = await fern(p);
+    pr('K8 Gegenprobe – echte Kasse: Anfrage zeigt das Fenster mit Soll und meldet „wartet“ (wie bisher)', r.fenster && r.sollImFenster && r.meldungen.some((m) => m[1] === 'wartet' && Number.isFinite(m[3])) && !r.meldungen.some((m) => m[2] === 'schulung') && !r.hinweis, JSON.stringify(r));
   });
   pr.ende();
 })();

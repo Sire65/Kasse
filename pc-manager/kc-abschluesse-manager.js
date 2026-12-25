@@ -255,7 +255,7 @@
     am_geraet_gemacht: (e) => `✅ Tagesabschluss am Gerät gemacht – Soll ${geld(e.expectedCash)}, ${Number(e.transactionCount || 0)} Bons, Markttag ${esc(e.businessDate || '')}.`,
     warnung: (e) => `⚠️ Die Kasse hat NICHT abgeschlossen – Auffälligkeit: ${(e.warnungen || []).map((w) => esc(w.text || w.code)).join(' ')} Bitte entscheiden: „Trotzdem abschließen“ oder „Abbrechen“.`,
     nichts_offen: () => 'Nichts offen: seit dem letzten Abschluss gab es an dieser Kasse weder Bons noch Wechselgeld – kein Abschluss nötig.',
-    nicht_moeglich: (e) => `Nicht möglich (${esc({ bon_offen: 'gerade ist ein Bon offen', kasse_veraltet: 'Kasse hat das Update noch nicht', modul_fehlt: 'Kasse hat das Update noch nicht', abschluss_fehlgeschlagen: 'Abschluss ist an der Kasse fehlgeschlagen', kein_stand: 'Kasse konnte ihren Stand nicht lesen', bis_markttag_nicht_moeglich: 'nur bis zum Markttagwechsel geht hier nicht' }[e.grund] || e.grund || 'unbekannt')}).`,
+    nicht_moeglich: (e) => `Nicht möglich (${esc({ bon_offen: 'gerade ist ein Bon offen', kasse_veraltet: 'Kasse hat das Update noch nicht', modul_fehlt: 'Kasse hat das Update noch nicht', abschluss_fehlgeschlagen: 'Abschluss ist an der Kasse fehlgeschlagen', kein_stand: 'Kasse konnte ihren Stand nicht lesen', bis_markttag_nicht_moeglich: 'nur bis zum Markttagwechsel geht hier nicht', /* KC-FERNABSCHLUSS-NICHT-IN-SCHULUNG (r182) */ schulung: 'das ist die Schulungskasse (Übung) – dort wird nicht echt abgeschlossen' }[e.grund] || e.grund || 'unbekannt')}).`,
   };
   let fernUhr = null;
   async function fernStatusHolen(kasse, seit) {

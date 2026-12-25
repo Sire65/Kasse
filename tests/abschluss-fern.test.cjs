@@ -8,7 +8,7 @@ const read=p=>fs.readFileSync(path.join(W,p),'utf8');
 
 // --- statisch ---
 for(const d of ['pos','schulung/pos']){
-  pruefe(d+': Modul in Seite und Zwischenspeicher (atomar)',read(d+'/index.html').includes('<script src="kc-abschluss-fern.js?build=1.1.1"></script>')&&read(d+'/service-worker.js').includes('"./kc-abschluss-fern.js?build=1.1.1"'));
+  pruefe(d+': Modul in Seite und Zwischenspeicher (atomar)',read(d+'/index.html').includes('<script src="kc-abschluss-fern.js?build=1.1.2"></script>')&&read(d+'/service-worker.js').includes('"./kc-abschluss-fern.js?build=1.1.2"'));
   pruefe(d+': Fernbefehl-Modul 1.2.0 in Seite und Zwischenspeicher',read(d+'/index.html').includes('kc-sync-remote-command.js?build=1.8.2')&&read(d+'/service-worker.js').includes('kc-sync-remote-command.js?build=1.8.2'));
   pruefe(d+': Schulung und echte Kasse nutzen dieselben Dateien',read(d+'/kc-abschluss-fern.js')===read('pos/kc-abschluss-fern.js')&&read(d+'/kc-sync-remote-command.js')===read('pos/kc-sync-remote-command.js'));
 }
@@ -21,7 +21,7 @@ const modul=read('pos/kc-abschluss-fern.js');
 pruefe('kein Parallel-Core: openClosingDialog + createClosing, kein eigenes KCLOSE1',/openClosingDialog\(\)/.test(modul)&&/createClosing\(\)/.test(modul)&&!/KCLOSE1:|KC_CASH_CLOSING/.test(modul));
 for(const d of ['pc-manager','schulung/pc-manager']){
   const h=read(d+'/index.html'),j=read(d+'/kc-abschluesse-manager.js');
-  pruefe(d+': Knopf „Tagesabschluss von hier auslösen“, Skript 0.3.0',h.includes('id="mgrAbschlussFern"')&&h.includes('kc-abschluesse-manager.js?build=0.4.2'));
+  pruefe(d+': Knopf „Tagesabschluss von hier auslösen“, Skript 0.3.0',h.includes('id="mgrAbschlussFern"')&&h.includes('kc-abschluesse-manager.js?build=0.4.3'));
   pruefe(d+': vorher Bestätigung mit Auswirkung (Regel 10), Befehl abschluss_fern',/await frage\(\{\n      titel: 'Tagesabschluss von hier auslösen für:'/.test(j)&&/fernSenden\(kasse, 'abschluss_fern'\)/.test(j)&&/Später/.test(j));
   pruefe(d+': ohne Rückmeldung nie „erledigt“ (Regel 11)',/Status unbekannt – nicht als erledigt werten/.test(j));
 }

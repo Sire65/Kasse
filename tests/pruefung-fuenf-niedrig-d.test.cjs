@@ -18,7 +18,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (8 min) übersc
   }
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const h = lies(d + '/index.html');
-    pr(`${d}: Tabellen-Kern 1.2.0, Manager-Tabelle 0.1.1, Rezept-Kern 0.1.1, Abschlüsse 0.4.2`, h.includes('table-core.js?build=1.2.0') && h.includes('manager-table-core.js?build=0.1.1') && h.includes('recipe-calculation-core.js?build=0.1.1') && h.includes('kc-abschluesse-manager.js?build=0.4.2'));
+    pr(`${d}: Tabellen-Kern 1.2.0, Manager-Tabelle 0.1.1, Rezept-Kern 0.1.1, Abschlüsse 0.4.3`, h.includes('table-core.js?build=1.2.0') && h.includes('manager-table-core.js?build=0.1.1') && h.includes('recipe-calculation-core.js?build=0.1.1') && h.includes('kc-abschluesse-manager.js?build=0.4.3'));
   }
   pr('Kasse und Schulung gleich (Fenster-Schutz, Meldemodul, Kerne, Abschlüsse, Manager-Tabelle)', [['pos/kc-kasse-fenster.js', 'schulung/pos/kc-kasse-fenster.js'], ['pos/kc-sync-live-event.js', 'schulung/pos/kc-sync-live-event.js'], ['cores/table-core/table-core.js', 'schulung/cores/table-core/table-core.js'], ['cores/recipe-calculation-core/recipe-calculation-core.js', 'schulung/cores/recipe-calculation-core/recipe-calculation-core.js'], ['pc-manager/kc-abschluesse-manager.js', 'schulung/pc-manager/kc-abschluesse-manager.js'], ['pc-manager/manager-table-core.js', 'schulung/pc-manager/manager-table-core.js']].every(([a, b]) => lies(a) && lies(a) === lies(b)));
   pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-fuenf-niedrig-d.test.cjs'));
