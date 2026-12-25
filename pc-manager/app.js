@@ -1693,6 +1693,18 @@ el("restoreBackup").onclick=async()=>{
     try{
     groups=(b.groups||groups).map(cleanGroup);articles=(b.articles||articles).map(cleanArticle);settings=b.settings||settings;registers=b.registers||registers;sales=(b.sales||sales).map(cleanTransaction);devices=b.devices||devices;receipt=b.receipt||receipt;closings=b.closings||closings;cashCounts=b.cashCounts||cashCounts;syncSettings=b.syncSettings?{...b.syncSettings,token:b.syncSettings.token||syncSettings.token||""}:syncSettings;priceHistory=b.priceHistory||priceHistory;managerTips=b.managerTips||managerTips;cashWithdrawals=b.cashWithdrawals||cashWithdrawals;managerDiscountAudit=b.managerDiscountAudit||managerDiscountAudit;depositGroups=b.depositGroups||depositGroups;practiceState=b.practiceState||{};
     }catch(e){({groups,articles,settings,registers,sales,devices,receipt,closings,cashCounts,syncSettings,priceHistory,managerTips,cashWithdrawals,managerDiscountAudit,depositGroups,practiceState}=kcVorher);throw new Error("Die Sicherung ließ sich nicht einlesen (Inhalt beschädigt). Es wurde nichts geändert.")}
+    // KC-PCM-WIEDERHERSTELLEN-GANZ-ODER-GAR-NICHT (r182, zwölfte Prüfung): Reichte der Speicher beim Zurückspielen nicht, blieb ein halber
+    // Stand zurück (ein Teil alt, ein Teil neu) und die Meldung war englisch. Jetzt wird vor dem Schreiben der ganze Speicher gemerkt;
+    // scheitert irgendein Schritt, kommt alles genau so zurück, wie es war.
+    const kcAblagenVorher=new Map();for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k!=null)kcAblagenVorher.set(k,localStorage.getItem(k))}
+    const kcSchadenVorher={...KCM_BESCHAEDIGT};
+    const kcAllesZurueck=()=>{try{const jetzt=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k!=null)jetzt.push(k)}
+        jetzt.forEach(k=>{if(!kcAblagenVorher.has(k)||localStorage.getItem(k)!==kcAblagenVorher.get(k))localStorage.removeItem(k)});
+        kcAblagenVorher.forEach((wert,k)=>{if(localStorage.getItem(k)!==wert)localStorage.setItem(k,wert)});
+        ({groups,articles,settings,registers,sales,devices,receipt,closings,cashCounts,syncSettings,priceHistory,managerTips,cashWithdrawals,managerDiscountAudit,depositGroups,practiceState}=kcVorher);
+        Object.keys(KCM_BESCHAEDIGT).forEach(n=>delete KCM_BESCHAEDIGT[n]);Object.assign(KCM_BESCHAEDIGT,kcSchadenVorher);try{kcmBeschaedigtHinweis()}catch(e){}
+        let gleich=localStorage.length===kcAblagenVorher.size;kcAblagenVorher.forEach((wert,k)=>{if(localStorage.getItem(k)!==wert)gleich=false});return gleich}catch(e){return false}};
+    try{
     if(Array.isArray(b.posUIProfiles))localStorage.setItem("kcm_pos_ui_profiles_v1",JSON.stringify(b.posUIProfiles));
     if(b.posUIAssignments&&typeof b.posUIAssignments==="object")localStorage.setItem("kcm_pos_ui_assignments_v1",JSON.stringify(b.posUIAssignments));
     if(Array.isArray(b.posUIHistory))localStorage.setItem("kcm_pos_ui_history_v1",JSON.stringify(b.posUIHistory));
@@ -1700,8 +1712,10 @@ el("restoreBackup").onclick=async()=>{
     // r173 (Prüfung 7): die Wiederherstellung heilt beschädigte Ablagen (Sperre und Kopien weg) – und das Ergebnis von saveAll wird geprüft.
     // Vorher wurde auch bei vollem Speicher „erfolgreich“ gemeldet und neu geladen: Mischstand aus altem und neuem Stand.
     Object.keys(KCM_BESCHAEDIGT).forEach(n=>{try{localStorage.removeItem("kcm_beschaedigt:"+n)}catch(e){}delete KCM_BESCHAEDIGT[n]});kcmBeschaedigtHinweis();
-    if(!saveAll()){el("restoreStatus").textContent="Die Sicherung konnte nicht vollständig gespeichert werden (Speicher voll?). Bitte dieses Fenster NICHT neu laden, Platz schaffen und die Wiederherstellung wiederholen. Der vorherige Stand liegt als Datei im Download-Ordner.";return}
-    schreibeZusatzAblagen(b.zusatzAblagen,b.zusatzAblagenUmfang);/* KC-PRUEFUNG-ELF: Kombi-Pakete zurückspielen; ältere Sicherungen ohne dieses Feld lassen vorhandene Pakete unberührt */if(Array.isArray(b.kombiPakete))localStorage.setItem("kc_packages_v100",JSON.stringify(b.kombiPakete));el("restoreStatus").textContent="Sicherung erfolgreich wiederhergestellt.";location.reload();
+    if(!saveAll())throw new Error("Speicher voll");
+    schreibeZusatzAblagen(b.zusatzAblagen,b.zusatzAblagenUmfang);/* KC-PRUEFUNG-ELF: Kombi-Pakete zurückspielen; ältere Sicherungen ohne dieses Feld lassen vorhandene Pakete unberührt */if(Array.isArray(b.kombiPakete))localStorage.setItem("kc_packages_v100",JSON.stringify(b.kombiPakete));
+    }catch(e){const zurueck=kcAllesZurueck(),text=zurueck?"Die Sicherung passt nicht in den Speicher dieses Browsers – sie wurde NICHT eingespielt. Es wurde nichts geändert: Der bisherige Stand ist vollständig wieder da (zusätzlich liegt er als Datei im Download-Ordner).":"Die Sicherung konnte nicht vollständig gespeichert werden (Speicher voll?) und der bisherige Stand ließ sich nicht vollständig zurückholen. Bitte dieses Fenster NICHT neu laden. Der vorherige Stand liegt als Datei im Download-Ordner – bitte den Kassenwart holen.";el("restoreStatus").textContent=text;kcmMeldung(text,"error");return}
+    el("restoreStatus").textContent="Sicherung erfolgreich wiederhergestellt.";location.reload();
   }catch(err){el("restoreStatus").textContent="Fehler: "+err.message}
 };
 

@@ -5,7 +5,8 @@
    Z2 KC-PCM-HAPPYHOUR-STAMM-BLEIBT: Änderungen an Happy-Hour-Artikeln und an der Gruppe bleiben nach dem Neuladen.
    Z3 KC-PCM-ANALYSE-NUMMERNWECHSEL: Filter der Analyse-Seite finden alte Verkäufe auch nach einer Nummernänderung.
    Z4 KC-PCM-BESTAND-TEXT: Bemerkung, Grund, Einheit, Messwert und Name im Bestand werden nur als Text ausgegeben.
-   Z5 KC-PCM-GRUNDEINSTELLUNG-MELDUNG: „Empfohlene Grundeinstellung“ zählt richtig und sagt, was wirklich passiert. */
+   Z5 KC-PCM-GRUNDEINSTELLUNG-MELDUNG: „Empfohlene Grundeinstellung“ zählt richtig und sagt, was wirklich passiert.
+   Z6 KC-PCM-WIEDERHERSTELLEN-GANZ-ODER-GAR-NICHT: passt eine Sicherung nicht in den Speicher, bleibt der alte Stand vollständig. */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const W = path.join(__dirname, '..');
@@ -123,6 +124,33 @@ ABSCHNITTE.push({
     const m2 = await druck(), m3 = await druck();
     pr(`${d}: Z5 zwei Schalter verstellt: Meldung nennt 2 Schalter`, m2.length === 1 && /\(2 Schalter geändert\)/.test(m2[0].message), JSON.stringify(m2.map((x) => x.message)).slice(0, 200));
     pr(`${d}: Z5 Gegenprobe – nichts abweichend: Warnung „es wurde nichts geändert“`, m3.length === 1 && m3[0].type === 'warning' && /nichts geändert/.test(m3[0].message), JSON.stringify(m3.map((x) => x.message)).slice(0, 200));
+  },
+});
+
+ABSCHNITTE.push({
+  code: (d, app) => { pr(`${d}: Z6 Kennung KC-PCM-WIEDERHERSTELLEN-GANZ-ODER-GAR-NICHT`, app.includes('KC-PCM-WIEDERHERSTELLEN-GANZ-ODER-GAR-NICHT') && app.includes('kcAllesZurueck()')); },
+  browser: async (k) => {
+    const { p, d } = k; const krypto = require('crypto');
+    const mitSumme = (o) => { const c = JSON.parse(JSON.stringify(o)); delete c.checksum; c.checksum = krypto.createHash('sha256').update(JSON.stringify(c), 'utf8').digest('hex'); return JSON.stringify(c); };
+    const bild = () => p.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort().map((x) => [x, localStorage.getItem(x)])));
+    await p.evaluate(() => { settings.clubName = 'VORHER'; localStorage.setItem('kc_packages_v100', '[{"id":"ALT","componentIds":["grot"],"name":"alt"}]'); localStorage.setItem('kcm_exchange_log', '["alt"]'); saveAll(); });
+    await k.lade();
+    const B = JSON.parse(await p.evaluate(() => JSON.stringify(fullBackupObject())));
+    const neu = (fn) => { const o = JSON.parse(JSON.stringify(B)); o.settings.clubName = 'AUS-SICHERUNG'; o.kombiPakete = [{ id: 'NEU', componentIds: ['grot'], name: 'neu' }]; fn(o); return o; };
+    const spielen = async (o, warte) => { const t = await p.evaluate(() => new Date().toISOString()); await p.setInputFiles('#restoreFile', { name: 'zw.kcfullbackup', mimeType: 'application/octet-stream', buffer: Buffer.from(mitSumme(o)) }); await p.evaluate(() => el('restoreBackup').click()); await p.waitForTimeout(warte); return t; };
+    for (const [name, aendern] of [['übergroße Zusatz-Ablage (Fehler erst nach dem Hauptspeichern)', (o) => { o.zusatzAblagen.kcm_exchange_log = JSON.stringify(['x'.repeat(12000000)]); }], ['übergroße Verkaufsliste (Hauptspeichern scheitert)', (o) => { o.sales = Array.from({ length: 45000 }, (_, n) => ({ transactionId: 'zw-g-' + n, bon: n + 1, time: '2026-12-06T10:00:00.000Z', endTime: '2026-12-06T10:00:00.000Z', registerId: 'KASSE-01', registerName: 'Kasse 1', method: 'cash', due: 3.5, total: 3.5, given: 5, change: 1.5, operator: 'Anna', items: [{ id: 'grot', name: 'Glühwein rot', qty: 1, price: 3.5, lineTotal: 3.5, category: 'Getränke', taxRate: 19 }] })); }]]) {
+      const vor = await bild(); const t = await spielen(neu(aendern), 12000);
+      const st = await p.evaluate(() => ({ status: el('restoreStatus').textContent, club: settings.clubName })); const nach = await bild(), ml = await k.meldungenSeit(t);
+      const anders = Object.keys({ ...vor, ...nach }).filter((x) => vor[x] !== nach[x] && !/diagnos|heartbeat|lebenszeichen|kcm_sync_log|_seen|messages/i.test(x));
+      pr(`${d}: Z6 ${name}: keine einzige Ablage geändert, Arbeitsstand ist der alte`, anders.length === 0 && st.club === 'VORHER', JSON.stringify({ anders, club: st.club }).slice(0, 240));
+      pr(`${d}: Z6 ${name}: deutsche Meldung „NICHT eingespielt … nichts geändert“, kein englischer Text`, /NICHT eingespielt/.test(st.status) && /Es wurde nichts geändert/.test(st.status) && !/Failed to execute|quota/i.test(st.status) && ml.some((m) => m.type === 'error' && /NICHT eingespielt/.test(m.message)), st.status.slice(0, 160));
+      await k.lade(); const neuGeladen = await p.evaluate(() => ({ club: settings.clubName, kombi: localStorage.getItem('kc_packages_v100'), log: localStorage.getItem('kcm_exchange_log') }));
+      pr(`${d}: Z6 ${name}: auch nach dem Neuladen der alte Stand (Verein, Kombi)`, neuGeladen.club === 'VORHER' && /"ALT"/.test(neuGeladen.kombi), JSON.stringify(neuGeladen).slice(0, 200));
+    }
+    // Gegenprobe: eine passende Sicherung wird weiterhin ganz eingespielt
+    await spielen(neu(() => {}), 5000); await k.frei().catch(() => {}); await p.waitForTimeout(500);
+    const gut = await p.evaluate(() => ({ club: settings.clubName, kombi: localStorage.getItem('kc_packages_v100') }));
+    pr(`${d}: Z6 Gegenprobe – passende Sicherung wird vollständig eingespielt (Verein und Kombi aus der Sicherung)`, gut.club === 'AUS-SICHERUNG' && /"NEU"/.test(gut.kombi), JSON.stringify(gut).slice(0, 200));
   },
 });
 
