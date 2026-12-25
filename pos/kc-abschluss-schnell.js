@@ -220,6 +220,8 @@
     let versuche = 0;
     const pruefe = () => {
       const weg = $('kcSchnellWeg'); if (!weg || !d.open) return;
+      // KC-UEBUNGS-ABSCHLUSS-BLEIBT-HIER (r183): ein Übungs-Abschluss wird nicht übergeben – also auch nicht darauf warten
+      if (global.kcUebungsAbschluss?.(heuteSchon() || {})) { weg.className = 'kc-schnell-weg'; weg.textContent = '🎓 Übung – geht nicht an den PC-Manager.'; return; }
       let gemeldet = []; try { gemeldet = JSON.parse(localStorage.getItem(GEMELDET_KEY) || '[]'); } catch (e) { gemeldet = []; }
       if (id && gemeldet.includes(id)) { weg.className = 'kc-schnell-weg'; weg.textContent = '✅ Übergeben – geht automatisch an den PC-Manager auf dem Mini-PC.'; return; }
       if (++versuche < 10) { setTimeout(pruefe, 800); return; }

@@ -36,7 +36,8 @@
   function letzterAbschluss() {
     try {
       const k = kasse();
-      return JSON.parse(localStorage.getItem('kc_closings') || '[]').filter((c) => c && c.registerId === k)
+      // r183: die Schulungskasse prüft gegen ihre eigenen Übungs-Abschlüsse, nicht gegen die echten
+      return JSON.parse(localStorage.getItem(global.KC_SCHULUNG_FEST === true ? 'kc_closings_schulung' : 'kc_closings') || '[]').filter((c) => c && c.registerId === k)
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0] || null;
     } catch (e) { return null; }
   }
@@ -59,6 +60,9 @@
     const w = [];
     if (!s) return w;
     const tx = s.tx || [];
+    // KC-GELDABLAGE-SCHADEN-BLEIBT-SICHTBAR (r183): nie ohne Rückfrage mit fehlenden Zahlen abschließen
+    const schaden = o.schaden || (() => { try { return global.kcSchadenNamen?.() || []; } catch (e) { return []; } })();
+    if (schaden.length) w.push({ code: 'daten_beschaedigt', text: `Gespeicherte Kassendaten waren beschädigt: ${schaden.join(', ')}. Diese Zahlen fehlen im Abschluss ganz oder teilweise, das Soll stimmt nicht. Bitte NICHT abschließen und den Kassenwart holen (Sicherung zurückspielen).` });
     if (!tx.length) {
       if (Number(s.cashIn) > 0) w.push({ code: 'kein_verkauf', text: `Seit dem letzten Abschluss gab es an dieser Kasse keinen Verkauf – nur Wechselgeld/Nachfüllung (${geld(s.cashIn)}). Ist das wirklich der Tagesabschluss?` });
       else if (!(Number(s.expectedCash) > 0) && !(Number(s.expectedCash) < 0)) w.push({ code: 'leer', text: 'Leerer Abschluss: kein Verkauf und kein Geld (0,00 €). Wurde vielleicht doppelt gedrückt?' });
@@ -126,5 +130,5 @@
     });
   }
 
-  global.KCAbschlussPruefung = { pruefe, frage, KURZ_MIN, VERSION: '1.1.0' };
+  global.KCAbschlussPruefung = { pruefe, frage, KURZ_MIN, VERSION: '1.1.1' };
 })(typeof window !== 'undefined' ? window : globalThis);

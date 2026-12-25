@@ -118,13 +118,38 @@ function kcLagerLesen(key,art){
 // vergessen. Jetzt wird das beim Start geprüft, der beschädigte Inhalt unter "<Name>__beschaedigt" aufgehoben und deutlich gemeldet.
 const KC_GELD_SCHADEN=[];
 const KC_GELD_ABLAGEN={kc_tip_records:"Trinkgeld",kc_donation_records:"Spenden",kc_vouchers_v1:"Gutscheine",kc_cash_movements:"Wechselgeld und Bargeld-Übernahmen",kc_cash_withdrawals_v018:"Entnahmen",kc_closings:"Tagesabschlüsse",kc_closings_schulung:"Übungs-Abschlüsse"};
+// KC-GELDABLAGE-SCHADEN-BLEIBT-SICHTBAR (r183, dreizehnte Prüfung): 1. Die Warnung war nach der nächsten Buchung beim Neuladen weg und
+// der Abschluss trug keinen Hinweis. Der Schaden bleibt jetzt vermerkt (kc_geld_schaden_v1), bis eine Sicherung zurückgespielt oder
+// trotz Rückfrage abgeschlossen wurde - dann steht er im Abschluss (datenSchaden). 2. Einzelne kaputte Einträge in einer sonst lesbaren
+// Liste (leer, Betrag keine Zahl) ließen Bericht und Abschluss abbrechen bzw. das Soll wurde 0. Sie werden aussortiert und gemeldet.
+const KC_SCHADEN_OFFEN="kc_geld_schaden_v1";
+const KC_GELD_BETRAEGE={kc_tip_records:["amount"],kc_donation_records:["amount"],kc_vouchers_v1:["amount","balance"],kc_cash_movements:["total"],kc_cash_withdrawals_v018:["amount"]};
+function kcGeldEintragHeil(key,x){return !!x&&typeof x==="object"&&!Array.isArray(x)&&(KC_GELD_BETRAEGE[key]||[]).every(f=>x[f]===undefined||x[f]===null||Number.isFinite(Number(x[f])))}
+function kcSchadenOffen(){try{const o=JSON.parse(localStorage.getItem(KC_SCHADEN_OFFEN)||"{}");return o&&typeof o==="object"&&!Array.isArray(o)?o:{}}catch(e){return {}}}
+// Welche Schäden diese Kasse betreffen: die Schulungskasse kümmert sich nur um ihre Übungs-Abschlüsse, die echte um alles andere.
+function kcSchadenListe(){return KC_GELD_SCHADEN.filter(k=>(k==="kc_closings_schulung")===(window.KC_SCHULUNG_FEST===true))}
+function kcSchadenNamen(){return kcSchadenListe().map(k=>KC_GELD_ABLAGEN[k])}
+window.kcSchadenNamen=kcSchadenNamen;
+function kcSchadenErledigt(schluessel){
+  try{const o=kcSchadenOffen();schluessel.forEach(k=>{delete o[k];const i=KC_GELD_SCHADEN.indexOf(k);if(i>=0)KC_GELD_SCHADEN.splice(i,1)});
+    if(Object.keys(o).length)localStorage.setItem(KC_SCHADEN_OFFEN,JSON.stringify(o));else localStorage.removeItem(KC_SCHADEN_OFFEN)}catch(e){console.warn("Schadensvermerk",e)}
+}
 Object.keys(KC_GELD_ABLAGEN).forEach(key=>{try{
   const roh=localStorage.getItem(key);if(roh===null||roh==="")return;
   let v;try{v=JSON.parse(roh)}catch(e){v=undefined}
-  if(Array.isArray(v))return;
+  const heil=Array.isArray(v)?v.filter(x=>kcGeldEintragHeil(key,x)):[];
+  if(Array.isArray(v)&&heil.length===v.length)return;
   KC_GELD_SCHADEN.push(key);
-  try{if(localStorage.getItem(key+"__beschaedigt")===null)localStorage.setItem(key+"__beschaedigt",roh)}catch(e){console.warn("Beschädigte Geld-Ablage nicht aufgehoben",key)}
+  try{
+    // erste Beschädigung bleibt aufgehoben, eine spätere liegt daneben; erst wenn die Kopie liegt, wird die Ablage auf das Lesbare gesetzt
+    const kopie=localStorage.getItem(key+"__beschaedigt");
+    if(kopie===null)localStorage.setItem(key+"__beschaedigt",roh);else if(kopie!==roh)localStorage.setItem(key+"__beschaedigt_neu",roh);
+    const offen=kcSchadenOffen();if(!offen[key])offen[key]={seit:new Date().toISOString()};
+    localStorage.setItem(KC_SCHADEN_OFFEN,JSON.stringify(offen));
+    localStorage.setItem(key,JSON.stringify(heil));
+  }catch(e){console.warn("Beschädigte Geld-Ablage nicht aufgehoben",key)}
 }catch(e){/* Speicher nicht lesbar - die Kasse meldet das an anderer Stelle */}});
+Object.keys(kcSchadenOffen()).forEach(k=>{if(KC_GELD_ABLAGEN[k]&&!KC_GELD_SCHADEN.includes(k))KC_GELD_SCHADEN.push(k)});
 const kcSpeicherSchadenMelden=()=>setTimeout(()=>{
   if(KC_GELD_SCHADEN.length){
     const text=`Gespeicherte Kassendaten waren beschädigt: ${KC_GELD_SCHADEN.map(k=>KC_GELD_ABLAGEN[k]).join(", ")}. Diese Angaben fehlen jetzt in X-Bericht und Tagesabschluss. Bitte NICHT abschließen und den Kassenwart holen (Sicherung zurückspielen). Bons sind davon nicht betroffen.`;
@@ -3891,10 +3916,31 @@ function schreibeGeldAblagen(ablagen){
 // vierstelligen PIN ist der in Sekunden zurückzurechnen – und die Sicherung liegt unverschlüsselt in den Downloads bzw. geht per
 // HTTP an den Mini-PC. Sie trägt ihn jetzt nicht mehr. Beim Zurückspielen behält das Gerät seine eigene Freigabe (applyConfig);
 // ein neues Gerät bekommt sie wie immer über das Freigabepaket des PC-Managers.
+// KC-SICHERUNG-BEIDE-ABSCHLUSSLISTEN (r183, dreizehnte Prüfung): Die Schulungskasse führt seit r182 eigene Übungs-Abschlüsse. Ihre
+// Sicherung enthielt aber die echten Bons mit den ÜBUNGS-Abschlüssen - in der echten Kasse eingespielt galten abgeschlossene Bons
+// wieder als offen, und die Kasse lief im Übungsmodus. Jede Sicherung trägt jetzt beide Listen getrennt (closings = echt,
+// trainingClosings = Übung) und die Kennung/den Modus der echten Kasse - egal, in welcher der beiden Kassen sie entstanden ist.
+const KC_ABSCHLUESSE_ECHT="kc_closings",KC_ABSCHLUESSE_UEBUNG="kc_closings_schulung";
+function kcMasterOhneSchulung(master){
+  if(!KC_UEBUNG_FEST)return master;
+  let v=null;try{v=JSON.parse(localStorage.getItem(KC_SCHULUNG_VORHER)||"null")}catch(e){v=null}
+  if(!v||typeof v!=="object"||Array.isArray(v))return master;
+  const neu={...master};
+  ["trainingMode","registerId","registerName"].forEach(k=>{if(v[k]===undefined||v[k]===null)delete neu[k];else neu[k]=v[k]});
+  return neu;
+}
+// Sicherungen der Schulungskasse aus r182: dort stehen Übungs-Abschlüsse im Feld der echten. Erkennbar daran, dass die Sicherung
+// Abschlüsse als erledigt kennt (Abdeckung), die in ihrer Abschlussliste fehlen. Ergebnis = Kennungen der fehlenden.
+function kcFehlendeAbschluesse(b){
+  if(Array.isArray(b?.trainingClosings)||b?.config?.master?.trainingMode!==true||!/ r182$/.test(String(b?.config?.appVersion||"")))return [];
+  let abd={};try{abd=JSON.parse(b.geldAblagen?.kc_abschluss_abdeckung_v1||"{}")||{}}catch(e){abd={}}
+  const da=new Set((b.closings||[]).map(c=>c&&c.closingId));
+  return Object.keys(abd).filter(id=>!da.has(id));
+}
 async function baueVollsicherung(){
   const pkg=await buildConfigPackage(true);
-  pkg.master={...pkg.master};delete pkg.master.superAdminAccess;pkg.ohneVerwalterFreigabe=true;
-  const backup={format:"KCB_BACKUP_1",formatVersion:6,createdAt:new Date().toISOString(),geldAblagen:leseGeldAblagen(),config:pkg,transactions:readTransactions(),trainingTransactions:readTrainingTransactions(),voids:safeArray("kc_voids_v040"),withdrawals:await kcEntnahmenMitFotos(safeArray(WITHDRAWAL_KEY)),discountAudit:safeArray("kc_discount_audit_v020"),closings:safeArray(CLOSING_KEY)};
+  pkg.master=kcMasterOhneSchulung({...pkg.master});delete pkg.master.superAdminAccess;pkg.ohneVerwalterFreigabe=true;
+  const backup={format:"KCB_BACKUP_1",formatVersion:6,createdAt:new Date().toISOString(),geldAblagen:leseGeldAblagen(),config:pkg,transactions:readTransactions(),trainingTransactions:readTrainingTransactions(),voids:safeArray("kc_voids_v040"),withdrawals:await kcEntnahmenMitFotos(safeArray(WITHDRAWAL_KEY)),discountAudit:safeArray("kc_discount_audit_v020"),closings:safeArray(KC_ABSCHLUESSE_ECHT),trainingClosings:safeArray(KC_ABSCHLUESSE_UEBUNG)};
   backup.checksum=await sha256Hex(JSON.stringify(backup));
   return backup;
 }
@@ -4049,9 +4095,21 @@ el("applyBackupImport").onclick=()=>{
     let fotoAblage=[];
     schritt("Entnahmen",()=>{const{ohne,fotos}=kcEntnahmenOhneFotos(b.withdrawals||[]);localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(ohne));fotoAblage=fotos.map(f=>kcBelegfotoAblegen(f.id,f))});   // KC-KASSE-BELEGFOTO-INDEXEDDB
     schritt("Rabattprotokoll",()=>localStorage.setItem("kc_discount_audit_v020",JSON.stringify(b.discountAudit||[])));
-    schritt("Abschlüsse",()=>localStorage.setItem(CLOSING_KEY,JSON.stringify(b.closings||[])));
+    schritt("Abschlüsse",()=>{   // KC-SICHERUNG-BEIDE-ABSCHLUSSLISTEN
+      const kcFehlt=kcFehlendeAbschluesse(b);
+      if(kcFehlt.length){   // Schulungs-Sicherung aus r182: die echten Abschlüsse dieses Geräts bleiben, Kennung und Modus auch
+        localStorage.setItem(KC_ABSCHLUESSE_UEBUNG,JSON.stringify(b.closings||[]));
+        b.config={...b.config,master:{...b.config.master,trainingMode:state.master.trainingMode===true,registerId:state.master.registerId,registerName:state.master.registerName}};
+        const hier=new Set(safeArray(KC_ABSCHLUESSE_ECHT).map(c=>c&&c.closingId)),weg=kcFehlt.filter(id=>!hier.has(id)).length;
+        if(weg)throw new Error(`${weg} Tagesabschlüsse fehlen in dieser Sicherung aus der Schulungskasse`);
+        return;
+      }
+      localStorage.setItem(KC_ABSCHLUESSE_ECHT,JSON.stringify(b.closings||[]));
+      if(Array.isArray(b.trainingClosings))localStorage.setItem(KC_ABSCHLUESSE_UEBUNG,JSON.stringify(b.trainingClosings));
+    });
     schritt("Wechselgeld, Trinkgeld, Gutscheine, Kontobuchungen",()=>schreibeGeldAblagen(b.geldAblagen));
     schritt("Einstellungen und Artikel",()=>applyConfig(configOhneEingebetteteBilder(b.config)));
+    if(!fehler.length)kcSchadenErledigt(b.geldAblagen?Object.keys(KC_GELD_ABLAGEN).filter(k=>k!=="kc_closings_schulung"||Array.isArray(b.trainingClosings)):["kc_closings",WITHDRAWAL_KEY]);
     pendingBackupImport=null;el("applyBackupImport").disabled=true;
     const fotoFehler=(await Promise.allSettled(fotoAblage)).filter(x=>x.status==="rejected");
     if(fotoFehler.length){console.error("Belegfoto wiederherstellen",fotoFehler.map(x=>x.reason));fehler.push(`${fotoFehler.length} Belegfoto${fotoFehler.length===1?"":"s"} der Entnahmen (${fotoFehler[0].reason&&fotoFehler[0].reason.message?fotoFehler[0].reason.message:fotoFehler[0].reason})`)}
@@ -4903,7 +4961,9 @@ function xBerichtAbschnitte(s){
   const reklamationAnzahl=reklamation.reduce((n,t)=>n+stornoRekl(t),0);
   const reklErsatz=reklamation.filter(t=>t.method==="ersatz-reklamation").reduce((n,t)=>n+stornoRekl(t),0);
   const reklOhne=(s.withdrawals||[]).filter(w=>w.reason==="Reklamation"&&w.complaint&&!["auszahlung","ersatz"].includes(w.complaint.outcome)&&!w.complaint.refundTransactionId).length;
+  const kcSchaden=kcSchadenNamen();
   return [
+    ...(kcSchaden.length?[{titel:"⚠ Zahlen unvollständig",zeilen:[["Gespeicherte Daten waren beschädigt",kcSchaden.join(", ")]]}]:[]),
     {titel:"💶 Bargeld",zeilen:[
       ["Anfangsbestand + Nachfüllungen",money(s.cashIn)],
       ["Barverkäufe",money(s.cashSales)],
@@ -5023,10 +5083,12 @@ function createClosing(opts={}){
   if(businessDate!==heute){payload.closedOn=heute;payload.businessDateSource="markttag-wahl"}
   // KC-KASSE-ABSCHLUSS-PRUEFUNG: nur bei Auffälligkeiten zusätzlich vermerkt (sonst Feld für Feld wie bisher)
   if(bisZeit)payload.bisMarkttagwechsel=true;
+  const kcSchaden=kcSchadenListe();if(kcSchaden.length)payload.datenSchaden=kcSchadenNamen();   // KC-GELDABLAGE-SCHADEN-BLEIBT-SICHTBAR
   if(s.uhrKonflikt)payload.uhrKonflikt=true;   // KC-ABSCHLUSS-UHRZEIT (r146, M7): nach Abdeckung statt Uhrzeit zugeordnet
   if(Array.isArray(opts?.warnungen)&&opts.warnungen.length)payload.pruefungTrotzdem=opts.warnungen.map(w=>String(w.code||w)).slice(0,10);
   // KC-KASSE-ABSCHLUSS-FERN (08.12.2026): von zu Hause ausgelöst -> ausgeloest:"fern". Ohne Feld = am Gerät (wie bisher, Feld für Feld unverändert)
   try{if(window.KCAbschlussFern?.ausloeser?.()==="fern")payload.ausgeloest="fern"}catch(e){}
+  if(kcUebungsAbschluss(payload))payload.training=true;   // KC-UEBUNGS-ABSCHLUSS-BLEIBT-HIER: auch im Abschluss-Code erkennbar
   payload.checksum=checksumObject(payload);const code=encodePayload("KCLOSE1:",payload);
   // KC-ABSCHLUSS-SPEICHER-VOLL (r181, elfte Prüfung): Ist der Speicher des Tablets voll, stand im Abschluss-Fenster nur die englische
   // Browsermeldung. Jetzt Klartext mit dem nächsten Schritt; es wird nichts halb gespeichert, die Bons zählen beim nächsten Versuch mit.
@@ -5036,6 +5098,7 @@ function createClosing(opts={}){
   catch(err){if(!(err&&(err.name==="QuotaExceededError"||err.name==="NS_ERROR_DOM_QUOTA_REACHED"||err.code===22||err.code===1014)))throw err;throw new Error("Der Speicher dieses Tablets ist voll. Es ist nichts verloren – bitte den Kassenwart holen (Speicher freigeben) und den Abschluss dann noch einmal machen.")}
   // KC-ABSCHLUSS-UHRZEIT (r146, M7): uhrunabhängig merken, was dieser Abschluss enthält (Zusatz - der Abschluss scheitert nie daran)
   try{kcAbdeckungSpeichern(closingId,kcAbdeckungAus(s))}catch(err){console.error("Abschluss-Abdeckung",err)}
+  if(kcSchaden.length)kcSchadenErledigt(kcSchaden);   // steht jetzt dauerhaft im Abschluss; die Kopie der Daten bleibt aufgehoben
   el("closingPayload").value=code;
   try{drawRealQr(el("closingQrCanvas"),code);el("closingQrCanvas").classList.add("ready")}catch(err){setSystemHint(`Abschluss gespeichert, QR nicht darstellbar: ${err.message}`,"warn")}
   // Fertigen Abschluss unsichtbar sichern.
@@ -5056,8 +5119,14 @@ function createClosing(opts={}){
 // wird beim naechsten Versuch erneut gesichert. Verloren geht nichts: QR-Code, Datei und
 // Ausdruck gibt es unveraendert weiter.
 const ABSCHLUSS_GEMELDET_KEY="kc_closings_gemeldet_v1";
+// KC-UEBUNGS-ABSCHLUSS-BLEIBT-HIER (r183, dreizehnte Prüfung): Der Abschluss der Schulungskasse ging ohne Kennzeichen an den
+// Kassen-PC und stand im PC-Manager wie ein echter. Jetzt: Übung = Schulungskasse oder Schulungstablet (Kennung SCHULUNG-nn);
+// er trägt training:true und wird nicht gemeldet. Dienst und PC-Manager nehmen ihn zusätzlich nicht an.
+// Ein Abschluss der ECHTEN Kasse bei eingeschaltetem Testmodus enthält echte Bons und wird weiter gemeldet.
+function kcUebungsAbschluss(p){return KC_UEBUNG_FEST||p?.training===true||/^SCHULUNG-/i.test(String(p?.registerId||""))}
+window.kcUebungsAbschluss=kcUebungsAbschluss;
 async function meldeAbschluss(payload){
-  if(!payload?.closingId)return false;
+  if(!payload?.closingId||kcUebungsAbschluss(payload))return false;
   const ok=await window.KCMeldeweg?.ueberCompanion?.("closing",{...payload,status:"fertig"});
   if(ok){
     const liste=safeArray(ABSCHLUSS_GEMELDET_KEY);
@@ -5070,7 +5139,7 @@ async function meldeAbschluss(payload){
 // Offene Abschluesse in Ruhe nachsichern - alle zwei Minuten, ohne jede Anzeige.
 async function sichereOffeneAbschluesse(){
   const gemeldet=new Set(safeArray(ABSCHLUSS_GEMELDET_KEY));
-  const offen=safeArray(CLOSING_KEY).filter(c=>c?.closingId&&!gemeldet.has(c.closingId));
+  const offen=safeArray(CLOSING_KEY).filter(c=>c?.closingId&&!gemeldet.has(c.closingId)&&!kcUebungsAbschluss(c));
   for(const abschluss of offen.slice(-5))await meldeAbschluss(abschluss);
 }
 setInterval(sichereOffeneAbschluesse,120000);
@@ -5114,6 +5183,7 @@ function abschliessenMitRueckmeldung(opts={}){
   if(el("closingDialog")?.classList.contains("kc-schnell")){if(opts.geprueft)try{window.KCAbschlussSchnell?.fertigMelden?.()}catch(e){}return erg}
   const p=erg.payload,tag=p.businessDate!==localBusinessDate()?` für Markttag ${displayBusinessDate(p.businessDate)}`:"";
   const kopf=`Tagesabschluss gespeichert${tag}. Soll in der Kasse: ${money(p.expectedCash)} · ${p.transactionCount} ${p.transactionCount===1?"Vorgang":"Vorgänge"}`;
+  if(kcUebungsAbschluss(p)){showMessage("Tagesabschluss","✅",`${kopf} 🎓 Übung – geht nicht an den PC-Manager.`);return erg}
   showMessage("Tagesabschluss","✅",`${kopf} ⏳ Wird an den PC-Manager (Mini-PC) übergeben …`);
   const nochOffen=()=>el("messageDialog")?.open&&el("messageTitle")?.textContent==="Tagesabschluss"&&el("messageValue")?.textContent==="✅";
   Promise.resolve(erg.meldung).catch(()=>false).then(ok=>{

@@ -13,11 +13,11 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (5 min) übersc
   console.log('— Quelltext, Einbindung, Doku —');
   for (const d of ['pos', 'schulung/pos']) {
     const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r182-pruefung-zwoelf')));
+    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r183-pruefung-dreizehn')));
   }
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const h = lies(d + '/index.html');
-    pr(`${d}: Abschlüsse 0.4.3 und Gutscheine 0.1.3 geladen`, h.includes('kc-abschluesse-manager.js?build=0.4.3') && h.includes('kc-gutscheine-manager.js?build=0.1.3'));
+    pr(`${d}: Abschlüsse 0.4.3 und Gutscheine 0.1.3 geladen`, h.includes('kc-abschluesse-manager.js?build=0.4.4') && h.includes('kc-gutscheine-manager.js?build=0.1.3'));
     pr(`${d}: Geldübergaben 1.4.2 im Schnellzugang`, lies(d + '/dev-quick-access.js').includes('kc-finance-uebergaben.js?build=1.4.2'));
   }
   pr('pc-manager: Schnellzugang 0.29.28', lies('pc-manager/index.html').includes('dev-quick-access.js?build=0.29.28'));

@@ -85,7 +85,7 @@
     try { indexedDB.deleteDatabase('kc_pos_transactions_v1'); } catch (e) { /* ignorieren */ }
     try { indexedDB.deleteDatabase('kc_belegfotos_v1'); } catch (e) { /* ignorieren */ }   // Belegfotos der Entnahmen (r138)
     [
-      'kc_cash_movements', 'kc_cash_import_audit', 'kc_cash_used_transfers', 'kc_closings',
+      'kc_cash_movements', 'kc_cash_import_audit', 'kc_cash_used_transfers', 'kc_closings', 'kc_closings_schulung',
       'kc_abschluss_abdeckung_v1',        // r146 (M7): was jeder Abschluss enthält - gehört zu den Abschlüssen
       'kc_discount_audit_v020', 'kc_voids_v040', 'kc_cash_withdrawals_v018', 'kc_tip_records',
       'kc_donation_records',              // Spenden (r140): fehlten, blieben nach dem Leeren liegen
@@ -97,6 +97,8 @@
       'kc_vouchers_v1', 'kc_ausverkauft_v1', 'kc_bargeld_uebergaben_v1',
       ...NACHTRAG_R141,
     ].forEach((schluessel) => { try { localStorage.removeItem(schluessel); } catch (e) { /* ignorieren */ } });
+    // r183: auch die aufgehobenen Kopien beschädigter Kassendaten samt Vermerk – sie enthalten dieselben Zahlen im Klartext
+    try { Object.keys(localStorage).filter((k) => /__beschaedigt(_neu)?$/.test(k) || k === 'kc_geld_schaden_v1').forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignorieren */ }
 
     leerenOffenFluechtig = false; try { localStorage.removeItem(LEEREN_OFFEN); } catch (e) { /* ignorieren */ }   // r144 (H8): Vormerkung erledigt
   }
@@ -249,7 +251,9 @@
         // ausdrueckliche Meldung "noch nicht gemacht" zurueck - besser als gar keine Antwort,
         // sonst sucht jemand den Fehler an der falschen Stelle.
         const vorhanden = global.KCAbschlussSicherung?.letzterAbschlussHeute?.();
-        if (vorhanden) {
+        if (global.kcUebungsAbschluss?.(vorhanden || {})) {   // KC-UEBUNGS-ABSCHLUSS-BLEIBT-HIER (r183): in der Schulung gibt es nichts zu melden
+          global.KCSyncLiveEvent?.send?.('abschluss_status', { registerId: global.KCSyncConnection?.config?.registerId || null, status: 'nicht_moeglich', grund: 'schulung' });
+        } else if (vorhanden) {
           await global.KCAbschlussSicherung.meldeAbschluss(vorhanden);
         } else {
           global.KCSyncLiveEvent?.send?.('abschluss_status', {

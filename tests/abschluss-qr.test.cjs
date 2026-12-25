@@ -20,8 +20,8 @@ for(const d of ['pc-manager','schulung/pc-manager']){
   pruefe(d+': Kassenfunktionen-Karte (mit PIN) bleibt',read(d+'/index.html').includes('id="kassenfunktionenCommandQr"'));
 }
 for(const d of ['pos','schulung/pos']){
-  pruefe(d+': neue Datei in Seite und Zwischenspeicher (atomar)',read(d+'/index.html').includes("'kc-abschluss-schnell.js?build=1.0.1'")&&read(d+'/service-worker.js').includes('"./kc-abschluss-schnell.js?build=1.0.1"')
-    &&read(d+'/index.html').includes('app.js?build=0.31.3.6-r182-pruefung-zwoelf')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r182-pruefung-zwoelf'));
+  pruefe(d+': neue Datei in Seite und Zwischenspeicher (atomar)',read(d+'/index.html').includes("'kc-abschluss-schnell.js?build=1.0.2'")&&read(d+'/service-worker.js').includes('"./kc-abschluss-schnell.js?build=1.0.2"')
+    &&read(d+'/index.html').includes('app.js?build=0.31.3.6-r183-pruefung-dreizehn')&&read(d+'/service-worker.js').includes('app.js?build=0.31.3.6-r183-pruefung-dreizehn'));
   pruefe(d+': Schulung und echte Kasse nutzen dieselbe Datei',read(d+'/kc-abschluss-schnell.js')===read('pos/kc-abschluss-schnell.js'));
   pruefe(d+': Kassenfunktionen-QR mit PIN unverändert',/CMD\[\^A-Z0-9\]\?KASSENFUNKTIONEN\$/.test(read(d+'/app.js'))&&read(d+'/app.js').includes('window.KCAbschlussSchnell?.oeffnen?.()'));
 }
@@ -100,8 +100,11 @@ const aus=(pg)=>pg.evaluate(()=>document.querySelector('#createClosingCode').dis
     pruefe(seite+': nach dem Abschluss nur noch die Rückmeldung (Zählen und Einklappknöpfe weg)',!(await sichtbar(pg,'#closingDialog .closing-count-section'))&&!(await sichtbar(pg,'#kcSchnellZaehlen')));
     await pg.waitForTimeout(9500);
     const weg=await text(pg,'#kcSchnellWeg');
+    if(seite.startsWith('schulung'))pruefe(seite+': Übungs-Abschluss: „geht nicht an den PC-Manager“, nie „Übergeben“ (r183)',/Übung/.test(weg)&&/geht nicht an den PC-Manager/.test(weg)&&!/Übergeben/.test(weg),weg);
+    else{
     pruefe(seite+': ohne Verbindung steht das so da, nie „Übergeben“ (Regel 11)',/keine Verbindung/.test(weg)&&!/Übergeben/.test(weg),weg);
     pruefe(seite+': Notweg (Code/Zettel) wird dann angeboten',await sichtbar(pg,'#closingQrCanvas'));
+    }
     await pg.click('#kcSchnellOk');await pg.waitForTimeout(300);
     pruefe(seite+': „Fertig“ schließt',!(await pg.evaluate(()=>!!document.querySelector('#closingDialog[open]'))));
 
