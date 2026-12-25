@@ -1033,6 +1033,8 @@ function kcmArtikelnummerGebunden(alt){
 /* KC-PRUEFUNG-ELF-REST: zieht die Ablagen um, deren Form eindeutig ist. TV-Folien (Artikelbezug), Lieferanten-Zuordnung, Ausgabegefäße und Einkaufszutaten wechseln auf die neue Nummer; im Bestand bekommt die neue Nummer dieselbe Verbrauchsregel, die alte bleibt für die alten Verkäufe stehen. Alte Verkäufe werden nie geändert. Liefert die Namen der Ablagen, bei denen es nicht geklappt hat. */
 function kcmArtikelnummerUmziehen(alt,neu){
   alt=String(alt??"");neu=String(neu??"");const offen=[];if(!alt||!neu||alt===neu)return offen;
+  // KC-PCM-ANALYSE-NUMMERNWECHSEL (r182): alt -> neu merken, damit die Analyse-Seite alte Verkäufe weiter dem Artikel zuordnet.
+  try{let m=JSON.parse(localStorage.getItem("kcm_artikelnummer_alias_v1")||"null");if(!m||typeof m!=="object"||Array.isArray(m))m={};Object.keys(m).forEach(k=>{if(m[k]===alt)m[k]=neu});m[alt]=neu;delete m[neu];localStorage.setItem("kcm_artikelnummer_alias_v1",JSON.stringify(m))}catch(e){offen.push("Zuordnung alter Verkäufe (Analyse)")}
   const karte=(key,feld,jeEintrag)=>{const roh=localStorage.getItem(key);if(roh===null)return;const ganz=JSON.parse(roh),m=feld?ganz?.[feld]:ganz;if(!m||typeof m!=="object"||Array.isArray(m)||!Object.prototype.hasOwnProperty.call(m,alt))return;m[neu]=m[alt];delete m[alt];if(jeEintrag)jeEintrag(m[neu]);localStorage.setItem(key,JSON.stringify(ganz))};
   try{let n=0;(Array.isArray(tvPresentation?.slides)?tvPresentation.slides:[]).forEach(s=>{if(s&&String(s.articleId??"")===alt){s.articleId=neu;n++}});if(n)saveTvPresentation()}catch(e){offen.push("TV-Folien")}
   try{karte("kcm_supplier_links_v1",null,x=>{if(x&&typeof x==="object")x.article_code=neu})}catch(e){offen.push("Lieferanten-Zuordnung")}
@@ -1635,7 +1637,7 @@ const VOLLBACKUP_ZUSATZ_ABLAGEN=["kcm_accounts","kcm_cash_movements","kcm_cash_a
 // Bewusst NICHT dabei: Anmeldungen, PIN-Hashes, QR-Geheimnis, Sicherheitskarten, Pseudonyme, Personenliste und Fotos,
 // Empfängergruppen der Nachrichten (Mitgliedsbezug) und TV-Aufträge (Freischaltcode) - die Sicherung ist Klartext,
 // Warteschlangen, Zwischenspeicher und einmalige Umstellungs-Merker.
-const VOLLBACKUP_ZUSATZ_ABLAGEN_2=["kcm_recipe_procurement_catalog_v1","kcm_event_participation_v1","kcm_manager_cash_sections_v0161","kcm_tv_import_history_v1","kcm_verkaeufe_ab","kcm_closing_vermerk_name_v1","kcm_pos_admin_audit","kcm_pos_admin_changes"],
+const VOLLBACKUP_ZUSATZ_ABLAGEN_2=["kcm_recipe_procurement_catalog_v1","kcm_event_participation_v1","kcm_manager_cash_sections_v0161","kcm_tv_import_history_v1","kcm_verkaeufe_ab","kcm_closing_vermerk_name_v1","kcm_pos_admin_audit","kcm_pos_admin_changes","kcm_artikelnummer_alias_v1"],
   VOLLBACKUP_ZUSATZ_PRAEFIXE=["kcm_programm_wm2026_"];
 function vollbackupZusatzUmfang(){return [...VOLLBACKUP_ZUSATZ_ABLAGEN_2,...VOLLBACKUP_ZUSATZ_PRAEFIXE.map(p=>p+"*")]}
 function leseZusatzAblagen(){

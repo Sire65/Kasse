@@ -111,7 +111,7 @@
       "label": "Studio Umsatz-, Kunden- und BestandsanalyseCore mit deutschen Folientypen"
     },
     "managerSalesInventoryDashboard": {
-      "requiredVersion": "0.1.4",
+      "requiredVersion": "0.1.5",
       "label": "PC-Manager Analyse- und Bestandsdashboard mit Legende und Listenaktionen"
     },
     "salesImportCore": {

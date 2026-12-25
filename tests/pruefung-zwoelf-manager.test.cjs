@@ -2,7 +2,8 @@
    Aufruf: node tests/pruefung-zwoelf-manager.test.cjs
    Z1 KC-PCM-KCPOS-GROSS: Konfigurationsdatei (.kcpos) entsteht auch mit großem Inhalt (Logo, Artikelbild, viele Artikel),
       lässt sich wieder entschlüsseln, und ein Fehlschlag wird gemeldet.
-   Z2 KC-PCM-HAPPYHOUR-STAMM-BLEIBT: Änderungen an Happy-Hour-Artikeln und an der Gruppe bleiben nach dem Neuladen. */
+   Z2 KC-PCM-HAPPYHOUR-STAMM-BLEIBT: Änderungen an Happy-Hour-Artikeln und an der Gruppe bleiben nach dem Neuladen.
+   Z3 KC-PCM-ANALYSE-NUMMERNWECHSEL: Filter der Analyse-Seite finden alte Verkäufe auch nach einer Nummernänderung. */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const W = path.join(__dirname, '..');
@@ -50,6 +51,35 @@ ABSCHNITTE.push({
     await p.evaluate(() => { const i = articles.findIndex((x) => x.id === 'hh-gweiss'); const x = articles[i]; articles.splice(i, 1); kcmArtikelGeloeschtMerken(x.id, true); saveAll(); });
     await k.lade(); const ende = await stand();
     pr(`${d}: Z2 Gegenprobe – gelöschter Happy-Hour-Artikel kommt nicht zurück`, !ende.art.some((x) => x[0] === 'hh-gweiss') && ende.art.some((x) => x[0] === 'hh-grot' && x[2] === 1.11), JSON.stringify(ende.art));
+  },
+});
+
+ABSCHNITTE.push({
+  code: (d, app) => { const m = lies(d + '/manager-sales-inventory-dashboard.js'); pr(`${d}: Z3 Kennung KC-PCM-ANALYSE-NUMMERNWECHSEL, Bestands-Modul 0.1.5 eingebunden`, app.includes('KC-PCM-ANALYSE-NUMMERNWECHSEL') && m.includes('const VERSION="0.1.5"') && lies(d + '/index.html').includes('manager-sales-inventory-dashboard.js?build=0.1.5') && m === lies('pc-manager/manager-sales-inventory-dashboard.js')); },
+  browser: async (k) => {
+    const { p, d } = k;
+    const mk = (n, id) => ({ transactionId: 'zw-' + n, bon: n, time: `2026-12-0${n}T10:00:00.000Z`, endTime: `2026-12-0${n}T10:00:00.000Z`, registerId: 'KASSE-01', registerName: 'Kasse 1', method: 'cash', due: 7, total: 7, given: 7, change: 0, operator: 'Anna', items: [{ id, name: 'Glühwein weiß', category: 'Getränke', qty: 2, price: 3.5, lineTotal: 7, taxRate: 19 }] });
+    const analyse = () => p.evaluate(() => { [...document.querySelectorAll('.nav')].find((x) => x.dataset.view === 'dashboard').click(); document.querySelector('[data-kc-dashboard="analysis"]').click(); });
+    const lesen = async (artikel, gruppe) => { await p.evaluate(([a, g]) => { const x = document.getElementById('kcAnaArticle'), y = document.getElementById('kcAnaGroup'); x.value = a; y.value = g; y.dispatchEvent(new Event('change', { bubbles: true })); x.dispatchEvent(new Event('change', { bubbles: true })); }, [artikel, gruppe]); await p.waitForTimeout(350); return p.evaluate(() => document.getElementById('kcAnaRevenue').textContent.replace(/\s/g, ' ') + '/' + document.getElementById('kcAnaCustomers').textContent); };
+    const nummer = async (von, nach) => { await p.evaluate(([v, n]) => { [...document.querySelectorAll('.nav')].find((x) => x.dataset.view === 'articles').click(); loadArticle(articles.findIndex((a) => a.id === v)); el('aId').value = n; document.querySelector('#articleToolbar button[data-cmd="save"]').click(); }, [von, nach]); await p.waitForTimeout(700); await k.frei(); };
+    // 5 Verkäufe des Artikels + 1 Verkauf eines anderen Getränks
+    const basis = await p.evaluate(() => { const g = sales.reduce((s, t) => s + Number(t.due || 0), 0); return Math.round(g * 100); });
+    await p.evaluate((l) => { l.forEach((x) => sales.push(cleanTransaction(x))); saveAll(); }, [1, 2, 3, 4, 5].map((n) => mk(n, 'gweiss')));
+    await analyse(); const vorG = await lesen('', 'Getränke'), vorA = await lesen('gweiss', ''), vorAlle = await lesen('', '');
+    await nummer('gweiss', 'GW-2027'); await analyse();
+    const nachG = await lesen('', 'Getränke'), nachA = await lesen('GW-2027', ''), nachAlle = await lesen('', '');
+    pr(`${d}: Z3 Ausgangslage: der Artikel hat Umsatz im Filter „Artikel“ (Schulung: mit Vorführdaten)`, !/^0,00/.test(vorA), `${vorA} | ${vorG} | ${vorAlle} | Basis ${basis}`);
+    pr(`${d}: Z3 nach der Nummernänderung: Filter „Warengruppe“ zeigt denselben Umsatz wie vorher`, nachG === vorG, `${vorG} -> ${nachG}`);
+    pr(`${d}: Z3 nach der Nummernänderung: Filter „Artikel“ (neue Nummer) zeigt die alten Verkäufe`, nachA === vorA, `${vorA} -> ${nachA}`);
+    pr(`${d}: Z3 Gesamtsumme unverändert, gespeicherte Verkäufe tragen weiter die alte Nummer`, nachAlle === vorAlle && (await p.evaluate(() => sales.filter((t) => String(t.transactionId).startsWith('zw-')).every((t) => t.items[0].id === 'gweiss'))), `${vorAlle} -> ${nachAlle}`);
+    // zweite Änderung (Kette) und nach Neuladen
+    await nummer('GW-2027', 'GW-2028'); await k.lade(); await analyse(); const kette = await lesen('GW-2028', '');
+    pr(`${d}: Z3 zweite Nummernänderung und Neuladen: alte Verkäufe bleiben beim Artikel`, kette === vorA, `${vorA} -> ${kette}`);
+    // Gegenprobe: gibt es wieder einen Artikel mit der alten Nummer, gehören die alten Verkäufe ihm
+    await p.evaluate(() => { articles.push(cleanArticle({ id: 'gweiss', name: 'Neuer Artikel alte Nummer', category: 'Speisen', price: 1, taxRate: 7 })); kcmArtikelGeloeschtMerken('gweiss', false); saveAll(); });
+    await analyse(); const wieder = await lesen('GW-2028', ''), alt = await lesen('gweiss', '');
+    pr(`${d}: Z3 Gegenprobe – neuer Artikel mit der alten Nummer: keine Umleitung mehr`, /^0,00/.test(wieder) && alt === vorA, `${wieder} | ${alt}`);
+    pr(`${d}: Z3 Zuordnung alt → neu ist Teil der Vollsicherung`, await p.evaluate(() => vollbackupZusatzUmfang().includes('kcm_artikelnummer_alias_v1')));
   },
 });
 

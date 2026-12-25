@@ -1,9 +1,16 @@
 (function(global){
   "use strict";
-  const VERSION="0.1.4",CORE=global.KCSalesInventoryAnalysisCore,STOCK_KEY="kcm_manager_stock_v1",LEDGER_KEY="kcm_manager_stock_ledger_v1",PIE_COLORS=["#1769aa","#e5a11a","#15803d","#c24135","#7557a8","#0f8b8d","#c45f9b","#64748b"];
+  const VERSION="0.1.5",CORE=global.KCSalesInventoryAnalysisCore,STOCK_KEY="kcm_manager_stock_v1",LEDGER_KEY="kcm_manager_stock_ledger_v1",PIE_COLORS=["#1769aa","#e5a11a","#15803d","#c24135","#7557a8","#0f8b8d","#c45f9b","#64748b"];
   if(!CORE)return;
   const $=id=>document.getElementById(id),money=value=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(value||0),num=value=>new Intl.NumberFormat("de-DE",{maximumFractionDigits:2}).format(value||0);
-  const sales=()=>global.KCSalesImportCore?.parseStorage?.(localStorage.getItem("kcm_sales"))||JSON.parse(localStorage.getItem("kcm_sales")||"[]"),articles=()=>global.articles||JSON.parse(localStorage.getItem("kcm_articles")||"[]");
+  // KC-PCM-ANALYSE-NUMMERNWECHSEL (0.1.5, r182, zwölfte Prüfung): Nach einer Nummernänderung fanden die Filter „Artikel“ und
+  // „Warengruppe“ die alten Verkäufe nicht mehr (sie tragen die alte Nummer). Der PC-Manager merkt sich alt -> neu; für die
+  // Auswertung werden alte Nummern auf die heutige gelesen. Die gespeicherten Verkäufe bleiben unverändert. Gibt es wieder einen
+  // Artikel mit der alten Nummer, gilt für ihn keine Umleitung.
+  const ALIAS_KEY="kcm_artikelnummer_alias_v1";
+  function aliasKarte(){let m;try{m=JSON.parse(localStorage.getItem(ALIAS_KEY)||"null")}catch(e){m=null}if(!m||typeof m!=="object"||Array.isArray(m))return null;const da=new Set((global.articles||[]).map(a=>String(a&&a.id))),aus={};let n=0;Object.keys(m).forEach(alt=>{if(da.has(alt))return;let ziel=String(m[alt]??""),t=0;while(ziel&&!da.has(ziel)&&Object.prototype.hasOwnProperty.call(m,ziel)&&t++<20)ziel=String(m[ziel]??"");if(ziel&&ziel!==alt&&da.has(ziel)){aus[alt]=ziel;n++}});return n?aus:null}
+  const rohSales=()=>global.KCSalesImportCore?.parseStorage?.(localStorage.getItem("kcm_sales"))||JSON.parse(localStorage.getItem("kcm_sales")||"[]");
+  const sales=()=>{const roh=rohSales(),m=aliasKarte();if(!m||!Array.isArray(roh))return roh;const hat=i=>i&&Object.prototype.hasOwnProperty.call(m,String(i.id));return roh.map(tx=>tx&&Array.isArray(tx.items)&&tx.items.some(hat)?{...tx,items:tx.items.map(i=>hat(i)?{...i,id:m[String(i.id)]}:i)}:tx)},articles=()=>global.articles||JSON.parse(localStorage.getItem("kcm_articles")||"[]");
   function completeStock(items){const saved=Array.isArray(items)?items:[],map=new Map(saved.map(item=>[item.id,item])),rows=CORE.DEFAULT_STOCK.map(base=>({...base,...(map.get(base.id)||{}),perSale:{...base.perSale,...(map.get(base.id)?.perSale||{})}}));saved.filter(item=>item?.id&&!CORE.DEFAULT_STOCK.some(base=>base.id===item.id)).forEach(item=>rows.push(item));return CORE.normalizeStock(rows)}
   let stock=completeStock(JSON.parse(localStorage.getItem(STOCK_KEY)||"null")),ledger=JSON.parse(localStorage.getItem(LEDGER_KEY)||"[]");
   function saveStock(){stock=completeStock(stock);localStorage.setItem(STOCK_KEY,JSON.stringify(stock));localStorage.setItem(LEDGER_KEY,JSON.stringify(ledger))}
