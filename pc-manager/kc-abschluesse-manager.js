@@ -450,5 +450,5 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
   else bind();
-  global.KCAbschluesseManager = {laden, fernAbschluss, irrtumKennzeichnen, vermerkZuruecknehmen, vorpruefung, _fernStatusHolen: fernStatusHolen, VERSION: '0.4.2'};
+  global.KCAbschluesseManager = {laden, fernAbschluss, irrtumKennzeichnen, vermerkZuruecknehmen, vorpruefung, _fernStatusHolen: fernStatusHolen, VERSION: '0.4.4'};
 })(window);

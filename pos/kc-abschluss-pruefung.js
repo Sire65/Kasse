@@ -130,5 +130,5 @@
     });
   }
 
-  global.KCAbschlussPruefung = { pruefe, frage, KURZ_MIN, VERSION: '1.1.0' };
+  global.KCAbschlussPruefung = { pruefe, frage, KURZ_MIN, VERSION: '1.1.1' };
 })(typeof window !== 'undefined' ? window : globalThis);

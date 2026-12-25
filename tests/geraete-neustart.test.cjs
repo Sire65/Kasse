@@ -206,8 +206,8 @@ function fertig() { console.log(`\nNeustart-Knöpfe Geräte-LEDs (KC-PCM-LED-DET
     p('Bon offen → Kasse lädt NICHT neu (nie mitten im Bezahlen), Anforderung bleibt stehen', neuGeladen === 0 && KV.status().angefordert === true);
     ctx.state.cart = []; await KV.uebernehmen(); await warte(20);
     p('Bon leer, 2 Min. Ruhe → lädt neu', neuGeladen === 1);
-    p('Build: kc-programm-version 1.2.0, Fernbefehl 1.7.0 in pos und schulung/pos', lies('pos/index.html').includes('kc-programm-version.js?build=1.3.0') && lies('pos/index.html').includes('kc-sync-remote-command.js?build=1.8.2')
-      && lies('schulung/pos/index.html').includes('kc-sync-remote-command.js?build=1.8.2'));
+    p('Build: kc-programm-version 1.2.0, Fernbefehl 1.7.0 in pos und schulung/pos', lies('pos/index.html').includes('kc-programm-version.js?build=1.3.0') && lies('pos/index.html').includes('kc-sync-remote-command.js?build=1.8.3')
+      && lies('schulung/pos/index.html').includes('kc-sync-remote-command.js?build=1.8.3'));
   }
 
   // ---------------------------------------------------------------- 6. Infofenster: Regeln der Knöpfe (rein)

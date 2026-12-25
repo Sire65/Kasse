@@ -13,16 +13,16 @@ const read=p=>fs.readFileSync(path.join(W,p),'utf8');
 for(const d of ['pos','schulung/pos']){
   const h=read(d+'/index.html'),sw=read(d+'/service-worker.js');
   pruefe(d+': Prüfmodul + Fern 1.1.0 + Fernbefehl 1.5.0 + app r98 in Seite und Zwischenspeicher',
-    h.includes('<script src="kc-abschluss-pruefung.js?build=1.1.0"></script>')&&sw.includes('"./kc-abschluss-pruefung.js?build=1.1.0"')
+    h.includes('<script src="kc-abschluss-pruefung.js?build=1.1.1"></script>')&&sw.includes('"./kc-abschluss-pruefung.js?build=1.1.1"')
     &&h.includes('kc-abschluss-fern.js?build=1.1.2')&&sw.includes('kc-abschluss-fern.js?build=1.1.2')
-    &&h.includes('kc-sync-remote-command.js?build=1.8.2')&&sw.includes('kc-sync-remote-command.js?build=1.8.2')
-    &&h.includes("'app.js?build=0.31.3.6-r182-pruefung-zwoelf'")&&sw.includes('app.js?build=0.31.3.6-r182-pruefung-zwoelf')
-    &&h.includes("'kc-abschluss-schnell.js?build=1.0.1'")&&sw.includes('kc-abschluss-schnell.js?build=1.0.1'));
+    &&h.includes('kc-sync-remote-command.js?build=1.8.3')&&sw.includes('kc-sync-remote-command.js?build=1.8.3')
+    &&h.includes("'app.js?build=0.31.3.6-r183-pruefung-dreizehn'")&&sw.includes('app.js?build=0.31.3.6-r183-pruefung-dreizehn')
+    &&h.includes("'kc-abschluss-schnell.js?build=1.0.2'")&&sw.includes('kc-abschluss-schnell.js?build=1.0.2'));
   for(const f of ['kc-abschluss-pruefung.js','kc-abschluss-fern.js','kc-sync-remote-command.js','kc-abschluss-schnell.js'])
     pruefe(d+': '+f+' gleich wie Kasse',read(d+'/'+f)===read('pos/'+f));
 }
 pruefe('PC-Manager und Schulung: gleiche kc-abschluesse-manager.js 0.4.0',read('pc-manager/kc-abschluesse-manager.js')===read('schulung/pc-manager/kc-abschluesse-manager.js')
-  &&['pc-manager','schulung/pc-manager'].every(d=>read(d+'/index.html').includes('kc-abschluesse-manager.js?build=0.4.3')));
+  &&['pc-manager','schulung/pc-manager'].every(d=>read(d+'/index.html').includes('kc-abschluesse-manager.js?build=0.4.4')));
 const app=read('pos/app.js');
 pruefe('kein Parallel-Core: Prüfmodul baut keinen Abschluss',!/createClosing\(|KCLOSE1:|format:\s*['"]KC_CASH_CLOSING/.test(read('pos/kc-abschluss-pruefung.js')));
 pruefe('Kasse: geprüft wird VOR createClosing, „Trotzdem“ wird im Abschluss vermerkt',/function abschliessenMitRueckmeldung\(opts=\{\}\)\{\n  if\(!opts\.geprueft&&window\.KCAbschlussPruefung\?\.pruefe\)/.test(app)&&app.includes('payload.pruefungTrotzdem='));

@@ -42,7 +42,7 @@ function csv(text) {
   pr('Export-Kern: Kasse und Schulung gleich', lies('cores/dsfinvk-export-core/dsfinvk-export-core.js') === lies('schulung/cores/dsfinvk-export-core/dsfinvk-export-core.js'));
   for (const d of ['pc-manager', 'schulung/pc-manager']) pr(`${d}: lädt Export-Kern 1.5.3`, lies(d + '/index.html').includes('dsfinvk-export-core.js?build=1.5.3'));
   for (const d of ['pos', 'schulung/pos']) {
-    pr(`${d}: Gutschein-Modul 0.3.0 gibt die Nummer an completeSale`, lies(d + '/index.html').includes('kc-gutschein.js?build=0.3.1') && lies(d + '/service-worker.js').includes('kc-gutschein.js?build=0.3.1') && /completeSale\('voucher', \{silent: true, voucherCode: g\.code\}\)/.test(lies(d + '/kc-gutschein.js')));
+    pr(`${d}: Gutschein-Modul 0.3.0 gibt die Nummer an completeSale`, lies(d + '/index.html').includes('kc-gutschein.js?build=0.3.2') && lies(d + '/service-worker.js').includes('kc-gutschein.js?build=0.3.2') && /completeSale\('voucher', \{silent: true, voucherCode: g\.code\}\)/.test(lies(d + '/kc-gutschein.js')));
   }
   pr('Doku: DSFINVK_EXPORT.md nennt die Vollzahlung', /Vollzahlung[^\n]*voucherCode|voucherCode[^\n]*Vollzahlung/.test(lies('DSFINVK_EXPORT.md')));
   pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-fuenf-gutschein-export.test.cjs'));
