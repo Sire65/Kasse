@@ -171,6 +171,12 @@
     statusLed.setAttribute('tabindex', '0');
     const resetVerbindung = () => {
       if (statusLed.classList.contains('kc-led-gruen')) return; // funktioniert bereits, kein Grund zurückzusetzen
+      // KC-LAMPE-OFFENER-BON (r182, zwölfte Prüfung): Das Neuladen verwarf einen offenen Bon ohne Warnung. Mit Artikeln im Bon
+      // wird jetzt nicht neu geladen - erst kassieren oder den Bon leeren.
+      try {
+        const offen = (typeof state !== 'undefined' && state && Array.isArray(state.cart)) ? state.cart.length : 0;
+        if (offen > 0) { alert('Im Bon ' + (offen === 1 ? 'liegt noch 1 Position' : 'liegen noch ' + offen + ' Positionen') + '.\n\nBeim Zurücksetzen wird die Kasse neu geladen und der offene Bon ginge verloren. Bitte erst kassieren oder den Bon leeren und dann noch einmal antippen. Es wurde nichts geändert.'); return; }
+      } catch (e) { /* ohne Bon-Zugriff wie bisher weiter */ }
       if (!confirm('KC-Sync-Verbindung zurücksetzen und Seite neu laden?\n\nHilft, wenn die Kasse trotz gültiger Adresse "nicht erreichbar" meldet - z. B. nach einer neuen Einrichtung.')) return;
       try { localStorage.removeItem('kc_sync_connection_v1'); } catch (e) { /* Speicher evtl. deaktiviert - Neuladen hilft trotzdem nichts, aber schadet nicht */ }
       location.reload();

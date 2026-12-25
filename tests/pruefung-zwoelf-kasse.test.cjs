@@ -3,7 +3,8 @@
    K2 KC-SCHULUNG-EIGENE-ABSCHLUESSE: Ein Übungs-Abschluss der Schulungskasse nimmt der echten Kasse kein Wechselgeld/Gutscheingeld.
    K3 KC-KASSE-MENGE-LUECKEN: Rückfrage beim Überschreiten von 99 und Grenze 999 auch bei „+“, Kachel und Mengenreihe.
    K4 KC-GELDABLAGE-BESCHAEDIGT: beschädigte Geld-Ablagen (Trinkgeld, Gutscheine, Abschlüsse …) werden gemeldet, nie still geleert.
-   K5 KC-KOMBI-STEUERSATZ-BEIM-ERFASSEN: Kombi im offenen Bon behält die Steuersätze, wenn ein Bestandteil umnummeriert/gelöscht wird. */
+   K5 KC-KOMBI-STEUERSATZ-BEIM-ERFASSEN: Kombi im offenen Bon behält die Steuersätze, wenn ein Bestandteil umnummeriert/gelöscht wird.
+   K6 KC-LAMPE-OFFENER-BON: die Verbindungs-Lampe lädt die Kasse nicht neu, solange Artikel im Bon liegen. */
 'use strict';
 const H = require('./hilfe-kasse-browser.cjs');
 const pr = H.pruefer(10);
@@ -122,6 +123,24 @@ const SEITEN = ['pos', 'schulung/pos'];
     pr(`${seite}: K5 Bestandteil umnummeriert bei offenem Bon: gleiche Sätze und gleiche MwSt wie unverändert, nichts „ohne Steuersatz“`, gut(r.umnr) && JSON.stringify(r.umnr.mw) === JSON.stringify(r.normal.mw) && JSON.stringify(r.umnr.saetze) === JSON.stringify(r.normal.saetze), JSON.stringify(r.umnr));
     pr(`${seite}: K5 Bestandteil gelöscht bei offenem Bon: ebenso`, gut(r.weg) && JSON.stringify(r.weg.mw) === JSON.stringify(r.normal.mw), JSON.stringify(r.weg));
     pr(`${seite}: keine Skriptfehler (K5)`, js.length === 0, js.slice(0, 2).join(' | '));
+  });
+  // K6
+  for (const d of SEITEN) pr(`${d}: K6 Kennung KC-LAMPE-OFFENER-BON, Modul neu eingebunden (0.2.2)`, H.lies(d + '/kc-sync-status-leds.js').includes('KC-LAMPE-OFFENER-BON') && H.lies(d + '/index.html').includes('kc-sync-status-leds.js?build=0.2.2'));
+  await H.mitKasse(SEITEN, async (p, seite, js) => {
+    const dialoge = []; p.on('dialog', (dl) => { dialoge.push(dl.type() + ': ' + dl.message()); dl.accept().catch(() => {}); });
+    const lampe = await p.evaluate(() => { const l = [...document.querySelectorAll('[role="button"]')].find((x) => /kc-led|led/i.test(x.className) && x.style.cursor === 'pointer'); if (!l) return null; l.id = l.id || 'zwLampe'; l.classList.remove('kc-led-gruen'); return l.id; });
+    pr(`${seite}: K6 Verbindungs-Lampe gefunden`, !!lampe, String(lampe));
+    if (!lampe) return;
+    await p.evaluate(() => { window.__zwMarke = 1; state.cart = []; const a = PRODUCTS.find((x) => x.id === 'grot'); addConfiguredProduct(saleProductView(a), null); addConfiguredProduct(saleProductView(a), null); });
+    const im = await p.evaluate(() => state.cart.reduce((s, z) => s + z.qty, 0));
+    await p.evaluate((id) => { const l = document.getElementById(id); l.classList.remove('kc-led-gruen'); l.click(); }, lampe); await p.waitForTimeout(900);
+    const r1 = await p.evaluate(() => ({ marke: window.__zwMarke === 1, cart: state.cart.length })).catch(() => ({ marke: false, cart: -1 }));
+    pr(`${seite}: K6 mit offenem Bon: Hinweis statt Neuladen, Bon bleibt`, im === 2 && r1.marke && r1.cart === 1 && dialoge.some((t) => /^alert: Im Bon lieg/.test(t) && /Es wurde nichts geändert/.test(t)) && !dialoge.some((t) => /^confirm/.test(t)), JSON.stringify({ r1, dialoge }).slice(0, 260));
+    // Gegenprobe: leerer Bon -> wie bisher Rückfrage, nach „OK“ wird neu geladen (der Testrahmen bestätigt Rückfragen)
+    dialoge.length = 0; await p.evaluate(() => { state.cart = []; renderCart(); });
+    await Promise.all([p.waitForNavigation({ timeout: 15000 }).catch(() => null), p.evaluate((id) => { const l = document.getElementById(id); l.classList.remove('kc-led-gruen'); l.click(); }, lampe)]); await p.waitForTimeout(1500);
+    const r3 = await p.evaluate(() => window.__zwMarke === 1).catch(() => false);
+    pr(`${seite}: K6 Gegenprobe – leerer Bon: Rückfrage wie bisher, nach „OK“ wird neu geladen`, r3 === false && dialoge.some((t) => /^confirm: KC-Sync-Verbindung zurücksetzen/.test(t)) && !dialoge.some((t) => /^alert: Im Bon/.test(t)), JSON.stringify(dialoge).slice(0, 160));
   });
   pr.ende();
 })();
