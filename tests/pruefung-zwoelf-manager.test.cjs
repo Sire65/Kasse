@@ -4,7 +4,8 @@
       lässt sich wieder entschlüsseln, und ein Fehlschlag wird gemeldet.
    Z2 KC-PCM-HAPPYHOUR-STAMM-BLEIBT: Änderungen an Happy-Hour-Artikeln und an der Gruppe bleiben nach dem Neuladen.
    Z3 KC-PCM-ANALYSE-NUMMERNWECHSEL: Filter der Analyse-Seite finden alte Verkäufe auch nach einer Nummernänderung.
-   Z4 KC-PCM-BESTAND-TEXT: Bemerkung, Grund, Einheit, Messwert und Name im Bestand werden nur als Text ausgegeben. */
+   Z4 KC-PCM-BESTAND-TEXT: Bemerkung, Grund, Einheit, Messwert und Name im Bestand werden nur als Text ausgegeben.
+   Z5 KC-PCM-GRUNDEINSTELLUNG-MELDUNG: „Empfohlene Grundeinstellung“ zählt richtig und sagt, was wirklich passiert. */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const W = path.join(__dirname, '..');
@@ -103,6 +104,25 @@ ABSCHNITTE.push({
     pr(`${d}: Z4 Ablagen des Bestands gefunden und Journal angezeigt`, schluessel.includes('kcm_manager_stock_v1') && r.zeilen >= 2, JSON.stringify({ schluessel, z: r.zeilen }));
     pr(`${d}: Z4 nichts wird ausgeführt, kein fremdes Element entsteht`, r.ausgefuehrt === 0 && r.elemente === 0, JSON.stringify(r));
     pr(`${d}: Z4 der Text steht wörtlich da (Tabelle, Karten, Journal: Name, Grund, Bemerkung)`, r.tabelle && r.karten && r.journal >= 4, JSON.stringify(r));
+  },
+});
+
+ABSCHNITTE.push({
+  code: (d, app) => { pr(`${d}: Z5 Kennung KC-PCM-GRUNDEINSTELLUNG-MELDUNG, alter Satz „gilt erst nach“ ist weg`, app.includes('KC-PCM-GRUNDEINSTELLUNG-MELDUNG') && !app.includes('Sie gilt erst nach „Funktionskonfiguration speichern“')); },
+  browser: async (k) => {
+    const { p, d } = k;
+    const druck = async () => { const t = await p.evaluate(() => new Date().toISOString()); await p.waitForTimeout(15); await p.evaluate(() => document.getElementById('featureConfigRecommended').click()); await p.waitForTimeout(300); return k.meldungenSeit(t); };
+    await p.evaluate(() => { [...document.querySelectorAll('.nav')].find((x) => x.dataset.view === 'featureConfig' || x.dataset.view === 'features')?.click(); renderFeatureConfig(); });
+    // frischer Stand: nur „Rückgeldablauf verpflichtend“ weicht ab -> genau 1 Schalter
+    const vor = await p.evaluate(() => { MANAGER_FEATURES.forEach((f) => { settings[f.key] = f.locked ? true : f.default !== false; }); settings.requireChangeFlow = false; renderFeatureConfig(); return settings.requireChangeFlow; });
+    const m1 = await druck();
+    pr(`${d}: Z5 nur „Rückgeldablauf verpflichtend“ weicht ab: Meldung nennt genau 1 Schalter`, vor === false && m1.length === 1 && /\(1 Schalter geändert\)/.test(m1[0].message), JSON.stringify(m1.map((x) => x.message)).slice(0, 260));
+    pr(`${d}: Z5 Meldung sagt: wirkt sofort, bitte „Funktionskonfiguration speichern“ drücken`, m1.length === 1 && /wirkt im PC-Manager sofort/.test(m1[0].message) && /Funktionskonfiguration speichern/.test(m1[0].message) && !/gilt erst/.test(m1[0].message) && (await p.evaluate(() => settings.requireChangeFlow)) === true);
+    // zwei weitere Schalter verstellen -> 2 Schalter
+    await p.evaluate(() => { const frei = MANAGER_FEATURES.filter((x) => !x.locked && !x.hidden && x.default !== false && x.key !== 'requireChangeFlow').slice(0, 2); frei.forEach((x) => { settings[x.key] = false; }); renderFeatureConfig(); });
+    const m2 = await druck(), m3 = await druck();
+    pr(`${d}: Z5 zwei Schalter verstellt: Meldung nennt 2 Schalter`, m2.length === 1 && /\(2 Schalter geändert\)/.test(m2[0].message), JSON.stringify(m2.map((x) => x.message)).slice(0, 200));
+    pr(`${d}: Z5 Gegenprobe – nichts abweichend: Warnung „es wurde nichts geändert“`, m3.length === 1 && m3[0].type === 'warning' && /nichts geändert/.test(m3[0].message), JSON.stringify(m3.map((x) => x.message)).slice(0, 200));
   },
 });
 
