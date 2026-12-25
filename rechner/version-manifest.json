@@ -9,8 +9,8 @@
     "betriebsBuild": "0.31.3.6-r181-elf-rest"
   },
   "quellen": {
-    "pos/index.html": "b6e9896ed781516d",
-    "pos/service-worker.js": "81871f724cef5193",
+    "pos/index.html": "13e9fa30d613d415",
+    "pos/service-worker.js": "6ea136ee872ec30f",
     "pos/manifest.webmanifest": "767a46d347920e45",
     "pos/version-manifest.json": "a32ae0955bae0139"
   }

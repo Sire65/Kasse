@@ -113,7 +113,24 @@ function kcLagerLesen(key,art){
   if(v===undefined||!passt){KC_SPEICHER_SCHADEN.push(key);try{localStorage.setItem(key+"__beschaedigt",roh)}catch(e){console.warn("Beschädigter Speicher nicht aufgehoben",key)}return null}
   return v;
 }
+// KC-GELDABLAGE-BESCHAEDIGT (r182, zwölfte Prüfung): Die Warnung galt nur für Stammdaten. War eine Geld-Ablage beschädigt (Trinkgeld,
+// Spenden, Gutscheine, Wechselgeld, Entnahmen, Abschlüsse), galt sie still als leer - Trinkgeld 0, Gutscheine weg, letzter Abschluss
+// vergessen. Jetzt wird das beim Start geprüft, der beschädigte Inhalt unter "<Name>__beschaedigt" aufgehoben und deutlich gemeldet.
+const KC_GELD_SCHADEN=[];
+const KC_GELD_ABLAGEN={kc_tip_records:"Trinkgeld",kc_donation_records:"Spenden",kc_vouchers_v1:"Gutscheine",kc_cash_movements:"Wechselgeld und Bargeld-Übernahmen",kc_cash_withdrawals_v018:"Entnahmen",kc_closings:"Tagesabschlüsse",kc_closings_schulung:"Übungs-Abschlüsse"};
+Object.keys(KC_GELD_ABLAGEN).forEach(key=>{try{
+  const roh=localStorage.getItem(key);if(roh===null||roh==="")return;
+  let v;try{v=JSON.parse(roh)}catch(e){v=undefined}
+  if(Array.isArray(v))return;
+  KC_GELD_SCHADEN.push(key);
+  try{if(localStorage.getItem(key+"__beschaedigt")===null)localStorage.setItem(key+"__beschaedigt",roh)}catch(e){console.warn("Beschädigte Geld-Ablage nicht aufgehoben",key)}
+}catch(e){/* Speicher nicht lesbar - die Kasse meldet das an anderer Stelle */}});
 const kcSpeicherSchadenMelden=()=>setTimeout(()=>{
+  if(KC_GELD_SCHADEN.length){
+    const text=`Gespeicherte Kassendaten waren beschädigt: ${KC_GELD_SCHADEN.map(k=>KC_GELD_ABLAGEN[k]).join(", ")}. Diese Angaben fehlen jetzt in X-Bericht und Tagesabschluss. Bitte NICHT abschließen und den Kassenwart holen (Sicherung zurückspielen). Bons sind davon nicht betroffen.`;
+    try{setSystemHint(text,"warn")}catch(e){}
+    try{showMessage("Kassendaten beschädigt","",text)}catch(e){console.error(text)}
+  }
   if(!KC_SPEICHER_SCHADEN.length)return;
   const worte={kc_products_v050:"Artikel",kc_groups_v050:"Warengruppen",kc_packages_v100:"Kombi-Pakete",kc_offers_v100:"Angebote",kc_master_v040:"Einstellungen der Kasse",kc_master_v030:"Einstellungen der Kasse"};
   const was=[...new Set(KC_SPEICHER_SCHADEN.map(k=>worte[k]||k))].join(", ");

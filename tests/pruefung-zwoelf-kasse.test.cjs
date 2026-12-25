@@ -1,7 +1,8 @@
 /* r182 (25.12.2026) – Korrekturen aus der zwölften Prüfung, Kasse. Aufruf: node tests/pruefung-zwoelf-kasse.test.cjs
    K1 KC-KASSE-HALB-GRUPPENKENNZEICHEN: halbe Portionen bleiben an der Kasse, wenn der PC-Manager die Gruppe umbenennt (halfGroup).
    K2 KC-SCHULUNG-EIGENE-ABSCHLUESSE: Ein Übungs-Abschluss der Schulungskasse nimmt der echten Kasse kein Wechselgeld/Gutscheingeld.
-   K3 KC-KASSE-MENGE-LUECKEN: Rückfrage beim Überschreiten von 99 und Grenze 999 auch bei „+“, Kachel und Mengenreihe. */
+   K3 KC-KASSE-MENGE-LUECKEN: Rückfrage beim Überschreiten von 99 und Grenze 999 auch bei „+“, Kachel und Mengenreihe.
+   K4 KC-GELDABLAGE-BESCHAEDIGT: beschädigte Geld-Ablagen (Trinkgeld, Gutscheine, Abschlüsse …) werden gemeldet, nie still geleert. */
 'use strict';
 const H = require('./hilfe-kasse-browser.cjs');
 const pr = H.pruefer(10);
@@ -87,5 +88,21 @@ const SEITEN = ['pos', 'schulung/pos'];
     pr(`${seite}: K3 Bon mit Menge 999 rechnet richtig`, !!r.bon && r.bon[0] === 999 && r.bon[1] >= 999 * r.preis, JSON.stringify(r.bon));
     pr(`${seite}: keine Skriptfehler (K3)`, js.length === 0, js.slice(0, 2).join(' | '));
   });
+  // K4
+  for (const d of SEITEN) pr(`${d}: K4 Kennung KC-GELDABLAGE-BESCHAEDIGT, Gutschein-Modul 0.3.1`, H.lies(d + '/app.js').includes('KC-GELDABLAGE-BESCHAEDIGT') && H.lies(d + '/kc-gutschein.js').includes('KC-GELDABLAGE-BESCHAEDIGT') && [d + '/index.html', d + '/service-worker.js'].every((x) => H.lies(x).includes('kc-gutschein.js?build=0.3.1')));
+  for (const [schluessel, wert, wort] of [['kc_tip_records', '[{"amount":5.5', 'Trinkgeld'], ['kc_vouchers_v1', '{}', 'Gutscheine'], ['kc_vouchers_v1', '"text"', 'Gutscheine'], ['kc_closings', '{kaputt', 'Tagesabschlüsse'], ['kc_cash_movements', '7', 'Wechselgeld']]) {
+    await H.mitKasse(['pos'], async (p, seite, js) => {
+      const r = await p.evaluate(([k]) => { const m = document.getElementById('messageDialog'); const offen = !!(m && m.open), text = document.getElementById('messageText').textContent; document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+        let x = '', ab = ''; try { openXBerichtDialog(); x = document.getElementById('xBerichtDialog').open ? 'offen' : 'zu'; } catch (e) { x = 'WURF ' + e.message; } document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+        try { closingSnapshot(); ab = 'ok'; } catch (e) { ab = 'WURF ' + e.message; }
+        return { offen, text, hinweis: document.getElementById('systemHint')?.textContent || '', aufgehoben: localStorage.getItem(k + '__beschaedigt'), x, ab }; }, [schluessel]);
+      pr(`K4 ${schluessel} = ${wert}: Meldung nennt „${wort}“ und „NICHT abschließen“, Inhalt aufgehoben`, /Kassendaten waren beschädigt/.test(r.text) && new RegExp(wort).test(r.text + r.hinweis) && /NICHT abschließen/.test(r.text + r.hinweis) && r.aufgehoben === wert, JSON.stringify(r).slice(0, 220));
+      pr(`K4 ${schluessel} = ${wert}: X-Bericht und Abschluss-Rechnung brechen nicht ab, keine Skriptfehler`, r.x === 'offen' && r.ab === 'ok' && js.length === 0, `${r.x} ${r.ab} ${js.slice(0, 1).join('')}`);
+    }, { vorher: async (ctx) => { await ctx.addInitScript(([k, w]) => { if (!sessionStorage.getItem('zw4')) { sessionStorage.setItem('zw4', '1'); localStorage.setItem(k, w); } }, [schluessel, wert]); } });
+  }
+  await H.mitKasse(['pos'], async (p, seite, js) => {
+    const r = await p.evaluate(() => ({ text: document.getElementById('messageText').textContent, hinweis: document.getElementById('systemHint')?.textContent || '', rest: Object.keys(localStorage).filter((k) => /__beschaedigt$/.test(k)) }));
+    pr('K4 Gegenprobe – heile Ablagen: keine Meldung, nichts aufgehoben', !/beschädigt/.test(r.hinweis + r.text) && r.rest.length === 0, JSON.stringify(r));
+  }, { vorher: async (ctx) => { await ctx.addInitScript(() => { if (!sessionStorage.getItem('zw4')) { sessionStorage.setItem('zw4', '1'); localStorage.setItem('kc_tip_records', '[]'); localStorage.setItem('kc_vouchers_v1', '[]'); } }); } });
   pr.ende();
 })();
