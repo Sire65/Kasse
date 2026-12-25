@@ -231,8 +231,13 @@ if(!PRODUCTS.find(p=>p.id==="freie-zahlung")){
 {
   let geaendert=false;
   const ausgeschlossen=p=>{const text=`${p?.id||""} ${p?.name||""}`.toLowerCase();return p?.category==="Pfand"||/außer[- ]?haus|ausser[- ]?haus|becher|gefäß|gefaess/.test(text)};
+  // KC-KASSE-HALB-GRUPPENKENNZEICHEN (r182, zwölfte Prüfung): Der PC-Manager kennzeichnet die Gruppen für halbe Portionen seit r181
+  // mit halfGroup - die Kasse sah aber weiter nur auf die Namen „Speisen“/„Getränke“ und nahm nach dem Umbenennen der Gruppe
+  // allen Artikeln die halbe Portion. Jetzt gilt zusätzlich das Kennzeichen der gespeicherten Warengruppen.
+  const kcHalbGruppen=new Set(["Speisen","Getränke"]);
+  try{const g=JSON.parse(localStorage.getItem("kc_groups_v050")||"null");if(Array.isArray(g))g.forEach(x=>{if(x&&x.halfGroup===true&&x.name)kcHalbGruppen.add(String(x.name))})}catch(e){/* beschädigt: es gelten die Standardnamen */}
   PRODUCTS.forEach(p=>{
-    const erlaubt=(p.category==="Speisen"||p.category==="Getränke")&&!ausgeschlossen(p)&&Number(p.price||0)>0;
+    const erlaubt=kcHalbGruppen.has(p.category)&&!ausgeschlossen(p)&&Number(p.price||0)>0;
     if(erlaubt){
       if(p.halfAllowed!==true){p.halfAllowed=true;geaendert=true}
       if(!(Number(p.halfPrice||0)>0)){p.halfPrice=Math.round(Number(p.price||0)*50)/100;geaendert=true}
