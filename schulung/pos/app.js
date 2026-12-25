@@ -2394,8 +2394,12 @@ function openRoundUp(){
   el("roundUpDialog").showModal();
 }
 async function applyRoundUp(target){
+  // KC-AUFRUNDEN-NUR-ZAHL (r182, zwölfte Prüfung): Ein Zielbetrag, der keine Zahl ist, lief durch (Trinkgeld „keine Zahl“ wäre verbucht worden).
+  // Über die Knöpfe kam das nicht vor; jetzt wird es wie ein zu kleiner Betrag abgelehnt.
+  if(!Number.isFinite(Number(target)))return setSystemHint("Zielbetrag muss höher sein","warn");
+  target=Math.round(Number(target)*100)/100;
   const due=total(),tip=Math.max(0,Number(target)-due);
-  if(tip<=0)return setSystemHint("Zielbetrag muss höher sein","warn");
+  if(!(tip>0))return setSystemHint("Zielbetrag muss höher sein","warn");
   const received=state.given>0?state.given:Number(target);
   if(received<Number(target))return setSystemHint(`Für ${money(target)} fehlen noch ${money(Number(target)-received)}`,"warn");
   const change=Math.max(0,received-Number(target));

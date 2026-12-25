@@ -4,7 +4,8 @@
    K3 KC-KASSE-MENGE-LUECKEN: Rückfrage beim Überschreiten von 99 und Grenze 999 auch bei „+“, Kachel und Mengenreihe.
    K4 KC-GELDABLAGE-BESCHAEDIGT: beschädigte Geld-Ablagen (Trinkgeld, Gutscheine, Abschlüsse …) werden gemeldet, nie still geleert.
    K5 KC-KOMBI-STEUERSATZ-BEIM-ERFASSEN: Kombi im offenen Bon behält die Steuersätze, wenn ein Bestandteil umnummeriert/gelöscht wird.
-   K6 KC-LAMPE-OFFENER-BON: die Verbindungs-Lampe lädt die Kasse nicht neu, solange Artikel im Bon liegen. */
+   K6 KC-LAMPE-OFFENER-BON: die Verbindungs-Lampe lädt die Kasse nicht neu, solange Artikel im Bon liegen.
+   K7 KC-AUFRUNDEN-NUR-ZAHL: Aufrunden auf einen Betrag, der keine Zahl ist, wird abgelehnt. */
 'use strict';
 const H = require('./hilfe-kasse-browser.cjs');
 const pr = H.pruefer(10);
@@ -141,6 +142,25 @@ const SEITEN = ['pos', 'schulung/pos'];
     await Promise.all([p.waitForNavigation({ timeout: 15000 }).catch(() => null), p.evaluate((id) => { const l = document.getElementById(id); l.classList.remove('kc-led-gruen'); l.click(); }, lampe)]); await p.waitForTimeout(1500);
     const r3 = await p.evaluate(() => window.__zwMarke === 1).catch(() => false);
     pr(`${seite}: K6 Gegenprobe – leerer Bon: Rückfrage wie bisher, nach „OK“ wird neu geladen`, r3 === false && dialoge.some((t) => /^confirm: KC-Sync-Verbindung zurücksetzen/.test(t)) && !dialoge.some((t) => /^alert: Im Bon/.test(t)), JSON.stringify(dialoge).slice(0, 160));
+  });
+  // K7
+  for (const d of SEITEN) pr(`${d}: K7 Kennung KC-AUFRUNDEN-NUR-ZAHL`, H.lies(d + '/app.js').includes('KC-AUFRUNDEN-NUR-ZAHL'));
+  await H.mitKasse(SEITEN, async (p, seite, js) => {
+    const r = await p.evaluate(async () => {
+      const zu = () => document.querySelectorAll('dialog[open]').forEach((x) => { try { x.close(); } catch (e) { /* */ } }), c = (x) => Math.round(Number(x) * 100);
+      const P = PRODUCTS.find((x) => x.id === 'grot'), aus = { falsch: [] }; let hinweis = ''; const alt = window.KCMessageCore && window.KCMessageCore.add; if (alt) window.KCMessageCore.add = function (t, typ) { hinweis = String(t); return alt.apply(this, arguments); };
+      const neu = () => { zu(); state.cart = []; resetDiscount(); addConfiguredProduct(saleProductView(P), null); state.given = 0; };
+      for (const w of [NaN, undefined, 'abc', Infinity, -5, 0]) { neu(); hinweis = ''; const bons = readTransactions().length, tips = (JSON.parse(localStorage.getItem('kc_tip_records') || '[]')).length; await applyRoundUp(w); aus.falsch.push([String(w), readTransactions().length - bons, (JSON.parse(localStorage.getItem('kc_tip_records') || '[]')).length - tips, state.cart.length, hinweis || document.getElementById('notificationBar')?.textContent || '']); }
+      neu(); const due = total(), ziel = Math.ceil(due) + 1, b0 = readTransactions().length; state.given = ziel; await applyRoundUp(ziel); zu();
+      const t = JSON.parse(localStorage.getItem('kc_tip_records') || '[]').slice(-1)[0], rec = readTransactions().slice(-1)[0];
+      aus.gut = { bons: readTransactions().length - b0, tip: c(t && t.amount), soll: c(ziel - due), due: c(rec && rec.due), erwartet: c(due) };
+      neu(); const b1 = readTransactions().length; state.given = 20; await applyRoundUp('10'); zu(); aus.text = { bons: readTransactions().length - b1, tip: c(JSON.parse(localStorage.getItem('kc_tip_records') || '[]').slice(-1)[0].amount), soll: c(10 - total.call(null) ) };
+      return aus;
+    });
+    pr(`${seite}: K7 keine Zahl / unendlich / zu klein: kein Bon, kein Trinkgeld, Bon bleibt offen, Hinweis`, r.falsch.every((x) => x[1] === 0 && x[2] === 0 && x[3] === 1 && /Zielbetrag muss höher sein/.test(x[4])), JSON.stringify(r.falsch).slice(0, 300));
+    pr(`${seite}: K7 Gegenprobe – gültiges Aufrunden: 1 Bon, Trinkgeld = Ziel − Summe, Bon-Summe unverändert`, r.gut.bons === 1 && r.gut.tip === r.gut.soll && r.gut.due === r.gut.erwartet, JSON.stringify(r.gut));
+    pr(`${seite}: K7 Gegenprobe – Ziel als Text „10“ gilt weiter als Zahl`, r.text.bons === 1 && r.text.tip > 0, JSON.stringify(r.text));
+    pr(`${seite}: keine Skriptfehler (K7)`, js.length === 0, js.slice(0, 2).join(' | '));
   });
   pr.ende();
 })();
