@@ -85,7 +85,7 @@
     try { indexedDB.deleteDatabase('kc_pos_transactions_v1'); } catch (e) { /* ignorieren */ }
     try { indexedDB.deleteDatabase('kc_belegfotos_v1'); } catch (e) { /* ignorieren */ }   // Belegfotos der Entnahmen (r138)
     [
-      'kc_cash_movements', 'kc_cash_import_audit', 'kc_cash_used_transfers', 'kc_closings',
+      'kc_cash_movements', 'kc_cash_import_audit', 'kc_cash_used_transfers', 'kc_closings', 'kc_closings_schulung',
       'kc_abschluss_abdeckung_v1',        // r146 (M7): was jeder Abschluss enthält - gehört zu den Abschlüssen
       'kc_discount_audit_v020', 'kc_voids_v040', 'kc_cash_withdrawals_v018', 'kc_tip_records',
       'kc_donation_records',              // Spenden (r140): fehlten, blieben nach dem Leeren liegen

@@ -3891,10 +3891,31 @@ function schreibeGeldAblagen(ablagen){
 // vierstelligen PIN ist der in Sekunden zurückzurechnen – und die Sicherung liegt unverschlüsselt in den Downloads bzw. geht per
 // HTTP an den Mini-PC. Sie trägt ihn jetzt nicht mehr. Beim Zurückspielen behält das Gerät seine eigene Freigabe (applyConfig);
 // ein neues Gerät bekommt sie wie immer über das Freigabepaket des PC-Managers.
+// KC-SICHERUNG-BEIDE-ABSCHLUSSLISTEN (r183, dreizehnte Prüfung): Die Schulungskasse führt seit r182 eigene Übungs-Abschlüsse. Ihre
+// Sicherung enthielt aber die echten Bons mit den ÜBUNGS-Abschlüssen - in der echten Kasse eingespielt galten abgeschlossene Bons
+// wieder als offen, und die Kasse lief im Übungsmodus. Jede Sicherung trägt jetzt beide Listen getrennt (closings = echt,
+// trainingClosings = Übung) und die Kennung/den Modus der echten Kasse - egal, in welcher der beiden Kassen sie entstanden ist.
+const KC_ABSCHLUESSE_ECHT="kc_closings",KC_ABSCHLUESSE_UEBUNG="kc_closings_schulung";
+function kcMasterOhneSchulung(master){
+  if(!KC_UEBUNG_FEST)return master;
+  let v=null;try{v=JSON.parse(localStorage.getItem(KC_SCHULUNG_VORHER)||"null")}catch(e){v=null}
+  if(!v||typeof v!=="object"||Array.isArray(v))return master;
+  const neu={...master};
+  ["trainingMode","registerId","registerName"].forEach(k=>{if(v[k]===undefined||v[k]===null)delete neu[k];else neu[k]=v[k]});
+  return neu;
+}
+// Sicherungen der Schulungskasse aus r182: dort stehen Übungs-Abschlüsse im Feld der echten. Erkennbar daran, dass die Sicherung
+// Abschlüsse als erledigt kennt (Abdeckung), die in ihrer Abschlussliste fehlen. Ergebnis = Kennungen der fehlenden.
+function kcFehlendeAbschluesse(b){
+  if(Array.isArray(b?.trainingClosings)||b?.config?.master?.trainingMode!==true||!/ r182$/.test(String(b?.config?.appVersion||"")))return [];
+  let abd={};try{abd=JSON.parse(b.geldAblagen?.kc_abschluss_abdeckung_v1||"{}")||{}}catch(e){abd={}}
+  const da=new Set((b.closings||[]).map(c=>c&&c.closingId));
+  return Object.keys(abd).filter(id=>!da.has(id));
+}
 async function baueVollsicherung(){
   const pkg=await buildConfigPackage(true);
-  pkg.master={...pkg.master};delete pkg.master.superAdminAccess;pkg.ohneVerwalterFreigabe=true;
-  const backup={format:"KCB_BACKUP_1",formatVersion:6,createdAt:new Date().toISOString(),geldAblagen:leseGeldAblagen(),config:pkg,transactions:readTransactions(),trainingTransactions:readTrainingTransactions(),voids:safeArray("kc_voids_v040"),withdrawals:await kcEntnahmenMitFotos(safeArray(WITHDRAWAL_KEY)),discountAudit:safeArray("kc_discount_audit_v020"),closings:safeArray(CLOSING_KEY)};
+  pkg.master=kcMasterOhneSchulung({...pkg.master});delete pkg.master.superAdminAccess;pkg.ohneVerwalterFreigabe=true;
+  const backup={format:"KCB_BACKUP_1",formatVersion:6,createdAt:new Date().toISOString(),geldAblagen:leseGeldAblagen(),config:pkg,transactions:readTransactions(),trainingTransactions:readTrainingTransactions(),voids:safeArray("kc_voids_v040"),withdrawals:await kcEntnahmenMitFotos(safeArray(WITHDRAWAL_KEY)),discountAudit:safeArray("kc_discount_audit_v020"),closings:safeArray(KC_ABSCHLUESSE_ECHT),trainingClosings:safeArray(KC_ABSCHLUESSE_UEBUNG)};
   backup.checksum=await sha256Hex(JSON.stringify(backup));
   return backup;
 }
@@ -4049,7 +4070,18 @@ el("applyBackupImport").onclick=()=>{
     let fotoAblage=[];
     schritt("Entnahmen",()=>{const{ohne,fotos}=kcEntnahmenOhneFotos(b.withdrawals||[]);localStorage.setItem(WITHDRAWAL_KEY,JSON.stringify(ohne));fotoAblage=fotos.map(f=>kcBelegfotoAblegen(f.id,f))});   // KC-KASSE-BELEGFOTO-INDEXEDDB
     schritt("Rabattprotokoll",()=>localStorage.setItem("kc_discount_audit_v020",JSON.stringify(b.discountAudit||[])));
-    schritt("Abschlüsse",()=>localStorage.setItem(CLOSING_KEY,JSON.stringify(b.closings||[])));
+    schritt("Abschlüsse",()=>{   // KC-SICHERUNG-BEIDE-ABSCHLUSSLISTEN
+      const kcFehlt=kcFehlendeAbschluesse(b);
+      if(kcFehlt.length){   // Schulungs-Sicherung aus r182: die echten Abschlüsse dieses Geräts bleiben, Kennung und Modus auch
+        localStorage.setItem(KC_ABSCHLUESSE_UEBUNG,JSON.stringify(b.closings||[]));
+        b.config={...b.config,master:{...b.config.master,trainingMode:state.master.trainingMode===true,registerId:state.master.registerId,registerName:state.master.registerName}};
+        const hier=new Set(safeArray(KC_ABSCHLUESSE_ECHT).map(c=>c&&c.closingId)),weg=kcFehlt.filter(id=>!hier.has(id)).length;
+        if(weg)throw new Error(`${weg} Tagesabschlüsse fehlen in dieser Sicherung aus der Schulungskasse`);
+        return;
+      }
+      localStorage.setItem(KC_ABSCHLUESSE_ECHT,JSON.stringify(b.closings||[]));
+      if(Array.isArray(b.trainingClosings))localStorage.setItem(KC_ABSCHLUESSE_UEBUNG,JSON.stringify(b.trainingClosings));
+    });
     schritt("Wechselgeld, Trinkgeld, Gutscheine, Kontobuchungen",()=>schreibeGeldAblagen(b.geldAblagen));
     schritt("Einstellungen und Artikel",()=>applyConfig(configOhneEingebetteteBilder(b.config)));
     pendingBackupImport=null;el("applyBackupImport").disabled=true;
