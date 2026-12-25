@@ -76,7 +76,7 @@ const pr = H.pruefer(12);
       aus.e4Saetze = bonW.items.map((i) => [i.id, i.taxRate]); aus.e4Merker = bonW.items.some((i) => 'satzBeimErfassen' in i);
       const t = KCMwstCore.bons([bonW]); aus.e4Ohne = c(t.ohneSteuersatz);
       // E5
-      leeren(); dazu(P('grot'), 1); state.selectedCartKey = state.cart[0].key; applyQuickQuantity(1e9); aus.e5 = state.cart[0].qty; applyQuickQuantity(3); aus.e5b = state.cart[0].qty; leeren();
+      leeren(); dazu(P('grot'), 1); state.selectedCartKey = state.cart[0].key; applyQuickQuantity(1e9); /* r182: ab 100 fragt auch die Mengenreihe nach */ if (document.getElementById('confirmDialog').open) document.getElementById('confirmAction').click(); aus.e5 = state.cart[0].qty; applyQuickQuantity(3); aus.e5b = state.cart[0].qty; leeren();
       // E1 – Uhr
       const R = Date; window.__off = 0; window.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + window.__off); } static now() { return R.now() + window.__off; } };
       const warte = (ms) => new Promise((f) => setTimeout(f, ms));

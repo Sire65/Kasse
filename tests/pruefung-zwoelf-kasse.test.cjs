@@ -1,6 +1,7 @@
 /* r182 (25.12.2026) – Korrekturen aus der zwölften Prüfung, Kasse. Aufruf: node tests/pruefung-zwoelf-kasse.test.cjs
    K1 KC-KASSE-HALB-GRUPPENKENNZEICHEN: halbe Portionen bleiben an der Kasse, wenn der PC-Manager die Gruppe umbenennt (halfGroup).
-   K2 KC-SCHULUNG-EIGENE-ABSCHLUESSE: Ein Übungs-Abschluss der Schulungskasse nimmt der echten Kasse kein Wechselgeld/Gutscheingeld. */
+   K2 KC-SCHULUNG-EIGENE-ABSCHLUESSE: Ein Übungs-Abschluss der Schulungskasse nimmt der echten Kasse kein Wechselgeld/Gutscheingeld.
+   K3 KC-KASSE-MENGE-LUECKEN: Rückfrage beim Überschreiten von 99 und Grenze 999 auch bei „+“, Kachel und Mengenreihe. */
 'use strict';
 const H = require('./hilfe-kasse-browser.cjs');
 const pr = H.pruefer(10);
@@ -52,5 +53,39 @@ const SEITEN = ['pos', 'schulung/pos'];
     pr('K2 echte Kasse danach: Soll weiter 170,00 €, ihr Abschluss enthält Wechselgeld und Gutscheingeld', !danach.uebung && danach.soll === 17000 && !!echtAb && echtAb.soll === 17000 && echtAb.ein === 15000 && ende.echt === 1 && ende.schulung === 2, JSON.stringify({ danach, echtAb, ende }));
     pr('K2 keine Skriptfehler', js.length === 0, js.slice(0, 2).join(' | '));
   }, { uebung: true });
+  // K3
+  for (const d of SEITEN) pr(`${d}: K3 Kennung KC-KASSE-MENGE-LUECKEN`, H.lies(d + '/app.js').includes('KC-KASSE-MENGE-LUECKEN') && !H.lies(d + '/app.js').includes('if(found)found.qty++;'));
+  await H.mitKasse(SEITEN, async (p, seite, js) => {
+    const r = await p.evaluate(async () => {
+      const zu = () => document.querySelectorAll('dialog[open]').forEach((d) => { try { d.close(); } catch (e) { /* */ } });
+      const frage = () => (document.getElementById('confirmDialog').open ? document.getElementById('confirmText').textContent : '');
+      const ja = () => document.getElementById('confirmAction').click();
+      const P = PRODUCTS.find((x) => x.id === 'grot'), neu = (menge) => { zu(); state.cart = []; resetDiscount(); addConfiguredProduct(saleProductView(P), null); state.cart[0].qty = menge; state.selectedCartKey = state.cart[0].key; };
+      const q = () => state.cart[0].qty, aus = {};
+      // „+“ in der Zeile
+      neu(98); cartAction('plus', 0); aus.plus98 = [q(), frage()]; cartAction('plus', 0); aus.plus99 = [q(), frage()]; zu(); aus.plus99Nein = q();
+      cartAction('plus', 0); ja(); aus.plus99Ja = q(); cartAction('plus', 0); aus.plus100 = [q(), frage()];
+      undoQuantityChange(); aus.undo = q();
+      neu(999); cartAction('plus', 0); aus.plus999 = [q(), frage()];
+      // Tippen auf die Kachel
+      neu(99); addConfiguredProduct(saleProductView(P), null); aus.kachel99 = [q(), frage()]; ja(); aus.kachel99Ja = q(); addConfiguredProduct(saleProductView(P), null); aus.kachel100 = [q(), frage()];
+      neu(999); addConfiguredProduct(saleProductView(P), null); aus.kachel999 = [q(), frage(), state.cart.length];
+      // Mengenreihe (Schnellmenge): 14 x 7 = 98, dann 105
+      neu(1); for (let i = 0; i < 14; i++) applyQuickQuantity(7); aus.reihe98 = [q(), frage()]; applyQuickQuantity(7); aus.reihe105 = [q(), frage()]; ja(); aus.reihe105Ja = q();
+      // Mengenfenster-Weg (applyQuantity): 100 -> 101 -> 100 ohne erneute Rückfrage, 100 -> 500 mit Rückfrage
+      neu(100); applyQuantity(101); aus.schritt = [q(), frage()]; applyQuantity(100); aus.zurueck = [q(), frage()]; applyQuantity(500); aus.sprung = [q(), frage()]; zu();
+      // Buchen bei 999: Bon stimmt
+      neu(999); state.given = 9999; const rec = await completeSale('cash', { silent: true }); zu(); aus.bon = rec ? [rec.items[0].qty, Math.round(rec.total * 100)] : null; aus.preis = Math.round(P.price * 100);
+      return aus;
+    });
+    pr(`${seite}: K3 „+“: 98→99 ohne Frage, 99→100 erst nach Rückfrage (Nein ändert nichts), danach 101 ohne Frage`, r.plus98[0] === 99 && r.plus98[1] === '' && r.plus99[0] === 99 && /Menge 100/.test(r.plus99[1]) && r.plus99Nein === 99 && r.plus99Ja === 100 && r.plus100[0] === 101 && r.plus100[1] === '', JSON.stringify([r.plus98, r.plus99, r.plus99Ja, r.plus100]));
+    pr(`${seite}: K3 „Rückgängig“ nach „+“ stellt die Menge davor wieder her`, r.undo === 100, String(r.undo));
+    pr(`${seite}: K3 „+“ und Kachel bei 999: Menge bleibt 999, keine zweite Zeile`, r.plus999[0] === 999 && r.kachel999[0] === 999 && r.kachel999[2] === 1, JSON.stringify([r.plus999, r.kachel999]));
+    pr(`${seite}: K3 Kachel: 99→100 erst nach Rückfrage, danach 101 ohne Frage`, r.kachel99[0] === 99 && /Menge 100/.test(r.kachel99[1]) && r.kachel99Ja === 100 && r.kachel100[0] === 101 && r.kachel100[1] === '', JSON.stringify([r.kachel99, r.kachel99Ja, r.kachel100]));
+    pr(`${seite}: K3 Mengenreihe: bis 98 ohne Frage, 105 erst nach Rückfrage`, r.reihe98[0] === 98 && r.reihe98[1] === '' && r.reihe105[0] === 98 && /Menge 105/.test(r.reihe105[1]) && r.reihe105Ja === 105, JSON.stringify([r.reihe98, r.reihe105, r.reihe105Ja]));
+    pr(`${seite}: K3 Mengenfenster: Schritt um 1 über 100 ohne erneute Frage, Sprung auf 500 mit Frage`, r.schritt[0] === 101 && r.schritt[1] === '' && r.zurueck[0] === 100 && r.zurueck[1] === '' && r.sprung[0] === 100 && /Menge 500/.test(r.sprung[1]), JSON.stringify([r.schritt, r.zurueck, r.sprung]));
+    pr(`${seite}: K3 Bon mit Menge 999 rechnet richtig`, !!r.bon && r.bon[0] === 999 && r.bon[1] >= 999 * r.preis, JSON.stringify(r.bon));
+    pr(`${seite}: keine Skriptfehler (K3)`, js.length === 0, js.slice(0, 2).join(' | '));
+  });
   pr.ende();
 })();
