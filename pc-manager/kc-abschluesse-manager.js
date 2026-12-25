@@ -156,7 +156,7 @@
         <td>${esc(zeit(a.createdAt))}</td>
         <td>${esc(a.registerName || a.registerId || '')}</td>
         <td>${a.ausgeloest === 'fern' ? '🏠 von zu Hause' : 'am Gerät'}</td>
-        <td class="kcbs-zahl"><b>${geld(a.expectedCash)}</b></td>
+        <td class="kcbs-zahl"><b>${geld(a.expectedCash)}</b>${Array.isArray(a.datenSchaden) && a.datenSchaden.length ? `<br><small data-daten-schaden="1" style="color:#b42318;font-weight:700;">⚠ unvollständig: ${esc(a.datenSchaden.join(', '))}</small>` : ''}</td>
         <td class="kcbs-zahl">${geld(a.cashSales)}</td>
         <td class="kcbs-zahl">${geld(a.cashIn)}</td>
         <td class="kcbs-zahl">${geld(a.cashTips)}</td>

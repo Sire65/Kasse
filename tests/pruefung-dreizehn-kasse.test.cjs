@@ -1,7 +1,8 @@
 /* r183 (25.12.2026) – Korrekturen aus der dreizehnten Prüfung, Kasse. Aufruf: node tests/pruefung-dreizehn-kasse.test.cjs [D1 …]
    D1 KC-SICHERUNG-BEIDE-ABSCHLUSSLISTEN: Sicherung aus der Schulungskasse trägt echte und Übungs-Abschlüsse getrennt.
    D3 KC-GUTSCHEIN-STORNO-GETRENNT: echte Gutscheine nur in der echten Kasse stornieren, Übungs-Gutscheine nur in der Übung.
-   D4 KC-UEBUNGS-ABSCHLUSS-BLEIBT-HIER: Übungs-Abschlüsse sind gekennzeichnet, werden nicht gemeldet und vom Kassen-PC nicht angenommen. */
+   D4 KC-UEBUNGS-ABSCHLUSS-BLEIBT-HIER: Übungs-Abschlüsse sind gekennzeichnet, werden nicht gemeldet und vom Kassen-PC nicht angenommen.
+   D5 KC-GELDABLAGE-SCHADEN-BLEIBT-SICHTBAR: beschädigte Kassendaten bleiben gemeldet bis erledigt, kaputte Einträge legen nichts lahm. */
 'use strict';
 const H = require('./hilfe-kasse-browser.cjs');
 const pr = H.pruefer(10);
@@ -99,6 +100,37 @@ TEILE.D4 = async () => {
       await q.close();
     }
     pr('keine Skriptfehler (D4 PC-Manager)', js.length === 0, js.slice(0, 2).join(' | '));
+  });
+};
+
+TEILE.D5 = async () => {
+  for (const d of SEITEN) pr(`${d}: D5 Kennung KC-GELDABLAGE-SCHADEN-BLEIBT-SICHTBAR`, ['app.js', 'kc-abschluss-pruefung.js'].every((x) => H.lies(d + '/' + x).includes('KC-GELDABLAGE-SCHADEN-BLEIBT-SICHTBAR')));
+  await H.mitKasse(SEITEN, async (p, seite, js, ctx) => {
+    await p.evaluate(HILFE); let sicherung = null;
+    // Ausgangslage: Wechselgeld 50, Trinkgeld 2, Gutschein 20, 1 Bon
+    await p.evaluate(async () => { const t = new Date().toISOString(), id = state.master.registerId; localStorage.setItem('kc_cash_movements', JSON.stringify([{ format: 'KC_CASH_TRANSFER', type: 'opening', registerId: id, total: 50, transferId: 'W1', time: t, importedAt: t, effectiveDate: localBusinessDate() }]));
+      localStorage.setItem('kc_tip_records', JSON.stringify([{ id: 'T1', registerId: id, time: t, amount: 2, source: 'aufrunden' }])); KCGutschein.ausstellen(20, 'gutschein'); await bon('hering'); });
+    const gut = await p.evaluate(() => lage()); sicherung = await p.evaluate(() => baueVollsicherung());
+    const neu = async () => { await p.reload(); await p.waitForTimeout(1500); await p.waitForFunction(() => typeof _txHydrated !== 'undefined', null, { timeout: 60000 }); await p.getByText('KASSE STARTEN').click({ timeout: 2500 }).catch(() => {}); await p.waitForTimeout(700);
+      const text = await p.evaluate(async () => { await _txHydrated; const m = document.getElementById('messageDialog'); return m.open ? document.getElementById('messageTitle').textContent + ' | ' + document.getElementById('messageText').textContent : ''; }); await p.evaluate(HILFE); await p.evaluate(() => zu()); return text; };
+    // a) einzelne kaputte Einträge in allen Listen
+    await p.evaluate(() => { for (const k of ['kc_tip_records', 'kc_vouchers_v1', 'kc_cash_movements', 'kc_cash_withdrawals_v018', 'kc_closings', 'kc_donation_records']) { const l = JSON.parse(localStorage.getItem(k) || '[]'); l.push(null, 'text'); if (k !== 'kc_closings') l.push({ registerId: state.master.registerId, amount: 'x', total: 'x', balance: 1 }); localStorage.setItem(k, JSON.stringify(l)); } });
+    const t1 = await neu(), a = await p.evaluate(() => { let x = ''; try { x = xBerichtAbschnitte(closingSnapshot())[0]; } catch (e) { x = 'WURF ' + e.message; } return { l: lage(), x, kopie: !!localStorage.getItem('kc_tip_records__beschaedigt') }; });
+    pr(`${seite}: D5 kaputte Einträge: gemeldet, Original aufgehoben, lesbare Einträge zählen weiter (Soll unverändert)`, /Kassendaten beschädigt/.test(t1) && /Trinkgeld/.test(t1) && /Tagesabschlüsse/.test(t1) && a.kopie && a.l.soll === gut.soll && gut.soll === 7650, JSON.stringify({ gut, a: a.l, t1: t1.slice(0, 120) }));
+    pr(`${seite}: D5 X-Bericht läuft und nennt die Lücke zuerst`, /unvollständig/.test(a.x.titel || '') && /Trinkgeld/.test(JSON.stringify(a.x.zeilen)), JSON.stringify(a.x));
+    // b) weiterkassieren und neu laden: Meldung bleibt
+    await p.evaluate(async () => { await bon('grot'); saveTipRecord?.(1, 'aufrunden'); }).catch(() => {}); const t2 = await neu();
+    pr(`${seite}: D5 nach weiterer Buchung und Neustart steht die Warnung wieder da`, /Kassendaten beschädigt/.test(t2) && /NICHT abschließen/.test(t2), t2.slice(0, 100));
+    // c) Abschluss: Rückfrage, Vermerk im Abschluss, danach erledigt
+    const c = await p.evaluate(async () => { abschliessenMitRueckmeldung(); await warte(300); const d = document.getElementById('kcAbschlussPruefung'), text = d ? d.textContent : ''; const vor = safeArray('kc_closings').length; d?.querySelector('[data-wahl="trotzdem"]').click(); await warte(500); zu(); const l = safeArray('kc_closings'); return { text, neu: l.length - vor, z: l[l.length - 1], rest: kcSchadenNamen(), kopie: !!localStorage.getItem('kc_tip_records__beschaedigt') }; });
+    pr(`${seite}: D5 Abschluss fragt nach und nennt die beschädigten Daten`, /Kassendaten waren beschädigt/.test(c.text) && /Trinkgeld/.test(c.text));
+    pr(`${seite}: D5 „Trotzdem“: Abschluss trägt den Vermerk, die Kopie bleibt aufgehoben`, c.neu === 1 && (c.z.datenSchaden || []).includes('Trinkgeld') && (c.z.pruefungTrotzdem || []).includes('daten_beschaedigt') && c.kopie && c.rest.length === 0, JSON.stringify([c.neu, c.z && c.z.datenSchaden, c.rest]));
+    const t3 = await neu(); pr(`${seite}: D5 danach keine Warnung mehr, nächster Abschluss ohne Vermerk`, !/beschädigt/.test(t3) && await p.evaluate(async () => { await bon('hering'); return !('datenSchaden' in createClosing({}).payload); }), t3.slice(0, 80));
+    // d) ganz kaputte Ablage, dann Sicherung einspielen
+    await p.evaluate(() => localStorage.setItem('kc_tip_records', '{kaputt')); const t4 = await neu();
+    const d = await p.evaluate(async (b) => { const zweite = localStorage.getItem('kc_tip_records__beschaedigt_neu'), t = await einspielen(b); return { zweite, t, rest: kcSchadenNamen(), l: lage() }; }, sicherung), t5 = await neu();
+    pr(`${seite}: D5 Sicherung zurückgespielt: Warnung erledigt, Zahlen wieder vollständig; auch der zweite Schaden ist aufgehoben`, /beschädigt/.test(t4) && d.zweite === '{kaputt' && /vollständig ersetzt/.test(d.t) && d.rest.length === 0 && d.l.soll === gut.soll && !/beschädigt/.test(t5), JSON.stringify([t4.slice(0, 60), d, t5.slice(0, 60)]));
+    pr(`${seite}: keine Skriptfehler (D5)`, js.length === 0, js.slice(0, 2).join(' | '));
   });
 };
 

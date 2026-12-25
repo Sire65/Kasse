@@ -1,6 +1,7 @@
 /* r183 (25.12.2026) – Korrekturen aus der dreizehnten Prüfung, PC-Manager (im Browser, echt und Schulung).
    Aufruf: node tests/pruefung-dreizehn-manager.test.cjs
-   V1 KC-PCM-PREISPLAN-OHNE-NEUSTART: geplanter Preis wird wirksam, auch wenn der PC-Manager durchläuft. */
+   V1 KC-PCM-PREISPLAN-OHNE-NEUSTART: geplanter Preis wird wirksam, auch wenn der PC-Manager durchläuft.
+   V2 KC-GELDABLAGE-SCHADEN-BLEIBT-SICHTBAR: Abschluss mit beschädigten Kassendaten ist in der Abschluss-Liste als unvollständig markiert. */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const W = path.join(__dirname, '..');
@@ -29,6 +30,17 @@ ABSCHNITTE.push({
     pr(`${d}: V1 Eintrag eines gelöschten Artikels löst kein Dauerspeichern aus`, b.weg === 0 && b.n === 0, JSON.stringify(b));
     pr(`${d}: V1 gesperrtes Zweitfenster ändert nichts`, b.gesperrt === 0 && b.gleich && b.frei === 1, JSON.stringify(b));
     if (d === 'pc-manager') { await p.evaluate(() => plane('hering', 6.6, 500)); await p.waitForFunction(() => preis('hering')[1] === 6.6, null, { timeout: 45000 }).catch(() => {}); pr(`${d}: V1 von selbst im laufenden Betrieb (Takt)`, (await p.evaluate(() => preis('hering')[1])) === 6.6); }
+  },
+});
+
+ABSCHNITTE.push({
+  browser: async (k) => {
+    const { p, d } = k, t = new Date().toISOString(), basis = { format: 'KC_CASH_CLOSING', status: 'fertig', createdAt: t, registerId: 'KASSE-01', registerName: 'Kasse 1', expectedCash: 10, cashSales: 10, transactionCount: 1 };
+    await p.route(/47392\/abschluesse\/liste/, (q) => q.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ gesamt: 2, vermerke: [], abschluesse: [{ ...basis, closingId: 'V2-A', datenSchaden: ['Trinkgeld', '<b id="v2x">x</b>'] }, { ...basis, closingId: 'V2-B' }] }) }));
+    await k.lade(); await p.evaluate(() => { [...document.querySelectorAll('.nav')].forEach((n) => { if (/abschl|closing/i.test(n.dataset.view || '')) n.click(); }); });
+    await p.waitForFunction(() => document.querySelector('[data-daten-schaden]'), null, { timeout: 30000 }).catch(() => {});
+    const r = await p.evaluate(() => ({ marken: [...document.querySelectorAll('[data-daten-schaden]')].map((x) => x.textContent), html: !!document.getElementById('v2x'), zeilen: (document.querySelector('[data-daten-schaden]')?.closest('table').querySelectorAll('tbody tr') || []).length, tabellen: [...document.querySelectorAll('.kcbs-tabelle')].map((t) => [t.parentElement.id, t.querySelectorAll('tbody tr').length]) }));
+    pr(`${d}: V2 nur der betroffene Abschluss ist als „unvollständig: Trinkgeld“ markiert, Text wird nicht als HTML gelesen`, r.marken.length === 1 && /unvollständig: Trinkgeld/.test(r.marken[0]) && !r.html && r.zeilen === 2, JSON.stringify(r));
   },
 });
 

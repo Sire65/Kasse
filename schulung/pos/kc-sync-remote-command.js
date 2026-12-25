@@ -97,6 +97,8 @@
       'kc_vouchers_v1', 'kc_ausverkauft_v1', 'kc_bargeld_uebergaben_v1',
       ...NACHTRAG_R141,
     ].forEach((schluessel) => { try { localStorage.removeItem(schluessel); } catch (e) { /* ignorieren */ } });
+    // r183: auch die aufgehobenen Kopien beschädigter Kassendaten samt Vermerk – sie enthalten dieselben Zahlen im Klartext
+    try { Object.keys(localStorage).filter((k) => /__beschaedigt(_neu)?$/.test(k) || k === 'kc_geld_schaden_v1').forEach((k) => localStorage.removeItem(k)); } catch (e) { /* ignorieren */ }
 
     leerenOffenFluechtig = false; try { localStorage.removeItem(LEEREN_OFFEN); } catch (e) { /* ignorieren */ }   // r144 (H8): Vormerkung erledigt
   }

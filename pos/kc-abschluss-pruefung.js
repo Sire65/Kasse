@@ -60,6 +60,9 @@
     const w = [];
     if (!s) return w;
     const tx = s.tx || [];
+    // KC-GELDABLAGE-SCHADEN-BLEIBT-SICHTBAR (r183): nie ohne Rückfrage mit fehlenden Zahlen abschließen
+    const schaden = o.schaden || (() => { try { return global.kcSchadenNamen?.() || []; } catch (e) { return []; } })();
+    if (schaden.length) w.push({ code: 'daten_beschaedigt', text: `Gespeicherte Kassendaten waren beschädigt: ${schaden.join(', ')}. Diese Zahlen fehlen im Abschluss ganz oder teilweise, das Soll stimmt nicht. Bitte NICHT abschließen und den Kassenwart holen (Sicherung zurückspielen).` });
     if (!tx.length) {
       if (Number(s.cashIn) > 0) w.push({ code: 'kein_verkauf', text: `Seit dem letzten Abschluss gab es an dieser Kasse keinen Verkauf – nur Wechselgeld/Nachfüllung (${geld(s.cashIn)}). Ist das wirklich der Tagesabschluss?` });
       else if (!(Number(s.expectedCash) > 0) && !(Number(s.expectedCash) < 0)) w.push({ code: 'leer', text: 'Leerer Abschluss: kein Verkauf und kein Geld (0,00 €). Wurde vielleicht doppelt gedrückt?' });
