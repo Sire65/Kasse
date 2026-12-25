@@ -2,7 +2,8 @@
    K1 KC-KASSE-HALB-GRUPPENKENNZEICHEN: halbe Portionen bleiben an der Kasse, wenn der PC-Manager die Gruppe umbenennt (halfGroup).
    K2 KC-SCHULUNG-EIGENE-ABSCHLUESSE: Ein Übungs-Abschluss der Schulungskasse nimmt der echten Kasse kein Wechselgeld/Gutscheingeld.
    K3 KC-KASSE-MENGE-LUECKEN: Rückfrage beim Überschreiten von 99 und Grenze 999 auch bei „+“, Kachel und Mengenreihe.
-   K4 KC-GELDABLAGE-BESCHAEDIGT: beschädigte Geld-Ablagen (Trinkgeld, Gutscheine, Abschlüsse …) werden gemeldet, nie still geleert. */
+   K4 KC-GELDABLAGE-BESCHAEDIGT: beschädigte Geld-Ablagen (Trinkgeld, Gutscheine, Abschlüsse …) werden gemeldet, nie still geleert.
+   K5 KC-KOMBI-STEUERSATZ-BEIM-ERFASSEN: Kombi im offenen Bon behält die Steuersätze, wenn ein Bestandteil umnummeriert/gelöscht wird. */
 'use strict';
 const H = require('./hilfe-kasse-browser.cjs');
 const pr = H.pruefer(10);
@@ -104,5 +105,23 @@ const SEITEN = ['pos', 'schulung/pos'];
     const r = await p.evaluate(() => ({ text: document.getElementById('messageText').textContent, hinweis: document.getElementById('systemHint')?.textContent || '', rest: Object.keys(localStorage).filter((k) => /__beschaedigt$/.test(k)) }));
     pr('K4 Gegenprobe – heile Ablagen: keine Meldung, nichts aufgehoben', !/beschädigt/.test(r.hinweis + r.text) && r.rest.length === 0, JSON.stringify(r));
   }, { vorher: async (ctx) => { await ctx.addInitScript(() => { if (!sessionStorage.getItem('zw4')) { sessionStorage.setItem('zw4', '1'); localStorage.setItem('kc_tip_records', '[]'); localStorage.setItem('kc_vouchers_v1', '[]'); } }); } });
+  // K5
+  for (const d of SEITEN) pr(`${d}: K5 Kennung KC-KOMBI-STEUERSATZ-BEIM-ERFASSEN`, H.lies(d + '/app.js').includes('KC-KOMBI-STEUERSATZ-BEIM-ERFASSEN'));
+  await H.mitKasse(SEITEN, async (p, seite, js) => {
+    const r = await p.evaluate(async () => {
+      const zu = () => document.querySelectorAll('dialog[open]').forEach((d) => { try { d.close(); } catch (e) { /* */ } }), c = (x) => Math.round(Number(x) * 100);
+      const mw = (rec) => { const t = KCMwstCore.bons([rec]); const o = {}; t.saetze.forEach((x) => { o[x.satz] = c(x.brutto); }); if (t.ohneSteuersatz) o.ohne = c(t.ohneSteuersatz); return o; };
+      const lauf = async (aendern) => { zu(); state.cart = []; resetDiscount(); const pk = activePackageProducts().find((k) => (k.componentIds || []).length >= 2) || activePackageProducts()[0]; if (!pk) return { keinPaket: true };
+        addConfiguredProduct(pk, null); const ids = state.cart[0].components.map((k) => k.id); const merker = PRODUCTS.map((x) => ({ ...x }));
+        aendern(ids); state.given = 9999; const rec = await completeSale('cash', { silent: true }); zu(); PRODUCTS.length = 0; merker.forEach((x) => PRODUCTS.push(x));
+        const z = rec && rec.items.find((i) => i.isPackage); return rec ? { saetze: z.components.map((k) => k.taxRate), hilfsfeld: JSON.stringify(rec).includes('satzBeimErfassen'), mw: mw(rec), summe: c(rec.total) } : { keinBon: true }; };
+      return { normal: await lauf(() => {}), umnr: await lauf((ids) => { PRODUCTS.find((x) => x.id === ids[0]).id = ids[0] + '-neu'; }), weg: await lauf((ids) => { const i = PRODUCTS.findIndex((x) => x.id === ids[1]); PRODUCTS.splice(i, 1); }) };
+    });
+    const gut = (x) => x && Array.isArray(x.saetze) && x.saetze.length >= 2 && x.saetze.every((t) => Number.isFinite(t)) && !x.mw.ohne && !x.hilfsfeld;
+    pr(`${seite}: K5 Kombi unverändert: jeder Bestandteil mit Steuersatz, kein Hilfsfeld im Bon`, gut(r.normal), JSON.stringify(r.normal));
+    pr(`${seite}: K5 Bestandteil umnummeriert bei offenem Bon: gleiche Sätze und gleiche MwSt wie unverändert, nichts „ohne Steuersatz“`, gut(r.umnr) && JSON.stringify(r.umnr.mw) === JSON.stringify(r.normal.mw) && JSON.stringify(r.umnr.saetze) === JSON.stringify(r.normal.saetze), JSON.stringify(r.umnr));
+    pr(`${seite}: K5 Bestandteil gelöscht bei offenem Bon: ebenso`, gut(r.weg) && JSON.stringify(r.weg.mw) === JSON.stringify(r.normal.mw), JSON.stringify(r.weg));
+    pr(`${seite}: keine Skriptfehler (K5)`, js.length === 0, js.slice(0, 2).join(' | '));
+  });
   pr.ende();
 })();

@@ -1717,7 +1717,8 @@ function addConfiguredProduct(p,option){
     const deposits=[];
     if(state.master.depositRule!=="manual")components.forEach(component=>(component.depositComponents||[]).forEach(dep=>deposits.push({...dep,componentId:component.id})));
     const item={key,id:p.id,packageId:p.id,isPackage:true,name:p.name,price:Number(p.price||0),category:KOMBI_GRUPPE,image:p.image,qty:1,
-      components:components.map(component=>({id:component.id,name:component.name,price:component.price})),deposits};
+      // KC-KOMBI-STEUERSATZ-BEIM-ERFASSEN (r182, zwölfte Prüfung): jeder Bestandteil merkt sich seinen Satz vom Erfassen (wie die Einzelzeile seit r180)
+      components:components.map(component=>{const c={id:component.id,name:component.name,price:component.price},s=kcSteuersatz(component.id);if(s!==null)c.satzBeimErfassen=s;return c}),deposits};
     if(!state.cart.length)state.cartStartedAt=new Date().toISOString();
     if(found){if(!kcMengePlus(found))return}else state.cart.push(item);
     state.lastAdded=key;state.selectedCartKey=key;state.lastSelectedProduct=p.id;
@@ -4256,7 +4257,7 @@ function kcSteuersatz(id){const k=String(id||"").replace(/^REFUND-/,""),a=PRODUC
 // (taxRate bzw. satzGewichte, gesetzt beim Vormerken). Vorher wurde er hier mit dem HEUTIGEN Satz des Artikels überschrieben.
 function kcMitSteuersatz(item){try{if(!item||item.discountLine||item.voucherCredit)return item;
   if(item.refund&&item.complaint?.bonTransactionId)return item;
-  if(Array.isArray(item.components)&&item.components.length){item.components=item.components.map(c=>{const t=kcSteuersatz(c.id);return t===null?c:{...c,taxRate:t}});const s=new Set(item.components.map(c=>Number.isFinite(c.taxRate)?c.taxRate:"?"));if(s.size===1&&!s.has("?"))item.taxRate=[...s][0];
+  if(Array.isArray(item.components)&&item.components.length){item.components=item.components.map(c=>{const t=kcSteuersatz(c.id),{satzBeimErfassen:s,...ohne}=c;/* KC-KOMBI-STEUERSATZ-BEIM-ERFASSEN (r182): liefert der Stamm keinen Satz mehr (Bestandteil gelöscht/umnummeriert), gilt der vom Erfassen; das Hilfsfeld bleibt nie im Bon */return t!==null?{...ohne,taxRate:t}:Number.isFinite(s)?{...ohne,taxRate:s}:ohne});const s=new Set(item.components.map(c=>Number.isFinite(c.taxRate)?c.taxRate:"?"));if(s.size===1&&!s.has("?"))item.taxRate=[...s][0];
     if(Array.isArray(item.deposits))item.deposits=item.deposits.map(d=>{const c=item.components.find(x=>x.id===d?.componentId);return c&&Number.isFinite(c.taxRate)?{...d,taxRate:c.taxRate}:d});return item}
   const t=kcSteuersatz(item.id);if(t!==null){item.taxRate=t;
     // Pfand folgt dem Steuersatz der Ware, zu der es gehoert (Glühwein 19 % -> Glaspfand 19 %, Speise 7 % -> Geschirrpfand 7 %).
