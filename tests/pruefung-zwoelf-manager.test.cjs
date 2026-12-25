@@ -8,7 +8,8 @@
    Z5 KC-PCM-GRUNDEINSTELLUNG-MELDUNG: „Empfohlene Grundeinstellung“ zählt richtig und sagt, was wirklich passiert.
    Z6 KC-PCM-WIEDERHERSTELLEN-GANZ-ODER-GAR-NICHT: passt eine Sicherung nicht in den Speicher, bleibt der alte Stand vollständig.
    Z7 KC-PCM-NUMMER-MIT-ALTLAST: Rückfrage, bevor ein Artikel die Nummer (und die Altlasten) eines gelöschten Artikels übernimmt.
-   Z8 KC-PCM-ALTER-PREIS: „Alter Preis“ einer Preisänderung ist der heutige Artikelpreis, auch nach einer Änderung im Formular. */
+   Z8 KC-PCM-ALTER-PREIS: „Alter Preis“ einer Preisänderung ist der heutige Artikelpreis, auch nach einer Änderung im Formular.
+   Z9 KC-PCM-HALBGRUPPE-NUR-ECHTE: eine neue Gruppe mit der frei gewordenen Nummer WG01/WG02 bekommt keine halben Portionen. */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const W = path.join(__dirname, '..');
@@ -200,6 +201,34 @@ ABSCHNITTE.push({
     pr(`${d}: Z8 Gegenprobe – fälliger, noch nicht angewendeter Eintrag zählt (8,00), sonst der Artikelpreis (7,00)`, g.w === 8 && g.ohne === 7, JSON.stringify(g));
     await k.lade(); const a4 = await st();
     pr(`${d}: Z8 nach dem Neuladen unverändert (Preis 7,00, drei Einträge)`, a4.preis === 7 && a4.hist.length === 3, JSON.stringify(a4));
+  },
+});
+
+ABSCHNITTE.push({
+  code: (d, app) => { pr(`${d}: Z9 Kennung KC-PCM-HALBGRUPPE-NUR-ECHTE`, app.includes('KC-PCM-HALBGRUPPE-NUR-ECHTE') && app.includes('g.halfGroup!==false&&(g.halfGroup===true')); },
+  browser: async (k) => {
+    const { p, d } = k; const G = (c) => `#groupToolbar button[data-cmd="${c}"]`;
+    const gruppe = async (suchName, felder) => { await p.evaluate(([n, f, neuSel]) => { [...document.querySelectorAll('.nav')].find((x) => x.dataset.view === 'groups').click(); if (n === null) document.querySelector(neuSel).click(); else loadGroup(groups.findIndex((g) => g.name === n)); if (f.id != null) el('gId').value = f.id; if (f.name != null) el('gName').value = f.name; if (f.sort != null) el('gSort').value = f.sort; }, [suchName, felder, G('new')]); await p.waitForTimeout(150); await p.evaluate((s) => document.querySelector(s).click(), G('save')); await p.waitForTimeout(500); await k.frei(); };
+    const st = () => p.evaluate(() => Object.fromEntries(groups.map((g) => [g.name, [g.id, g.halfGroup, kcHalbGruppe(g.name)]])));
+    const s0 = await st();
+    pr(`${d}: Z9 Ausgangslage: „Speisen“ (WG02) und „Getränke“ (WG01) mit halben Portionen`, s0['Speisen']?.[0] === 'WG02' && s0['Speisen'][2] === true && s0['Getränke']?.[2] === true, JSON.stringify(s0));
+    // echte Gruppe: Name und Nummer ändern -> Kennzeichen bleibt
+    await gruppe('Speisen', { id: 'WG20', name: 'Imbiss' });
+    // neue Gruppe mit der frei gewordenen Nummer
+    await gruppe(null, { id: 'WG02', name: 'Deko', sort: '90' });
+    const s1 = await st();
+    pr(`${d}: Z9 umbenannte echte Gruppe „Imbiss“ (WG20) behält die halben Portionen`, s1['Imbiss']?.[0] === 'WG20' && s1['Imbiss'][2] === true, JSON.stringify(s1['Imbiss']));
+    pr(`${d}: Z9 neue Gruppe „Deko“ mit Nummer WG02: keine halben Portionen`, s1['Deko']?.[0] === 'WG02' && s1['Deko'][1] === false && s1['Deko'][2] === false, JSON.stringify(s1['Deko']));
+    await k.lade(); const s2 = await st();
+    pr(`${d}: Z9 nach dem Neuladen genauso (Deko ohne, Imbiss und Getränke mit)`, s2['Deko']?.[2] === false && s2['Imbiss']?.[2] === true && s2['Getränke']?.[2] === true && !s2['Speisen'], JSON.stringify(s2));
+    // „Deko“ nur umbenennen -> bleibt ohne; Gegenprobe: heißt eine Gruppe wieder „Speisen“, hat sie halbe Portionen
+    await gruppe('Deko', { name: 'Schmuck' }); const s3 = await st();
+    pr(`${d}: Z9 „Deko“ → „Schmuck“ (Nummer bleibt WG02): weiter keine halben Portionen`, s3['Schmuck']?.[2] === false, JSON.stringify(s3['Schmuck']));
+    await gruppe('Schmuck', { name: 'Speisen' }); await k.lade(); const s4 = await st();
+    pr(`${d}: Z9 Gegenprobe – Gruppe heißt wieder „Speisen“: halbe Portionen (Standardname gilt immer)`, s4['Speisen']?.[2] === true && s4['Speisen'][1] === true, JSON.stringify(s4['Speisen']));
+    // Gegenprobe alte Daten: Gruppe mit Nummer WG01 ohne Kennzeichen (Stand vor r181) gilt weiter als Halbgruppe
+    const alt = await p.evaluate(() => { const g = cleanGroup({ id: 'WG01', name: 'Trinken' }), n = cleanGroup({ id: 'WG01', name: 'Trinken', halfGroup: false }); return [g.halfGroup, n.halfGroup]; });
+    pr(`${d}: Z9 Gegenprobe – alte Daten ohne Kennzeichen (WG01 „Trinken“): weiterhin halbe Portionen; ausdrückliches „false“ bleibt`, alt[0] === true && alt[1] === false, JSON.stringify(alt));
   },
 });
 
