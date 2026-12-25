@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 24.12.2026, Programmstand in diesem Repo: r181** (`0.31.3.6-r181-elf-rest`, noch nicht eingespielt; r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 25.12.2026, Programmstand in diesem Repo: r182** (`0.31.3.6-r182-pruefung-zwoelf`, noch nicht eingespielt; r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -28,7 +28,11 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r180: Korrekturen aus der elften Prüfung (Kasse und PC-Manager). Einzelheiten: `PRUEFUNG_ELF.md`
 - [x] r180 einspielen (PR #273)
 - [x] r181: restliche Punkte aus der elften Prüfung (Kasse und PC-Manager). Einzelheiten: `PRUEFUNG_ELF.md`, Abschnitt „Nachtrag r181“
-- [ ] r181 einspielen
+- [x] r181 eingespielt (PR #274, 24.12.)
+- [x] r182: Korrekturen aus der zwölften Prüfung (Kasse und PC-Manager), jeder Fund einzeln behoben und geprüft. Einzelheiten: `PRUEFUNG_ZWOELF.md`
+- [ ] r182 einspielen
+- [ ] Am Stand prüfen (r182): Warengruppe „Speisen“ umbenennen – halbe Portion an der Kasse; Schulungskasse abschließen, danach echte Kasse (Wechselgeld muss noch da sein); Menge 99 → „+“ (Rückfrage); große Konfigurationsdatei erstellen
+- [ ] Offen aus der zwölften Prüfung (`PRUEFUNG_ZWOELF.md`, „Nicht behoben“): automatische Sicherung/Erinnerung im PC-Manager; offener Bon beim Neuladen der Kasse
 - [ ] Am Stand prüfen (r181): geplante Preisänderung anlegen und löschen; Artikelnummer ändern und an der Kasse verkaufen; Warengruppe mit neuer Nummer an der Kasse (halbe Portion); Menge 100 an der Kasse (Rückfrage)
 - [ ] Entscheiden: Empfängergruppen der Nachrichten und TV-Aufträge in die Vollsicherung? (bewusst draußen: Mitgliedsbezug bzw. Freischaltcode, die Sicherung ist Klartext)
 - [ ] Entscheiden (steuerlich): Personal- und Helfer-Bons in `businesscases.csv` des Finanzamt-Exports
