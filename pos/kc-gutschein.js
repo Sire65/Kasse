@@ -24,7 +24,9 @@
   const esc = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const datum = (iso) => iso ? new Date(iso).toLocaleDateString('de-DE') : '';
 
-  const lies = () => { try { return JSON.parse(localStorage.getItem(SPEICHER) || '[]'); } catch (e) { return []; } };
+  // KC-GELDABLAGE-BESCHAEDIGT (r182): falsche Art (kein Feld) ließ X-Bericht und Abschluss abbrechen - jetzt wie eine leere Liste;
+  // die Kasse meldet die beschädigte Ablage beim Start.
+  const lies = () => { try { const l = JSON.parse(localStorage.getItem(SPEICHER) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
   // KC-GUTSCHEIN-SPEICHER-VOLL (r142, G4): schreib meldet jetzt, ob gespeichert wurde. Vorher wurde ein Fehler (Speicher voll)
   // verschluckt: ein Gutschein galt als ausgestellt (gedruckt, kassiert) ohne gespeichert zu sein, und beim Einloesen blieb der
   // alte Saldo stehen - der Gutschein war doppelt einloesbar.

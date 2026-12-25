@@ -113,7 +113,24 @@ function kcLagerLesen(key,art){
   if(v===undefined||!passt){KC_SPEICHER_SCHADEN.push(key);try{localStorage.setItem(key+"__beschaedigt",roh)}catch(e){console.warn("Beschädigter Speicher nicht aufgehoben",key)}return null}
   return v;
 }
+// KC-GELDABLAGE-BESCHAEDIGT (r182, zwölfte Prüfung): Die Warnung galt nur für Stammdaten. War eine Geld-Ablage beschädigt (Trinkgeld,
+// Spenden, Gutscheine, Wechselgeld, Entnahmen, Abschlüsse), galt sie still als leer - Trinkgeld 0, Gutscheine weg, letzter Abschluss
+// vergessen. Jetzt wird das beim Start geprüft, der beschädigte Inhalt unter "<Name>__beschaedigt" aufgehoben und deutlich gemeldet.
+const KC_GELD_SCHADEN=[];
+const KC_GELD_ABLAGEN={kc_tip_records:"Trinkgeld",kc_donation_records:"Spenden",kc_vouchers_v1:"Gutscheine",kc_cash_movements:"Wechselgeld und Bargeld-Übernahmen",kc_cash_withdrawals_v018:"Entnahmen",kc_closings:"Tagesabschlüsse",kc_closings_schulung:"Übungs-Abschlüsse"};
+Object.keys(KC_GELD_ABLAGEN).forEach(key=>{try{
+  const roh=localStorage.getItem(key);if(roh===null||roh==="")return;
+  let v;try{v=JSON.parse(roh)}catch(e){v=undefined}
+  if(Array.isArray(v))return;
+  KC_GELD_SCHADEN.push(key);
+  try{if(localStorage.getItem(key+"__beschaedigt")===null)localStorage.setItem(key+"__beschaedigt",roh)}catch(e){console.warn("Beschädigte Geld-Ablage nicht aufgehoben",key)}
+}catch(e){/* Speicher nicht lesbar - die Kasse meldet das an anderer Stelle */}});
 const kcSpeicherSchadenMelden=()=>setTimeout(()=>{
+  if(KC_GELD_SCHADEN.length){
+    const text=`Gespeicherte Kassendaten waren beschädigt: ${KC_GELD_SCHADEN.map(k=>KC_GELD_ABLAGEN[k]).join(", ")}. Diese Angaben fehlen jetzt in X-Bericht und Tagesabschluss. Bitte NICHT abschließen und den Kassenwart holen (Sicherung zurückspielen). Bons sind davon nicht betroffen.`;
+    try{setSystemHint(text,"warn")}catch(e){}
+    try{showMessage("Kassendaten beschädigt","",text)}catch(e){console.error(text)}
+  }
   if(!KC_SPEICHER_SCHADEN.length)return;
   const worte={kc_products_v050:"Artikel",kc_groups_v050:"Warengruppen",kc_packages_v100:"Kombi-Pakete",kc_offers_v100:"Angebote",kc_master_v040:"Einstellungen der Kasse",kc_master_v030:"Einstellungen der Kasse"};
   const was=[...new Set(KC_SPEICHER_SCHADEN.map(k=>worte[k]||k))].join(", ");
@@ -231,8 +248,13 @@ if(!PRODUCTS.find(p=>p.id==="freie-zahlung")){
 {
   let geaendert=false;
   const ausgeschlossen=p=>{const text=`${p?.id||""} ${p?.name||""}`.toLowerCase();return p?.category==="Pfand"||/außer[- ]?haus|ausser[- ]?haus|becher|gefäß|gefaess/.test(text)};
+  // KC-KASSE-HALB-GRUPPENKENNZEICHEN (r182, zwölfte Prüfung): Der PC-Manager kennzeichnet die Gruppen für halbe Portionen seit r181
+  // mit halfGroup - die Kasse sah aber weiter nur auf die Namen „Speisen“/„Getränke“ und nahm nach dem Umbenennen der Gruppe
+  // allen Artikeln die halbe Portion. Jetzt gilt zusätzlich das Kennzeichen der gespeicherten Warengruppen.
+  const kcHalbGruppen=new Set(["Speisen","Getränke"]);
+  try{const g=JSON.parse(localStorage.getItem("kc_groups_v050")||"null");if(Array.isArray(g))g.forEach(x=>{if(x&&x.halfGroup===true&&x.name)kcHalbGruppen.add(String(x.name))})}catch(e){/* beschädigt: es gelten die Standardnamen */}
   PRODUCTS.forEach(p=>{
-    const erlaubt=(p.category==="Speisen"||p.category==="Getränke")&&!ausgeschlossen(p)&&Number(p.price||0)>0;
+    const erlaubt=kcHalbGruppen.has(p.category)&&!ausgeschlossen(p)&&Number(p.price||0)>0;
     if(erlaubt){
       if(p.halfAllowed!==true){p.halfAllowed=true;geaendert=true}
       if(!(Number(p.halfPrice||0)>0)){p.halfPrice=Math.round(Number(p.price||0)*50)/100;geaendert=true}
@@ -816,7 +838,10 @@ function kcSpeicherVollMelden(was){
 }
 setInterval(()=>{try{if(kcNachtragOffen())kcNachtragVersuchen()}catch(err){}},20000);
 window.addEventListener("beforeunload",e=>{try{if(kcNachtragOffen())kcNachtragVersuchen();if(kcNachtragOffen()||kcReklamationNachtrag){e.preventDefault();e.returnValue="Noch nicht gespeicherte Einträge"}}catch(err){}});
-const CLOSING_KEY="kc_closings";
+// KC-SCHULUNG-EIGENE-ABSCHLUESSE (r182, zwölfte Prüfung): Ein Übungs-Abschluss der Schulungskasse stand in derselben Liste wie die
+// echten Abschlüsse. Lag echtes Wechselgeld oder Gutscheingeld auf dem Gerät (noch kein echter Bon), fehlte es danach im echten
+// Tagesabschluss. Die Schulungskasse führt ihre Abschlüsse jetzt in einer eigenen Ablage - die echte Kasse sieht sie nie.
+const CLOSING_KEY=KC_UEBUNG_FEST?"kc_closings_schulung":"kc_closings";
 const TUV_REPORT_KEY="kc_tuv_last_v018";
 const toCents=value=>Math.round(Number(value||0)*100);
 const fromCents=value=>Number(value||0)/100;
@@ -1630,11 +1655,23 @@ function openFreieZahlung(){if(!operatorReadyForArticle())return;setKeypadMode("
 // "Gegeben". Jeder andere Weg auf die Zahlen-Seite setzt jetzt ausdruecklich auf Bargeld zurueck.
 function keypadAufBargeld(){if(state.keypadMode!=="cash")setKeypadMode("cash")}
 window.KCKeypadAufBargeld=keypadAufBargeld;
+// KC-KASSE-MENGE-LUECKEN (r182, zwölfte Prüfung): Die Rückfrage ab 100 und die Grenze 999 galten nur bei "Andere Menge" und am
+// Zahlenblock. "+" in der Zeile, Tippen auf die Kachel und die Mengenreihe kamen ohne Rückfrage über 100 und über 999 hinaus.
+// Eine Stelle für alle: über 999 geht nichts; beim Überschreiten von 99 fragt die Kasse einmal nach.
+// Rückgabe true = Menge wurde sofort gesetzt; false = abgelehnt oder Rückfrage offen (setzt nach "Ja" selbst und ruft danach()).
+function kcMengeSetzenGeprueft(zeile,neu,vorher,danach){
+  if(!zeile)return false;
+  if(!Number.isInteger(neu)||neu>999){setSystemHint("Menge höchstens 999","warn");return false}
+  const setzen=()=>{if(vorher)vorher();zeile.qty=neu};
+  if(Number(zeile.qty)<100&&neu>=100){const k=zeile.key;askConfirm("Große Menge",`${zeile.name}: Menge ${neu} – das sind ${money(fromCents(toCents(lineUnit(zeile)*neu)))}. Stimmt das?`,()=>{const z=state.cart.find(x=>x.key===k);if(!z)return;setzen();state.selectedCartKey=k;if(danach)danach();else{renderProducts();renderCart()}});return false}
+  setzen();return true;
+}
+function kcMengePlus(zeile){return kcMengeSetzenGeprueft(zeile,Number(zeile.qty||0)+1,null,null)}
 function addDiversItem(betrag){
   const cents=toCents(betrag),key=`divers:${cents}`,found=state.cart.find(x=>x.key===key);
   const item={key,id:"divers",name:"Divers",price:fromCents(cents),normalPrice:fromCents(cents),halfAllowed:false,halfPrice:0,portionFactor:1,originalPrice:fromCents(cents),offerId:null,offerName:"",offerType:"",category:"Sonstiges",image:"assets/divers.svg",manualDeposit:false,qty:1,option:null,deposits:[]};
   if(!state.cart.length)state.cartStartedAt=new Date().toISOString();
-  if(found)found.qty++;else state.cart.push(item);
+  if(found){if(!kcMengePlus(found))return}else state.cart.push(item);
   state.lastAdded=key;state.selectedCartKey=key;renderProducts();renderCart();
   notify("success",found?`Divers ${money(fromCents(cents))} – Menge jetzt ${found.qty}`:`Divers ${money(fromCents(cents))} wurde dem Einkaufswagen hinzugefügt`,`add:${key}`);
 }
@@ -1680,14 +1717,15 @@ function addConfiguredProduct(p,option){
     const deposits=[];
     if(state.master.depositRule!=="manual")components.forEach(component=>(component.depositComponents||[]).forEach(dep=>deposits.push({...dep,componentId:component.id})));
     const item={key,id:p.id,packageId:p.id,isPackage:true,name:p.name,price:Number(p.price||0),category:KOMBI_GRUPPE,image:p.image,qty:1,
-      components:components.map(component=>({id:component.id,name:component.name,price:component.price})),deposits};
+      // KC-KOMBI-STEUERSATZ-BEIM-ERFASSEN (r182, zwölfte Prüfung): jeder Bestandteil merkt sich seinen Satz vom Erfassen (wie die Einzelzeile seit r180)
+      components:components.map(component=>{const c={id:component.id,name:component.name,price:component.price},s=kcSteuersatz(component.id);if(s!==null)c.satzBeimErfassen=s;return c}),deposits};
     if(!state.cart.length)state.cartStartedAt=new Date().toISOString();
-    if(found)found.qty++;else state.cart.push(item);
+    if(found){if(!kcMengePlus(found))return}else state.cart.push(item);
     state.lastAdded=key;state.selectedCartKey=key;state.lastSelectedProduct=p.id;
     renderProducts();renderCart();notify("success",found?`${p.name} – Package-Menge jetzt ${found.qty}`:`Package ${p.name} vollständig hinzugefügt`,`package:${key}`);
     return;
   }
-  const key=`${p.id}:${option?.id||"base"}:${p.offerId||"normal"}`;const found=state.cart.find(x=>x.key===key);const item={key,id:p.id,name:p.name,price:p.price,normalPrice:p.price,halfAllowed:p.halfAllowed===true,halfPrice:Number(p.halfPrice||0),portionFactor:1,originalPrice:p.originalPrice||p.price,offerId:p.offerId||null,offerName:p.offerName||"",offerType:p.offerType||"",category:p.category,image:p.image,manualDeposit:!!p.manualDeposit,qty:1,option:option?{...option}:null,deposits:[]};{const kcSatz=kcSteuersatz(p.id);if(kcSatz!==null)item.satzBeimErfassen=kcSatz}/* KC-STEUERSATZ-BEIM-ERFASSEN (r180) */if(p.depositComponents&&state.master.depositRule!=="manual")item.deposits=p.depositComponents.map(d=>({...d}));if(!state.cart.length)state.cartStartedAt=new Date().toISOString();if(found)found.qty++;else state.cart.push(item);state.lastAdded=key;state.selectedCartKey=key;state.lastSelectedProduct=p.id;renderProducts();renderCart();notify("success",found?`${p.name} – Menge jetzt ${found.qty}`:`${p.name} wurde dem Einkaufswagen hinzugefügt`,`add:${key}`)}
+  const key=`${p.id}:${option?.id||"base"}:${p.offerId||"normal"}`;const found=state.cart.find(x=>x.key===key);const item={key,id:p.id,name:p.name,price:p.price,normalPrice:p.price,halfAllowed:p.halfAllowed===true,halfPrice:Number(p.halfPrice||0),portionFactor:1,originalPrice:p.originalPrice||p.price,offerId:p.offerId||null,offerName:p.offerName||"",offerType:p.offerType||"",category:p.category,image:p.image,manualDeposit:!!p.manualDeposit,qty:1,option:option?{...option}:null,deposits:[]};{const kcSatz=kcSteuersatz(p.id);if(kcSatz!==null)item.satzBeimErfassen=kcSatz}/* KC-STEUERSATZ-BEIM-ERFASSEN (r180) */if(p.depositComponents&&state.master.depositRule!=="manual")item.deposits=p.depositComponents.map(d=>({...d}));if(!state.cart.length)state.cartStartedAt=new Date().toISOString();if(found){if(!kcMengePlus(found))return}else state.cart.push(item);state.lastAdded=key;state.selectedCartKey=key;state.lastSelectedProduct=p.id;renderProducts();renderCart();notify("success",found?`${p.name} – Menge jetzt ${found.qty}`:`${p.name} wurde dem Einkaufswagen hinzugefügt`,`add:${key}`)}
 function signedMoney(value){const amount=Number(value||0);return amount<0?`− ${money(Math.abs(amount))}`:money(amount)}
 function lineUnit(x){return x.price+(x.option?.price||0)+(state.master.depositRule==="included"?x.deposits.reduce((s,d)=>s+d.price,0):0)}
 function grossTotal(){return fromCents(state.cart.reduce((sum,item)=>sum+toCents(lineUnit(item)*item.qty)+(state.master.depositRule==="automatic"?toCents(item.deposits.reduce((value,deposit)=>value+Number(deposit.price||0),0)*item.qty):0),0))}
@@ -1965,7 +2003,7 @@ function cartAction(a,i){
   if((a==="plus"||a==="minus")&&item.lockedQuantity)return setSystemHint(gutscheinZeile(item)?"Gutschein-Betrag steht fest – zum Ändern 🗑 antippen und neu einlösen":"Reklamationspositionen werden im Reklamationsdialog geändert","warn");
   if((a==="plus"||a==="minus")&&istHalbeZeile(item))return setSystemHint(HALB_GESPERRT,"warn");
   if(a==="delete"&&istHalbeZeile(item)){askConfirm("½ Portion auflösen",`½ ${item.name} wieder zu einer ganzen Portion machen? (Soll er ganz weg: danach bei der ganzen Zeile − antippen.)`,()=>halbeAufloesen(state.cart.indexOf(item)));return}
-  if(a==="plus"){rememberQuantityChange(item);item.qty++;notify("info",`${item.name} – Menge auf ${item.qty} erhöht`,`qty:${item.key}`)}
+  if(a==="plus"){const kcMelden=()=>notify("info",`${item.name} – Menge auf ${item.qty} erhöht`,`qty:${item.key}`);if(!kcMengeSetzenGeprueft(item,Number(item.qty||0)+1,()=>rememberQuantityChange(item),()=>{kcMelden();renderCart()}))return;kcMelden()} // KC-KASSE-MENGE-LUECKEN
   if(a==="minus"){rememberQuantityChange(item);item.qty=Math.max(0,item.qty-1);notify("info",`${item.name} – Menge auf ${item.qty} geändert`,`qty:${item.key}`)}
   if(a==="delete"){askConfirm("Artikel stornieren",`${item.name} aus dem Bon entfernen?`,()=>{const removedKey=item.key;state.cart.splice(i,1);if(Array.isArray(state.discount?.keys)&&state.discount.keys.includes(removedKey)){state.discount.keys=state.discount.keys.filter(key=>key!==removedKey);if(!state.discount.keys.length)resetDiscount()}if(state.cart.length)notify("warning",`${item.name} wurde aus dem Einkaufswagen entfernt`,`remove:${removedKey}`);else bonGeloeschtMelden();if(state.selectedCartKey===removedKey)state.selectedCartKey=state.cart[Math.min(i,state.cart.length-1)]?.key||null;renderCart()});return}
   if(state.cart[i]&&state.cart[i].qty===0){const removed=state.cart.splice(i,1)[0];if(Array.isArray(state.discount?.keys)&&state.discount.keys.includes(removed.key)){state.discount.keys=state.discount.keys.filter(key=>key!==removed.key);if(!state.discount.keys.length)resetDiscount()}if(state.selectedCartKey===removed.key)state.selectedCartKey=state.cart[Math.min(i,state.cart.length-1)]?.key||null;if(!state.cart.length)bonGeloeschtMelden()}
@@ -2356,8 +2394,12 @@ function openRoundUp(){
   el("roundUpDialog").showModal();
 }
 async function applyRoundUp(target){
+  // KC-AUFRUNDEN-NUR-ZAHL (r182, zwölfte Prüfung): Ein Zielbetrag, der keine Zahl ist, lief durch (Trinkgeld „keine Zahl“ wäre verbucht worden).
+  // Über die Knöpfe kam das nicht vor; jetzt wird es wie ein zu kleiner Betrag abgelehnt.
+  if(!Number.isFinite(Number(target)))return setSystemHint("Zielbetrag muss höher sein","warn");
+  target=Math.round(Number(target)*100)/100;
   const due=total(),tip=Math.max(0,Number(target)-due);
-  if(tip<=0)return setSystemHint("Zielbetrag muss höher sein","warn");
+  if(!(tip>0))return setSystemHint("Zielbetrag muss höher sein","warn");
   const received=state.given>0?state.given:Number(target);
   if(received<Number(target))return setSystemHint(`Für ${money(target)} fehlen noch ${money(Number(target)-received)}`,"warn");
   const change=Math.max(0,received-Number(target));
@@ -4219,7 +4261,7 @@ function kcSteuersatz(id){const k=String(id||"").replace(/^REFUND-/,""),a=PRODUC
 // (taxRate bzw. satzGewichte, gesetzt beim Vormerken). Vorher wurde er hier mit dem HEUTIGEN Satz des Artikels überschrieben.
 function kcMitSteuersatz(item){try{if(!item||item.discountLine||item.voucherCredit)return item;
   if(item.refund&&item.complaint?.bonTransactionId)return item;
-  if(Array.isArray(item.components)&&item.components.length){item.components=item.components.map(c=>{const t=kcSteuersatz(c.id);return t===null?c:{...c,taxRate:t}});const s=new Set(item.components.map(c=>Number.isFinite(c.taxRate)?c.taxRate:"?"));if(s.size===1&&!s.has("?"))item.taxRate=[...s][0];
+  if(Array.isArray(item.components)&&item.components.length){item.components=item.components.map(c=>{const t=kcSteuersatz(c.id),{satzBeimErfassen:s,...ohne}=c;/* KC-KOMBI-STEUERSATZ-BEIM-ERFASSEN (r182): liefert der Stamm keinen Satz mehr (Bestandteil gelöscht/umnummeriert), gilt der vom Erfassen; das Hilfsfeld bleibt nie im Bon */return t!==null?{...ohne,taxRate:t}:Number.isFinite(s)?{...ohne,taxRate:s}:ohne});const s=new Set(item.components.map(c=>Number.isFinite(c.taxRate)?c.taxRate:"?"));if(s.size===1&&!s.has("?"))item.taxRate=[...s][0];
     if(Array.isArray(item.deposits))item.deposits=item.deposits.map(d=>{const c=item.components.find(x=>x.id===d?.componentId);return c&&Number.isFinite(c.taxRate)?{...d,taxRate:c.taxRate}:d});return item}
   const t=kcSteuersatz(item.id);if(t!==null){item.taxRate=t;
     // Pfand folgt dem Steuersatz der Ware, zu der es gehoert (Glühwein 19 % -> Glaspfand 19 %, Speise 7 % -> Geschirrpfand 7 %).
@@ -4687,6 +4729,29 @@ function kcAbdeckungSpeichern(closingId,abdeckung){
   try{const o=kcAbdeckungLesen();o[closingId]=abdeckung;localStorage.setItem("kc_abschluss_abdeckung_v1",JSON.stringify(o));return true}
   catch(err){console.error("Abschluss-Abdeckung nicht gespeichert",err);return false}
 }
+// KC-ABSCHLUSS-ABDECKUNG-NACHZIEHEN (r182, zwölfte Prüfung): Abschlüsse aus der Zeit vor r180 kennen für Gutscheinverkäufe (gs),
+// Gutschein-Stornos (gx) und Spenden (sp) keine Liste, nur ihre Uhrzeit-Grenze. Wurde danach die Uhr zurückgestellt, lag ein NEUER
+// Gutschein/eine NEUE Spende vor dieser Grenze und zählte in keinem Abschluss mehr. Deshalb wird die Liste einmalig nachgetragen,
+// solange die Uhr stimmt: genau das, was die Uhrzeit-Grenze heute als abgeschlossen ansieht. Danach entscheidet die Kennung.
+// Steht die Uhr beim Nachtragen schon vor der Grenze, wird für diesen Abschluss nichts nachgetragen (dort bleibt die alte Regel).
+let kcAbdeckungNachgezogen=false;
+function kcAbdeckungNachziehen(){
+  if(kcAbdeckungNachgezogen)return;
+  try{
+    if(!window.KCGutschein?.alle)return;
+    const abd=kcAbdeckungLesen(),jetzt=new Date().toISOString();let anders=false,offen=false;
+    safeArray(CLOSING_KEY).forEach(c=>{const a=c&&abd[c.closingId];if(!a||a.v!==1)return;if(Array.isArray(a.gs)&&Array.isArray(a.gx)&&Array.isArray(a.sp))return;
+      const g=kcAbschlussGrenze(c);if(!g)return;if(String(g)>jetzt){offen=true;return}
+      const gut=(window.KCGutschein.alle()||[]).filter(x=>x&&!x.training&&x.code&&(!x.registerId||x.registerId===c.registerId));
+      if(!Array.isArray(a.gs))a.gs=gut.filter(x=>x.issuedAt&&!(String(x.issuedAt)>g)).map(x=>String(x.code));
+      if(!Array.isArray(a.gx))a.gx=gut.filter(x=>x.cancelledAt&&!(String(x.cancelledAt)>g)).map(x=>String(x.code));
+      if(!Array.isArray(a.sp))a.sp=donationRecords().filter(d=>d&&d.id&&d.registerId===c.registerId&&!d.training&&!(String(d.time||"")>g)).map(d=>String(d.id));
+      anders=true});
+    if(anders)localStorage.setItem("kc_abschluss_abdeckung_v1",JSON.stringify(abd));
+    if(!offen)kcAbdeckungNachgezogen=true;
+  }catch(err){console.warn("Abschluss-Abdeckung nicht nachgetragen",err)}
+}
+try{window.addEventListener("load",()=>setTimeout(kcAbdeckungNachziehen,1500))}catch(e){}
 // Liefert null (Normalfall) oder {neueGrenze, abgedeckt(art,rec), info} für den Uhrzeit-Konflikt.
 function kcUhrKonflikt(alle,prior,startAt,jetzt){
   if(!startAt)return null;
@@ -4713,6 +4778,7 @@ function kcUhrKonflikt(alle,prior,startAt,jetzt){
   return {neueGrenze:altGrenze,abgedeckt,info:{letzterAbschluss:startAt,jetzt,altGrenze,altInZukunft:!!altGrenze&&altGrenze>jetzt,ohneAbdeckung:mit.length===0}};
 }
 function closingSnapshot(endAt=null){
+  kcAbdeckungNachziehen(); // KC-ABSCHLUSS-ABDECKUNG-NACHZIEHEN (r182)
   const prior=safeArray(CLOSING_KEY).filter(c=>c.registerId===state.master.registerId).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0];
   // KC-KASSE-ABSCHLUSS-PRUEFUNG (12.12.2026): Ein Abschluss „nur bis zum Markttagwechsel“ endet VOR seinem Erstellzeitpunkt
   // (periodEnd < createdAt). Der nächste Abschluss beginnt deshalb bei periodEnd. Bei allen bisherigen Abschlüssen ist
@@ -6032,7 +6098,8 @@ function applyQuantity(q){
   if(!Number.isInteger(menge)||menge<1||menge>999)return setSystemHint("Menge muss eine ganze Zahl zwischen 1 und 999 sein","warn");
   // KC-KASSE-MENGE-RUECKFRAGE (r181, elfte Prüfung): eine dreistellige Menge ist fast immer ein Tippfehler (999 x 5,50 = 5.494,50) -
   // ab 100 fragt die Kasse einmal nach, bevor sie die Menge übernimmt.
-  if(menge>=100&&!(kcMengeBestaetigt&&kcMengeBestaetigt.k===item.key&&kcMengeBestaetigt.m===menge)){const k=item.key;return askConfirm("Große Menge",`${item.name}: Menge ${menge} – das sind ${money(fromCents(toCents(lineUnit(item)*menge)))}. Stimmt das?`,()=>{kcMengeBestaetigt={k,m:menge};state.selectedCartKey=k;try{applyQuantity(menge)}finally{kcMengeBestaetigt=null}})}
+  // KC-KASSE-MENGE-LUECKEN (r182): ein Schritt um 1 oberhalb von 100 (Mengenfenster + / −) fragt nicht jedes Mal erneut
+  if(menge>=100&&!(Number(item.qty)>=100&&Math.abs(menge-Number(item.qty))<=1)&&!(kcMengeBestaetigt&&kcMengeBestaetigt.k===item.key&&kcMengeBestaetigt.m===menge)){const k=item.key;return askConfirm("Große Menge",`${item.name}: Menge ${menge} – das sind ${money(fromCents(toCents(lineUnit(item)*menge)))}. Stimmt das?`,()=>{kcMengeBestaetigt={k,m:menge};state.selectedCartKey=k;try{applyQuantity(menge)}finally{kcMengeBestaetigt=null}})}
   rememberQuantityChange(item);
   item.qty=menge;
   quickQuantityKey=null;
@@ -6050,10 +6117,12 @@ function applyQuickQuantity(q){
   if(item.lockedQuantity)return setSystemHint(MENGE_GESPERRT,"warn");
   const value=Math.max(1,Number(q)||1);
   const now=Date.now();
-  rememberQuantityChange(item);
-  if(quickQuantityKey===item.key&&now-quickQuantityLastAt<4000){item.qty+=value}else{item.qty=value}
   // KC-KASSE-MENGE-GANZ (r180, elfte Prüfung): dieselbe Grenze wie bei "Andere Menge" - die Schnellmenge hatte keine Obergrenze.
-  if(!Number.isInteger(item.qty)||item.qty>999){item.qty=Math.min(999,Math.max(1,Math.round(item.qty)||1));setSystemHint("Menge höchstens 999","warn")}
+  // KC-KASSE-MENGE-LUECKEN (r182): beim Überschreiten von 99 fragt auch die Mengenreihe einmal nach.
+  let kcNeu=quickQuantityKey===item.key&&now-quickQuantityLastAt<4000?Number(item.qty||0)+value:value;
+  if(!Number.isInteger(kcNeu)||kcNeu>999){kcNeu=Math.min(999,Math.max(1,Math.round(kcNeu)||1));setSystemHint("Menge höchstens 999","warn")}
+  const kcFertig=()=>{quickQuantityKey=item.key;quickQuantityLastAt=Date.now();renderCart();notify("info",`${item.name} – Menge ${item.qty}`,`quickqty:${item.key}`,1200)};
+  if(!kcMengeSetzenGeprueft(item,kcNeu,()=>rememberQuantityChange(item),kcFertig))return;
   quickQuantityKey=item.key;
   quickQuantityLastAt=now;
   renderCart();
