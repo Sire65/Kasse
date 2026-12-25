@@ -821,7 +821,10 @@ function kcSpeicherVollMelden(was){
 }
 setInterval(()=>{try{if(kcNachtragOffen())kcNachtragVersuchen()}catch(err){}},20000);
 window.addEventListener("beforeunload",e=>{try{if(kcNachtragOffen())kcNachtragVersuchen();if(kcNachtragOffen()||kcReklamationNachtrag){e.preventDefault();e.returnValue="Noch nicht gespeicherte Einträge"}}catch(err){}});
-const CLOSING_KEY="kc_closings";
+// KC-SCHULUNG-EIGENE-ABSCHLUESSE (r182, zwölfte Prüfung): Ein Übungs-Abschluss der Schulungskasse stand in derselben Liste wie die
+// echten Abschlüsse. Lag echtes Wechselgeld oder Gutscheingeld auf dem Gerät (noch kein echter Bon), fehlte es danach im echten
+// Tagesabschluss. Die Schulungskasse führt ihre Abschlüsse jetzt in einer eigenen Ablage - die echte Kasse sieht sie nie.
+const CLOSING_KEY=KC_UEBUNG_FEST?"kc_closings_schulung":"kc_closings";
 const TUV_REPORT_KEY="kc_tuv_last_v018";
 const toCents=value=>Math.round(Number(value||0)*100);
 const fromCents=value=>Number(value||0)/100;

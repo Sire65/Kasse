@@ -1,5 +1,6 @@
 /* r182 (25.12.2026) – Korrekturen aus der zwölften Prüfung, Kasse. Aufruf: node tests/pruefung-zwoelf-kasse.test.cjs
-   K1 KC-KASSE-HALB-GRUPPENKENNZEICHEN: halbe Portionen bleiben an der Kasse, wenn der PC-Manager die Gruppe umbenennt (halfGroup). */
+   K1 KC-KASSE-HALB-GRUPPENKENNZEICHEN: halbe Portionen bleiben an der Kasse, wenn der PC-Manager die Gruppe umbenennt (halfGroup).
+   K2 KC-SCHULUNG-EIGENE-ABSCHLUESSE: Ein Übungs-Abschluss der Schulungskasse nimmt der echten Kasse kein Wechselgeld/Gutscheingeld. */
 'use strict';
 const H = require('./hilfe-kasse-browser.cjs');
 const pr = H.pruefer(10);
@@ -31,5 +32,25 @@ const SEITEN = ['pos', 'schulung/pos'];
     pr(`${seite}: K1 Gegenprobe – umbenannte Gruppe OHNE Kennzeichen bekommt keine halben Portionen (wie bisher)`, c.essen >= 5 && c.halb === 0 && c.knopf !== true, JSON.stringify(c));
     pr(`${seite}: keine Skriptfehler (K1)`, js.length === 0, js.slice(0, 2).join(' | '));
   });
+  // K2 – so, wie ausgeliefert: echte Kasse (Wechselgeld, Gutschein, noch kein Bon) -> Schulungskasse schließt ab -> echte Kasse
+  for (const d of SEITEN) { const a = H.lies(d + '/app.js'); pr(`${d}: K2 Kennung KC-SCHULUNG-EIGENE-ABSCHLUESSE`, a.includes('KC-SCHULUNG-EIGENE-ABSCHLUESSE') && a.includes('const CLOSING_KEY=KC_UEBUNG_FEST?"kc_closings_schulung":"kc_closings";')); }
+  await H.mitKasse(['pos'], async (p, seite, js, ctx) => {
+    const basis = new URL(p.url()).origin + '/';
+    const start = async (pfad) => { const q = await ctx.newPage(); q.on('dialog', (d) => d.accept().catch(() => {})); q.on('pageerror', (e) => js.push(pfad + ': ' + e.message)); await q.goto(basis + pfad); await q.waitForTimeout(2500); await q.getByText('KASSE STARTEN').click({ timeout: 3000 }).catch(() => {}); await q.waitForTimeout(800); await q.evaluate(async () => { await _txHydrated; document.querySelectorAll('dialog[open]').forEach((d) => { try { d.close(); } catch (e) { /* */ } }); }); return q; };
+    const lage = (q) => q.evaluate(() => { const s = closingSnapshot(); return { soll: Math.round(s.expectedCash * 100), ein: Math.round(s.cashIn * 100), echt: JSON.parse(localStorage.getItem('kc_closings') || '[]').length, schulung: JSON.parse(localStorage.getItem('kc_closings_schulung') || '[]').length, uebung: state.master.trainingMode === true }; });
+    await p.evaluate(() => { const jetzt = new Date().toISOString(), m = JSON.parse(localStorage.getItem('kc_cash_movements') || '[]'); m.push({ format: 'KC_CASH_TRANSFER', type: 'opening', registerId: state.master.registerId, total: 150, transferId: 'W-TEST-1', time: jetzt, importedAt: jetzt, effectiveDate: localBusinessDate() }); localStorage.setItem('kc_cash_movements', JSON.stringify(m)); KCGutschein.ausstellen(20, 'gutschein'); });
+    const vorher = await lage(p); await p.close();
+    const s = await start('schulung/pos/index.html');
+    const ab = await s.evaluate(() => { const e = createClosing({}); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); const e2 = createClosing({}); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); return { eins: !!(e && e.payload), zwei: !!(e2 && e2.payload), soll2: e2 && e2.payload ? Math.round(e2.payload.expectedCash * 100) : null, grund: letzterAbschlussFehler }; });
+    const sch = await lage(s); await s.close();
+    const e = await start('pos/index.html'); const danach = await lage(e);
+    const echtAb = await e.evaluate(() => { const r = createClosing({}); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); return r && r.payload ? { soll: Math.round(r.payload.expectedCash * 100), ein: Math.round(r.payload.cashIn * 100) } : null; });
+    const ende = await lage(e); await e.close();
+    pr('K2 echte Kasse vorher: Soll 170,00 € (Wechselgeld 150 + Gutschein 20), kein Bon', vorher.soll === 17000 && vorher.ein === 15000 && vorher.echt === 0, JSON.stringify(vorher));
+    pr('K2 Schulungskasse: Übungs-Abschluss geht, liegt in der eigenen Ablage, echte Liste bleibt leer', ab.eins && sch.uebung && sch.schulung === 2 && sch.echt === 0, JSON.stringify({ ab, sch }));
+    pr('K2 Schulungskasse: zweiter Übungs-Abschluss beginnt nach dem ersten (Soll 0)', ab.zwei && ab.soll2 === 0, JSON.stringify(ab));
+    pr('K2 echte Kasse danach: Soll weiter 170,00 €, ihr Abschluss enthält Wechselgeld und Gutscheingeld', !danach.uebung && danach.soll === 17000 && !!echtAb && echtAb.soll === 17000 && echtAb.ein === 15000 && ende.echt === 1 && ende.schulung === 2, JSON.stringify({ danach, echtAb, ende }));
+    pr('K2 keine Skriptfehler', js.length === 0, js.slice(0, 2).join(' | '));
+  }, { uebung: true });
   pr.ende();
 })();
