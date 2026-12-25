@@ -1,8 +1,8 @@
 # PC-Manager – Handbuch (KC-PCM-HANDBUCH)
 
-Stand 22.12.2026 · Handbuch Version 1.1 · für Standleitung und Vertretung (keine Programmierer)
+Stand 25.12.2026 · Handbuch Version 1.1 · für Standleitung und Vertretung (keine Programmierer)
 
-Ergebnis: `KC_PC-Manager_Handbuch_V1.pdf` (A4, 36 Seiten, rund 3,9 MB).
+Ergebnis: `KC_PC-Manager_Handbuch_V1.pdf` (A4, 36 Seiten, rund 4,0 MB).
 
 ## Dateien
 
