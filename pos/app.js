@@ -5059,6 +5059,7 @@ function createClosing(opts={}){
   if(Array.isArray(opts?.warnungen)&&opts.warnungen.length)payload.pruefungTrotzdem=opts.warnungen.map(w=>String(w.code||w)).slice(0,10);
   // KC-KASSE-ABSCHLUSS-FERN (08.12.2026): von zu Hause ausgelöst -> ausgeloest:"fern". Ohne Feld = am Gerät (wie bisher, Feld für Feld unverändert)
   try{if(window.KCAbschlussFern?.ausloeser?.()==="fern")payload.ausgeloest="fern"}catch(e){}
+  if(kcUebungsAbschluss(payload))payload.training=true;   // KC-UEBUNGS-ABSCHLUSS-BLEIBT-HIER: auch im Abschluss-Code erkennbar
   payload.checksum=checksumObject(payload);const code=encodePayload("KCLOSE1:",payload);
   // KC-ABSCHLUSS-SPEICHER-VOLL (r181, elfte Prüfung): Ist der Speicher des Tablets voll, stand im Abschluss-Fenster nur die englische
   // Browsermeldung. Jetzt Klartext mit dem nächsten Schritt; es wird nichts halb gespeichert, die Bons zählen beim nächsten Versuch mit.
@@ -5088,8 +5089,14 @@ function createClosing(opts={}){
 // wird beim naechsten Versuch erneut gesichert. Verloren geht nichts: QR-Code, Datei und
 // Ausdruck gibt es unveraendert weiter.
 const ABSCHLUSS_GEMELDET_KEY="kc_closings_gemeldet_v1";
+// KC-UEBUNGS-ABSCHLUSS-BLEIBT-HIER (r183, dreizehnte Prüfung): Der Abschluss der Schulungskasse ging ohne Kennzeichen an den
+// Kassen-PC und stand im PC-Manager wie ein echter. Jetzt: Übung = Schulungskasse oder Schulungstablet (Kennung SCHULUNG-nn);
+// er trägt training:true und wird nicht gemeldet. Dienst und PC-Manager nehmen ihn zusätzlich nicht an.
+// Ein Abschluss der ECHTEN Kasse bei eingeschaltetem Testmodus enthält echte Bons und wird weiter gemeldet.
+function kcUebungsAbschluss(p){return KC_UEBUNG_FEST||p?.training===true||/^SCHULUNG-/i.test(String(p?.registerId||""))}
+window.kcUebungsAbschluss=kcUebungsAbschluss;
 async function meldeAbschluss(payload){
-  if(!payload?.closingId)return false;
+  if(!payload?.closingId||kcUebungsAbschluss(payload))return false;
   const ok=await window.KCMeldeweg?.ueberCompanion?.("closing",{...payload,status:"fertig"});
   if(ok){
     const liste=safeArray(ABSCHLUSS_GEMELDET_KEY);
@@ -5102,7 +5109,7 @@ async function meldeAbschluss(payload){
 // Offene Abschluesse in Ruhe nachsichern - alle zwei Minuten, ohne jede Anzeige.
 async function sichereOffeneAbschluesse(){
   const gemeldet=new Set(safeArray(ABSCHLUSS_GEMELDET_KEY));
-  const offen=safeArray(CLOSING_KEY).filter(c=>c?.closingId&&!gemeldet.has(c.closingId));
+  const offen=safeArray(CLOSING_KEY).filter(c=>c?.closingId&&!gemeldet.has(c.closingId)&&!kcUebungsAbschluss(c));
   for(const abschluss of offen.slice(-5))await meldeAbschluss(abschluss);
 }
 setInterval(sichereOffeneAbschluesse,120000);
@@ -5146,6 +5153,7 @@ function abschliessenMitRueckmeldung(opts={}){
   if(el("closingDialog")?.classList.contains("kc-schnell")){if(opts.geprueft)try{window.KCAbschlussSchnell?.fertigMelden?.()}catch(e){}return erg}
   const p=erg.payload,tag=p.businessDate!==localBusinessDate()?` für Markttag ${displayBusinessDate(p.businessDate)}`:"";
   const kopf=`Tagesabschluss gespeichert${tag}. Soll in der Kasse: ${money(p.expectedCash)} · ${p.transactionCount} ${p.transactionCount===1?"Vorgang":"Vorgänge"}`;
+  if(kcUebungsAbschluss(p)){showMessage("Tagesabschluss","✅",`${kopf} 🎓 Übung – geht nicht an den PC-Manager.`);return erg}
   showMessage("Tagesabschluss","✅",`${kopf} ⏳ Wird an den PC-Manager (Mini-PC) übergeben …`);
   const nochOffen=()=>el("messageDialog")?.open&&el("messageTitle")?.textContent==="Tagesabschluss"&&el("messageValue")?.textContent==="✅";
   Promise.resolve(erg.meldung).catch(()=>false).then(ok=>{

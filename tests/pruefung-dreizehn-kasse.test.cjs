@@ -1,6 +1,7 @@
 /* r183 (25.12.2026) – Korrekturen aus der dreizehnten Prüfung, Kasse. Aufruf: node tests/pruefung-dreizehn-kasse.test.cjs [D1 …]
    D1 KC-SICHERUNG-BEIDE-ABSCHLUSSLISTEN: Sicherung aus der Schulungskasse trägt echte und Übungs-Abschlüsse getrennt.
-   D3 KC-GUTSCHEIN-STORNO-GETRENNT: echte Gutscheine nur in der echten Kasse stornieren, Übungs-Gutscheine nur in der Übung. */
+   D3 KC-GUTSCHEIN-STORNO-GETRENNT: echte Gutscheine nur in der echten Kasse stornieren, Übungs-Gutscheine nur in der Übung.
+   D4 KC-UEBUNGS-ABSCHLUSS-BLEIBT-HIER: Übungs-Abschlüsse sind gekennzeichnet, werden nicht gemeldet und vom Kassen-PC nicht angenommen. */
 'use strict';
 const H = require('./hilfe-kasse-browser.cjs');
 const pr = H.pruefer(10);
@@ -59,6 +60,46 @@ TEILE.D3 = async () => {
     pr('D3 Gegenprobe – echter Gutschein in der echten Kasse: Storno wie bisher, Soll sinkt um 20,00', b.echt === true && b.betrag === 20 && b.nach === 0, JSON.stringify(b));
     pr('keine Skriptfehler (D3)', js.length === 0, js.slice(0, 2).join(' | '));
   }, { uebung: true });
+};
+
+TEILE.D4 = async () => {
+  for (const d of SEITEN) pr(`${d}: D4 Kennung KC-UEBUNGS-ABSCHLUSS-BLEIBT-HIER`, H.lies(d + '/app.js').includes('KC-UEBUNGS-ABSCHLUSS-BLEIBT-HIER') && H.lies(d + '/kc-sync-remote-command.js').includes('KC-UEBUNGS-ABSCHLUSS-BLEIBT-HIER'));
+  let codeUebung = null, codeEcht = null; const abschluesse = [];
+  await H.mitKasse(['pos'], async (p, seite, js, ctx) => {
+    const basis = new URL(p.url()).origin + '/'; await p.close();
+    const abfangen = (q) => q.evaluate(() => { window.gemeldet = []; window.KCMeldeweg.ueberCompanion = async (typ, inhalt) => { gemeldet.push([typ, inhalt]); return true; }; });
+    const abschliessen = (q) => q.evaluate(async () => { zu(); const e = abschliessenMitRueckmeldung({ geprueft: true }); await warte(300); const text = document.getElementById('messageText').textContent; zu(); await KCAbschlussSicherung.sichereOffeneAbschluesse(); return { code: e.code, p: e.payload, text, gemeldet: gemeldet.filter((x) => x[0] === 'closing').map((x) => x[1]), liste: safeArray(CLOSING_KEY).length }; });
+    const s = await oeffne(ctx, basis, 'schulung/pos', js); await abfangen(s); const a = await abschliessen(s);
+    pr('D4 Schulungskasse: Abschluss gespeichert, mit training:true, wird nie gemeldet (auch nicht nachgereicht)', a.liste === 1 && a.p.training === true && a.gemeldet.length === 0, JSON.stringify([a.liste, a.p.training, a.gemeldet.length]));
+    pr('D4 Schulungskasse: Meldung sagt „Übung – geht nicht an den PC-Manager“', /Übung – geht nicht an den PC-Manager/.test(a.text) && !/Wird an den PC-Manager/.test(a.text), a.text);
+    codeUebung = a.code; abschluesse.push(a.p); await s.close();
+    const e = await oeffne(ctx, basis, 'pos', js); await abfangen(e);
+    const b = await e.evaluate(async () => { await bon('hering'); await warte(20); setTrainingMode(true); return state.master.trainingMode; }), c = await abschliessen(e);
+    pr('D4 Gegenprobe – echte Kasse bei eingeschaltetem Testmodus: echte Bons, Abschluss wird gemeldet, kein Übungskennzeichen', b === true && c.p.transactionCount === 1 && !('training' in c.p) && c.gemeldet.length === 1 && c.gemeldet[0].closingId === c.p.closingId && c.gemeldet[0].status === 'fertig', JSON.stringify([b, c.p.transactionCount, c.gemeldet.length, c.text]));
+    codeEcht = c.code; abschluesse.push(c.p);
+    pr('keine Skriptfehler (D4 Kasse)', js.length === 0, js.slice(0, 2).join(' | '));
+  }, { uebung: true });
+  // der echte Dienst des Kassen-PCs
+  let MC = null; try { MC = require('../markt-kasse-suite/backend-source/manager-companion').ManagerCompanion; } catch (e) { console.log('  Dienst-Teil übersprungen: Pakete des Manager-Dienstes fehlen'); }
+  if (MC && abschluesse.length === 2) {
+    const dienst = new MC({ dbPath: ':memory:' }), rein = (x) => dienst._uebernehmeFachereignis({ type: 'closing', payload: { ...x, status: 'fertig' } });
+    abschluesse.forEach(rein); rein({ ...abschluesse[1], closingId: 'TAB-1', registerId: 'SCHULUNG-07' });
+    const da = dienst.db.prepare('SELECT closing_id FROM closings').all().map((x) => x.closing_id);
+    pr('D4 Dienst am Kassen-PC: nur der echte Abschluss wird übernommen', da.length === 1 && da[0] === abschluesse[1].closingId, JSON.stringify(da));
+  }
+  // PC-Manager: Abschluss-Code einlesen
+  let pw = null; try { pw = require('playwright'); } catch (e) { return; }
+  await H.mitKasse(['pos'], async (p, seite, js, ctx) => {
+    const basis = new URL(p.url()).origin + '/';
+    for (const d of ['pc-manager', 'schulung/pc-manager']) {
+      const q = await ctx.newPage(); q.on('pageerror', (e) => js.push(e.message)); q.on('dialog', (x) => x.accept().catch(() => {})); await q.goto(basis + d + '/index.html'); await q.waitForFunction(() => typeof processClosingCode === 'function' && Array.isArray(articles) && articles.length > 0, null, { timeout: 60000 }); await q.waitForTimeout(3000);
+      const r = await q.evaluate(([u, e]) => { const lies = (c) => { const n = closings.length; try { processClosingCode(c, 'manual'); return [closings.length - n, '']; } catch (x) { return [closings.length - n, x.message]; } }; return { u: lies(u), e: lies(e) }; }, [codeUebung, codeEcht]);
+      if (d === 'pc-manager') pr('D4 PC-Manager: Übungs-Abschluss mit Klartext abgelehnt, echter übernommen', r.u[0] === 0 && /Übungs-Abschluss/.test(r.u[1]) && r.e[0] === 1 && !r.e[1], JSON.stringify(r));
+      else pr('D4 Schulungs-PC-Manager: Übungs-Abschluss lässt sich einlesen (üben)', r.u[0] === 1 && !r.u[1], JSON.stringify(r));
+      await q.close();
+    }
+    pr('keine Skriptfehler (D4 PC-Manager)', js.length === 0, js.slice(0, 2).join(' | '));
+  });
 };
 
 (async () => {

@@ -1769,6 +1769,8 @@ class ManagerCompanion {
       // weil sie aussieht wie eine richtige.
       if (p.status && p.status !== 'fertig') return;
       if (!p.closingId) return;
+      // KC-UEBUNGS-ABSCHLUSS-BLEIBT-HIER (r183): Abschluesse der Schulungskasse sind keine echten Tageszahlen.
+      if (p.training === true || /^SCHULUNG-/i.test(String(p.registerId || ''))) return;
       this.db.prepare(`
         INSERT INTO closings (closing_id, register_id, register_name, created_at, period_start, period_end,
           status, cash_in, cash_sales, cash_tips, cash_out, expected_cash,

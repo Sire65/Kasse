@@ -249,7 +249,9 @@
         // ausdrueckliche Meldung "noch nicht gemacht" zurueck - besser als gar keine Antwort,
         // sonst sucht jemand den Fehler an der falschen Stelle.
         const vorhanden = global.KCAbschlussSicherung?.letzterAbschlussHeute?.();
-        if (vorhanden) {
+        if (global.kcUebungsAbschluss?.(vorhanden || {})) {   // KC-UEBUNGS-ABSCHLUSS-BLEIBT-HIER (r183): in der Schulung gibt es nichts zu melden
+          global.KCSyncLiveEvent?.send?.('abschluss_status', { registerId: global.KCSyncConnection?.config?.registerId || null, status: 'nicht_moeglich', grund: 'schulung' });
+        } else if (vorhanden) {
           await global.KCAbschlussSicherung.meldeAbschluss(vorhanden);
         } else {
           global.KCSyncLiveEvent?.send?.('abschluss_status', {

@@ -100,8 +100,11 @@ const aus=(pg)=>pg.evaluate(()=>document.querySelector('#createClosingCode').dis
     pruefe(seite+': nach dem Abschluss nur noch die Rückmeldung (Zählen und Einklappknöpfe weg)',!(await sichtbar(pg,'#closingDialog .closing-count-section'))&&!(await sichtbar(pg,'#kcSchnellZaehlen')));
     await pg.waitForTimeout(9500);
     const weg=await text(pg,'#kcSchnellWeg');
+    if(seite.startsWith('schulung'))pruefe(seite+': Übungs-Abschluss: „geht nicht an den PC-Manager“, nie „Übergeben“ (r183)',/Übung/.test(weg)&&/geht nicht an den PC-Manager/.test(weg)&&!/Übergeben/.test(weg),weg);
+    else{
     pruefe(seite+': ohne Verbindung steht das so da, nie „Übergeben“ (Regel 11)',/keine Verbindung/.test(weg)&&!/Übergeben/.test(weg),weg);
     pruefe(seite+': Notweg (Code/Zettel) wird dann angeboten',await sichtbar(pg,'#closingQrCanvas'));
+    }
     await pg.click('#kcSchnellOk');await pg.waitForTimeout(300);
     pruefe(seite+': „Fertig“ schließt',!(await pg.evaluate(()=>!!document.querySelector('#closingDialog[open]'))));
 

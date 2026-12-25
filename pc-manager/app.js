@@ -2309,8 +2309,12 @@ function validateClosingPayload(prefix,payload){
 function closingBusinessDate(item){
   return String(item?.businessDate||item?.effectiveDate||item?.periodEnd||item?.createdAt||item?.time||"").slice(0,10);
 }
+// KC-UEBUNGS-ABSCHLUSS-BLEIBT-HIER (r183): Ein Übungs-Abschluss gehört nur in den Schulungs-PC-Manager. Hier wird er mit
+// Klartext abgelehnt. Kommt er vom Dienst, überspringt der Abruf nur diesen einen (samt mitgelieferter Zählung).
+function kcmUebungsAbschlussSperre(payload){return (payload?.training===true||/^SCHULUNG-/i.test(String(payload?.registerId||"")))&&!/\/schulung\//.test(location.pathname)}
 function ingestClosingPayload(payload,source="automatic"){
   if(!payload||payload.format!=="KC_CASH_CLOSING"||!payload.closingId||!payload.registerId)throw new Error("Ungültiger Kassenabschluss.");
+  if(kcmUebungsAbschlussSperre(payload))throw new Error("Das ist ein Übungs-Abschluss aus der Schulungskasse. Er wurde nicht übernommen. Üben bitte im Schulungs-PC-Manager.");
   if(!Number.isFinite(Number(payload.expectedCash)))throw new Error("Ungültiger Sollbestand.");
   const vorhanden=closings.find(x=>x.closingId===payload.closingId);
   if(payload.cashCount){

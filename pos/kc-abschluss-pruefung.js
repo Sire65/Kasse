@@ -36,7 +36,8 @@
   function letzterAbschluss() {
     try {
       const k = kasse();
-      return JSON.parse(localStorage.getItem('kc_closings') || '[]').filter((c) => c && c.registerId === k)
+      // r183: die Schulungskasse prüft gegen ihre eigenen Übungs-Abschlüsse, nicht gegen die echten
+      return JSON.parse(localStorage.getItem(global.KC_SCHULUNG_FEST === true ? 'kc_closings_schulung' : 'kc_closings') || '[]').filter((c) => c && c.registerId === k)
         .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0] || null;
     } catch (e) { return null; }
   }
