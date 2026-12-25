@@ -1049,7 +1049,10 @@ function articlePriceHistory(articleId){
 function effectivePrice(article){
   const now=new Date().toISOString();
   const active=articlePriceHistory(article.id).filter(x=>x.validFrom<=now).sort((a,b)=>String(b.validFrom).localeCompare(String(a.validFrom)))[0];
-  return active?Number(active.newPrice):Number(article.price||0);
+  // KC-PCM-ALTER-PREIS (r182, zwölfte Prüfung): Ein schon angewendeter Eintrag („active“) sagt nichts mehr über den heutigen Preis -
+  // danach kann der Preis im Artikelformular geändert worden sein. Dann stand in der nächsten Preisänderung ein falscher „Alter Preis“.
+  // Nur ein fälliger, noch nicht angewendeter Eintrag geht dem Artikelpreis vor.
+  return active&&active.status!=="active"?Number(active.newPrice):Number(article.price||0);
 }
 function applyScheduledPrices(){
   const now=new Date().toISOString();

@@ -7,7 +7,8 @@
    Z4 KC-PCM-BESTAND-TEXT: Bemerkung, Grund, Einheit, Messwert und Name im Bestand werden nur als Text ausgegeben.
    Z5 KC-PCM-GRUNDEINSTELLUNG-MELDUNG: „Empfohlene Grundeinstellung“ zählt richtig und sagt, was wirklich passiert.
    Z6 KC-PCM-WIEDERHERSTELLEN-GANZ-ODER-GAR-NICHT: passt eine Sicherung nicht in den Speicher, bleibt der alte Stand vollständig.
-   Z7 KC-PCM-NUMMER-MIT-ALTLAST: Rückfrage, bevor ein Artikel die Nummer (und die Altlasten) eines gelöschten Artikels übernimmt. */
+   Z7 KC-PCM-NUMMER-MIT-ALTLAST: Rückfrage, bevor ein Artikel die Nummer (und die Altlasten) eines gelöschten Artikels übernimmt.
+   Z8 KC-PCM-ALTER-PREIS: „Alter Preis“ einer Preisänderung ist der heutige Artikelpreis, auch nach einer Änderung im Formular. */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const W = path.join(__dirname, '..');
@@ -176,6 +177,29 @@ ABSCHNITTE.push({
     pr(`${d}: Z7 Gegenprobe – freie Nummer ohne Altlast: keine Rückfrage, gespeichert`, !freiNr.some((t) => /gehörte schon einmal/.test(t)) && (await da('ZW-FREI-1')), JSON.stringify(freiNr).slice(0, 200));
     const gleich = await nummer('ZW-FREI-1', 'ZW-FREI-1', false);
     pr(`${d}: Z7 Gegenprobe – Speichern ohne Nummernänderung: keine Rückfrage`, !gleich.some((t) => /gehörte schon einmal/.test(t)), JSON.stringify(gleich).slice(0, 200));
+  },
+});
+
+ABSCHNITTE.push({
+  code: (d, app) => { pr(`${d}: Z8 Kennung KC-PCM-ALTER-PREIS`, app.includes('KC-PCM-ALTER-PREIS') && app.includes('return active&&active.status!=="active"?Number(active.newPrice):Number(article.price||0);')); },
+  browser: async (k) => {
+    const { p, d } = k; const ID = 'eier';
+    const wann = (plusMin) => p.evaluate((m) => { const t = new Date(Date.now() + m * 60000), z = (n) => String(n).padStart(2, '0'); return { datum: `${t.getFullYear()}-${z(t.getMonth() + 1)}-${z(t.getDate())}`, zeit: `${z(t.getHours())}:${z(t.getMinutes())}` }; }, plusMin);
+    const aendere = async (preis, w) => { await p.evaluate(({ preis, w, ID }) => { [...document.querySelectorAll('.nav')].find((x) => x.dataset.view === 'articles').click(); loadArticle(articles.findIndex((a) => a.id === ID)); el('priceNew').value = preis; el('priceValidDate').value = w.datum; el('priceValidTime').value = w.zeit; el('schedulePriceChange').click(); }, { preis, w, ID }); await p.waitForTimeout(350); await k.frei(); };
+    const st = () => p.evaluate((ID) => ({ preis: articles.find((a) => a.id === ID).price, hist: articlePriceHistory(ID).map((h) => [h.oldPrice, h.newPrice, h.status]) }), ID);
+    const start = (await st()).preis;
+    await aendere('5,00', await wann(-1)); const a1 = await st();
+    pr(`${d}: Z8 erste Änderung sofort: Alter Preis = Ausgangspreis`, a1.preis === 5 && a1.hist.length === 1 && a1.hist[0][0] === start && a1.hist[0][1] === 5, JSON.stringify(a1));
+    await p.evaluate((ID) => { loadArticle(articles.findIndex((a) => a.id === ID)); el('aPrice').value = '6,00'; document.querySelector('#articleToolbar button[data-cmd="save"]').click(); }, ID); await p.waitForTimeout(500); await k.frei();
+    await aendere('7,00', await wann(-1)); const a2 = await st();
+    pr(`${d}: Z8 nach Preis 6,00 im Formular: nächste Änderung zeigt Alter Preis 6,00 (nicht 5,00)`, a2.preis === 7 && a2.hist[0][0] === 6 && a2.hist[0][1] === 7, JSON.stringify(a2));
+    await aendere('8,00', await wann(600)); const a3 = await st();
+    pr(`${d}: Z8 geplante Änderung: Alter Preis 7,00, Artikelpreis bleibt bis dahin 7,00`, a3.preis === 7 && a3.hist[0][0] === 7 && a3.hist[0][1] === 8 && a3.hist[0][2] === 'scheduled', JSON.stringify(a3.hist[0]));
+    // Gegenprobe: fälliger, noch nicht angewendeter Eintrag geht dem Artikelpreis vor (wie bisher)
+    const g = await p.evaluate((ID) => { const a = articles.find((x) => x.id === ID); const h = articlePriceHistory(ID)[0]; const merk = h.validFrom; h.validFrom = new Date(Date.now() - 60000).toISOString(); const w = effectivePrice(a); h.validFrom = merk; return { w, ohne: effectivePrice(a) }; }, ID);
+    pr(`${d}: Z8 Gegenprobe – fälliger, noch nicht angewendeter Eintrag zählt (8,00), sonst der Artikelpreis (7,00)`, g.w === 8 && g.ohne === 7, JSON.stringify(g));
+    await k.lade(); const a4 = await st();
+    pr(`${d}: Z8 nach dem Neuladen unverändert (Preis 7,00, drei Einträge)`, a4.preis === 7 && a4.hist.length === 3, JSON.stringify(a4));
   },
 });
 
