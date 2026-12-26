@@ -21,7 +21,7 @@ pr('Ganz mit Gutschein bezahlt: ganzer Betrag samt Pfand', T(gs(voll)) === T([7,
 pr('Teilzahlung, Rest bar: nur der Gutscheinteil', T(gs(bon('3', 'cash', 4, [ware, teil(3)]))) === T([3, 7]));
 pr('Teilzahlung und Rest mit zweitem Gutschein: ganzer Betrag, nicht doppelt', T(gs(gemischt)) === T([7, 7]), T(gs(gemischt)));
 pr('Storno hebt die Angabe auf', T(gs(voll, bon('4', 'voucher', -7, [{ ...ware, qty: -1, lineTotal: -7 }], { type: 'reversal', originalType: 'sale', originalTransactionId: '1' }))) === T([0, 0]));
-pr('Schlanker Bon ohne Einzelbeträge: Rest zählt mit', T(gs(bon('5', 'voucher', 7, [{ id: 'a', name: 'A', category: 'Getränke', qty: 1, price: 5 }], { kcSchlank: true }))) === T([7, 7]));
+pr('Schlanker Bon ohne Einzelbeträge: Rest zählt mit', T(gs(bon('5', 'voucher', 7, [{ id: 'a', name: 'A', category: 'Getränke', qty: 1, price: 5 }], { kcSchlank: true, due: 7 }))) === T([7, 7]));
 pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-siebzehn.test.cjs'));
 
 (async () => {
