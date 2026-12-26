@@ -40,6 +40,13 @@ let f = 0, n = 0; const pr = (name, b, z = '') => { n++; console.log(`${b ? '  O
         const zeit = await window.KCTimeClockManager.anKassenSenden();
         return { gruppe: { id: gruppe.id, amount: Number(gruppe.amount) }, knopf, still, zeit };
       });
+      if (seite.startsWith('schulung/')) {
+        // r187 (KC-SCHULUNG-SENDET-NICHT): Aus der Übung darf keiner der Wege etwas an den Manager-Dienst schicken.
+        const zu = await p.evaluate(() => window.KCSchulungSchreibsperre.gesperrt().filter((g) => g.art === 'Stammdaten an die Kassen').length);
+        pr(`${seite}: stiller Versand und Zeiterfassungs-Versand sind gesperrt, nichts kommt an`, zu >= 2 && gesendet.length === 0 && r.zeit === false, `${zu} gesperrt, ${gesendet.length} angekommen`);
+        pr(`${seite}: keine JS-Fehler`, !js.filter((x) => !/Failed to fetch|Load failed|access control|net::ERR|4739/.test(x)).length, js.join('|').slice(0, 200));
+        await c.close(); continue;
+      }
       // Der Manager holt die Gewichtseinstellungen auch von selbst (Zeittakt) - dann gibt es eine dritte Sendung. Deshalb nach Inhalt zuordnen.
       const zeitBody = [...gesendet].reverse().find((x) => x?.settings?.zeiterfassung), stillBody = gesendet.find((x) => x !== zeitBody && x?.settings?.cashMeasureSettings);
       const teil = (body, id) => (body?.articles || []).find((a) => a.id === id)?.depositComponents || [];
