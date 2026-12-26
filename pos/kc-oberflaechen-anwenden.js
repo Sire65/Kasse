@@ -21,7 +21,7 @@
  */
 'use strict';
 (function (global) {
-  const VERSION = '0.9.28'; // r152 (PRUEFUNG_FUENF M10): verworfener geparkter Bon über kcKettenProtokoll
+  const VERSION = '0.9.29'; // r186: verbundene geparkte Bons nach Betriebsart getrennt; r152 (PRUEFUNG_FUENF M10): verworfener geparkter Bon über kcKettenProtokoll
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 
@@ -575,6 +575,10 @@
   function verbinden() {
     const liste = geparkte(); const ids = [...parkMarkiert].filter((id) => liste.some((x) => x.id === id));
     if (ids.length < 2) return false;
+    if (new Set(liste.filter((x) => ids.includes(x.id)).map((x) => !!x.training)).size > 1) {   // KC-PARKGRUPPE-GETRENNT (r186)
+      try { notify && notify('error', 'Echte Bons und Übungsbons lassen sich nicht verbinden.'); } catch (e) { /* egal */ }
+      return false;
+    }
     /* schon verbundene Gruppen der markierten Bons kommen mit in die neue Gruppe */
     const alteGruppen = new Set(liste.filter((x) => ids.includes(x.id) && x.gruppe).map((x) => x.gruppe));
     const gid = 'g' + Date.now().toString(36);
@@ -622,7 +626,19 @@
   function gruppeHolen(gid, anhaengen) {
     const st = kasseState(); if (!st) return false;
     const liste = geparkte(); const teil = liste.filter((x) => x.gruppe === gid); if (!teil.length) return false;
+    // KC-PARKGRUPPE-GETRENNT (r186, sechzehnte Prüfung): Für einzelne Bons galt das seit r143, für verbundene nicht: Echte Bons ließen
+    // sich in der Übung holen und waren dann weg (Geld ohne Umsatz), geübte wurden echt gebucht.
+    const imTraining = !!(st.master && st.master.trainingMode);
+    if (teil.some((e) => !!e.training !== imTraining)) {
+      try { notify && notify('error', imTraining ? 'Darin ist ein geparkter ECHTER Bon – erst das Training ausschalten, dann zurückholen.' : 'Darin ist ein geparkter ÜBUNGSBON – er lässt sich nur im Training zurückholen. Gemischte Bons bitte erst lösen.'); } catch (e) { /* egal */ }
+      return false;
+    }
     if (st.cart.length && !anhaengen) return 'voll';
+    // wie bei holen() (r143, M2): erst austragen, dann in den Warenkorb – sonst waren sie bei vollem Speicher doppelt da
+    if (!geparkteSchreiben(liste.filter((x) => x.gruppe !== gid))) {
+      try { notify && notify('error', 'Bons NICHT zurückgeholt – der Speicher ist voll. Die Bons bleiben geparkt.'); } catch (e) { /* egal */ }
+      return false;
+    }
     const zeilen = teil.reduce((a, e) => a.concat(e.cart), []);
     st.cart = zeilenZusammen(anhaengen ? st.cart.concat(zeilen) : zeilen);
     /* Bon-Rabatt nur übernehmen, wenn alle verbundenen Bons denselben hatten */
@@ -630,7 +646,7 @@
     let rabattHinweis = false;
     if (!anhaengen) { if (rab.every((r) => r === rab[0])) { if (teil[0].discount) st.discount = teil[0].discount; } else { try { resetDiscount(); } catch (e) { /* egal */ } rabattHinweis = true; } }
     if (st.cart.length && !st.cartStartedAt) st.cartStartedAt = teil.map((e) => e.zeit).sort()[0];
-    geparkteSchreiben(liste.filter((x) => x.gruppe !== gid)); parkMarkiert.clear();
+    parkMarkiert.clear();
     neuZeichnen(); parkSeite(false);
     try { notify && notify(rabattHinweis ? 'warn' : 'success', `${teil.length} verbundene Bons zusammen im Warenkorb${rabattHinweis ? ' – die Bons hatten verschiedene Rabatte, bitte Rabatt neu setzen' : ''}`); } catch (e) { /* egal */ }
     return true;

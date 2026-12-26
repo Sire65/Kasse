@@ -52,7 +52,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (5 min) übersc
         const voll = await a.evaluate(() => {
           const o = {};
           const echt = Storage.prototype.setItem;
-          Storage.prototype.setItem = function (k, v) { if (k === 'kcm_sales') { const e = new Error('Speicher voll (Test)'); e.name = 'QuotaExceededError'; throw e; } return echt.call(this, k, v); };
+          Storage.prototype.setItem = function (k, v) { if (k === 'kcm_sales' || k === 'kcUebung:kcm_sales' /* r186: eigene Ablage der Schulung */) { const e = new Error('Speicher voll (Test)'); e.name = 'QuotaExceededError'; throw e; } return echt.call(this, k, v); };
           try {
             closings.push({ closingId: 'TEST-VOLL-1', registerId: 'KASSE-01', createdAt: new Date().toISOString(), format: 'KC_CASH_CLOSING' });
             cashCounts.push({ countId: 'TEST-ZAEHL-1', registerId: 'KASSE-01' });
@@ -105,7 +105,10 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (5 min) übersc
         await fremd.evaluate(() => localStorage.setItem('kcm_closings', JSON.stringify([{ closingId: 'VON-ANDERSWO' }]))).catch(() => {});
         await c.waitForTimeout(500);
         const netz = await c.evaluate(() => ({ gesperrt: window.KCManagerFenster.gesperrt(), text: document.getElementById('kcmFensterSperreText')?.textContent || '', rueck: saveAll(), fremdBleibt: /VON-ANDERSWO/.test(localStorage.getItem('kcm_closings') || '') })).catch((e) => ({ fehler: e.message.split('\n')[0] }));
-        pr(`${d}: anderes Fenster schreibt den Manager-Stand → dieses sperrt sich und schreibt nicht zurück`, netz.gesperrt === true && /anderen Fenster/.test(netz.text) && netz.rueck === false && netz.fremdBleibt, JSON.stringify(netz).slice(0, 200));
+        if (d === 'schulung/pc-manager') {   // r186 (KC-SCHULUNGS-MANAGER-EIGENE-ABLAGE): Die Übung hat ihren eigenen Stand – sie läuft weiter und überschreibt den echten nicht.
+          const echterStand = await fremd.evaluate(() => localStorage.getItem('kcm_closings'));
+          pr(`${d}: anderes Fenster schreibt den echten Manager-Stand → Übung läuft weiter, der echte Stand bleibt`, netz.gesperrt === false && netz.rueck === true && echterStand === JSON.stringify([{ closingId: 'VON-ANDERSWO' }]), JSON.stringify([netz, echterStand]).slice(0, 200));
+        } else pr(`${d}: anderes Fenster schreibt den Manager-Stand → dieses sperrt sich und schreibt nicht zurück`, netz.gesperrt === true && /anderen Fenster/.test(netz.text) && netz.rueck === false && netz.fremdBleibt, JSON.stringify(netz).slice(0, 200));
         pr(`${d}: keine Skriptfehler`, js.length === 0, js.slice(0, 2).join(' | '));
         await ctx.close();
       }

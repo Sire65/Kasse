@@ -279,6 +279,8 @@ jobs:
           node tests/pruefung-dreizehn-manager.test.cjs
           node tests/pruefung-vierzehn-kasse.test.cjs
           node tests/pruefung-fuenfzehn-kasse.test.cjs
+          node tests/pruefung-sechzehn-kasse.test.cjs
+          node tests/pruefung-sechzehn-manager.test.cjs
           node tests/pruefung-vierzehn-manager.test.cjs
           node tests/r176-reklamation-bon-preis.test.cjs
           node tests/r176-manager-entscheidungen.test.cjs

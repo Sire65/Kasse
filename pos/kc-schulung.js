@@ -2,6 +2,7 @@
  * Aufruf: pos/index.html?schulung=1 (Schulungs-QR aus der Markttag-Uebersicht).
  * 0.1.2 (KC-SCHULUNG-FEST, r167): In der Schulungskasse (schulung/pos/, KC_SCHULUNG_FEST) laeuft die Schulung immer, auch ohne
  *   ?schulung=1; ?schulung=0 hat dort keine Wirkung. In der echten Kasse bleibt ?schulung=0 der Rueckweg.
+ * 0.1.5 (KC-UEBUNG-SCHREIBT-NICHT-ECHT, r186): Die Schulungskasse schreibt Übungsmodus und Kennung nicht mehr in die gemeinsamen Einstellungen.
  * 0.1.4 (r181): Ein Schulungstablet (?schulung=1) nennt beim Versuch, den Trainingsmodus auszuschalten, den Rueckweg (?schulung=0).
  * 0.1.3 (KC-SCHULUNG-NICHT-ERBEN, r180): Der Merker der Schulungskasse (fest:true) gilt nicht fuer die echte Kasse im selben
  *   Browser - sie blieb sonst im Uebungsmodus haengen. Ein Schulungstablet ueber ?schulung=1 bleibt wie bisher eines.
@@ -25,12 +26,16 @@
 
   function trainingFest() {
     try {
+      const name = st.kennung ? 'Schulung ' + st.kennung.replace('SCHULUNG-', '') : '';
+      if (typeof state !== 'undefined' && state && state.master) { state.master.trainingMode = true; if (st.kennung) { state.master.registerId = st.kennung; state.master.registerName = name; } }
+      // KC-UEBUNG-SCHREIBT-NICHT-ECHT (r186): Die Schulungskasse behält Übungsmodus und Kennung für sich – sie teilt sich die
+      // gespeicherten Einstellungen mit der echten Kasse. Nur ein Schulungstablet (?schulung=1) merkt sich beides dort.
+      if (FEST) return;
       const m = JSON.parse(localStorage.getItem('kc_master_v040') || '{}');
       let g = false;
       if (m.trainingMode !== true) { m.trainingMode = true; g = true; }
-      if (st.kennung && m.registerId !== st.kennung) { m.registerId = st.kennung; m.registerName = 'Schulung ' + st.kennung.replace('SCHULUNG-', ''); g = true; }
+      if (st.kennung && m.registerId !== st.kennung) { m.registerId = st.kennung; m.registerName = name; g = true; }
       if (g) localStorage.setItem('kc_master_v040', JSON.stringify(m));
-      if (typeof state !== 'undefined' && state && state.master) { state.master.trainingMode = true; if (st.kennung) state.master.registerId = st.kennung; }
     } catch (e) { /* egal */ }
   }
   /* Trainingsmodus darf hier niemand ausschalten - Schalter abfangen */
@@ -63,11 +68,12 @@
   function uebungskonten() {
     if (!FEST) return;
     try {
+      // KC-UEBUNGSKONTO-NUR-UEBUNG (r186, sechzehnte Prüfung): eigene Liste – sie standen sonst im selben Browser auch in der echten Kasse.
       const alle = kcAccounts(), neu = [
         { id: 'ACC-BAUHOF', name: 'Bauhof Werne', status: 'active', validFrom: '2026-09-01', validUntil: '2027-01-31', limit: 500, allowedGroups: ['Speisen', 'Getränke'], allowProducts: [], blockProducts: [], version: 1 },
         { id: 'ACC-TESTFIRMA', name: 'Testfirma (nur Übung)', status: 'active', validFrom: '2020-01-01', validUntil: '2099-12-31', limit: 99999, allowedGroups: ['Speisen', 'Getränke', 'Pfand', 'Favoriten', 'Kombi', 'Sonstiges'], allowProducts: [], blockProducts: [], version: 1 }
       ].filter((k) => !alle.some((x) => x.id === k.id)).map((k) => ({ ...k, approvedAt: new Date().toISOString() }));
-      if (neu.length) kcWrite(KC_ACCOUNT_KEY, [...alle, ...neu]);
+      if (neu.length) kcWrite(KC_ACCOUNT_UEBUNG_KEY, [...kcRead(KC_ACCOUNT_UEBUNG_KEY), ...neu]);
     } catch (e) { console.warn('Schulung: Übungskonten', e); }
   }
   function start() { trainingFest(); uebungskonten(); schalterSperren(); band(); lebenszeichen(); setInterval(lebenszeichen, 30000); setInterval(schalterSperren, 3000); }

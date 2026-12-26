@@ -37,7 +37,7 @@
         localStorage.setItem('kcm_closings_vor_vorfuehrung', localStorage.getItem('kcm_closings') || '[]');
         localStorage.setItem('kcm_cash_movements_vor_vorfuehrung', localStorage.getItem('kcm_cash_movements') || '[]');
       }
-      localStorage.setItem('kcm_sales', JSON.stringify(daten));
+      localStorage.setItem('kcm_sales', global.KCSalesImportCore?.stringifyStorage?.(daten) || JSON.stringify(daten)); // r186: gleich gepackt (rund ein Viertel des Platzes)
       localStorage.setItem('kcm_tips', JSON.stringify(zusatz.trinkgelder || []));
       localStorage.setItem('kcm_closings', JSON.stringify(zusatz.abschluesse || []));
       localStorage.setItem('kcm_cash_movements', JSON.stringify(zusatz.bewegungen || []));

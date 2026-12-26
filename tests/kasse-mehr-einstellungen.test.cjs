@@ -74,7 +74,7 @@ const BILD = process.env.BILD || '';
       await p.evaluate(() => { state.activeCategory = 'Getränke'; renderCategories(); renderProducts(); }); await p.waitForTimeout(500);
       const vorher = await spalten();
       await tippe('spalten', '4'); await p.waitForTimeout(400);
-      const vier = await p.evaluate(() => ({ st: state.master.articleColumns, ls: JSON.parse(localStorage.getItem('kc_master_v040')).articleColumns }));
+      const vier = await p.evaluate((ablage) => ({ st: state.master.articleColumns, ls: JSON.parse(localStorage.getItem(ablage)).articleColumns }), (n.startsWith('schulung') ? 'kc_master_schulung_v1' : 'kc_master_v040')); // r186: Schulungskasse speichert in eigener Ablage
       pr(`${n}: „4“ tippen → sofort 4 nebeneinander, gespeichert`, vorher === 3 && await spalten() === 4 && vier.st === '4' && vier.ls === '4' && await aktiv('spalten') === '4', `${vorher}→${await spalten()} ${JSON.stringify(vier)}`);
       const geschuetzt = await p.evaluate(() => { openSettings(); const x = document.getElementById('articleColumnsSelect').value; document.querySelectorAll('dialog[open]').forEach((q) => q.close()); return x; });
       pr(`${n}: derselbe Wert steht in den geschützten Einstellungen`, geschuetzt === '4', geschuetzt);
@@ -137,7 +137,7 @@ const BILD = process.env.BILD || '';
       await c.close();
     }
     for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennungen in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => { const t = fs.readFileSync(path.join(W, d, x), 'utf8');
-      return ['app.js?build=0.31.3.6-r185-pruefung-fuenfzehn', 'kc-bedienung-farbig.js?build=0.2.0', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-ansicht-umschalter.js?build=0.1.2', 'kc-oberflaechen-anwenden.js?build=0.9.28'].every((k) => t.includes(k)); }));
+      return ['app.js?build=0.31.3.6-r186-pruefung-sechzehn', 'kc-bedienung-farbig.js?build=0.2.0', 'kc-abschluss-erinnerung.js?build=1.5.0', 'kc-ansicht-umschalter.js?build=0.1.2', 'kc-oberflaechen-anwenden.js?build=0.9.29'].every((k) => t.includes(k)); }));
   } finally { await b.close(); s.close(); }
   console.log(f ? `FEHLER: ${f}` : 'PASS kasse-mehr-einstellungen'); process.exit(f ? 1 : 0);
 })();

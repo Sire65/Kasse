@@ -65,7 +65,9 @@ async function start(b, seite, alt, zettel) {
     for (const seite of ['pos', 'schulung/pos']) {
       const a = await start(b, seite, { registerId: 'KASSE-01', registerName: 'Kasse 1', pinLockEnabled: false }, 'KASSE-02');
       pr(`${seite}: Zettel KASSE-02, alter Name „Kasse 1“ → Kopfzeile „Kasse 2“`, a.kopf === 'Kasse 2', a.kopf);
-      pr(`${seite}: gespeichert registerId KASSE-02 und Name „Kasse 2“`, a.gespeichert.registerId === 'KASSE-02' && a.gespeichert.registerName === 'Kasse 2', JSON.stringify([a.gespeichert.registerId, a.gespeichert.registerName]));
+      // r186 (KC-UEBUNG-SCHREIBT-NICHT-ECHT): Die Schulungskasse benutzt ihre Kennung, ändert aber die gemeinsam gespeicherte der echten Kasse nicht.
+      const soll = seite === 'pos' ? ['KASSE-02', 'Kasse 2'] : ['KASSE-01', 'Kasse 1'];
+      pr(`${seite}: gespeichert ist ${soll.join(' / ')}`, a.gespeichert.registerId === soll[0] && a.gespeichert.registerName === soll[1], JSON.stringify([a.gespeichert.registerId, a.gespeichert.registerName]));
       const c = await start(b, seite, { registerId: 'KASSE-02', registerName: 'Getränke', pinLockEnabled: false }, 'KASSE-02');
       pr(`${seite}: eigener Name „Getränke“ bleibt`, c.kopf === 'Getränke' && c.gespeichert.registerName === 'Getränke' && c.gespeichert.registerId === 'KASSE-02', c.kopf);
       const k = await start(b, seite, { registerId: 'KASSE-01', registerName: 'Kasse 1', pinLockEnabled: false }, null);

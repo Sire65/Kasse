@@ -40,7 +40,7 @@ const H = require('./hilfe-kasse-browser.cjs'), { W, lies } = H, pr = H.pruefer(
         return o;
       });
       const T = `[${adresse || 'ohne Zusatz'}] `;
-      pr(T + 'Übungsmodus an, Band sichtbar, auch gespeichert', r.start && r.band && r.gespeichert === true, JSON.stringify([r.start, r.band, r.gespeichert]));
+      pr(T + 'Übungsmodus an, Band sichtbar, gemeinsame Einstellungen der echten Kasse bleiben auf echt (r186)', r.start && r.band && r.gespeichert === false, JSON.stringify([r.start, r.band, r.gespeichert]));
       pr(T + 'Trainings-Knöpfe schalten nicht ab', r.knopf);
       pr(T + 'Stoßzeiten: Übung läuft weiter, Verkauf bleibt Übung', r.stoss && JSON.stringify(r.verkaufStoss) === '[1,0]', JSON.stringify([r.stoss, r.verkaufStoss]));
       pr(T + 'Verkauf nur als Übung, nie als Umsatz', JSON.stringify(r.verkauf) === '[1,0]', JSON.stringify(r.verkauf));
@@ -51,7 +51,7 @@ const H = require('./hilfe-kasse-browser.cjs'), { W, lies } = H, pr = H.pruefer(
       pr(T + 'Entnahme wie an der echten Kasse', !r.entnahmeAlt && r.entnahme.length > 0, r.entnahme);
       pr(T + 'keine Skriptfehler', js.length === 0, js.slice(0, 2).join(' | '));
       const nach = await p.evaluate(() => localStorage.getItem('kc_master_v040')); await p.reload(); await p.waitForTimeout(3000);
-      pr(T + 'nach Neuladen weiter Übung', await p.evaluate(() => state.master.trainingMode === true && JSON.parse(localStorage.getItem('kc_master_v040')).trainingMode === true), String(nach).slice(0, 0));
+      pr(T + 'nach Neuladen weiter Übung', await p.evaluate(() => state.master.trainingMode === true && JSON.parse(localStorage.getItem('kc_master_v040')).trainingMode !== true), String(nach).slice(0, 0));
     }, { master, adresse, uebung: true });
   }
   await H.mitKasse(['pos'], async (p) => {

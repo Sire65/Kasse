@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 26.12.2026, Programmstand in diesem Repo: r185** (`0.31.3.6-r185-pruefung-fuenfzehn`, noch nicht eingespielt; r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 26.12.2026, Programmstand in diesem Repo: r186** (`0.31.3.6-r186-pruefung-sechzehn`, noch nicht eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -36,7 +36,14 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r184: 4 Korrekturen aus der vierzehnten Prüfung (Kasse und PC-Manager), jeder Fund einzeln behoben und geprüft. Einzelheiten: `PRUEFUNG_VIERZEHN.md`
 - [x] r184 eingespielt (PR #277, 26.12.)
 - [x] r185: 4 Korrekturen aus der fünfzehnten Prüfung (Übung und Echtbetrieb getrennt), jeder Fund einzeln behoben und geprüft. Einzelheiten: `PRUEFUNG_FUENFZEHN.md`
-- [ ] r185 einspielen
+- [x] r185 eingespielt (PR #278, 26.12.)
+- [x] r186: 7 Korrekturen aus der sechzehnten Prüfung (Übung ändert echte Kasse und echten PC-Manager nicht mehr), jeder Fund mit eigenem Dauertest. Einzelheiten: `PRUEFUNG_SECHZEHN.md`
+- [ ] r186 einspielen
+- [ ] Am Stand prüfen (r186): Trainingsknopf ein, Artikel in den Bon, Training aus – der Bon wird noch als Übung beendet; das Schulungsvideo ansehen, danach bucht die echte Kasse echt
+- [ ] Zu Hause prüfen (r186): Schulungskasse über die Internetadresse öffnen, dort einen Preis ändern – der PC-Manager und die Kasse unter derselben Adresse behalten den alten Preis
+- [ ] PC-Manager unter der Internetadresse ansehen, falls dort je der Schulungs-PC-Manager geöffnet wurde: Stehen dort Vorführdaten (6.395 Buchungen)? Dann Vollsicherung, danach „Vorführdaten entfernen“ (`PRUEFUNG_SECHZEHN.md`, Fund 7)
+- [ ] Entscheiden: Aufträge an den Manager-Dienst (Fernbefehle, Nachrichten an Kassen) aus dem Schulungs-PC-Manager sperren? TV-Designer dort trennen?
+- [ ] Artikel, Preise und Bonkopf an Geräten ansehen, auf denen Schulungskasse und Kasse unter der Internetadresse benutzt wurden (vor r186 galten geübte Änderungen auch echt)
 - [ ] Am Stand prüfen (r185): mit dem Trainingsknopf Wechselgeld per Kurzcode einbuchen und einen Artikel auf „Ausverkauft“ setzen – nach dem Ausschalten ist beides in der echten Kasse nicht zu sehen
 - [ ] Ursache klären: Umschalten auf ein Update dauert im Browser selten bis zu fünf Minuten (Test `r176-update-atomar` dann rot)
 - [ ] Am Stand prüfen (r184): in der Schulungskasse einen Artikel auf „Ausverkauft“ setzen (echte Kasse verkauft ihn weiter) und Kommen/Gehen üben (erscheint nicht in der Zeiterfassung)

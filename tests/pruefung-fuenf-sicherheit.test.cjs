@@ -14,8 +14,8 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (6 min) übersc
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pos', 'schulung/pos']) {
     const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r185-pruefung-fuenfzehn')));
-    pr(`${d}: Verbindungsmodul 0.3.1 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('kc-sync-connection.js?build=0.3.1')));
+    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r186-pruefung-sechzehn')));
+    pr(`${d}: Verbindungsmodul 0.3.1 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('kc-sync-connection.js?build=0.3.2')));
   }
   pr('Verbindungsmodul: Kasse und Schulung gleich', lies('pos/kc-sync-connection.js') === lies('schulung/pos/kc-sync-connection.js'));
   const mig = lies('supabase/migrations/20261222_kc_stand_auftrag_nachricht_entfernen.sql');
