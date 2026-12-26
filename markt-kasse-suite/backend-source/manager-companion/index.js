@@ -1243,6 +1243,7 @@ class ManagerCompanion {
             try {
               for (const e of ereignisse) {
                 if (!e || !e.id || !e.personId || !e.kind || !e.effectiveAt) continue;
+                if (e.training === true) { angekommen.push(String(e.id)); continue; }   // KC-STEMPELN-UEBUNG-GETRENNT (r184): keine Arbeitszeit
                 einfuegen.run(String(e.id), String(e.personId), e.credential || null, e.personType || null, String(e.kind),
                   String(e.recordedAt || e.effectiveAt), String(e.effectiveAt),
                   e.registerId || null, e.eventId || null, e.source || null,
@@ -1745,7 +1746,7 @@ class ManagerCompanion {
           shift_reason=excluded.shift_reason, voided_at=excluded.voided_at
       `);
       for (const e of (Array.isArray(p.ereignisse) ? p.ereignisse : [p])) {
-        if (!e || !e.id || !e.personId || !e.kind || !e.effectiveAt) continue;
+        if (!e || !e.id || !e.personId || !e.kind || !e.effectiveAt || e.training === true) continue;   // KC-STEMPELN-UEBUNG-GETRENNT (r184)
         einfuegen.run(String(e.id), String(e.personId), e.credential || null, e.personType || null, String(e.kind),
           String(e.recordedAt || e.effectiveAt), String(e.effectiveAt), e.registerId || null,
           e.eventId || null, e.source || null, e.correctionReason || null,

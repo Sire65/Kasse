@@ -12,12 +12,31 @@ const KCM_BESCHAEDIGT={};
 // Eine aufgehobene Kopie aus einem früheren Start hält die Meldung sichtbar, bis sie bewusst geschlossen wird (Regel 11).
 try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith("kcm_beschaedigt:"))KCM_BESCHAEDIGT[k.slice(16)]={kopie:true}}}catch(e){}
 function kcmBeschaedigtMerken(name,roh){let kopie=false;try{const k="kcm_beschaedigt:"+name;if(localStorage.getItem(k)===null)localStorage.setItem(k,roh);kopie=true}catch(e){kopie=false}KCM_BESCHAEDIGT[name]={kopie};try{console.error("PC-Manager: Ablage beschädigt",name)}catch(e){}}
-function kcmLies(name,ersatz){const roh=localStorage.getItem(name);if(roh===null||roh==="")return JSON.parse(ersatz);try{const v=JSON.parse(roh);return v===null?JSON.parse(ersatz):v}catch(e){kcmBeschaedigtMerken(name,roh);return JSON.parse(ersatz)}}
+/* KC-PCM-LISTEN-EINTRAG-BESCHAEDIGT (r184, Prüfung 14): Der Schutz galt nur für unlesbares JSON. Ein einzelner leerer Eintrag in einer
+   sonst lesbaren Liste oder eine Ablage falscher Art brach den Start weiter ab, und Austauschdaten sowie die Ablagen der Kasse wurden
+   ganz ohne Schutz gelesen. Jetzt: kcmLies prüft Art ("liste"/"objekt") und Einträge; vor dem ersten Lesen werden leere Einträge in
+   allen Manager-Listen aussortiert (auch für Module, die selbst lesen) – die Kopie wird aufgehoben und oben gemeldet. */
+const kcmHeil=l=>l.filter(x=>x!==null&&x!==undefined);
+function kcmLies(name,ersatz,art=ersatz==="[]"?"liste":ersatz==="{}"?"objekt":""){
+  const roh=localStorage.getItem(name);if(roh===null||roh==="")return JSON.parse(ersatz);
+  let v;try{v=JSON.parse(roh)}catch(e){v=undefined}
+  if(v===null)return JSON.parse(ersatz);
+  if(v===undefined||(art==="liste"&&!Array.isArray(v))||(art==="objekt"&&(typeof v!=="object"||Array.isArray(v)))){kcmBeschaedigtMerken(name,roh);return JSON.parse(ersatz)}
+  if(Array.isArray(v)){const heil=kcmHeil(v);if(heil.length!==v.length){kcmBeschaedigtMerken(name,roh);return heil.length?heil:JSON.parse(ersatz)}}
+  return v;
+}
+// Verkäufe sind gepackt gespeichert und haben ihren eigenen Schutz (kcmLiesVerkaeufe). Ohne Kopie (Speicher voll) wird nichts überschrieben.
+try{Object.keys(localStorage).filter(k=>k.startsWith("kcm_")&&!k.startsWith("kcm_beschaedigt:")&&k!=="kcm_sales").forEach(k=>{
+  const roh=localStorage.getItem(k);if(!roh||roh.trimStart()[0]!=="[")return;let v;try{v=JSON.parse(roh)}catch(e){return}
+  if(!Array.isArray(v))return;const heil=kcmHeil(v);if(heil.length===v.length)return;
+  kcmBeschaedigtMerken(k,roh);if(!KCM_BESCHAEDIGT[k].kopie)return;
+  if(heil.length)localStorage.setItem(k,JSON.stringify(heil));else localStorage.removeItem(k);
+})}catch(e){console.error("PC-Manager: Listenprüfung",e)}
 function kcmLiesVerkaeufe(){const roh=localStorage.getItem("kcm_sales");if(!roh)return[];let v;try{v=JSON.parse(roh)}catch(e){kcmBeschaedigtMerken("kcm_sales",roh);return[]}try{return window.KCSalesImportCore?.unpack?window.KCSalesImportCore.unpack(v):(Array.isArray(v)?v:[])}catch(e){kcmBeschaedigtMerken("kcm_sales",roh);return[]}}
 function kcmBeschaedigtHinweis(){const namen=Object.keys(KCM_BESCHAEDIGT);let box=document.getElementById("kcmAblageBeschaedigt");if(!namen.length){if(box)box.remove();return}if(!document.body)return;
   if(!box){box=document.createElement("div");box.id="kcmAblageBeschaedigt";box.setAttribute("role","alert");box.style.cssText="position:sticky;top:0;z-index:2147483000;background:#b00020;color:#fff;padding:12px 16px;font:600 16px/1.4 system-ui,Segoe UI,Arial,sans-serif";document.body.prepend(box)}
   const lesbar=n=>(typeof KCM_ABLAGE_NAMEN!=="undefined"&&KCM_ABLAGE_NAMEN[n])||({kcm_articles:"Artikel",kcm_groups:"Warengruppen",kcm_settings:"Einstellungen",kcm_registers:"Kassen"})[n]||n,ohne=namen.filter(n=>!KCM_BESCHAEDIGT[n].kopie);
-  box.textContent="";const t=document.createElement("div");t.textContent=`Gespeicherte Daten sind beschädigt: ${namen.map(lesbar).join(", ")}. Der PC-Manager zeigt dafür einen leeren bzw. den Standard-Stand. Bitte die letzte Sicherung wiederherstellen (System & Sicherheit → Sicherung)`+(namen.includes("kcm_sales")?" oder „Verkäufe abholen“.":".")+(ohne.length?` Für ${ohne.map(lesbar).join(", ")} war kein Platz für eine Kopie – diese Ablage wird nicht überschrieben, bis sie wiederhergestellt ist.`:" Der beschädigte Inhalt wurde als Kopie aufgehoben.");box.appendChild(t);
+  box.textContent="";const t=document.createElement("div");t.textContent=`Gespeicherte Daten sind beschädigt: ${namen.map(lesbar).join(", ")}. Der PC-Manager zeigt dafür nur den lesbaren Teil, einen leeren oder den Standard-Stand. Bitte die letzte Sicherung wiederherstellen (System & Sicherheit → Sicherung)`+(namen.includes("kcm_sales")?" oder „Verkäufe abholen“.":".")+(ohne.length?` Für ${ohne.map(lesbar).join(", ")} war kein Platz für eine Kopie – diese Ablage wird nicht überschrieben, bis sie wiederhergestellt ist.`:" Der beschädigte Inhalt wurde als Kopie aufgehoben.");box.appendChild(t);
   const knopf=(text,fn)=>{const b=document.createElement("button");b.type="button";b.textContent=text;b.style.cssText="margin:8px 8px 0 0;padding:8px 12px;font:inherit;border:0;border-radius:6px;cursor:pointer";b.onclick=fn;box.appendChild(b)};
   knopf("Kopie als Datei speichern",()=>{const o={};namen.forEach(n=>{o[n]=localStorage.getItem("kcm_beschaedigt:"+n)??localStorage.getItem(n)});const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download="PC-Manager-beschaedigte-Ablagen.json";a.click()});
   knopf("Meldung schließen und Kopie löschen",()=>{if(!confirm("Die Kopie der beschädigten Daten wird gelöscht. Vorher als Datei gespeichert?"))return;namen.forEach(n=>{try{localStorage.removeItem("kcm_beschaedigt:"+n)}catch(e){}delete KCM_BESCHAEDIGT[n]});kcmBeschaedigtHinweis()})}
@@ -55,12 +74,12 @@ const DEFAULT_ARTICLES=[
 {id:"zangeminus",name:"Feuerzange Rückgabe",category:"Pfand",price:-2,receiptText:"Feuerzange Rückgabe",image:"assets/feuerzangerueckgabe_version_3.png",color:"#9f1239",active:true,quantity:1,unit:"Stück",taxRate:19,info:{}},
 {id:"glaszangebundleminus",name:"Glas + Feuerzange Rückgabe",category:"Pfand",price:-4,receiptText:"Komplettrückgabe Glas + Feuerzange",image:"assets/glas_feuerzangerueckgabe_version_3.png",color:"#9f1239",active:true,quantity:1,unit:"Bundle",taxRate:19,info:{}}
 ];
-let groups=kcmLies("kcm_groups","null")||DEFAULT_GROUPS;
-let articles=kcmLies("kcm_articles","null")||DEFAULT_ARTICLES;
+let groups=kcmLies("kcm_groups","null","liste")||DEFAULT_GROUPS;
+let articles=kcmLies("kcm_articles","null","liste")||DEFAULT_ARTICLES;
 const DEFAULT_ACCOUNTS=[
   {id:"ACC-STADTMARKETING",name:"Stadtmarketing Werne",status:"active",validFrom:"2026-09-01",validUntil:"2027-01-31",limit:500,allowedGroups:["Speisen","Getränke"],allowProducts:[],blockProducts:[],version:2}
 ];
-let accounts=kcmLies("kcm_accounts","null")||DEFAULT_ACCOUNTS.map(a=>({...a}));
+let accounts=kcmLies("kcm_accounts","null","liste")||DEFAULT_ACCOUNTS.map(a=>({...a}));
 {
   const st=DEFAULT_ACCOUNTS[0],i=accounts.findIndex(a=>a.id===st.id);
   if(i<0)accounts.push({...st}); else accounts[i]={...accounts[i],...st,name:"Stadtmarketing Werne"};
@@ -96,7 +115,7 @@ function kcmKombiHinweis(id){try{const k=(JSON.parse(localStorage.getItem("kc_pa
 // Für Importwege (Datei-Import, Austauschpaket): was danach in der Liste steht, ist nicht (mehr) gelöscht; was der Import
 // ausdrücklich wegfallen lässt, bleibt gelöscht. art: "article" oder "group".
 function kcmGeloeschtAbgleichen(art,jetzt,weggefallen){const merken=art==="group"?kcmGruppeGeloeschtMerken:kcmArtikelGeloeschtMerken;(weggefallen||[]).forEach(x=>merken(x?.id,true));(jetzt||[]).forEach(x=>merken(x?.id,false))}
-{const registry=window.KCPOSCatalogRegistry,posGroups=JSON.parse(localStorage.getItem('kc_groups_v050')||'null'),posProducts=JSON.parse(localStorage.getItem('kc_products_v050')||'null'),merge=(current,incoming,managerGewinnt)=>{const map=new Map((current||[]).map(x=>[x.id,x])),klein=new Set((current||[]).map(x=>String(x?.id??"").trim().toLowerCase()));(incoming||[]).forEach(x=>{const vorhanden=map.get(x.id);/* r178: dieselbe Nummer in anderer Groß-/Kleinschreibung ist kein neuer Eintrag */if(!vorhanden&&klein.has(String(x?.id??"").trim().toLowerCase()))return;map.set(x.id,vorhanden&&managerGewinnt?vorhanden:{...(vorhanden||{}),...x})});return[...map.values()]};groups=merge(Array.isArray(groups)&&groups.length?groups:kcmOhneGeloeschteGruppen(DEFAULT_GROUPS),kcmOhneGeloeschteGruppen(Array.isArray(posGroups)&&posGroups.length?posGroups:registry?.groups),managerGruppenGespeichert);/* KC-PCM-HAPPYHOUR-STAMM-BLEIBT (r182, zwölfte Prüfung): Dieses zweite Zusammenführen überschrieb bei jedem Start die im Manager gespeicherte Gruppe „Happy Hour“ und ihre Artikel mit dem Katalog - Preis, Name und „inaktiv“ waren nach dem Neuladen wieder weg. Jetzt gewinnt auch hier der gespeicherte Stand; aus dem Katalog kommt nur, was fehlt. */groups=merge(groups,kcmOhneGeloeschteGruppen(registry?.groups?.filter(x=>x.name==='Happy Hour')),managerGruppenGespeichert);articles=merge(Array.isArray(articles)&&articles.length?articles:kcmOhneGeloeschte(DEFAULT_ARTICLES),kcmOhneGeloeschte(Array.isArray(posProducts)&&posProducts.length?posProducts:registry?.products),managerArtikelGespeichert);articles=merge(articles,kcmOhneGeloeschte(registry?.products?.filter(x=>x.category==='Happy Hour')),managerArtikelGespeichert);localStorage.setItem('kcm_groups',JSON.stringify(groups));localStorage.setItem('kcm_articles',JSON.stringify(articles));}
+{const registry=window.KCPOSCatalogRegistry,posGroups=kcmLies('kc_groups_v050','null','liste'),posProducts=kcmLies('kc_products_v050','null','liste'),merge=(current,incoming,managerGewinnt)=>{const map=new Map((current||[]).map(x=>[x.id,x])),klein=new Set((current||[]).map(x=>String(x?.id??"").trim().toLowerCase()));(incoming||[]).forEach(x=>{const vorhanden=map.get(x.id);/* r178: dieselbe Nummer in anderer Groß-/Kleinschreibung ist kein neuer Eintrag */if(!vorhanden&&klein.has(String(x?.id??"").trim().toLowerCase()))return;map.set(x.id,vorhanden&&managerGewinnt?vorhanden:{...(vorhanden||{}),...x})});return[...map.values()]};groups=merge(Array.isArray(groups)&&groups.length?groups:kcmOhneGeloeschteGruppen(DEFAULT_GROUPS),kcmOhneGeloeschteGruppen(Array.isArray(posGroups)&&posGroups.length?posGroups:registry?.groups),managerGruppenGespeichert);/* KC-PCM-HAPPYHOUR-STAMM-BLEIBT (r182, zwölfte Prüfung): Dieses zweite Zusammenführen überschrieb bei jedem Start die im Manager gespeicherte Gruppe „Happy Hour“ und ihre Artikel mit dem Katalog - Preis, Name und „inaktiv“ waren nach dem Neuladen wieder weg. Jetzt gewinnt auch hier der gespeicherte Stand; aus dem Katalog kommt nur, was fehlt. */groups=merge(groups,kcmOhneGeloeschteGruppen(registry?.groups?.filter(x=>x.name==='Happy Hour')),managerGruppenGespeichert);articles=merge(Array.isArray(articles)&&articles.length?articles:kcmOhneGeloeschte(DEFAULT_ARTICLES),kcmOhneGeloeschte(Array.isArray(posProducts)&&posProducts.length?posProducts:registry?.products),managerArtikelGespeichert);articles=merge(articles,kcmOhneGeloeschte(registry?.products?.filter(x=>x.category==='Happy Hour')),managerArtikelGespeichert);localStorage.setItem('kcm_groups',JSON.stringify(groups));localStorage.setItem('kcm_articles',JSON.stringify(articles));}
 // Die Warengruppe hiess "Packages" und heisst jetzt "Kombi". Geraete, die den alten Namen
 // gespeichert haben, werden hier einmalig nachgezogen - sonst stuenden Kasse und Manager mit
 // zwei verschiedenen Bezeichnungen fuer dieselbe Warengruppe da.
@@ -437,7 +456,7 @@ const KC_BEDIENERSTAMM=[
 // 18.12.2026 KC-PCM-DSFINVK: Angaben zum Unternehmen fuer das Finanzamt (Einstellungen -> Feld-ID, Schluessel in settings, Laenge laut DSFinV-K).
 // Die Steuernummer geht mit den Einstellungen auch an die Kasse (verdeckte Stammdaten, taxNumber).
 const KC_FISKAL_FELDER=[["sTaxNumber","taxNumber",20],["sVatId","vatId",15],["sClubStreet","clubStreet",60],["sClubZip","clubZip",10],["sClubCity","clubCity",62]];
-let settings=kcmLies("kcm_settings","null")||{clubName:"Köcheclub Werne",clubLogo:"",eventName:"Weihnachtsmarkt 2026",country:"Deutschland",tse:false,fiscalMode:"off",tseProvider:"",tseSerial:"",buttonSize:"standard",buttonMode:"image",showInfo:true,showPrice:true,showStaff:true,showTip:true,showDeposit:true,showPrint:true,showMore:true,showChange:true,requireChangeFlow:false,showCard:true,showAccount:true,showDiscount:true,showHappyHour:true,showRushMode:true,allowTraining:true,showProductInfo:true,highlightAllergens:true,autoFavorites:true,groupColorMode:true,requireOperatorConfirmation:false,operators:KC_BEDIENERSTAMM.map(p=>p.name),operatorProfiles:KC_BEDIENERSTAMM.map(p=>({...p})),workspaceButtons:null};
+let settings=kcmLies("kcm_settings","null","objekt")||{clubName:"Köcheclub Werne",clubLogo:"",eventName:"Weihnachtsmarkt 2026",country:"Deutschland",tse:false,fiscalMode:"off",tseProvider:"",tseSerial:"",buttonSize:"standard",buttonMode:"image",showInfo:true,showPrice:true,showStaff:true,showTip:true,showDeposit:true,showPrint:true,showMore:true,showChange:true,requireChangeFlow:false,showCard:true,showAccount:true,showDiscount:true,showHappyHour:true,showRushMode:true,allowTraining:true,showProductInfo:true,highlightAllergens:true,autoFavorites:true,groupColorMode:true,requireOperatorConfirmation:false,operators:KC_BEDIENERSTAMM.map(p=>p.name),operatorProfiles:KC_BEDIENERSTAMM.map(p=>({...p})),workspaceButtons:null};
 
 const MANAGER_WORKSPACE_BUTTONS=[
   {id:"payBtn",label:"BEZAHLEN",symbol:"💳",locked:true,defaultOrder:10,defaultSize:"xl",defaultColor:"#167447"},
@@ -494,7 +513,7 @@ let clubLogoDraft=settings.clubLogo||"";
 let devices=kcmLies("kcm_devices","[]");
 let closings=kcmLies("kcm_closings","[]");
 let cashCounts=kcmLies("kcm_cashcounts","[]");
-let syncSettings=kcmLies("kcm_sync","null")||{
+let syncSettings=kcmLies("kcm_sync","null","objekt")||{
   mode:"local",provider:"supabase",url:"",project:"",publicKey:"",
   role:"superadmin",user:"",token:"",auto:true,interval:5,encryption:false,secureServer:false
 };
@@ -506,7 +525,7 @@ let cashMovementsLog=kcmLies("kcm_cash_movements","[]");
 let cashAuditLog=kcmLies("kcm_cash_audit","[]");
 let cashWithdrawals=kcmLies("kcm_withdrawals","[]");
 let managerDiscountAudit=kcmLies("kcm_discount_audit","[]");
-let depositGroups=kcmLies("kcm_deposit_groups","null")||[
+let depositGroups=kcmLies("kcm_deposit_groups","null","liste")||[
 {id:"glass",name:"Glas",amount:2},{id:"firefork",name:"Feuerzange",amount:2},{id:"cup",name:"Tasse",amount:2},{id:"plate",name:"Teller",amount:2}
 ];
 let practiceState=kcmLies("kcm_practice","{}");
@@ -515,19 +534,19 @@ let exchangeLog=kcmLies("kcm_exchange_log","[]");
 let posAdminAudit=kcmLies("kcm_pos_admin_audit","[]");
 let posAdminChanges=kcmLies("kcm_pos_admin_changes","[]");
 let exchangeExternal={
-  staff:JSON.parse(localStorage.getItem("kcm_exchange_staff")||"[]"),
-  shifts:JSON.parse(localStorage.getItem("kcm_exchange_shifts")||"[]"),
-  purchases:JSON.parse(localStorage.getItem("kcm_exchange_purchases")||"[]"),
-  expenses:JSON.parse(localStorage.getItem("kcm_exchange_expenses")||"[]"),
-  inventory:JSON.parse(localStorage.getItem("kcm_exchange_inventory")||"[]")
+  staff:kcmLies("kcm_exchange_staff","[]"),
+  shifts:kcmLies("kcm_exchange_shifts","[]"),
+  purchases:kcmLies("kcm_exchange_purchases","[]"),
+  expenses:kcmLies("kcm_exchange_expenses","[]"),
+  inventory:kcmLies("kcm_exchange_inventory","[]")
 };
 let pendingExchangePackage=null;
 
 let syncLog=kcmLies("kcm_sync_log","[]");
 let syncConflicts=kcmLies("kcm_sync_conflicts","[]");
 let syncTimer=null;
-let receipt=kcmLies("kcm_receipt","null")||{header:true,head1:"Köcheclub Werne",head2:"Weihnachtsmarkt",logo:true,registerId:true,operator:true,bonNo:true,vat:"peritem",deposit:true,payment:true,change:true,foot1:"Vielen Dank!",foot2:"",autoPrint:true};
-let registers=kcmLies("kcm_registers","null")||[{id:"KASSE-01",name:"Kasse 1",operator:"Team",active:true},{id:"KASSE-02",name:"Kasse 2",operator:"",active:true}];
+let receipt=kcmLies("kcm_receipt","null","objekt")||{header:true,head1:"Köcheclub Werne",head2:"Weihnachtsmarkt",logo:true,registerId:true,operator:true,bonNo:true,vat:"peritem",deposit:true,payment:true,change:true,foot1:"Vielen Dank!",foot2:"",autoPrint:true};
+let registers=kcmLies("kcm_registers","null","liste")||[{id:"KASSE-01",name:"Kasse 1",operator:"Team",active:true},{id:"KASSE-02",name:"Kasse 2",operator:"",active:true}];
 let sales=kcmLiesVerkaeufe(),gIndex=0,aIndex=0,pendingAuth=null;
 Object.defineProperties(window,{settings:{configurable:true,get:()=>settings},groups:{configurable:true,get:()=>groups},articles:{configurable:true,get:()=>articles},registers:{configurable:true,get:()=>registers},devices:{configurable:true,get:()=>devices},managerSecurity:{configurable:true,get:()=>managerSecurity}});
 const MANAGER_SECURITY_KEY="kcm_manager_security_v018";
@@ -642,7 +661,7 @@ function saveAll(){
   kcmSpeicherHinweis(nichtGespeichert);
   return nichtGespeichert.length===0;
 }
-const KCM_ABLAGE_NAMEN={kcm_closings:"Tagesabschlüsse",kcm_cashcounts:"Zählungen",kcm_cash_movements:"Wechselgeld/Geldbewegungen",kcm_cash_audit:"Geld-Protokoll",kcm_withdrawals:"Entnahmen",kcm_tips:"Trinkgeld",kcm_sales:"Verkäufe",kcm_sync_queue:"Sende-Warteschlange",/* KC-PCM-BESTAND-ABLAGE-BESCHAEDIGT (r182) */kcm_manager_stock_v1:"Bestand",kcm_manager_stock_ledger_v1:"Bestandsbuchungen"};
+const KCM_ABLAGE_NAMEN={kcm_closings:"Tagesabschlüsse",kcm_cashcounts:"Zählungen",kcm_cash_movements:"Wechselgeld/Geldbewegungen",kcm_cash_audit:"Geld-Protokoll",kcm_withdrawals:"Entnahmen",kcm_tips:"Trinkgeld",kcm_sales:"Verkäufe",kcm_sync_queue:"Sende-Warteschlange",/* KC-PCM-BESTAND-ABLAGE-BESCHAEDIGT (r182) */kcm_manager_stock_v1:"Bestand",kcm_manager_stock_ledger_v1:"Bestandsbuchungen",kcm_accounts:"Kundenkonten",kcm_devices:"Geräte",kcm_price_history:"Preisverlauf",kcm_deposit_groups:"Pfandgruppen",kcm_discount_audit:"Rabatt-Protokoll",kcm_sync:"Abgleich-Einstellungen",kcm_sync_log:"Abgleich-Protokoll",kcm_sync_conflicts:"Abgleich-Konflikte",kcm_receipt:"Bon-Einstellungen",kcm_recipes_v1:"Rezepte",kcm_consumables_v1:"Verbrauchsmaterial",kcm_pos_ui_profiles_v1:"Kassenoberflächen",kcm_pos_admin_audit:"Verwaltungsprotokoll der Kassen",kcm_pos_admin_changes:"Änderungsprotokoll der Kassen",kcm_exchange_staff:"Austausch: Personal",kcm_exchange_shifts:"Austausch: Schichten",kcm_exchange_purchases:"Austausch: Einkauf",kcm_exchange_expenses:"Austausch: Ausgaben",kcm_exchange_inventory:"Austausch: Bestand",kcm_exchange_used:"Austausch: Merkliste",kcm_exchange_log:"Austausch: Protokoll",kc_groups_v050:"Warengruppen der Kasse auf diesem Gerät",kc_products_v050:"Artikel der Kasse auf diesem Gerät"};
 function kcmSpeicherHinweis(liste){
   window.KCManagerSpeicherFehler=liste.slice();
   let box=document.getElementById("kcmSpeicherFehler");
@@ -1694,10 +1713,10 @@ function fullBackupObject(){
     groups,articles,settings,registers,sales,devices,receipt,closings,cashCounts,syncSettings:{...syncSettings,token:""}, // KC-SICHERUNG-OHNE-TOKEN (r136, Regel 15)
    
     priceHistory,managerTips,cashWithdrawals,managerDiscountAudit,depositGroups,practiceState,
-    posUIProfiles:JSON.parse(localStorage.getItem("kcm_pos_ui_profiles_v1")||"[]"),
-    posUIAssignments:JSON.parse(localStorage.getItem("kcm_pos_ui_assignments_v1")||"{}"),
-    posUIHistory:JSON.parse(localStorage.getItem("kcm_pos_ui_history_v1")||"[]"),
-    posUIDeployments:JSON.parse(localStorage.getItem("kcm_pos_ui_deployments_v1")||"[]"),
+    posUIProfiles:kcmLies("kcm_pos_ui_profiles_v1","[]"),
+    posUIAssignments:kcmLies("kcm_pos_ui_assignments_v1","{}"),
+    posUIHistory:kcmLies("kcm_pos_ui_history_v1","[]"),
+    posUIDeployments:kcmLies("kcm_pos_ui_deployments_v1","[]"),
     // KC-PRUEFUNG-ELF: Kombi-Pakete (Ablage kc_packages_v100) fehlten in der Sicherung. Gibt es keine Ablage, fehlt das Feld (undefined wird nicht geschrieben).
     kombiPakete:(()=>{try{const p=JSON.parse(localStorage.getItem("kc_packages_v100")||"null");return Array.isArray(p)?p:undefined}catch(e){return undefined}})()
   };
@@ -2148,7 +2167,7 @@ class BackendAdapter{
 class MockBackendAdapter extends BackendAdapter{
   async test(){return {ok:true,message:"Lokaler Testadapter bereit"}}
   async push(items){
-    const remote=JSON.parse(localStorage.getItem("kcm_mock_remote")||"[]");
+    const remote=kcmLies("kcm_mock_remote","[]");
     items.forEach(item=>{
       const i=remote.findIndex(x=>x.key===item.key);
       if(i>=0)remote[i]=item;else remote.push(item);
@@ -2156,7 +2175,7 @@ class MockBackendAdapter extends BackendAdapter{
     localStorage.setItem("kcm_mock_remote",JSON.stringify(remote));
     return {ok:true,accepted:items.map(x=>x.key),conflicts:[]}
   }
-  async pull(){return JSON.parse(localStorage.getItem("kcm_mock_remote")||"[]")}
+  async pull(){return kcmLies("kcm_mock_remote","[]")}
 }
 class RestBackendAdapter extends BackendAdapter{
   headers(){

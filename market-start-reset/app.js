@@ -10,7 +10,7 @@ const POS_KEYS=[
   // blieben sie stehen, würde das Tablet alte Testverkäufe nach dem Leeren des Mini-PCs erneut melden.
   'kc_sync_offene_buchungen_v1','kc_sync_outbox_v1','kc_sync_ack_v1','kc_sync_conflicts_v1','kc_sync_nachmeldung_luecke_v1',
   'kc_closings_gemeldet_v1','kc_account_events_v029','kc_account_invoices_v029','kc_bargeld_uebergaben_v1',
-  'kc_uebergabeprotokolle_v1','kc_vouchers_v1','kc_ausverkauft_v1','kc_time_clock_events_v1','kc_time_clock_gemeldet_v1'
+  'kc_uebergabeprotokolle_v1','kc_vouchers_v1','kc_ausverkauft_v1','kc_ausverkauft_schulung_v1','kc_time_clock_events_v1','kc_time_clock_events_schulung_v1','kc_time_clock_gemeldet_v1'
 ];
 const MANAGER_KEYS=[
   'kcm_closings','kcm_cashcounts','kcm_sales','kcm_tips','kcm_cash_movements',

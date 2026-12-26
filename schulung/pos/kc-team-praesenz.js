@@ -23,7 +23,9 @@
   if (!core) return;
   const GELB_STUNDEN = 9; // laenger als ein normaler Markttag ohne Checkout = vermutlich vergessen
   const POLL_MS = 20000;
-  const LOCAL_EVENTS_KEY = 'kc_time_clock_events_v1';
+  // KC-STEMPELN-UEBUNG-GETRENNT (r184): die Schulungskasse zeigt ihre eigenen Übungs-Stempel, die echte Kasse nie Übungs-Stempel
+  const FEST = global.KC_SCHULUNG_FEST === true;
+  const LOCAL_EVENTS_KEY = FEST ? 'kc_time_clock_events_schulung_v1' : 'kc_time_clock_events_v1';
 
   let statusMap = new Map(); // personId -> {farbe, present, openSince}
   let quelle = 'lokal'; // 'zentral' | 'lokal'
@@ -34,7 +36,7 @@
   const URL_TEAM_STATUS = (global.KCSyncConnection?.buildUrl('/kc-sync-team-status')) || 'http://127.0.0.1:47391/kc-sync-team-status';
 
   function localEvents() {
-    try { return JSON.parse(localStorage.getItem(LOCAL_EVENTS_KEY) || '[]'); }
+    try { return JSON.parse(localStorage.getItem(LOCAL_EVENTS_KEY) || '[]').filter((e) => e && (FEST || global.KCSchulung?.stand?.()?.aktiv === true || e.training !== true)); }
     catch (e) { return []; }
   }
 
@@ -69,6 +71,7 @@
 
   async function aktualisiere() {
     try {
+      if (FEST) throw new Error('schulung');
       const res = await fetch(URL_TEAM_STATUS, { cache: 'no-store', signal: kcZeitlimit(4000) });
       if (!res.ok) throw new Error('team-status-' + res.status);
       const daten = await res.json();

@@ -10,7 +10,11 @@
 // so gewählt, keine dauerhafte Verbindung nötig.
 (function (global) {
   'use strict';
-  const SPEICHER_SCHLUESSEL = 'kc_ausverkauft_v1';
+  // KC-AUSVERKAUFT-UEBUNG-GETRENNT (r184, vierzehnte Prüfung): „Ausverkauft“ in der Schulungskasse sperrte den Artikel im selben
+  // Browser auch in der echten Kasse und ging an den Kassen-PC, also an alle Kassen. Die Schulungskasse führt jetzt eine eigene
+  // Liste; in der Übung (auch Schulungstablet über ?schulung=1) wird nichts gemeldet und nichts abgeholt.
+  const SPEICHER_SCHLUESSEL = global.KC_SCHULUNG_FEST === true ? 'kc_ausverkauft_schulung_v1' : 'kc_ausverkauft_v1';
+  const nurUebung = () => global.KC_SCHULUNG_FEST === true || global.KCSchulung?.stand?.()?.aktiv === true;
   const URL_MELDEN = (global.KCSyncConnection?.buildUrl('/kc-sync-sold-out-melden')) || 'http://127.0.0.1:47391/kc-sync-sold-out-melden';
   const URL_ABRUFEN = (global.KCSyncConnection?.buildUrl('/kc-sync-sold-out-status')) || 'http://127.0.0.1:47391/kc-sync-sold-out-status';
 
@@ -46,6 +50,7 @@
   }
 
   async function meldeAenderung(articleId, soldOut) {
+    if (nurUebung()) return;
     try {
       await fetch(URL_MELDEN, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -64,6 +69,7 @@
 
   // Regelmäßig beim lokalen Companion nachfragen, was ANDERE Kassen inzwischen gemeldet haben.
   async function gleicheAb() {
+    if (nurUebung()) return;
     try {
       const antwort = await fetch(URL_ABRUFEN, { signal: AbortSignal.timeout(2000) });
       if (!antwort.ok) return;

@@ -6,7 +6,8 @@
   let settings={...defaults}, probes={}, timer=null, lastInput=Date.now(), busy=false, started=false, lastCycle=null;
   const now=()=>new Date().toISOString();
   const safeParse=(v,f)=>{try{return JSON.parse(v)}catch{return f}};
-  const loadEvents=()=>safeParse(localStorage.getItem(LOG_KEY)||'[]',[]).filter(x=>x&&x.time);
+  // r184: ein lesbares, aber falsches Protokoll (z. B. null) brach den Start der Kasse ab
+  const loadEvents=()=>{const v=safeParse(localStorage.getItem(LOG_KEY)||'[]',[]);return (Array.isArray(v)?v:[]).filter(x=>x&&x.time)};
   function saveEvents(rows){try{localStorage.setItem(LOG_KEY,JSON.stringify(rows.slice(-MAX_EVENTS)))}catch{}}
   function append(type,severity='info',details={}){
     const evt={id:crypto.randomUUID?.()||`${Date.now()}-${Math.random()}`,time:now(),type,severity,details:sanitize(details)};

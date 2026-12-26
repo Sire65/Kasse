@@ -58,7 +58,7 @@ const BILD = process.env.BILD || '';
       pr(`${n}: keine Skriptfehler`, js.length === 0, js.join(' | ').slice(0, 200));
       await c.close();
     }
-    for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => fs.readFileSync(path.join(W, d, x), 'utf8').includes('app.js?build=0.31.3.6-r183-pruefung-dreizehn')));
+    for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => fs.readFileSync(path.join(W, d, x), 'utf8').includes('app.js?build=0.31.3.6-r184-pruefung-vierzehn')));
   } finally { await b.close(); s.close(); }
   console.log(f ? `FEHLER: ${f}` : 'PASS kasse-plus-zeichen'); process.exit(f ? 1 : 0);
 })();

@@ -93,8 +93,8 @@
       'kc_sync_problem_buchungen_v1',     // vom Kassen-PC abgelehnte Buchungen (KC-NACHREICHEN-OHNE-STAU), ebenfalls Klartext
       'kc_voucher_gemeldet_v1',
       'kc_closings_gemeldet_v1',
-      'kc_time_clock_events_v1', 'kc_time_clock_gemeldet_v1', 'kc_time_clock_people_v1',
-      'kc_vouchers_v1', 'kc_ausverkauft_v1', 'kc_bargeld_uebergaben_v1',
+      'kc_time_clock_events_v1', 'kc_time_clock_events_schulung_v1', 'kc_time_clock_gemeldet_v1', 'kc_time_clock_people_v1',
+      'kc_vouchers_v1', 'kc_ausverkauft_v1', 'kc_ausverkauft_schulung_v1', 'kc_bargeld_uebergaben_v1',
       ...NACHTRAG_R141,
     ].forEach((schluessel) => { try { localStorage.removeItem(schluessel); } catch (e) { /* ignorieren */ } });
     // r183: auch die aufgehobenen Kopien beschädigter Kassendaten samt Vermerk – sie enthalten dieselben Zahlen im Klartext
