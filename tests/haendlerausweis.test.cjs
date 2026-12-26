@@ -48,6 +48,7 @@ async function close(page){await page.evaluate(()=>{document.querySelectorAll('d
  await managerUnit();await new Promise(r=>server.listen(0,'127.0.0.1',r));const port=server.address().port;
  const browser=await chromium.launch({...(process.env.CHROME_CHANNEL?{channel:process.env.CHROME_CHANNEL}:{}),headless:true});
  try{
+ let echtesPaket=null; // r187 (KC-SCHULUNG-SENDET-NICHT): Der Übungs-Manager darf nichts senden. Die Übungskasse bekommt deshalb das echte Paket.
  for(const prefix of ['', 'schulung/']){
   // Echte Manageroberfläche: Club-Abfrage ersetzen, dann den echten Sendeknopf betätigen.
   const mc=await ohneUebungszwang(browser.newContext({serviceWorkers:'block'})),mp=await mc.newPage();let paket=null;
@@ -58,8 +59,14 @@ async function close(page){await page.evaluate(()=>{document.querySelectorAll('d
   await mp.goto(`http://127.0.0.1:${port}/${prefix}pc-manager/index.html`);
   await mp.waitForFunction(()=>window.KCHaendlerausweiseManager&&window.settings&&typeof requireAuth==='function');
   await mp.evaluate(rows=>{window.KCSupabase={istAngemeldet:()=>true,rufeTabelleAuf:async()=>rows};managerUnlocked=true;document.getElementById('masterDataPushBtn').click();},rows);
+  if(prefix){
+   await mp.waitForFunction(()=>window.KCSchulungSchreibsperre.gesperrt().some(g=>g.art==='Stammdaten an die Kassen'));await mp.waitForTimeout(500);
+   test(prefix+' Übungs-Manager sendet die Ausweisliste NICHT und meldet kein „Gesendet“',paket===null&&!(await mp.textContent('#masterDataPushStatus')).includes('Gesendet'));
+   paket=echtesPaket;
+  }else{
   await mp.waitForFunction(()=>document.getElementById('masterDataPushStatus').textContent.includes('Gesendet'));
-  test((prefix||'Produktion/')+' Manager sendet vollständige Ausweisliste im Stammdatenpaket',paket?.settings?.haendlerausweise?.ausweise?.length===2&&paket.settings.haendlerausweise.ausweise[1].gesperrt===true);
+  test('Produktion/ Manager sendet vollständige Ausweisliste im Stammdatenpaket',paket?.settings?.haendlerausweise?.ausweise?.length===2&&paket.settings.haendlerausweise.ausweise[1].gesperrt===true);echtesPaket=paket;
+  }
   await mc.close();
   const ctx=await ohneUebungszwang(browser.newContext({viewport:{width:1366,height:900},serviceWorkers:'block'})),page=await ctx.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));

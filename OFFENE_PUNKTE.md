@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 26.12.2026, Programmstand in diesem Repo: r186** (`0.31.3.6-r186-pruefung-sechzehn`, noch nicht eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 26.12.2026, Programmstand in diesem Repo: r188** (`0.31.3.6-r188-korb-zoom`, enthält r187; beide noch nicht eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -38,11 +38,16 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r185: 4 Korrekturen aus der fünfzehnten Prüfung (Übung und Echtbetrieb getrennt), jeder Fund einzeln behoben und geprüft. Einzelheiten: `PRUEFUNG_FUENFZEHN.md`
 - [x] r185 eingespielt (PR #278, 26.12.)
 - [x] r186: 7 Korrekturen aus der sechzehnten Prüfung (Übung ändert echte Kasse und echten PC-Manager nicht mehr), jeder Fund mit eigenem Dauertest. Einzelheiten: `PRUEFUNG_SECHZEHN.md`
-- [ ] r186 einspielen
+- [x] r186 eingespielt (PR #279, 26.12.)
 - [ ] Am Stand prüfen (r186): Trainingsknopf ein, Artikel in den Bon, Training aus – der Bon wird noch als Übung beendet; das Schulungsvideo ansehen, danach bucht die echte Kasse echt
 - [ ] Zu Hause prüfen (r186): Schulungskasse über die Internetadresse öffnen, dort einen Preis ändern – der PC-Manager und die Kasse unter derselben Adresse behalten den alten Preis
 - [ ] PC-Manager unter der Internetadresse ansehen, falls dort je der Schulungs-PC-Manager geöffnet wurde: Stehen dort Vorführdaten (6.395 Buchungen)? Dann Vollsicherung, danach „Vorführdaten entfernen“ (`PRUEFUNG_SECHZEHN.md`, Fund 7)
-- [ ] Entscheiden: Aufträge an den Manager-Dienst (Fernbefehle, Nachrichten an Kassen) aus dem Schulungs-PC-Manager sperren? TV-Designer dort trennen?
+- [x] r187 (Betreiber 26.12.: sperren): Schulungs-PC-Manager und Money Butler der Schulung senden nichts mehr an Kassen, Stand und Vereinsdatenbank; TV-Designer der Schulung mit eigener Ablage. Einzelheiten: `PRUEFUNG_SCHULUNG_SENDET.md`
+- [x] r188 (Betreiber 26.12.: Warenkorb-Zoom): Lupe links in der GESAMT-Zeile, Taste NORMAL zurück; Gesamtbetrag im Hochformat nicht mehr abgeschnitten. Einzelheiten: `KASSE_KORB_ZOOM.md`
+- [ ] r187 und r188 zusammen einspielen
+- [ ] Am Stand-Tablet ansehen (r188): Lupe antippen, Menge ändern, NORMAL; im Hochformat Bon mit Spirituose – Gesamtbetrag ganz zu lesen
+- [ ] Zu Hause prüfen (r187): im Schulungs-PC-Manager den TV-Designer öffnen, etwas ändern und speichern – der echte TV-Designer unter derselben Adresse behält seine Präsentation
+- [ ] Echten TV-Designer unter der Internetadresse ansehen, falls dort je in der Schulung geübt wurde (vor r187 ersetzte eine geübte Präsentation die echte; „Projektstände“ ansehen)
 - [ ] Artikel, Preise und Bonkopf an Geräten ansehen, auf denen Schulungskasse und Kasse unter der Internetadresse benutzt wurden (vor r186 galten geübte Änderungen auch echt)
 - [ ] Am Stand prüfen (r185): mit dem Trainingsknopf Wechselgeld per Kurzcode einbuchen und einen Artikel auf „Ausverkauft“ setzen – nach dem Ausschalten ist beides in der echten Kasse nicht zu sehen
 - [ ] Ursache klären: Umschalten auf ein Update dauert im Browser selten bis zu fünf Minuten (Test `r176-update-atomar` dann rot)

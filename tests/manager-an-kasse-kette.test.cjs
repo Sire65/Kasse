@@ -15,6 +15,7 @@ const ENGINE=process.env.E||'chromium',PORT=Number(process.env.P||8972);
 const ohneLaerm=js=>js.filter(x=>!/access control|kc-sync|Load failed|Failed to fetch|127\.0\.0\.1:4739|ERR_|net::/.test(x));
 (async()=>{await new Promise(r=>s.listen(PORT,r));const b=await pw[ENGINE].launch();
 try{
+let echtesPaket=null; // r187 (KC-SCHULUNG-SENDET-NICHT): Der Übungs-Manager darf nichts senden. Die Übungskasse bekommt deshalb das echte Paket.
 for(const [mgr,kasse] of [['pc-manager','pos'],['schulung/pc-manager','schulung/pos']]){
  // 1. PC-Manager: Preis aendern, Stammdaten senden, Paket abfangen
  const mctx=await b.newContext({viewport:{width:1400,height:900}});const m=await mctx.newPage();const mjs=[];m.on('pageerror',e=>mjs.push(e.message));
@@ -24,8 +25,15 @@ for(const [mgr,kasse] of [['pc-manager','pos'],['schulung/pc-manager','schulung/
  await m.goto(`http://127.0.0.1:${PORT}/Kasse/${mgr}/index.html`);await m.waitForTimeout(3500);
  await m.evaluate(()=>{const i=articles.findIndex(a=>a.id==='grot');loadArticle(i);el('aPrice').value='3.70';document.querySelector('#articleToolbar button[data-cmd="save"]').click()});
  await m.evaluate(()=>{managerUnlocked=true;document.getElementById('masterDataPushBtn').click()});
- for(let i=0;i<40&&!paket;i++)await m.waitForTimeout(150);
+ const uebung=mgr.startsWith('schulung/');
+ if(uebung)await m.waitForFunction(()=>window.KCSchulungSchreibsperre.gesperrt().some(g=>g.art==='Stammdaten an die Kassen'),null,{timeout:6000}).catch(()=>{});
+ for(let i=0;i<(uebung?4:40)&&!paket;i++)await m.waitForTimeout(150);
  const n0=`${ENGINE} ${mgr}`;
+ if(uebung){
+  const zu=await m.evaluate(()=>window.KCSchulungSchreibsperre.gesperrt().some(g=>g.art==='Stammdaten an die Kassen'));
+  pr(`${n0}: „Stammdaten senden“ ist gesperrt, es kommt kein Paket an`,zu&&paket===null&&!!echtesPaket);
+  paket=echtesPaket;
+ }else echtesPaket=paket;
  pr(`${n0}: „Stammdaten senden“ liefert ein Paket`,!!paket&&Array.isArray(paket.articles)&&paket.articles.length>10,paket?paket.articles.length+' Artikel':'kein Paket');
  pr(`${n0}: keine JS-Fehler`,!ohneLaerm(mjs).length,mjs.join('|').slice(0,200));
  const glas=paket?['grot','gweiss','eier','apfel','roterfeger'].map(id=>(paket.articles.find(x=>x.id===id)||{}).depositComponents||[]).map(d=>d.reduce((s,k)=>s+Number(k.price||0),0)):[];

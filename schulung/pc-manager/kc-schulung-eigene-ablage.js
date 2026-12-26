@@ -1,5 +1,5 @@
 // KC Schulungs-Manager – eigene Ablage (KC-SCHULUNGS-MANAGER-EIGENE-ABLAGE, r186, 26.12.2026, sechzehnte Prüfung)
-// VERSION 1.0.0
+// VERSION 1.1.0
 //
 // Befund: Schulungs-Manager und echter PC-Manager liegen unter derselben Adresse und teilen sich damit den Browser-Speicher.
 // Ein geübter Preis, eine geübte Vereinsangabe oder eine zum Üben eingespielte Sicherung standen danach im echten PC-Manager.
@@ -8,27 +8,42 @@
 //   - Lesen: was in diesem Fenster geübt wurde, sonst der Stand des echten PC-Managers (Übung beginnt mit echten Artikeln).
 //   - Schreiben und Löschen: nur in die Ablage dieses Fensters (sessionStorage). Sie übersteht das Neuladen und endet mit dem Fenster.
 //     So belegt die Übung auch keinen Platz im Speicher des echten PC-Managers.
-//   - Gemeinsam bleiben nur Anmeldung, Fenster-Abgleich, Geräteinstanz und der TV-Designer (eigene Fenster, siehe GEMEINSAM).
+//   - Gemeinsam bleiben nur Anmeldung, Fenster-Abgleich und Geräteinstanz (siehe GEMEINSAM).
+//   - r187 (KC-SCHULUNG-TV-EIGENE-ABLAGE): Auch TV-Designer, TV-Vorführung und Money Butler der Schulung laden diese Datei. Der Money Butler
+//     läuft als Rahmen im selben Fenster und teilt dessen Ablage. TV-Designer und Vorführung sind eigene Fenster: Sie benutzen die
+//     Ablage des Fensters, das sie geöffnet hat, damit die Übersicht im Schulungs-Manager das Geübte zeigt. Eine Kopie bleibt im
+//     eigenen Fenster, falls das andere geschlossen wird.
 // Muss VOR allen Modulen geladen werden, die den Speicher benutzen. Diese Datei gibt es nur unter schulung/pc-manager/.
 (function (global) {
   'use strict';
   if (global.KCSchulungEigeneAblage) return;
-  const VERSION = '1.0.0', VOR = 'kcUebung:';
-  const GEMEINSAM = new Set(['kc_manager_supabase_session_v1', 'kc_manager_fenster_v1', 'kc_manager_datenfluss_instanz_v1', 'kc-tv-share-mode']);
-  const istGemeinsam = (k) => GEMEINSAM.has(k) || k.startsWith('fs3.');
+  const VERSION = '1.1.0', VOR = 'kcUebung:';
+  const GEMEINSAM = new Set(['kc_manager_supabase_session_v1', 'kc_manager_fenster_v1', 'kc_manager_datenfluss_instanz_v1']);
+  const istGemeinsam = (k) => GEMEINSAM.has(k);
   const echt = global.localStorage, eigen = global.sessionStorage, P = global.Storage.prototype;
+  // Ablage des Übungsfensters, das dieses geöffnet hat (null: keins, geschlossen, fremd oder gerade beim Laden)
+  const vomOeffner = () => { try { const o = global.opener; return o && !o.closed && o.KCSchulungEigeneAblage && o.KCSchulungEigeneAblage.getrennt() ? o.localStorage : null; } catch (e) { return null; } };
   // Wert in der eigenen Ablage: „=“ + Inhalt, oder „-“ für „hier gelöscht“.
   const lies = (k) => {
+    const o = istGemeinsam(k) ? null : vomOeffner(); if (o) return o.getItem(k);
     if (!istGemeinsam(k)) { const w = P.getItem.call(eigen, VOR + k); if (w !== null) return w[0] === '=' ? w.slice(1) : null; }
     return P.getItem.call(echt, k);
   };
-  const schreibe = (k, v) => { if (istGemeinsam(k)) P.setItem.call(echt, k, v); else P.setItem.call(eigen, VOR + k, '=' + v); };
+  const schreibe = (k, v) => {
+    if (istGemeinsam(k)) return P.setItem.call(echt, k, v);
+    const o = vomOeffner(); if (!o) return P.setItem.call(eigen, VOR + k, '=' + v);
+    o.setItem(k, v);
+    try { P.setItem.call(eigen, VOR + k, '=' + v); } catch (e) { P.removeItem.call(eigen, VOR + k); } // Kopie: ohne Platz lieber keine als eine alte
+    return undefined;
+  };
   const loesche = (k) => {
     if (istGemeinsam(k)) return P.removeItem.call(echt, k);
+    const o = vomOeffner(); if (o) o.removeItem(k);
     if (P.getItem.call(echt, k) !== null) P.setItem.call(eigen, VOR + k, '-'); else P.removeItem.call(eigen, VOR + k);
     return undefined;
   };
   const namen = () => {
+    const o = vomOeffner(); if (o) { const k = []; for (let i = 0; i < o.length; i++) k.push(o.key(i)); return k; }
     const n = new Set(Object.keys(echt));
     Object.keys(eigen).forEach((x) => { if (x.startsWith(VOR)) n.add(x.slice(VOR.length)); });
     return [...n].filter((k) => lies(k) !== null);

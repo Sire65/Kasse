@@ -1,0 +1,35 @@
+/* KC-KASSE-KORB-ZOOM (r188, 26.12.2026) – siehe kc-korb-zoom.js und KASSE_KORB_ZOOM.md */
+
+/* 1) Die Lupe: links in der GESAMT-Zeile. Nur im heutigen Aufbau (Bereich „bon“). */
+#kcKorbZoomBtn { display: none; }
+.kc-bereich.bon #kcKorbZoomBtn { display: flex; align-items: center; justify-content: center; flex: 0 0 auto; box-sizing: border-box; min-width: 48px; width: auto; height: 46px; min-height: 46px; margin: 0 10px 0 0; padding: 0 8px; border: 2px solid #0b5cab; border-radius: 11px; background: #fff; color: #0b5cab; font: 800 17px/1 system-ui, "Segoe UI", Arial, sans-serif; cursor: pointer; touch-action: manipulation; order: -1; }
+.kc-bereich.bon #kcKorbZoomBtn svg { width: 28px; height: 28px; display: block; flex: none; pointer-events: none; }
+.kc-bereich.bon #kcKorbZoomBtn b { display: none; margin-left: 6px; pointer-events: none; }
+.kc-bereich.bon #kcKorbZoomBtn:disabled { opacity: .35; cursor: default; }
+body.kc-korb-zoom .kc-bereich.bon #kcKorbZoomBtn { background: #0b5cab; color: #fff; }
+body.kc-korb-zoom .kc-bereich.bon #kcKorbZoomBtn b { display: inline; }
+body.kc-korb-zoom .kc-bereich.bon #kcKorbZoomBtn .kc-kz-plus { display: none; }
+
+/* 2) Großer Warenkorb. Lage kommt aus kc-korb-zoom.js. Unter Trainings-Ebene (50), Zeitbalken (55), Mengenfenster (60). */
+body.kc-korb-zoom .kc-bereich.bon { position: fixed !important; z-index: 48 !important; margin: 0 !important; max-width: none !important; max-height: none !important; box-shadow: 0 6px 26px rgba(7, 17, 31, .5) !important; }
+body.kc-korb-zoom.kc-training .kc-bereich.bon { box-shadow: inset 0 0 0 4px #f97316, 0 6px 26px rgba(7, 17, 31, .5) !important; }
+body.kc-korb-zoom .kc-bereich.gruppen, body.kc-korb-zoom .kc-bereich.artikel { visibility: hidden; }
+/* zoom an den Zeilen, nicht an der Liste: Zeitbalken und Mengenfenster messen die Liste */
+body.kc-korb-zoom .kc-bereich.bon #cartList > .cart-row { zoom: 1.35; grid-template-columns: minmax(0, 1fr) 40px 44px 108px 78px 36px !important; }
+body.kc-korb-zoom .kc-bereich.bon #cartList .qty-box { grid-template-columns: 36px 32px 36px !important; }
+body.kc-korb-zoom .kc-bereich.bon #cartList .qty-box button { width: 36px !important; height: 34px !important; min-height: 34px !important; }
+body.kc-korb-zoom .kc-bereich.bon #cartList .delete-row { width: 34px !important; height: 34px !important; min-height: 34px !important; }
+body.kc-korb-zoom .kc-bereich.bon #cartList .cart-name > strong { white-space: normal !important; }
+/* Breiter Bildschirm: Preis je Stück und Pfand neben dem Namen, dadurch passen mehr Zeilen */
+body.kc-korb-zoom-breit .kc-bereich.bon #cartList > .cart-row { min-height: 45px !important; padding-top: 2px !important; padding-bottom: 2px !important; grid-template-rows: auto !important; align-items: center !important; }
+body.kc-korb-zoom-breit .kc-bereich.bon #cartList > .cart-row > * { grid-row: 1 !important; align-self: center !important; margin-top: 0 !important; margin-bottom: 0 !important; }
+body.kc-korb-zoom-breit .kc-bereich.bon #cartList .half-portion-button { height: 38px !important; min-height: 0 !important; }
+body.kc-korb-zoom-breit .kc-bereich.bon #cartList .cart-row > .cart-name { display: flex !important; flex-wrap: wrap; align-items: baseline; column-gap: 14px; position: static !important; height: auto !important; }
+
+/* 3) Schmale GESAMT-Zeile: Der Betrag muss immer ganz zu lesen sein. Stufen setzt kc-korb-zoom.js nach Messung. */
+.cart-summary.kc-gt-eng1 #kcAlterHinweis.kc-alter-18 { font-size: 0; margin-left: 4px; padding: 2px 6px; border-radius: 8px; line-height: 1; }
+.cart-summary.kc-gt-eng1 #kcAlterHinweis.kc-alter-18::after { content: "18+"; font-size: 18px; }
+.cart-summary.kc-gt-eng2 #grandTotalLabel { display: none !important; }
+body.kc-training .cart-summary.kc-gt-eng2 #grandTotalLabel { display: block !important; }
+body.kc-training .cart-summary.kc-gt-eng2 #grandTotalLabel::before { content: "🎓" !important; }
+.cart-summary.kc-gt-eng3 #grandTotal { font-size: 26px !important; }
