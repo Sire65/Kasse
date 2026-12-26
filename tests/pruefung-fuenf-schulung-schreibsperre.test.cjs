@@ -1,7 +1,7 @@
 /* r157 (22.12.2026) – Korrektur M18 aus PRUEFUNG_FUENF.md. Aufruf: node tests/pruefung-fuenf-schulung-schreibsperre.test.cjs
  * Der Schulungs-Manager schreibt nichts mehr in die Vereinsdatenbank (Supabase/REST-Server): Eine Sperre an einer Stelle
  * (kc-schulung-schreibsperre.js, erstes Skript) lehnt schreibende Aufrufe an fremde https-Adressen ehrlich ab (403), außer
- * Anmeldung und lesenden Funktionen. Lesen und der eigene Manager-Dienst bleiben. Titel und Kopf zeigen „SCHULUNG“.
+ * Anmeldung und lesenden Funktionen. Lesen bleibt. Aufträge an den Manager-Dienst sind seit r187 ebenfalls gesperrt. Titel und Kopf zeigen „SCHULUNG“.
  * Der echte PC-Manager bleibt unverändert. Netz zur Datenbank wird abgefangen – es geht nichts hinaus. */
 'use strict';
 const { chromium } = require('playwright');
@@ -14,7 +14,7 @@ const lies = (f) => fs.readFileSync(path.join(W, f), 'utf8');
 console.log('— Quelltext und Einbindung —');
 const h = lies('schulung/pc-manager/index.html'), echt = lies('pc-manager/index.html');
 const ersteSkript = (x) => (/<script\b[^>]*src="([^"]+)"/.exec(x) || [])[1];
-pr('Schulung: Sperre ist das erste Skript', ersteSkript(h) === 'kc-schulung-schreibsperre.js?build=1.0.0', ersteSkript(h));
+pr('Schulung: Sperre ist das erste Skript', ersteSkript(h) === 'kc-schulung-schreibsperre.js?build=1.1.0', ersteSkript(h));
 pr('Schulung: Titel beginnt mit SCHULUNG', /<title>SCHULUNG · /.test(h));
 pr('Echter PC-Manager: keine Sperre, Titel unverändert', !fs.existsSync(path.join(W, 'pc-manager/kc-schulung-schreibsperre.js')) && !echt.includes('kc-schulung-schreibsperre') && echt.includes('<title>KC MarktKasse · PC-Manager</title>'));
 pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-fuenf-schulung-schreibsperre.test.cjs'));
@@ -67,7 +67,7 @@ pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-mar
     pr('Lesen bleibt möglich', r.lesen.s === 200);
     pr('Anmeldung bleibt möglich', r.anmelden.s === 200);
     pr('Lesende Funktion (kc_pcm_tabellen) bleibt möglich', r.rpcLesen.s === 200);
-    pr('Eigener Manager-Dienst und Seite selbst unberührt', r.dienst === null && r.selbst === null);
+    pr('Auftrag an den Manager-Dienst gesperrt (r187), Seite selbst unberührt', !!r.dienst && r.dienst.ziel === 'dienst' && r.selbst === null, JSON.stringify(r.dienst));
     pr('Gesperrte Aufrufe kamen nie im Netz an', !draussen.some((x) => /kc_manager_serving_materials|kc_manager_recipe_serving|kc_manager_state_sections|kc_manager_save_recipe|kc_irgendwas_neues|kicc-program-heartbeat|sync\/push/.test(x)), draussen.filter((x) => !x.startsWith('GET')).slice(0, 4).join(' | '));
     pr('Sichtbarer Hinweis auf der Seite, Liste der Sperren geführt', r.meldung === true && r.liste >= 7, `${r.meldung} / ${r.liste}`);
     pr('keine Skriptfehler', js.length === 0, js.slice(0, 2).join(' | '));

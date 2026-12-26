@@ -345,3 +345,5 @@ jobs:
         run: |
           node tests/pruefung-sechzehn-kasse.test.cjs
           node tests/pruefung-sechzehn-manager.test.cjs
+      - name: Schulung sendet nichts und hat eine eigene TV-Ablage (r187)
+        run: node tests/schulung-sendet-nicht.test.cjs
