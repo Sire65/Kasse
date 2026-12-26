@@ -106,11 +106,19 @@ const DEFAULT_PRODUCTS=[
 // JSON oder falsche Art), startete die Kasse gar nicht (weißer Bildschirm). Jetzt startet sie mit den Standardwerten dieses Eintrags,
 // hebt den beschädigten Inhalt unter "<Name>__beschaedigt" auf und sagt es deutlich - nie stillschweigend. Bons sind davon getrennt.
 const KC_SPEICHER_SCHADEN=[];
+// KC-NEBENDATEN-BESCHAEDIGT (r184, vierzehnte Prüfung): Ein beschädigtes Anzeigeprofil oder ein leerer Eintrag in Artikeln/Warengruppen
+// verhinderte den Start; ein beschädigter Merker brach den Start mittendrin ab - verkaufen ging, X-Bericht und Abschluss nicht mehr.
+// Listen werden jetzt auch Eintrag für Eintrag geprüft, Nebendaten laufen über denselben Schutz (Kopie aufgehoben, Meldung).
+// art: "liste" = Liste von Datensätzen, "werte" = Liste einfacher Werte (z. B. Kennungen), "objekt" = Einstellungen.
 function kcLagerLesen(key,art){
   const roh=localStorage.getItem(key);if(roh===null||roh==="")return null;
   let v;try{v=JSON.parse(roh)}catch(e){v=undefined}
-  const passt=v===null||(art==="liste"?Array.isArray(v):(!!v&&typeof v==="object"&&!Array.isArray(v)));
+  const passt=v===null||(art==="liste"||art==="werte"?Array.isArray(v):(!!v&&typeof v==="object"&&!Array.isArray(v)));
   if(v===undefined||!passt){KC_SPEICHER_SCHADEN.push(key);try{localStorage.setItem(key+"__beschaedigt",roh)}catch(e){console.warn("Beschädigter Speicher nicht aufgehoben",key)}return null}
+  if(Array.isArray(v)){
+    const heil=v.filter(x=>x!==null&&x!==undefined&&(art==="werte"||(typeof x==="object"&&!Array.isArray(x))));
+    if(heil.length!==v.length){KC_SPEICHER_SCHADEN.push(key);try{localStorage.setItem(key+"__beschaedigt",roh)}catch(e){console.warn("Beschädigter Speicher nicht aufgehoben",key)}return heil.length?heil:null}
+  }
   return v;
 }
 // KC-GELDABLAGE-BESCHAEDIGT (r182, zwölfte Prüfung): Die Warnung galt nur für Stammdaten. War eine Geld-Ablage beschädigt (Trinkgeld,
@@ -150,16 +158,26 @@ Object.keys(KC_GELD_ABLAGEN).forEach(key=>{try{
   }catch(e){console.warn("Beschädigte Geld-Ablage nicht aufgehoben",key)}
 }catch(e){/* Speicher nicht lesbar - die Kasse meldet das an anderer Stelle */}});
 Object.keys(kcSchadenOffen()).forEach(k=>{if(KC_GELD_ABLAGEN[k]&&!KC_GELD_SCHADEN.includes(k))KC_GELD_SCHADEN.push(k)});
+// KC-NEBENDATEN-BESCHAEDIGT: was die Kasse beim Start nicht selbst liest, wird hier einmal geprüft, damit ein Schaden gemeldet wird.
+const KC_NEBENDATEN={kc_pos_display_profile_v014:"Anzeigeprofil (es werden alle Artikel gezeigt)",kc_offer_overrides_v100:"von Hand gestartete Angebote",kc_admin_audit_v017:"Verwaltungsprotokoll",kc_admin_changes_v017:"Änderungsprotokoll",kc_cash_import_audit:"Protokoll der Bargeld-Übernahmen",kc_cash_used_transfers:"Merkliste eingelesener Bargeld-Übergaben",kc_pos_exchange_used:"Merkliste eingelesener Austauschpakete",kc_account_master_v029:"Kundenkonten",kc_account_events_v029:"Buchungen auf Kundenkonten",kc_account_invoices_v029:"Rechnungen zu Kundenkonten"};
+["kc_admin_audit_v017","kc_admin_changes_v017","kc_cash_import_audit","kc_account_master_v029","kc_account_events_v029","kc_account_invoices_v029"].forEach(k=>kcLagerLesen(k,"liste"));
+["kc_cash_used_transfers","kc_pos_exchange_used"].forEach(k=>kcLagerLesen(k,"werte"));
 const kcSpeicherSchadenMelden=()=>setTimeout(()=>{
   if(KC_GELD_SCHADEN.length){
     const text=`Gespeicherte Kassendaten waren beschädigt: ${KC_GELD_SCHADEN.map(k=>KC_GELD_ABLAGEN[k]).join(", ")}. Diese Angaben fehlen jetzt in X-Bericht und Tagesabschluss. Bitte NICHT abschließen und den Kassenwart holen (Sicherung zurückspielen). Bons sind davon nicht betroffen.`;
     try{setSystemHint(text,"warn")}catch(e){}
     try{showMessage("Kassendaten beschädigt","",text)}catch(e){console.error(text)}
   }
-  if(!KC_SPEICHER_SCHADEN.length)return;
+  const neben=[...new Set(KC_SPEICHER_SCHADEN.filter(k=>KC_NEBENDATEN[k]).map(k=>KC_NEBENDATEN[k]))],stamm=KC_SPEICHER_SCHADEN.filter(k=>!KC_NEBENDATEN[k]);
+  if(neben.length){
+    const text=`Gespeicherte Nebendaten waren beschädigt: ${neben.join(", ")}. Die Kasse läuft weiter, das Beschädigte ist aufgehoben. Bons und Bargeld sind davon nicht betroffen. Bitte dem Kassenwart sagen.`;
+    try{setSystemHint(text,"warn")}catch(e){}
+    if(!KC_GELD_SCHADEN.length&&!stamm.length)try{showMessage("Nebendaten beschädigt","",text)}catch(e){console.error(text)}
+  }
+  if(!stamm.length)return;
   const worte={kc_products_v050:"Artikel",kc_groups_v050:"Warengruppen",kc_packages_v100:"Kombi-Pakete",kc_offers_v100:"Angebote",kc_master_v040:"Einstellungen der Kasse",kc_master_v030:"Einstellungen der Kasse"};
-  const was=[...new Set(KC_SPEICHER_SCHADEN.map(k=>worte[k]||k))].join(", ");
-  const text=`Gespeicherte Daten waren beschädigt: ${was}. Die Kasse läuft dafür mit Standardwerten. Bitte Stammdaten vom Kassen-PC neu holen und Preise prüfen, bevor kassiert wird.`;
+  const was=[...new Set(stamm.map(k=>worte[k]||k))].join(", ");
+  const text=`Gespeicherte Daten waren beschädigt: ${was}. Die Kasse läuft dafür mit Standardwerten bzw. ohne die beschädigten Einträge. Bitte Stammdaten vom Kassen-PC neu holen und Preise prüfen, bevor kassiert wird.`;
   try{setSystemHint(text,"warn")}catch(e){}
   try{showMessage("Speicher beschädigt","",text)}catch(e){console.error(text)}
 },1200);
@@ -620,7 +638,7 @@ const DEFAULT_OFFERS=[
   startDate:"",endDate:"",startTime:"17:00",endTime:"18:00",weekdays:[1,2,3,4,5,6,0],active:false,manualStart:true,note:"Vorlage – die Happy Hour wird im PC-Manager gepflegt."}
 ];
 let OFFERS=kcLagerLesen(OFFER_STORAGE_KEY,"liste")||DEFAULT_OFFERS;
-let OFFER_OVERRIDES=JSON.parse(localStorage.getItem(OFFER_OVERRIDE_KEY)||"null")||{};
+let OFFER_OVERRIDES=kcLagerLesen(OFFER_OVERRIDE_KEY,"objekt")||{};
 let lastOfferRuntimeSignature="";
 function saveOffers(){localStorage.setItem(OFFER_STORAGE_KEY,JSON.stringify(OFFERS))}
 function saveOfferOverrides(){localStorage.setItem(OFFER_OVERRIDE_KEY,JSON.stringify(OFFER_OVERRIDES))}
@@ -705,7 +723,7 @@ if(kcKassennameAbgleichen())saveMaster();
 window.__kcPinLockEnabled=state.master.pinLockEnabled!==false;
 const KC_EMBEDDED_TRAINING=new URLSearchParams(location.search).get("embeddedTraining")==="1";
 const DISPLAY_PROFILE_KEY="kc_pos_display_profile_v014";
-let displayProfile=JSON.parse(localStorage.getItem(DISPLAY_PROFILE_KEY)||"null")||{groupIds:[],productIds:[]};
+let displayProfile=kcLagerLesen(DISPLAY_PROFILE_KEY,"objekt")||{groupIds:[],productIds:[]};
 const isActiveRecord=record=>record?.active!==false;
 function normalizeDisplayProfile(){
   const activeGroups=GROUPS.filter(isActiveRecord).map(g=>g.id);
@@ -870,7 +888,7 @@ const CLOSING_KEY=KC_UEBUNG_FEST?"kc_closings_schulung":"kc_closings";
 const TUV_REPORT_KEY="kc_tuv_last_v018";
 const toCents=value=>Math.round(Number(value||0)*100);
 const fromCents=value=>Number(value||0)/100;
-function safeArray(key){try{const value=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(value)?value:[]}catch{return []}}
+function safeArray(key){try{const value=JSON.parse(localStorage.getItem(key)||"[]");return Array.isArray(value)?value.filter(x=>x!==null&&x!==undefined):[]}catch{return []}}
 function safeText(value,max=300){return String(value??"").replace(/[<>"'\u0000-\u001f]/g,"").trim().slice(0,max)}
 function safeId(value,fallback){const id=String(value??"").replace(/[^A-Za-z0-9._:-]/g,"-").slice(0,80);return id||fallback}
 function safeImage(value){const image=String(value||"").trim();return /^(assets\/[A-Za-z0-9._/-]+|data:image\/(png|jpeg|webp|gif);base64,)/i.test(image)?image:"assets/logo.webp"}
@@ -1054,8 +1072,8 @@ let adminSession=null,adminNavigationInProgress=false,adminFailedAttempts=adminS
 function adminSperreMerken(){try{localStorage.setItem(ADMIN_SPERRE_KEY,JSON.stringify({versuche:adminFailedAttempts,bis:adminLockedUntil,stufe:adminSperrStufe}))}catch{}}
 function adminSperreZurueck(){adminFailedAttempts=0;adminLockedUntil=0;adminSperrStufe=0;try{localStorage.removeItem(ADMIN_SPERRE_KEY)}catch{}}
 const cloneData=value=>value==null?value:JSON.parse(JSON.stringify(value));
-function adminAudit(){return JSON.parse(localStorage.getItem(ADMIN_AUDIT_KEY)||"[]")}
-function adminChanges(){return JSON.parse(localStorage.getItem(ADMIN_CHANGES_KEY)||"[]")}
+function adminAudit(){return kcLagerLesen(ADMIN_AUDIT_KEY,"liste")||[]}
+function adminChanges(){return kcLagerLesen(ADMIN_CHANGES_KEY,"liste")||[]}
 function appendAdminAudit(action,result,details={}){
   const event={auditId:crypto.randomUUID(),time:new Date().toISOString(),registerId:state.master.registerId,registerName:state.master.registerName,sessionId:adminSession?.sessionId||null,actor:adminSession?.actor||details.actor||"Unbekannt",role:state.role||"cashier",loginMethod:adminSession?.loginMethod||details.loginMethod||null,action,result,credentialId:adminSession?.credentialId||details.credentialId||null,details:details.message||null};
   const rows=adminAudit();rows.push(event);localStorage.setItem(ADMIN_AUDIT_KEY,JSON.stringify(rows.slice(-2000)));
@@ -3676,7 +3694,7 @@ function rebuildDailyPackages(){
 }
 function initializeSmartPackages(){
   PACKAGES=PACKAGES.map(sanitizePackage);savePackages();fillPackageSelectors();renderPackageTable();
-  const ai=JSON.parse(localStorage.getItem(PACKAGE_AI_STATE_KEY)||"{}"),today=new Date().toISOString().slice(0,10);
+  const ai=kcRead(PACKAGE_AI_STATE_KEY,{}),today=new Date().toISOString().slice(0,10);
   if(ai.lastDailyBuild!==today)rebuildDailyPackages();else analyzePackagePairs();
 }
 el("packageNewBtn")?.addEventListener("click",clearPackageForm);
@@ -3841,12 +3859,12 @@ function buildPosAdminChangeSet(){
 }
 function validatePosExchange(pkg){
   if(pkg?.format==="KC_EXCHANGE_PACKAGE"){
-    const errors=[];if(pkg?.schemaVersion!=="1.0")errors.push("Altes Schema nicht unterstützt");if(posExchangeChecksum(posExchangeChecksumPayload(pkg))!==pkg?.checksum)errors.push("Prüfsumme falsch");const used=JSON.parse(localStorage.getItem(POS_EXCHANGE_USED_KEY)||"[]");if(used.includes(pkg?.packageId))errors.push("Paket bereits importiert");return errors;
+    const errors=[];if(pkg?.schemaVersion!=="1.0")errors.push("Altes Schema nicht unterstützt");if(posExchangeChecksum(posExchangeChecksumPayload(pkg))!==pkg?.checksum)errors.push("Prüfsumme falsch");const used=safeArray(POS_EXCHANGE_USED_KEY);if(used.includes(pkg?.packageId))errors.push("Paket bereits importiert");return errors;
   }
   const errors=KCBExchange.validateEnvelope(pkg,["KCB-CONFIG-1","KCB-EVENT-1"]);
   if(pkg?.integrity?.algorithm!=="KCB-CHECK-1")errors.push("Integritätsverfahren nicht unterstützt");
   if(posExchangeChecksum(posExchangeChecksumPayload(pkg))!==pkg?.integrity?.value)errors.push("Prüfsumme falsch");
-  const used=JSON.parse(localStorage.getItem(POS_EXCHANGE_USED_KEY)||"[]");if(used.includes(pkg?.packageId))errors.push("Paket bereits importiert");
+  const used=safeArray(POS_EXCHANGE_USED_KEY);if(used.includes(pkg?.packageId))errors.push("Paket bereits importiert");
   return errors;
 }
 el("exportKCExchangeSales").onclick=async()=>{
@@ -3887,7 +3905,7 @@ el("importKCExchangeFile").onchange=async e=>{
     if(c.groups)GROUPS=c.groups.map(sanitizeGroup);if(c.articles)PRODUCTS=c.articles.map(sanitizeProduct);if(c.packages)PACKAGES=c.packages.map(sanitizePackage);if(c.offers)OFFERS=c.offers.map(sanitizeOffer);
     if(c.settings)state.master={...state.master,...c.settings};if(c.receipt)state.master.receipt={...state.master.receipt,...c.receipt};
     saveGroups();saveProducts();savePackages();saveOffers();saveMaster();
-    const used=JSON.parse(localStorage.getItem(POS_EXCHANGE_USED_KEY)||"[]");used.push(pkg.packageId);localStorage.setItem(POS_EXCHANGE_USED_KEY,JSON.stringify(used.slice(-500)));
+    const used=safeArray(POS_EXCHANGE_USED_KEY);used.push(pkg.packageId);localStorage.setItem(POS_EXCHANGE_USED_KEY,JSON.stringify(used.slice(-500)));
     renderHeader();renderCategories();renderProducts();renderCart();el("kcExchangePosStatus").textContent=`Importiert: ${pkg.packageId}`;
   }catch(err){el("kcExchangePosStatus").textContent=`Abgelehnt: ${err.message}`}
   e.target.value="";
@@ -4534,7 +4552,7 @@ function cashTransferKey(p){
   return p.transferId||legacyTransferFingerprint(p);
 }
 function recordCashImportAttempt(entry){
-  const audit=JSON.parse(localStorage.getItem("kc_cash_import_audit")||"[]");
+  const audit=safeArray("kc_cash_import_audit");
   audit.push(entry);
   localStorage.setItem("kc_cash_import_audit",JSON.stringify(audit));
 }
@@ -4667,8 +4685,8 @@ function applyCashPayload(text,source="unknown"){
 
   if(sharedScope)p=gemeinsamAnteilAuspacken(p,state.master.registerId);   // r163 (M3)
   const key=cashTransferKey(p);
-  const used=JSON.parse(localStorage.getItem("kc_cash_used_transfers")||"[]");
-  const movements=JSON.parse(localStorage.getItem("kc_cash_movements")||"[]");
+  const used=safeArray("kc_cash_used_transfers");
+  const movements=safeArray("kc_cash_movements");
   // r163 (M3): auch ein gemeinsamer Bestand, der vor r163 unter der ungeteilten Kennung übernommen wurde, gilt als eingelesen
   if(used.includes(key)||movements.some(row=>row.transferId===key)||(sharedScope&&used.includes(p.kassetteTransferId))){
     recordCashImportAttempt({
@@ -7128,7 +7146,12 @@ const KC_ACCOUNT_EVENTS_KEY="kc_account_events_v029";
 const KC_ACCOUNT_INVOICES_KEY="kc_account_invoices_v029";
 const KC_ACCOUNT_SYNC_KEY="kc_account_sync_snapshot_v029";
 let kcSelectedAccountId=null;
-function kcRead(key,fallback=[]){try{return JSON.parse(localStorage.getItem(key)||JSON.stringify(fallback))}catch{return cloneData(fallback)}}
+// KC-NEBENDATEN-BESCHAEDIGT (r184): auch "lesbar, aber falsche Art" (null, Liste statt Einstellungen) gilt als beschädigt
+function kcRead(key,fallback=[]){
+  try{const v=JSON.parse(localStorage.getItem(key)||JSON.stringify(fallback));
+    if(Array.isArray(fallback))return Array.isArray(v)?v.filter(x=>x!==null&&x!==undefined):cloneData(fallback);
+    return v&&typeof v==="object"&&!Array.isArray(v)?v:cloneData(fallback)}catch{return cloneData(fallback)}
+}
 function kcWrite(key,value){localStorage.setItem(key,JSON.stringify(value))}
 function kcSeedAccounts(){
   if(localStorage.getItem(KC_ACCOUNT_KEY))return;

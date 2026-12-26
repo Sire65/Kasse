@@ -67,7 +67,7 @@ const VERWALTUNG = [
       await p.evaluate(() => { const g = document.getElementById('fullscreenGate'); if (g) g.hidden = true; document.querySelectorAll('dialog[open]').forEach((d) => d.close()); });
       // Einhorn ist schon eingestempelt (alte Standardliste, Kennung kc-0007)
       const vorher = await p.evaluate(() => { const ev = [{ id: 'TE1', personId: 'kc-0007', kind: 'in', effectiveAt: new Date().toISOString(), recordedAt: new Date().toISOString(), registerId: 'KASSE-01', source: 'qr' }];
-        localStorage.setItem('kc_time_clock_events_v1', JSON.stringify(ev)); return window.KCTimeClockPOS.personen().find((x) => x.credential === 'KC-0007')?.id; });
+        /* r184: die Schulungskasse führt ihre Übungs-Stempel in einer eigenen Liste */ const fest = window.KC_SCHULUNG_FEST === true; localStorage.setItem(fest ? 'kc_time_clock_events_schulung_v1' : 'kc_time_clock_events_v1', JSON.stringify(fest ? ev.map((x) => ({ ...x, training: true })) : ev)); return window.KCTimeClockPOS.personen().find((x) => x.credential === 'KC-0007')?.id; });
       mitPaket = true;
       await p.reload(); await p.waitForTimeout(3500);
       await p.evaluate(() => { const g = document.getElementById('fullscreenGate'); if (g) g.hidden = true; document.querySelectorAll('dialog[open]').forEach((d) => d.close()); });

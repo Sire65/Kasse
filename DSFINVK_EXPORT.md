@@ -1,6 +1,6 @@
 # Finanzamt-Export (DSFinV-K) im PC-Manager
 
-Feature-ID: **KC-PCM-DSFINVK** · Stand 25.12.2026 · Programmstand r183 (`0.31.3.6-r183-pruefung-dreizehn`)
+Feature-ID: **KC-PCM-DSFINVK** · Stand 26.12.2026 · Programmstand r184 (`0.31.3.6-r184-pruefung-vierzehn`)
 Kern `cores/dsfinvk-export-core/dsfinvk-export-core.js` 1.5.3 · amtliche Vorgabe `dsfinvk-vorgabe-2-4.js` (DSFinV-K 2.4) ·
 PC-Manager `kc-dsfinvk-export.js` 1.2.3 · Status: **DEV** – nicht steuerlich geprüft, keine Aussage zur Ordnungsmäßigkeit
 (1.5.3, r180: ein Rabatt über Ware mit verschiedenen Steuersätzen wird genau so aufgeteilt wie im MwSt-Kern – vorher konnte ein Cent anders zwischen 19 % und 7 % liegen; 1.5.2, r178: ein Bon mit Erstattungen über den Bon verweist in `references.csv` auf die Original-Bons, `REF_NAME` „Reklamation“, und trägt die Notiz „Reklamation zu Bon …“ – KC-REKLAMATION-BEZUG-AM-BON; 1.5.1, r173: Bon-Rabatt nur auf bestimmte Artikel wird bei diesen Artikeln abgezogen; Gutscheinnummer auch aus dem Manager-Speicher; Pfandregel „enthalten“ wie „automatisch“.)

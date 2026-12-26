@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 25.12.2026, Programmstand in diesem Repo: r183** (`0.31.3.6-r183-pruefung-dreizehn`, noch nicht eingespielt; r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 26.12.2026, Programmstand in diesem Repo: r184** (`0.31.3.6-r184-pruefung-vierzehn`, noch nicht eingespielt; r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -32,7 +32,11 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r182: Korrekturen aus der zwölften Prüfung (Kasse und PC-Manager), jeder Fund einzeln behoben und geprüft. Einzelheiten: `PRUEFUNG_ZWOELF.md`
 - [x] r182 eingespielt (PR #275, 25.12.)
 - [x] r183: 5 Korrekturen aus der dreizehnten Prüfung (Kasse und PC-Manager), jeder Fund einzeln behoben und geprüft. Einzelheiten: `PRUEFUNG_DREIZEHN.md`
-- [ ] r183 einspielen
+- [x] r183 eingespielt (PR #276, 25.12.)
+- [x] r184: 4 Korrekturen aus der vierzehnten Prüfung (Kasse und PC-Manager), jeder Fund einzeln behoben und geprüft. Einzelheiten: `PRUEFUNG_VIERZEHN.md`
+- [ ] r184 einspielen
+- [ ] Am Stand prüfen (r184): in der Schulungskasse einen Artikel auf „Ausverkauft“ setzen (echte Kasse verkauft ihn weiter) und Kommen/Gehen üben (erscheint nicht in der Zeiterfassung)
+- [ ] Zeiterfassung im PC-Manager auf Stempel von Schulungstagen vor r184 durchsehen (sie sind nicht gekennzeichnet)
 - [ ] Am Stand prüfen (r183): Übungs-Abschluss in der Schulungskasse (darf im echten PC-Manager nicht erscheinen); geplanter Preis wird bei laufendem PC-Manager zur Uhrzeit gültig; echten Gutschein in der Schulungskasse suchen (kein Storno-Knopf)
 - [ ] Am Stand prüfen (r182): Warengruppe „Speisen“ umbenennen – halbe Portion an der Kasse; Schulungskasse abschließen, danach echte Kasse (Wechselgeld muss noch da sein); Menge 99 → „+“ (Rückfrage); große Konfigurationsdatei erstellen
 - [ ] Offen aus der zwölften Prüfung (`PRUEFUNG_ZWOELF.md`, „Nicht behoben“): automatische Sicherung/Erinnerung im PC-Manager; offener Bon beim Neuladen der Kasse

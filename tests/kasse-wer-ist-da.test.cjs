@@ -49,7 +49,7 @@ for (const base of ['pos', 'schulung/pos']) {
   const dlg = html.slice(html.indexOf('<dialog id="dienstplanDialog">'), html.indexOf('</dialog>', html.indexOf('<dialog id="dienstplanDialog">')));
   pr(`${base}: 🧑‍🍳-Knopf im Dienstplan-Fenster, eigenes Fenster`, dlg.includes('id="werIstDaBtn"') && html.includes('<dialog id="werIstDaDialog">'));
   pr(`${base}: geladen und offline gespeichert`, html.includes('kc-wer-ist-da.js?build=0.1.0') && sw.includes('"./kc-wer-ist-da.js?build=0.1.0"') && sw.includes('"./kc-wer-ist-da.css?build=0.1.0"') &&
-    html.indexOf('kc-wer-ist-da.js') > html.indexOf('kc-dienstplan-kasse.js?build=0.5.0') && sw.includes('"./kc-dienstplan-kasse.js?build=0.5.0"') && sw.includes('"./kc-team-praesenz.js?build=0.1.2"'));
+    html.indexOf('kc-wer-ist-da.js') > html.indexOf('kc-dienstplan-kasse.js?build=0.5.0') && sw.includes('"./kc-dienstplan-kasse.js?build=0.5.0"') && sw.includes('"./kc-team-praesenz.js?build=0.1.3"'));
 }
 
 // ---------- 2. Browser ----------
