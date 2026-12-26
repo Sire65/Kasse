@@ -160,6 +160,9 @@ setTimeout(() => { console.log('FEHLER  Zeitlimit (8 Min.) überschritten – ei
     for (const seite of ['pos', 'schulung/pos']) {
       console.log(`— ${seite} —`);
       const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 }, timezoneId: 'Europe/Berlin' });
+      // r185 (KC-FERNBEFEHL-NUR-ECHT): Die Schulungskasse holt keine Fernbefehle mehr ab (siehe pruefung-fuenfzehn-kasse F3). Hier geht es
+      // um das Modul selbst – die Kopie in schulung/pos/ wird deshalb ohne den festen Übungsmodus geprüft.
+      await require('./hilfe-kasse-browser.cjs').ohneUebungszwang(ctx);
       await ctx.route('**/*', (q) => (q.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? q.continue() : q.abort()));
       let befehl = null, befehlId = 0; const abrufe = [], quittungen = [];
       await ctx.route(/\/kc-sync-master-data(\?.*)?$/, (q) => q.fulfill({ status: 200, contentType: 'application/json', body: '{"vorhanden":false}' }));

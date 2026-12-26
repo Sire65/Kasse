@@ -13,13 +13,18 @@
   // KC-AUSVERKAUFT-UEBUNG-GETRENNT (r184, vierzehnte Prüfung): „Ausverkauft“ in der Schulungskasse sperrte den Artikel im selben
   // Browser auch in der echten Kasse und ging an den Kassen-PC, also an alle Kassen. Die Schulungskasse führt jetzt eine eigene
   // Liste; in der Übung (auch Schulungstablet über ?schulung=1) wird nichts gemeldet und nichts abgeholt.
-  const SPEICHER_SCHLUESSEL = global.KC_SCHULUNG_FEST === true ? 'kc_ausverkauft_schulung_v1' : 'kc_ausverkauft_v1';
-  const nurUebung = () => global.KC_SCHULUNG_FEST === true || global.KCSchulung?.stand?.()?.aktiv === true;
+  // KC-TRAININGSKNOPF-GETRENNT (r185, fünfzehnte Prüfung): Der Trainingsknopf der echten Kasse war dabei vergessen – geübtes
+  // „Ausverkauft“ sperrte echt und ging an alle Kassen. Jetzt gilt bei jeder Übung die Übungsliste. Der Trainingsknopf beginnt mit
+  // einer Kopie des echten Standes; beim Ausschalten gilt sofort wieder der echte Stand (Ereignis kc-uebung-geaendert aus app.js).
+  const LISTE_ECHT = 'kc_ausverkauft_v1', LISTE_UEBUNG = 'kc_ausverkauft_schulung_v1';
+  const nurUebung = () => global.KC_SCHULUNG_FEST === true || global.KCSchulung?.stand?.()?.aktiv === true || global.kcUebungJetzt?.() === true;
+  const lese = (schluessel) => { try { return new Set(JSON.parse(localStorage.getItem(schluessel) || '[]')); } catch (e) { return new Set(); } };
+  // Vor app.js geladen: ob beim Start schon geübt wird, steht im gespeicherten Kassenstand.
+  let uebt = nurUebung(); if (!uebt) { try { uebt = JSON.parse(localStorage.getItem('kc_master_v040') || '{}')?.trainingMode === true; } catch (e) { uebt = false; } }
   const URL_MELDEN = (global.KCSyncConnection?.buildUrl('/kc-sync-sold-out-melden')) || 'http://127.0.0.1:47391/kc-sync-sold-out-melden';
   const URL_ABRUFEN = (global.KCSyncConnection?.buildUrl('/kc-sync-sold-out-status')) || 'http://127.0.0.1:47391/kc-sync-sold-out-status';
 
-  let ausverkauftIds = new Set();
-  try { ausverkauftIds = new Set(JSON.parse(localStorage.getItem(SPEICHER_SCHLUESSEL) || '[]')); } catch (e) { /* leer starten */ }
+  let ausverkauftIds = lese(uebt ? LISTE_UEBUNG : LISTE_ECHT), echteIds = uebt ? null : ausverkauftIds;
 
   // 24.09.2026 (Betreiber: "Bei Sperre Gluehwein muss noch Feuerzangenbowle hin, da die auch aus
   // Gluehwein besteht"): Artikel, die aus einem anderen Artikel gemacht werden. Ist die Grundlage
@@ -46,11 +51,11 @@
   }
 
   function speichern() {
-    try { localStorage.setItem(SPEICHER_SCHLUESSEL, JSON.stringify([...ausverkauftIds])); } catch (e) { /* Speicher evtl. voll */ }
+    try { localStorage.setItem(uebt ? LISTE_UEBUNG : LISTE_ECHT, JSON.stringify([...ausverkauftIds])); } catch (e) { /* Speicher evtl. voll */ }
   }
 
   async function meldeAenderung(articleId, soldOut) {
-    if (nurUebung()) return;
+    if (uebt || nurUebung()) return;   // uebt: gilt schon, bevor app.js geladen ist
     try {
       await fetch(URL_MELDEN, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -69,11 +74,12 @@
 
   // Regelmäßig beim lokalen Companion nachfragen, was ANDERE Kassen inzwischen gemeldet haben.
   async function gleicheAb() {
-    if (nurUebung()) return;
+    if (uebt || nurUebung()) return;   // uebt: gilt schon, bevor app.js geladen ist
     try {
       const antwort = await fetch(URL_ABRUFEN, { signal: AbortSignal.timeout(2000) });
       if (!antwort.ok) return;
       const daten = await antwort.json();
+      if (uebt || nurUebung()) return;   // inzwischen wurde die Übung eingeschaltet
       const neueListe = new Set(daten.ausverkauft || []);
       const neuHinzugekommen = [...neueListe].filter((id) => !ausverkauftIds.has(id));
       const neuEntfernt = [...ausverkauftIds].filter((id) => !neueListe.has(id));
@@ -96,6 +102,13 @@
       }
     } catch (e) { /* Companion gerade nicht erreichbar - beim nächsten Versuch erneut */ }
   }
+  function wechsleUebung() {
+    const jetzt = nurUebung(); if (jetzt === uebt) return;
+    if (jetzt) { echteIds = ausverkauftIds; ausverkauftIds = new Set(echteIds); } else ausverkauftIds = echteIds || lese(LISTE_ECHT);
+    uebt = jetzt; if (jetzt) speichern();
+    neuZeichnen(); if (!jetzt) gleicheAb();
+  }
+  global.addEventListener('kc-uebung-geaendert', wechsleUebung);
   setInterval(gleicheAb, 15000);
   if (document.readyState !== 'loading') gleicheAb(); else document.addEventListener('DOMContentLoaded', gleicheAb);
 

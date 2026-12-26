@@ -85,7 +85,7 @@
     try { indexedDB.deleteDatabase('kc_pos_transactions_v1'); } catch (e) { /* ignorieren */ }
     try { indexedDB.deleteDatabase('kc_belegfotos_v1'); } catch (e) { /* ignorieren */ }   // Belegfotos der Entnahmen (r138)
     [
-      'kc_cash_movements', 'kc_cash_import_audit', 'kc_cash_used_transfers', 'kc_closings', 'kc_closings_schulung',
+      'kc_cash_movements', 'kc_cash_movements_uebung_v1', 'kc_cash_import_audit', 'kc_cash_used_transfers', 'kc_closings', 'kc_closings_schulung',
       'kc_abschluss_abdeckung_v1',        // r146 (M7): was jeder Abschluss enthält - gehört zu den Abschlüssen
       'kc_discount_audit_v020', 'kc_voids_v040', 'kc_cash_withdrawals_v018', 'kc_tip_records',
       'kc_donation_records',              // Spenden (r140): fehlten, blieben nach dem Leeren liegen
@@ -186,17 +186,26 @@
     if (!sicher) { location.reload(); return true; }
     return sicher();
   }
+  // KC-FERNBEFEHL-NUR-ECHT (1.8.5, r185, fünfzehnte Prüfung): Eine Schulungskasse am selben Kassen-PC holte Befehle ab, die der echten
+  // Kasse galten, führte sie bei sich aus und bestätigte sie - die echte Kasse bekam sie nie. Reine Übungsgeräte (Schulungskasse,
+  // Schulungstablet) holen deshalb nichts mehr ab; der Befehl wartet auf die echte Kasse. Die echte Kasse mit eingeschaltetem
+  // Trainingsknopf bleibt erreichbar. Ausnahme: Ein bereits gesperrtes Übungsgerät nimmt „entsperren“ an - sonst nichts.
+  const nurUebungsGeraet = () => global.KC_SCHULUNG_FEST === true || global.KCSchulung?.stand?.()?.aktiv === true;
+  const geraetGesperrt = () => { try { return localStorage.getItem(SPERR_SCHLUESSEL) === '1' || !!document.getElementById('kcGeraetGesperrtOverlay'); } catch (e) { return false; } };
   async function pruefeAufBefehl() {
+    const uebung = nurUebungsGeraet();
+    if (uebung && !geraetGesperrt()) return;
     // 1.8.2 (r146, PRUEFUNG_FUENF M6): Ein gesperrtes Zweitfenster derselben Kasse (KC-KASSE-EIN-FENSTER) hat einen veralteten
     // Stand. Es holt keine Fernbefehle ab und führt nichts aus (kein Fern-Abschluss, kein Leeren) - das macht das Fenster, das
     // die Kasse hat. Befehle bleiben beim Kassen-PC liegen, bis ein aktives Fenster sie abholt ("Hier weiterarbeiten").
     try { if (global.KCKasseFenster?.gesperrt?.()) return; } catch (e) { /* ohne Fenster-Sperre wie bisher */ }
     if (stammdatenNeustartOffen && !kasseBeschaeftigt()) { if (await ladeNeuWennMoeglich()) return; }
-    try { if (await leerenVersuchen()) return; } catch (e) { /* naechste Abfrage */ }
+    try { if (!uebung && await leerenVersuchen()) return; } catch (e) { /* naechste Abfrage */ }
     try {
       const antwort = await fetch(mitQuittung(URL_BEFEHL), { signal: AbortSignal.timeout(2000) });
       if (!antwort.ok) return;
       const daten = await antwort.json();
+      if (uebung && daten.befehl !== 'entsperren') return;
       // Quittung VOR jedem Neuladen (sonst ginge sie mit der Seite verloren) und sonst am Ende der Auswertung.
       let quittiert = false;
       const q = async () => { if (!quittiert) { quittiert = true; await quittiere(daten.befehlId); } };

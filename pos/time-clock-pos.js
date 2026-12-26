@@ -19,12 +19,15 @@
 // unveraendert als recordedAt erhalten, die angepasste Zeit steht daneben als effectiveAt.
 (function (global) {
   'use strict';
-  const VERSION = 'stempel-v10', CONFIG_KEY = 'kc_time_clock_config_v1', PEOPLE_KEY = 'kc_time_clock_people_v1';
+  const VERSION = 'stempel-v11', CONFIG_KEY = 'kc_time_clock_config_v1', PEOPLE_KEY = 'kc_time_clock_people_v1';
   // KC-STEMPELN-UEBUNG-GETRENNT (r184, vierzehnte Prüfung): Kommen/Gehen in der Schulungskasse wurde als echte Arbeitszeit gespeichert
   // und an den Kassen-PC gemeldet. Übungs-Stempel tragen jetzt training:true, liegen in der Schulungskasse in einer eigenen Liste und
   // werden nie gemeldet. Echte und Übungs-Stempel zählen nie füreinander (auch nicht auf einem Schulungstablet über ?schulung=1).
   const EVENTS_KEY = global.KC_SCHULUNG_FEST === true ? 'kc_time_clock_events_schulung_v1' : 'kc_time_clock_events_v1';
-  const nurUebung = () => global.KC_SCHULUNG_FEST === true || global.KCSchulung?.stand?.()?.aktiv === true;
+  // KC-TRAININGSKNOPF-GETRENNT (r185, fünfzehnte Prüfung): gilt jetzt auch für den Trainingsknopf der echten Kasse. Dort bleiben echte,
+  // noch nicht übertragene Buchungen trotzdem in der Meldung und im Export (nurUebungsGeraet).
+  const nurUebungsGeraet = () => global.KC_SCHULUNG_FEST === true || global.KCSchulung?.stand?.()?.aktiv === true;
+  const nurUebung = () => nurUebungsGeraet() || global.kcUebungJetzt?.() === true;
   const passend = (e) => (e?.training === true) === nurUebung();
   const core = global.KCTimeClockCore;
   if (!core) return;
@@ -399,7 +402,7 @@
       } catch (error) { message(error.message, 'warn'); }
     };
     el('tcPosExport').onclick = () => {
-      if (nurUebung()) { message('🎓 Übung: Es gibt keine echten Arbeitszeiten zu exportieren.', 'warn'); return; }
+      if (nurUebungsGeraet()) { message('🎓 Übung: Es gibt keine echten Arbeitszeiten zu exportieren.', 'warn'); return; }
       const payload = core.makeEventDelta(events.filter((e) => e && e.training !== true), registerId());
       const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
       const link = Object.assign(document.createElement('a'), {href:URL.createObjectURL(blob), download:`Zeiten_${registerId()}_${new Date().toISOString().slice(0,10)}.kctime`});
@@ -643,7 +646,7 @@
   let gemeldet = new Set(read(GEMELDET_KEY, []));
 
   function offeneEreignisse() {
-    return nurUebung() ? [] : events.filter(e => e && e.id && !e.training && !gemeldet.has(e.id));
+    return nurUebungsGeraet() ? [] : events.filter(e => e && e.id && !e.training && !gemeldet.has(e.id));
   }
 
   async function meldeZeiten() {
@@ -679,10 +682,10 @@
     const anzeige = el('tcPosOffen');
     if (!anzeige) return;
     if (nurUebung()) { anzeige.textContent = '🎓 Übung – Zeitbuchungen zählen nicht als Arbeitszeit und werden nicht übertragen.'; anzeige.className = 'tc-offen ok'; return; }
-    const offen = offeneEreignisse().length;
+    const offen = offeneEreignisse().length, echte = events.filter((e) => e && !e.training).length;
     anzeige.textContent = offen === 0
-      ? `Alle ${events.length} Zeitbuchungen sind beim Manager angekommen.`
-      : `${offen} von ${events.length} Zeitbuchungen noch nicht übertragen – sie bleiben gespeichert und werden automatisch nachgemeldet.`;
+      ? `Alle ${echte} Zeitbuchungen sind beim Manager angekommen.`
+      : `${offen} von ${echte} Zeitbuchungen noch nicht übertragen – sie bleiben gespeichert und werden automatisch nachgemeldet.`;
     anzeige.className = `tc-offen ${offen === 0 ? 'ok' : 'warn'}`;
   }
 

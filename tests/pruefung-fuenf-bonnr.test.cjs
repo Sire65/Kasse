@@ -108,6 +108,9 @@ const frage = (port, methode, pfad, kopf = {}, koerper) => new Promise((res) => 
       for (const seite of ['pos', 'schulung/pos']) {
         console.log(`— ${seite} —`);
         const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 800 }, timezoneId: 'Europe/Berlin' });
+        // r185 (KC-FERNBEFEHL-NUR-ECHT): Die Schulungskasse holt keine Fernbefehle mehr ab (siehe pruefung-fuenfzehn-kasse F3). Hier geht es
+        // um das Modul selbst – die Kopie in schulung/pos/ wird deshalb ohne den festen Übungsmodus geprüft.
+        await require('./hilfe-kasse-browser.cjs').ohneUebungszwang(ctx);
         const pc = { befehl: null, quittungen: 0, sicherungen: 0, sicherungOk: true, hoechste: 777 };
         await ctx.route('**/*', (q) => (q.request().url().startsWith(`http://127.0.0.1:${PORT}/`) ? q.continue() : q.abort()));
         await ctx.route(/\/kc-sync-master-data(\?.*)?$/, (q) => q.fulfill({ status: 200, contentType: 'application/json', body: '{"vorhanden":false}' }));
@@ -280,7 +283,7 @@ const frage = (port, methode, pfad, kopf = {}, koerper) => new Promise((res) => 
       }
     } finally { await b.close(); server.close(); }
   }
-  for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher, Fernbefehl-Modul 1.8.2`, ['index.html', 'service-worker.js'].every((x) => lies(d + '/' + x).includes('app.js?build=0.31.3.6-r184-pruefung-vierzehn')) && lies(d + '/index.html').includes('kc-sync-remote-command.js?build=1.8.4'));
+  for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher, Fernbefehl-Modul 1.8.2`, ['index.html', 'service-worker.js'].every((x) => lies(d + '/' + x).includes('app.js?build=0.31.3.6-r185-pruefung-fuenfzehn')) && lies(d + '/index.html').includes('kc-sync-remote-command.js?build=1.8.5'));
   console.log(`\n${n - f}/${n} Prüfungen bestanden`);
   process.exit(f ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
