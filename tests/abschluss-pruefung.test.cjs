@@ -16,7 +16,7 @@ for(const d of ['pos','schulung/pos']){
     h.includes('<script src="kc-abschluss-pruefung.js?build=1.1.1"></script>')&&sw.includes('"./kc-abschluss-pruefung.js?build=1.1.1"')
     &&h.includes('kc-abschluss-fern.js?build=1.1.2')&&sw.includes('kc-abschluss-fern.js?build=1.1.2')
     &&h.includes('kc-sync-remote-command.js?build=1.8.6')&&sw.includes('kc-sync-remote-command.js?build=1.8.6')
-    &&h.includes("'app.js?build=0.31.3.6-r187-schulung-sendet-nicht'")&&sw.includes('app.js?build=0.31.3.6-r187-schulung-sendet-nicht')
+    &&h.includes("'app.js?build=0.31.3.6-r188-korb-zoom'")&&sw.includes('app.js?build=0.31.3.6-r188-korb-zoom')
     &&h.includes("'kc-abschluss-schnell.js?build=1.0.2'")&&sw.includes('kc-abschluss-schnell.js?build=1.0.2'));
   for(const f of ['kc-abschluss-pruefung.js','kc-abschluss-fern.js','kc-sync-remote-command.js','kc-abschluss-schnell.js'])
     pruefe(d+': '+f+' gleich wie Kasse',read(d+'/'+f)===read('pos/'+f));

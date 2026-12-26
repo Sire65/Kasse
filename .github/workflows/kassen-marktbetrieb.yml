@@ -347,3 +347,5 @@ jobs:
           node tests/pruefung-sechzehn-manager.test.cjs
       - name: Schulung sendet nichts und hat eine eigene TV-Ablage (r187)
         run: node tests/schulung-sendet-nicht.test.cjs
+      - name: Warenkorb-Zoom mit Lupe und NORMAL, Gesamtbetrag nie abgeschnitten (r188)
+        run: node tests/kasse-korb-zoom.test.cjs
