@@ -1,6 +1,6 @@
 # Siebzehnte Prüfung – Kasse und PC-Manager (26.12.2026)
 
-Geprüft wurde der Stand r188 (`0.31.3.6-r188-korb-zoom`). **Am Programm wurde nichts geändert**, die Funde sind offen.
+Geprüft wurde der Stand r188 (`0.31.3.6-r188-korb-zoom`). Korrigiert wurde mit r189 (`0.31.3.6-r189-gutschein-angabe`), beide Funde mit Dauertest.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten (Beträge unten sind erfundene Testwerte).
 
 ## Was geprüft wurde
@@ -19,12 +19,14 @@ Alles im Browser ohne Netz, mit zufällig zusammengestellten Bons. Beträge wurd
 
 Dazu 14 vorhandene Tests zu Gutschein, Geldweg, Abschluss und PC-Manager: alle grün.
 
-## Funde (offen)
+## Funde und Korrekturen (r189)
 
-| Nr. | Wo | Fund | Vorschlag |
+| Nr. | Wo | Fund | Korrektur (Kennung) |
 |---|---|---|---|
-| 1 | PC-Manager, Kasten „So setzt sich der Gesamtumsatz zusammen“ | „davon … mit Gutschein bezahlt“ zählt nur Teilzahlungen. Bons, die **ganz** mit Gutschein bezahlt sind (Zahlart `voucher`), fehlen. Im Test standen 32,80 € statt 120,00 €; gibt es nur ganz bezahlte Bons, fehlt die Angabe völlig. Der Gesamtumsatz und der Abschluss der Kasse stimmen | Bons mit Zahlart `voucher` in der Angabe mitzählen (`bonZeilen`/`zusammensetzung` im `sales-import-core` bzw. `renderUmsatzZusammensetzung`), Storno mit Minus; dazu ein Dauertest |
-| 2 | Kasse, Hochformat ohne Zoom | Bei sehr langen Namen eines Zusatzes überdecken sich zwei kleine Textzeilen im Warenkorb. Mit den vorhandenen Zusätzen tritt es nicht auf, der Preis bleibt lesbar | Zeilen umbrechen lassen; nicht eilig |
+| 1 | PC-Manager, Kasten „So setzt sich der Gesamtumsatz zusammen“ | „davon … mit Gutschein bezahlt“ zählte nur Teilzahlungen. Bons, die **ganz** mit Gutschein bezahlt sind (Zahlart `voucher`), fehlten. Im Test standen 32,80 € statt 120,00 €. Gesamtumsatz und Kassenabschluss stimmten | Sales-Import-Core 0.5.10 zählt beide Arten, Storno mit Minus, nichts doppelt (`KC-GUTSCHEIN-ANGABE-VOLLZAHLUNG`). Gilt auch für schon gespeicherte Bons |
+| 2 | Kasse, Hochformat ohne Zoom | Bei sehr langen Namen eines Zusatzes überdeckten sich zwei kleine Textzeilen im Warenkorb | Beide Texte bekommen ihren Teil der Breite und brechen um (`KC-KORB-ZUSATZ-UMBRUCH`). Alle vorhandenen Artikel und Zusätze sehen aus wie vorher (nachgemessen) |
+
+Dauertest: `tests/pruefung-siebzehn.test.cjs` (Bons aus der echten Kasse, verglichen mit deren Abschluss; Kasse, PC-Manager und Schulung).
 
 ## Nicht geprüft
 
@@ -32,4 +34,4 @@ Dazu 14 vorhandene Tests zu Gutschein, Geldweg, Abschluss und PC-Manager: alle g
 - TSE über Cloud (Schalter ist aus).
 - Einlösen eines Gutscheins an einer zweiten Kasse nur über den vorhandenen Test, nicht mit zwei Geräten.
 - PC-Manager: Seiten wurden geöffnet, nicht jede Funktion darin bedient.
-- Die Zufallsprüfungen liegen nicht als Dauertest im Repo.
+- Die Zufallsprüfungen selbst liegen nicht als Dauertest im Repo, nur die Tests zu den Funden.

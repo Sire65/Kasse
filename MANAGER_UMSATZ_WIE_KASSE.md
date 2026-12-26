@@ -30,6 +30,7 @@ Die Club-App nimmt `totalSales` aus den Tagesabschlüssen (Summe der Bonbeträge
 - **Umsatz- und Kundenanalyse** (Sales-Inventory-Analysis-Core 0.1.2) rechnet gleich; Top-Artikel und Mengen
   weiterhin ohne Pfand; Bestandsrechnung unverändert.
 - Gleiches in `schulung/`.
+- **r189 (Sales-Import-Core 0.5.10):** „davon … mit Gutschein bezahlt“ zählt Teilzahlungen und ganz mit Gutschein bezahlte Bons.
 
 Unverändert: Pfandrückgaben-Kachel (zählt nur Rückgaben), Trinkgeld (kein Umsatz), Personal/Helfer (kein Umsatz).
 
