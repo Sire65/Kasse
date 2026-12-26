@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 26.12.2026, Programmstand in diesem Repo: r188** (`0.31.3.6-r188-korb-zoom`, enthält r187; beide noch nicht eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 26.12.2026, Programmstand in diesem Repo: r188** (`0.31.3.6-r188-korb-zoom`, enthält r187; beide mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -44,7 +44,10 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [ ] PC-Manager unter der Internetadresse ansehen, falls dort je der Schulungs-PC-Manager geöffnet wurde: Stehen dort Vorführdaten (6.395 Buchungen)? Dann Vollsicherung, danach „Vorführdaten entfernen“ (`PRUEFUNG_SECHZEHN.md`, Fund 7)
 - [x] r187 (Betreiber 26.12.: sperren): Schulungs-PC-Manager und Money Butler der Schulung senden nichts mehr an Kassen, Stand und Vereinsdatenbank; TV-Designer der Schulung mit eigener Ablage. Einzelheiten: `PRUEFUNG_SCHULUNG_SENDET.md`
 - [x] r188 (Betreiber 26.12.: Warenkorb-Zoom): Lupe links in der GESAMT-Zeile, Taste NORMAL zurück; Gesamtbetrag im Hochformat nicht mehr abgeschnitten. Einzelheiten: `KASSE_KORB_ZOOM.md`
-- [ ] r187 und r188 zusammen einspielen
+- [x] r187 und r188 zusammen eingespielt (PR #280, 26.12.)
+- [x] Siebzehnte Prüfung (Stand r188, nur geprüft, nichts geändert): Beträge und Abschluss stimmen, zwei kleine Funde offen. Einzelheiten: `PRUEFUNG_SIEBZEHN.md`
+- [ ] Prüfung 17, Fund 1: PC-Manager „davon … mit Gutschein bezahlt“ lässt ganz mit Gutschein bezahlte Bons weg (Gesamtumsatz stimmt)
+- [ ] Prüfung 17, Fund 2 (nicht eilig): Hochformat ohne Zoom – sehr lange Zusatznamen überdecken sich im Warenkorb
 - [ ] Am Stand-Tablet ansehen (r188): Lupe antippen, Menge ändern, NORMAL; im Hochformat Bon mit Spirituose – Gesamtbetrag ganz zu lesen
 - [ ] Zu Hause prüfen (r187): im Schulungs-PC-Manager den TV-Designer öffnen, etwas ändern und speichern – der echte TV-Designer unter derselben Adresse behält seine Präsentation
 - [ ] Echten TV-Designer unter der Internetadresse ansehen, falls dort je in der Schulung geübt wurde (vor r187 ersetzte eine geübte Präsentation die echte; „Projektstände“ ansehen)
