@@ -14,7 +14,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (6 min) übersc
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pos', 'schulung/pos']) {
     const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r185-pruefung-fuenfzehn')));
+    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r186-pruefung-sechzehn')));
   }
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const h = lies(d + '/index.html');
@@ -125,7 +125,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (6 min) übersc
           o.meldungOk = !/⚠/.test(el('businessYearResult').textContent) && /Geschäftsjahr \d+ wurde gestartet/.test(el('businessYearResult').textContent);
           // Protokoll kann nicht geschrieben werden → sichtbar
           const orig = Storage.prototype.setItem;
-          Storage.prototype.setItem = function (k, v) { if (k === 'kc_audit_events_v021') throw new Error('QuotaExceededError (Test)'); return orig.call(this, k, v); };
+          Storage.prototype.setItem = function (k, v) { if (k === 'kc_audit_events_v021' || k === 'kcUebung:kc_audit_events_v021' /* r186: eigene Ablage der Schulung */) throw new Error('QuotaExceededError (Test)'); return orig.call(this, k, v); };
           try {
             el('newBusinessYear').value = String(Number(by.year || 2026) + 2); el('yearChangeConfirm').checked = true;
             el('runBusinessYearAssistant').click(); await warte(500);

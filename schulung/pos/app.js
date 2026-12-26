@@ -573,7 +573,7 @@ const KOMBI_GRUPPE="Kombi";
  GROUPS.forEach(g=>{if(g.name==="Packages"||g.shortName==="Packages"){g.name=KOMBI_GRUPPE;g.shortName=KOMBI_GRUPPE;geaendert=true}});
  if(!GROUPS.some(g=>g.name===KOMBI_GRUPPE)){GROUPS.push({id:"WG05",name:KOMBI_GRUPPE,shortName:KOMBI_GRUPPE,sortOrder:5,color:"#6d28d9",active:true,notes:"Freigegebene Kombinationen aus Essen und Getr\u00e4nk"});geaendert=true}
  if(geaendert)localStorage.setItem("kc_groups_v050",JSON.stringify(GROUPS));}
-function savePackages(){localStorage.setItem(PACKAGE_STORAGE_KEY,JSON.stringify(PACKAGES))}
+function savePackages(){if(kcNurInUebung())return;localStorage.setItem(PACKAGE_STORAGE_KEY,JSON.stringify(PACKAGES))}
 // 07.10.2026: runder Vordergrund-Ausschnitt fuer das dritte Teil einer Kombi (Mettwurst). Der Stil kommt
 // mit app.js selbst, damit Kachel und Aussehen immer aus derselben Version stammen. Das V3-Bild hat unten
 // ein Namensband und oben links ein "i" - der Ausschnitt zeigt nur die Bildmitte mit der Wurst.
@@ -640,7 +640,7 @@ const DEFAULT_OFFERS=[
 let OFFERS=kcLagerLesen(OFFER_STORAGE_KEY,"liste")||DEFAULT_OFFERS;
 let OFFER_OVERRIDES=kcLagerLesen(OFFER_OVERRIDE_KEY,"objekt")||{};
 let lastOfferRuntimeSignature="";
-function saveOffers(){localStorage.setItem(OFFER_STORAGE_KEY,JSON.stringify(OFFERS))}
+function saveOffers(){if(kcNurInUebung())return;localStorage.setItem(OFFER_STORAGE_KEY,JSON.stringify(OFFERS))}
 function saveOfferOverrides(){localStorage.setItem(OFFER_OVERRIDE_KEY,JSON.stringify(OFFER_OVERRIDES))}
 function localDateKey(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`}
 function minuteOfDay(time){const [h,m]=String(time||"00:00").split(":").map(Number);return h*60+m}
@@ -684,29 +684,52 @@ function offerCategoryNames(now=new Date()){
 }
 
 const previousMaster=kcLagerLesen("kc_master_v040","objekt")||kcLagerLesen("kc_master_v030","objekt")||{};
-// KC-SCHULUNG-NICHT-ERBEN (r180, elfte Prüfung): Schulungskasse (schulung/pos/) und echte Kasse teilen sich im selben Browser den
-// Speicher. Die Schulung schrieb "Übungsmodus an" und ihre Kennung in die gemeinsamen Stammdaten - die echte Kasse buchte danach
-// Übungsbons. Jetzt merkt sich die Schulungskasse beim ersten Start, was vorher galt, und die echte Kasse stellt es beim Start wieder her.
+// KC-SCHULUNG-NICHT-ERBEN (r180, elfte Prüfung) / KC-UEBUNG-SCHREIBT-NICHT-ECHT (r186, sechzehnte Prüfung): Schulungskasse
+// (schulung/pos/), Schulungsvideo und interaktive Schulung teilen sich im selben Browser den Speicher mit der echten Kasse. Sie
+// schrieben "Übungsmodus an", ihre Kennung und ihre alte Bonnummer in die gemeinsamen Einstellungen. Bis r185 räumte die echte Kasse
+// das nur bei ihrem Start auf, und nur nach der Schulungskasse: War sie gleichzeitig offen oder lief vorher das Schulungsvideo,
+// buchte sie danach echte Verkäufe als Übung. Jetzt behält ein Übungsfenster diese Angaben für sich (saveMaster).
+const KC_ADRESSE=new URLSearchParams(location.search);
+const KC_UEBUNG_ADRESSE=KC_ADRESSE.get("embeddedTraining")==="1"||KC_ADRESSE.get("coach")==="1";
+const KC_NUR_HIER=window.KC_SCHULUNG_FEST===true?["trainingMode","registerId","registerName","nextBon"]:KC_UEBUNG_ADRESSE?["trainingMode","rushMode"]:[];
 const KC_SCHULUNG_VORHER="kc.schulung.fest.vorher";
-try{
-  if(window.KC_SCHULUNG_FEST===true){
-    if(!localStorage.getItem(KC_SCHULUNG_VORHER))localStorage.setItem(KC_SCHULUNG_VORHER,JSON.stringify({trainingMode:previousMaster.trainingMode===true,registerId:previousMaster.registerId??null,registerName:previousMaster.registerName??null}));
-  }else{
-    const vorher=JSON.parse(localStorage.getItem(KC_SCHULUNG_VORHER)||"null");
-    if(vorher&&typeof vorher==="object"&&!Array.isArray(vorher)){
-      ["trainingMode","registerId","registerName"].forEach(k=>{if(vorher[k]===undefined||vorher[k]===null)delete previousMaster[k];else previousMaster[k]=vorher[k]});
-      localStorage.setItem("kc_master_v040",JSON.stringify(previousMaster));
-    }
-    if(vorher!==null)localStorage.removeItem(KC_SCHULUNG_VORHER);
+try{   // Reste der Schulungskasse bis r185 einmalig zurückstellen – egal, welches Fenster zuerst startet
+  const vorher=JSON.parse(localStorage.getItem(KC_SCHULUNG_VORHER)||"null");
+  if(vorher&&typeof vorher==="object"&&!Array.isArray(vorher)){
+    ["trainingMode","registerId","registerName"].forEach(k=>{if(vorher[k]===undefined||vorher[k]===null)delete previousMaster[k];else previousMaster[k]=vorher[k]});
+    localStorage.setItem("kc_master_v040",JSON.stringify(previousMaster));
   }
+  if(vorher!==null)localStorage.removeItem(KC_SCHULUNG_VORHER);
 }catch(e){console.warn("Schulung: Stand vor der Schulung",e)}
-const state={master:{...DEFAULTS,...previousMaster,...(window.KCSyncConnection?.config?.registerId?{registerId:window.KCSyncConnection.config.registerId}:{})},cart:[],cartStartedAt:null,activeCategory:"Getränke",given:0,cashSelections:[],discount:{percent:0,reason:"",note:"",keys:[]},keypadBuffer:"",lastAdded:null,selectedCartKey:null,operatorConfirmedForSale:previousMaster.requireOperatorConfirmation!==true,role:"cashier",scanBuffer:"",scanTimer:null,pendingProduct:null,groupIndex:0,articleIndex:0,groupEditMode:false,articleEditMode:false,productPage:0,lastSelectedProduct:null,workflowMode:null,keypadMode:"cash"};
+let kcMasterStand={};   // nur Übungsfenster: zuletzt gelesener bzw. geschriebener Wert je Einstellung
+function kcMasterGelesen(m){Object.keys(m||{}).forEach(k=>{kcMasterStand[k]=JSON.stringify(m[k])})}
+if(KC_NUR_HIER.length)kcMasterGelesen(previousMaster);
+// KC-SCHULUNG-AENDERT-NICHT-ECHT (r186, sechzehnte Prüfung): Wer in der Schulungskasse das Einstellen übte (Preis, Bonkopf, Knöpfe),
+// änderte damit im selben Browser auch die echte Kasse. Eigene Einstellungen der Schulungskasse liegen jetzt in einer eigenen
+// Ablage; Artikel, Gruppen, Kombis und Angebote gelten dort nur bis zum Neuladen. Bewusstes Einspielen (Sicherung, Datei vom
+// PC-Manager) gilt weiter für beide – dafür steht kcFuerBeide.
+const KC_MASTER_SCHULUNG="kc_master_schulung_v1";
+const kcMasterEigen=window.KC_SCHULUNG_FEST===true?(kcLagerLesen(KC_MASTER_SCHULUNG,"objekt")||{}):{};
+KC_NUR_HIER.forEach(k=>delete kcMasterEigen[k]);
+if(KC_NUR_HIER.length)kcMasterGelesen(kcMasterEigen);
+let kcFuerBeide=false;
+function kcNurInUebung(){
+  if(!KC_NUR_HIER.length||kcFuerBeide)return false;
+  try{if(state.role!=="cashier")setTimeout(()=>setSystemHint("Übung: Die Änderung gilt nur hier und nur bis zum Neuladen – die echte Kasse bleibt unverändert.","warn"),50)}catch(e){}
+  return true;
+}
+const state={master:{...DEFAULTS,...previousMaster,...kcMasterEigen,...(window.KCSyncConnection?.config?.registerId?{registerId:window.KCSyncConnection.config.registerId}:{})},cart:[],cartStartedAt:null,activeCategory:"Getränke",given:0,cashSelections:[],discount:{percent:0,reason:"",note:"",keys:[]},keypadBuffer:"",lastAdded:null,selectedCartKey:null,operatorConfirmedForSale:previousMaster.requireOperatorConfirmation!==true,role:"cashier",scanBuffer:"",scanTimer:null,pendingProduct:null,groupIndex:0,articleIndex:0,groupEditMode:false,articleEditMode:false,productPage:0,lastSelectedProduct:null,workflowMode:null,keypadMode:"cash"};
 // KC-SCHULUNG-FEST (r167, PRUEFUNG_FUENF N25): In der Schulungskasse (schulung/pos/index.html setzt KC_SCHULUNG_FEST) ist der
 // Übungsmodus nicht abschaltbar - weder über Knöpfe und Stoßzeiten noch über Stammdaten, Sicherung oder Adresse. Darum hier an
 // der einen Quelle: der Wert ist immer true, jeder Schreibversuch läuft ins Leere. In der echten Kasse ist der Schalter nie gesetzt.
 const KC_UEBUNG_FEST=window.KC_SCHULUNG_FEST===true;
-if(KC_UEBUNG_FEST){
+// KC-UEBUNGSGERAET-BLEIBT (r186, sechzehnte Prüfung): Fest war der Übungsmodus nur in der Schulungskasse. Schulungstablet (?schulung=1),
+// Schulungsvideo und interaktive Schulung verloren ihn, sobald jemand „Stoßzeiten“ antippte oder der PC-Manager Training für die
+// Kassen abschaltete – ab da buchten sie echte Verkäufe. Jetzt gilt dieselbe feste Sperre für alle Geräte, die nur zum Üben da sind.
+const KC_TRAINING_FEST=KC_UEBUNG_FEST||KC_UEBUNG_ADRESSE||KC_ADRESSE.get("schulung")==="1"||(KC_ADRESSE.get("schulung")!=="0"&&(()=>{try{const s=JSON.parse(localStorage.getItem("kc.schulung.v1")||"null");return s?.aktiv===true&&s.fest!==true}catch(e){return false}})());
+if(KC_TRAINING_FEST){
   const fest=m=>Object.defineProperty(m,"trainingMode",{get:()=>true,set(){},enumerable:true,configurable:true});
+  if(KC_UEBUNG_FEST)try{const k=JSON.parse(localStorage.getItem("kc.schulung.v1")||"null")?.kennung;if(k)Object.assign(state.master,{registerId:k,registerName:`Schulung ${String(k).replace("SCHULUNG-","")}`})}catch(e){}   // Kennung dieses Schulungsgeräts (kc-schulung.js)
   let master=fest(state.master);
   Object.defineProperty(state,"master",{get:()=>master,set(m){master=fest(m)},enumerable:true});
   saveMaster();
@@ -721,7 +744,7 @@ function kcKassennameAbgleichen(){const soll=kcNameAusKennung(state.master.regis
   if(!soll||ist===soll||(ist&&!/^Kasse\s*0*\d+$/i.test(ist)))return false;state.master.registerName=soll;return true;}
 if(kcKassennameAbgleichen())saveMaster();
 window.__kcPinLockEnabled=state.master.pinLockEnabled!==false;
-const KC_EMBEDDED_TRAINING=new URLSearchParams(location.search).get("embeddedTraining")==="1";
+const KC_EMBEDDED_TRAINING=KC_ADRESSE.get("embeddedTraining")==="1";
 const DISPLAY_PROFILE_KEY="kc_pos_display_profile_v014";
 let displayProfile=kcLagerLesen(DISPLAY_PROFILE_KEY,"objekt")||{groupIds:[],productIds:[]};
 const isActiveRecord=record=>record?.active!==false;
@@ -751,12 +774,22 @@ function visibleProducts(){normalizeDisplayProfile();return PRODUCTS.filter(p=>i
 function productsForSale(){return [...promotedBaseProducts(),...activePackageProducts()]}
 
 const el=id=>document.getElementById(id);let notifier=null;let currentInfoProduct=null;const money=n=>new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(n);const bonText=()=>String(state.master.nextBon).padStart(6,"0");
-function saveMaster(){localStorage.setItem("kc_master_v040",JSON.stringify(state.master))}
+function saveMaster(){
+  if(!KC_NUR_HIER.length){localStorage.setItem("kc_master_v040",JSON.stringify(state.master));return}
+  // KC-UEBUNG-SCHREIBT-NICHT-ECHT (r186): nur, was in diesem Übungsfenster geändert wurde – nie Übungsmodus, Kennung oder Bonnummer
+  // Die Schulungskasse merkt es sich in ihrer eigenen Ablage, Video und interaktive Schulung gar nicht (KC-SCHULUNG-AENDERT-NICHT-ECHT)
+  const neu=kcFuerBeide?(kcLagerLesen("kc_master_v040","objekt")||{}):kcMasterEigen,geaendert={};
+  Object.keys(state.master).forEach(k=>{const wert=JSON.stringify(state.master[k]);if(!KC_NUR_HIER.includes(k)&&(kcFuerBeide||wert!==kcMasterStand[k])){geaendert[k]=wert;if(wert===undefined)delete neu[k];else neu[k]=state.master[k]}});
+  if(!Object.keys(geaendert).length)return;
+  if(kcFuerBeide){localStorage.setItem("kc_master_v040",JSON.stringify(neu));Object.keys(kcMasterEigen).forEach(k=>delete kcMasterEigen[k]);localStorage.removeItem(KC_MASTER_SCHULUNG)}
+  else if(KC_UEBUNG_FEST)localStorage.setItem(KC_MASTER_SCHULUNG,JSON.stringify(neu));
+  Object.assign(kcMasterStand,geaendert);
+}
 // 07.10.2026: neue Standard-Reihenfolge der Warengruppen (siehe categories()). Eine bisher gespeicherte
 // Reihenfolge wird EINMALIG verworfen; der PC-Manager sendet ab jetzt dieselbe neue Reihenfolge mit.
 try{if(!localStorage.getItem("kc_warengruppen_reihenfolge_v1")){if(Array.isArray(state.master.categoryOrder)&&state.master.categoryOrder.length){state.master.categoryOrder=null;saveMaster()}localStorage.setItem("kc_warengruppen_reihenfolge_v1","1")}}catch(e){}
-function saveGroups(){localStorage.setItem("kc_groups_v050",JSON.stringify(GROUPS))}
-function saveProducts(){localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS))}
+function saveGroups(){if(kcNurInUebung())return;localStorage.setItem("kc_groups_v050",JSON.stringify(GROUPS))}
+function saveProducts(){if(kcNurInUebung())return;localStorage.setItem("kc_products_v050",JSON.stringify(PRODUCTS))}
 
 const TRANSACTION_KEY="kc_transactions_v040";
 const TRAINING_TRANSACTION_KEY="kc_training_transactions_v040";
@@ -1227,8 +1260,11 @@ function renderWorkspaceModePanel(){
   if(discountBanner)discountBanner.hidden=!discount;
   if(panel)panel.hidden=!(training||discount);
 }
+const kcTrainingEndetJetzt=()=>state.master.allowTraining===false&&state.master.trainingMode&&!KC_TRAINING_FEST&&!state.cart.length&&!state.saleInProgress;
 function applyModes(){
-  if(state.master.allowTraining===false&&state.master.trainingMode)state.master.trainingMode=false;
+  // KC-TRAINING-ENDE-NUR-OHNE-BON (r186, sechzehnte Prüfung): Schaltete der PC-Manager Training ab, während ein Übungsbon offen war,
+  // wurde dieser Bon als echter Verkauf gebucht. Das Training endet jetzt erst, wenn der Einkaufswagen leer ist (renderCart, completeSale).
+  if(kcTrainingEndetJetzt())state.master.trainingMode=false;
   if(state.master.showRushMode===false&&state.master.rushMode)state.master.rushMode=false;
   window.dispatchEvent(new Event("kc-uebung-geaendert")); // KC-TRAININGSKNOPF-GETRENNT (r185): Module schalten zwischen echter und Übungsliste um
   el("rushModeBtn")?.classList.toggle("active",!!state.master.rushMode);
@@ -1286,7 +1322,9 @@ function applyModes(){
 // am Stand faellt das niemandem auf, und es sieht aus, als sei die Uebertragung gescheitert.
 window.applyMasterSettings=function(){
   try{
-    state.master={...state.master,...JSON.parse(localStorage.getItem("kc_master_v040")||"{}")};
+    const gemeinsam=JSON.parse(localStorage.getItem("kc_master_v040")||"{}");
+    if(KC_NUR_HIER.length){[...KC_NUR_HIER,...Object.keys(kcMasterEigen)].forEach(k=>delete gemeinsam[k]);kcMasterGelesen(gemeinsam)}   // KC-UEBUNG-SCHREIBT-NICHT-ECHT
+    state.master={...state.master,...gemeinsam};
     applyVisibility();renderHeader();renderCategories();renderProducts();
   }catch(e){console.error("Darstellung konnte nicht angewendet werden",e)}
 };
@@ -1971,7 +2009,7 @@ function kcAlterHinweis(){const h=el("kcAlterHinweis");if(!h)return;const alter=
   h.hidden=!alter;h.className="kc-alter"+(alter?` kc-alter-${alter}`:"");h.textContent=alter===18?"18+ Ausweis?":alter===16?"16+":"";
   h.title=alter===18?"Im Bon ist ein Getränk ab 18 (Spirituose). Im Zweifel nach dem Ausweis fragen.":alter===16?"Im Bon ist ein Getränk ab 16 (Wein, Glühwein).":"";
   if(alter===18){const bon=state.cartStartedAt||"bon";if(kcAlterPulsBon!==bon){kcAlterPulsBon=bon;void h.offsetWidth;h.classList.add("puls")}}}
-function renderCart(){try{kcAlterHinweis()}catch(e){console.warn("Altershinweis",e)}gegebenBeiLeeremBon();rabattAlleNachziehen();if(state.cart.length)kcRueckgeldAus();if(state.discount.haendlerausweis){if(state.cart.length)state.discount.haendlerausweis.hatArtikel=true;else if(state.discount.haendlerausweis.hatArtikel)resetDiscount();}const list=el("cartList");if(state.cart.length)setCartNotice("Einkaufswagen geöffnet","info");if(!state.cart.length){state.selectedCartKey=null;if(!state.discount.haendlerausweis)resetDiscount();list.innerHTML='<div class="cart-empty">Artikel antippen oder Barcode scannen.</div>'}else{if(!selectedCartItem())state.selectedCartKey=state.cart[state.cart.length-1].key;list.innerHTML=state.cart.map((x,i)=>`<div class="cart-row ${x.key===state.selectedCartKey?"selected":""}" data-cart-index="${i}" tabindex="0" aria-label="${escapeHtml(x.name)}, Menge ${x.qty}"><img class="cart-thumb" src="${escapeHtml(x.image)}" alt=""><div class="cart-name"><strong>${Number(x.portionFactor||1)===0.5?"½ ":""}${escapeHtml(x.name)}</strong>${Number(x.portionFactor||1)===0.5?`<small class="cart-option">½ Portion</small>`:""}${x.option&&x.option.id!=="none"&&x.option.id!=="ohne"?`<small class="cart-option">+ ${escapeHtml(x.option.name)} (${money(x.option.price)})</small>`:""}${x.option&&(x.option.id==="kartoffeldip")?`<small class="cart-option">mit ${x.option.name}</small>`:""}${x.deposits.length?`<small class="cart-deposit">${x.deposits.map(d=>`${escapeHtml(d.name)} ${money(d.price)}`).join(" · ")} <span class="rule-chip">${state.master.depositRule==="automatic"?"extra":"inkl."}</span></small>`:""}<small>${money(lineUnit(x))} / Stk.</small>${x.positionDiscount?.percent?`<small class="cart-position-discount">Pos.-Rabatt ${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % · − ${money(positionDiscountAmount(x))}</small>`:""}</div><div class="half-portion-cell">${halbePortionMoeglich(x)?`<button type="button" class="half-portion-button ${Number(x.portionFactor||1)===0.5?"active":halbAktionsGrund(x)?"gesperrt":""}" ${halbAktionsGrund(x)?'aria-disabled="true"':""} data-a="half" data-i="${i}" title="${halbAktionsGrund(x)?escapeHtml(halbAktionsGrund(x)):Number(x.portionFactor||1)===0.5?`Zurück auf ganze Portion`:`½ Portion für ${escapeHtml(x.name)}`}" aria-label="Halbe Portion">½</button>`:""}</div><button class="position-discount-button ${x.positionDiscount?.percent?"active":""}" data-pos-discount="${i}" title="Positionsrabatt für ${escapeHtml(x.name)}">${x.positionDiscount?.percent?`${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % Pos.`:"POS. RABATT"}</button><div class="qty-box"><button data-a="minus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>−</button><span>${mengeAnzeige(x)}</span><button data-a="plus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>+</button></div><div class="row-total ${lineUnit(x)<0?"negative":""} cart-line-price ${x.positionDiscount?.percent?"has-discount":"no-discount"}">${x.positionDiscount?.percent?`<small class="original-price">${money((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</small><strong class="net-price">${signedMoney(fromCents(toCents((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)-toCents(positionDiscountAmount(x))))}</strong>`:`<strong class="net-price">${signedMoney((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</strong>`}</div><button class="delete-row" data-a="delete" data-i="${i}" title="Artikel stornieren">🗑</button></div>`).join("");list.querySelectorAll(".cart-row").forEach(row=>{row.onclick=()=>selectCartRow(+row.dataset.cartIndex);row.onkeydown=event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectCartRow(+row.dataset.cartIndex)}}});list.querySelectorAll("button").forEach(button=>button.onclick=event=>{
+function renderCart(){try{kcAlterHinweis()}catch(e){console.warn("Altershinweis",e)}gegebenBeiLeeremBon();rabattAlleNachziehen();if(state.cart.length)kcRueckgeldAus();else if(kcTrainingEndetJetzt())applyModes();if(state.discount.haendlerausweis){if(state.cart.length)state.discount.haendlerausweis.hatArtikel=true;else if(state.discount.haendlerausweis.hatArtikel)resetDiscount();}const list=el("cartList");if(state.cart.length)setCartNotice("Einkaufswagen geöffnet","info");if(!state.cart.length){state.selectedCartKey=null;if(!state.discount.haendlerausweis)resetDiscount();list.innerHTML='<div class="cart-empty">Artikel antippen oder Barcode scannen.</div>'}else{if(!selectedCartItem())state.selectedCartKey=state.cart[state.cart.length-1].key;list.innerHTML=state.cart.map((x,i)=>`<div class="cart-row ${x.key===state.selectedCartKey?"selected":""}" data-cart-index="${i}" tabindex="0" aria-label="${escapeHtml(x.name)}, Menge ${x.qty}"><img class="cart-thumb" src="${escapeHtml(x.image)}" alt=""><div class="cart-name"><strong>${Number(x.portionFactor||1)===0.5?"½ ":""}${escapeHtml(x.name)}</strong>${Number(x.portionFactor||1)===0.5?`<small class="cart-option">½ Portion</small>`:""}${x.option&&x.option.id!=="none"&&x.option.id!=="ohne"?`<small class="cart-option">+ ${escapeHtml(x.option.name)} (${money(x.option.price)})</small>`:""}${x.option&&(x.option.id==="kartoffeldip")?`<small class="cart-option">mit ${x.option.name}</small>`:""}${x.deposits.length?`<small class="cart-deposit">${x.deposits.map(d=>`${escapeHtml(d.name)} ${money(d.price)}`).join(" · ")} <span class="rule-chip">${state.master.depositRule==="automatic"?"extra":"inkl."}</span></small>`:""}<small>${money(lineUnit(x))} / Stk.</small>${x.positionDiscount?.percent?`<small class="cart-position-discount">Pos.-Rabatt ${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % · − ${money(positionDiscountAmount(x))}</small>`:""}</div><div class="half-portion-cell">${halbePortionMoeglich(x)?`<button type="button" class="half-portion-button ${Number(x.portionFactor||1)===0.5?"active":halbAktionsGrund(x)?"gesperrt":""}" ${halbAktionsGrund(x)?'aria-disabled="true"':""} data-a="half" data-i="${i}" title="${halbAktionsGrund(x)?escapeHtml(halbAktionsGrund(x)):Number(x.portionFactor||1)===0.5?`Zurück auf ganze Portion`:`½ Portion für ${escapeHtml(x.name)}`}" aria-label="Halbe Portion">½</button>`:""}</div><button class="position-discount-button ${x.positionDiscount?.percent?"active":""}" data-pos-discount="${i}" title="Positionsrabatt für ${escapeHtml(x.name)}">${x.positionDiscount?.percent?`${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % Pos.`:"POS. RABATT"}</button><div class="qty-box"><button data-a="minus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>−</button><span>${mengeAnzeige(x)}</span><button data-a="plus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>+</button></div><div class="row-total ${lineUnit(x)<0?"negative":""} cart-line-price ${x.positionDiscount?.percent?"has-discount":"no-discount"}">${x.positionDiscount?.percent?`<small class="original-price">${money((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</small><strong class="net-price">${signedMoney(fromCents(toCents((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)-toCents(positionDiscountAmount(x))))}</strong>`:`<strong class="net-price">${signedMoney((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</strong>`}</div><button class="delete-row" data-a="delete" data-i="${i}" title="Artikel stornieren">🗑</button></div>`).join("");list.querySelectorAll(".cart-row").forEach(row=>{row.onclick=()=>selectCartRow(+row.dataset.cartIndex);row.onkeydown=event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectCartRow(+row.dataset.cartIndex)}}});list.querySelectorAll("button").forEach(button=>button.onclick=event=>{
   event.stopPropagation();
   if(button.dataset.posDiscount!==undefined){
     const index=Number(button.dataset.posDiscount);
@@ -2722,7 +2760,7 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
     console.error("Verkauf nicht gespeichert",err);
     showMessage("Nicht gebucht","!","Der Bon wurde nicht abgeschlossen. Warenkorb bleibt erhalten. Bitte erneut versuchen; bei erneutem Fehler den Betreiber informieren.");
     return false;
-  }finally{state.saleInProgress=false;document.body.classList.remove("sale-in-progress");el("app")?.removeAttribute("aria-busy")}
+  }finally{state.saleInProgress=false;document.body.classList.remove("sale-in-progress");el("app")?.removeAttribute("aria-busy");if(kcTrainingEndetJetzt())applyModes()}
 }
 
 // Fragt oder druckt, je nach Einstellung. Bewusst NACH der Abschlussmeldung, damit der
@@ -3557,17 +3595,19 @@ function applyConfig(pkg){
   const kcEigeneFreigabe=state.master.superAdminAccess;   // KC-F-N9: Sicherungen tragen keine Verwalter-Freigabe mehr
   // r144 (PRUEFUNG_FUENF H8/H4): die Bonnummer dieser Kasse wird nie kleiner - eine aeltere Sicherung oder Konfiguration
   // haette sonst schon gemeldete Nummern ein zweites Mal vergeben.
+  const kcModusVorher=state.master.trainingMode===true;   // KC-TRAINING-ENDE-NUR-OHNE-BON
   const kcAlteKasse=state.master.registerId,kcAlteBonNr=Number(state.master.nextBon)||0;
   state.master={...DEFAULTS,...incomingMaster,clubName:safeText(incomingMaster.clubName||DEFAULTS.clubName,100),clubLogo:safeImage(incomingMaster.clubLogo||"assets/kochmuetze-weiss.png"),eventName:safeText(incomingMaster.eventName||DEFAULTS.eventName,100),registerId:safeId(incomingMaster.registerId,DEFAULTS.registerId),registerName:safeText(incomingMaster.registerName||DEFAULTS.registerName,80),operatorName:safeText(incomingMaster.operatorName||DEFAULTS.operatorName,80),receipt:{...DEFAULTS.receipt,...incomingReceipt,head1:safeText(incomingReceipt.head1||DEFAULTS.receipt.head1,120),head2:safeText(incomingReceipt.head2||DEFAULTS.receipt.head2,120),foot1:safeText(incomingReceipt.foot1||DEFAULTS.receipt.foot1,200)}};
   {const ausBons=_txCache.reduce((m,r)=>{const nr=String(r.bonNumber??r.bon??"");return r.registerId===state.master.registerId&&/^\d+$/.test(nr)?Math.max(m,Number(nr)):m},0);
    state.master.nextBon=Math.max(Number(state.master.nextBon)||1,state.master.registerId===kcAlteKasse?kcAlteBonNr:0,ausBons+1)}
+  if(state.cart.length)state.master.trainingMode=kcModusVorher;
   if(incomingMaster.superAdminAccess==null&&kcEigeneFreigabe)state.master.superAdminAccess=kcEigeneFreigabe;
   normalizeOperatorProfiles();state.operatorConfirmedForSale=state.master.requireOperatorConfirmation!==true;GROUPS=pkg.groups.map(sanitizeGroup);
   PRODUCTS=pkg.products.map(sanitizeProduct);
   PACKAGES=Array.isArray(pkg.packages)?pkg.packages.map(sanitizePackage):PACKAGES;
   OFFERS=Array.isArray(pkg.offers)?pkg.offers.map(sanitizeOffer):OFFERS;
   if(pkg.displayProfile){displayProfile=cloneData(pkg.displayProfile);saveDisplayProfile()}
-  saveMaster();saveGroups();saveProducts();savePackages();saveOffers();
+  kcFuerBeide=true;try{saveMaster();saveGroups();saveProducts();savePackages();saveOffers()}finally{kcFuerBeide=false}   // KC-SCHULUNG-AENDERT-NICHT-ECHT
   renderHeader();renderCategories();renderProducts();fillCategorySelect();populateTransferFilters();
 }
 
@@ -3905,7 +3945,7 @@ el("importKCExchangeFile").onchange=async e=>{
     else throw new Error("Nur Konfigurationspakete erlaubt");
     if(c.groups)GROUPS=c.groups.map(sanitizeGroup);if(c.articles)PRODUCTS=c.articles.map(sanitizeProduct);if(c.packages)PACKAGES=c.packages.map(sanitizePackage);if(c.offers)OFFERS=c.offers.map(sanitizeOffer);
     if(c.settings)state.master={...state.master,...c.settings};if(c.receipt)state.master.receipt={...state.master.receipt,...c.receipt};
-    saveGroups();saveProducts();savePackages();saveOffers();saveMaster();
+    kcFuerBeide=true;try{saveGroups();saveProducts();savePackages();saveOffers();saveMaster()}finally{kcFuerBeide=false}   // KC-SCHULUNG-AENDERT-NICHT-ECHT
     const used=safeArray(POS_EXCHANGE_USED_KEY);used.push(pkg.packageId);localStorage.setItem(POS_EXCHANGE_USED_KEY,JSON.stringify(used.slice(-500)));
     renderHeader();renderCategories();renderProducts();renderCart();el("kcExchangePosStatus").textContent=`Importiert: ${pkg.packageId}`;
   }catch(err){el("kcExchangePosStatus").textContent=`Abgelehnt: ${err.message}`}
@@ -3941,11 +3981,9 @@ function schreibeGeldAblagen(ablagen){
 // trainingClosings = Übung) und die Kennung/den Modus der echten Kasse - egal, in welcher der beiden Kassen sie entstanden ist.
 const KC_ABSCHLUESSE_ECHT="kc_closings",KC_ABSCHLUESSE_UEBUNG="kc_closings_schulung";
 function kcMasterOhneSchulung(master){
-  if(!KC_UEBUNG_FEST)return master;
-  let v=null;try{v=JSON.parse(localStorage.getItem(KC_SCHULUNG_VORHER)||"null")}catch(e){v=null}
-  if(!v||typeof v!=="object"||Array.isArray(v))return master;
-  const neu={...master};
-  ["trainingMode","registerId","registerName"].forEach(k=>{if(v[k]===undefined||v[k]===null)delete neu[k];else neu[k]=v[k]});
+  if(!KC_NUR_HIER.length)return master;
+  const echt=kcLagerLesen("kc_master_v040","objekt")||{},neu={...master};   // die echte Kasse steht unverändert im gemeinsamen Speicher (r186)
+  KC_NUR_HIER.forEach(k=>{if(echt[k]===undefined||echt[k]===null)delete neu[k];else neu[k]=echt[k]});
   return neu;
 }
 // Sicherungen der Schulungskasse aus r182: dort stehen Übungs-Abschlüsse im Feld der echten. Erkennbar daran, dass die Sicherung
@@ -4911,7 +4949,9 @@ function closingSnapshot(endAt=null){
   // bleiben aus dieser lokalen Abschlussperiode heraus.
   const accountTx=tx.filter(t=>t.type!=="personal"&&t.type!=="helfer"&&String(t.method||t.payment)==="account-charge");
   const accountSales=accountTx.reduce((sum,t)=>sum+Number(t.due??t.total??0),0);
-  const accountBreakdown=(()=>{const je={};kcEvents().filter(e=>e.status!=="void"&&!e.training&&(!e.registerId||e.registerId===state.master.registerId)&&(!startAt||e.date>=startAt)&&(!endAt||String(e.date)<=endAt)).forEach(e=>{const k=e.accountName||e.accountId;je[k]=(je[k]||0)+Number(e.amount||0)});return Object.entries(je).map(([name,amount])=>({name,amount:+amount.toFixed(2)}))})();
+  // KC-KONTO-AUFTEILUNG-WIE-SUMME (r186, sechzehnte Prüfung): Die Aufteilung je Konto ging nach der Uhrzeit der Kontobuchung, die Summe
+  // darüber nach den Bons. Nach zurückgestellter Uhr oder dem Storno eines Kontobons aus einem früheren Abschluss passte beides nicht.
+  const accountBreakdown=(()=>{const je={},ereignisse=kcEvents();accountTx.forEach(t=>{const e=ereignisse.find(x=>x.transactionId&&x.transactionId===(t.originalTransactionId||t.transactionId)),k=e?.accountName||e?.accountId||"Konto unbekannt";je[k]=(je[k]||0)+Number(t.due??t.total??0)});return Object.entries(je).map(([name,amount])=>({name,amount:+amount.toFixed(2)}))})();
   // 08.10.2026 (Gesamtpruefung): Gutschein-VERKAUF bringt Bargeld, aber keinen Umsatz - fehlte bisher im
   // erwarteten Kassenbestand (Ueberschuss beim Zaehlen). Gutschein-EINLOESEN ist Umsatz ohne Bargeld.
   // KC-GUTSCHEIN-STORNO: stornierte Gutscheine mindern das Soll in dem Zeitraum, in dem das Geld zurückgegeben wurde.
@@ -6163,13 +6203,13 @@ updateRushWakeLock();
 
 el("rushModeBtn").onclick=()=>{
   const activating=!state.master.rushMode;
-  if(activating&&state.master.trainingMode&&!KC_UEBUNG_FEST&&state.cart.length){setSystemHint(TRAINING_BON_OFFEN,"warn");notify("warning",TRAINING_BON_OFFEN,"training-bon-offen",6000);return}
+  if(activating&&state.master.trainingMode&&!KC_TRAINING_FEST&&state.cart.length){setSystemHint(TRAINING_BON_OFFEN,"warn");notify("warning",TRAINING_BON_OFFEN,"training-bon-offen",6000);return}
   state.master.rushMode=activating;
-  if(activating&&state.master.trainingMode&&!KC_UEBUNG_FEST){state.master.trainingMode=false;notify("warning","Trainingsmodus wurde beendet, weil Stoßzeiten aktiviert wurden","training-rush-exclusive",5000)}
+  if(activating&&state.master.trainingMode&&!KC_TRAINING_FEST){state.master.trainingMode=false;notify("warning","Trainingsmodus wurde beendet, weil Stoßzeiten aktiviert wurden","training-rush-exclusive",5000)}
   if(state.master.rushMode){clearTimeout(screenSaverTimer);if(screenSaverActive)hideScreenSaver()}else resetScreenSaverTimer();
   updateRushWakeLock();
   saveMaster();applyModes();renderCategories();renderProducts();
-  setSystemHint(state.master.rushMode?(KC_UEBUNG_FEST?"Stoßzeiten aktiv – Übung läuft weiter, automatische Displayabdunklung ist pausiert":"Stoßzeiten aktiv – Trainingsmodus und automatische Displayabdunklung sind pausiert"):"Normalbetrieb aktiv");
+  setSystemHint(state.master.rushMode?(KC_TRAINING_FEST?"Stoßzeiten aktiv – Übung läuft weiter, automatische Displayabdunklung ist pausiert":"Stoßzeiten aktiv – Trainingsmodus und automatische Displayabdunklung sind pausiert"):"Normalbetrieb aktiv");
 };
 
 el("resetWorkspaceBtn")?.addEventListener("click",()=>{workspaceDraft=defaultWorkspace();renderWorkspaceEditor()});
@@ -6180,7 +6220,7 @@ el("professionalWorkspaceBtn")?.addEventListener("click",()=>workspacePreset("pr
 // KC-KASSE-TRAINING-LEERER-BON (19.12.2026): Mit offenem Bon wird nicht zwischen Übung und echtem Verkauf gewechselt -
 // sonst würde ein echter Bon als Übungsbon gebucht (Geld in der Kasse, kein Umsatz) oder umgekehrt.
 const TRAINING_BON_OFFEN="Erst den offenen Bon abschließen oder verwerfen – dann lässt sich der Trainingsmodus umschalten.";
-function setTrainingMode(active){if(KC_UEBUNG_FEST){if(!active)setSystemHint("Schulung: Übungsmodus bleibt an");return !!active}if(active&&state.master.rushMode){setSystemHint("Trainingsmodus ist während Stoßzeiten nicht verfügbar","warn");return false}if(!!active!==!!state.master.trainingMode&&state.cart.length){setSystemHint(TRAINING_BON_OFFEN,"warn");notify("warning",TRAINING_BON_OFFEN,"training-bon-offen",6000);return false}if(!!active!==!!state.master.trainingMode){resetDiscount();renderCart();}state.master.trainingMode=!!active;saveMaster();applyModes();setSystemHint(state.master.trainingMode?"Testmodus aktiv – keine echten Umsätze":"Testmodus beendet – Produktivmodus aktiv",state.master.trainingMode?"warn":"ok");return true}
+function setTrainingMode(active){if(KC_TRAINING_FEST){if(!active)setSystemHint("Schulung: Übungsmodus bleibt an");return !!active}if(active&&state.master.rushMode){setSystemHint("Trainingsmodus ist während Stoßzeiten nicht verfügbar","warn");return false}if(!!active!==!!state.master.trainingMode&&state.cart.length){setSystemHint(TRAINING_BON_OFFEN,"warn");notify("warning",TRAINING_BON_OFFEN,"training-bon-offen",6000);return false}if(!!active!==!!state.master.trainingMode){resetDiscount();renderCart();}state.master.trainingMode=!!active;saveMaster();applyModes();setSystemHint(state.master.trainingMode?"Testmodus aktiv – keine echten Umsätze":"Testmodus beendet – Produktivmodus aktiv",state.master.trainingMode?"warn":"ok");return true}
 el("trainingModeBtn").onclick=()=>setTrainingMode(!state.master.trainingMode);
 el("trainingModeTopBtn").onclick=()=>setTrainingMode(!state.master.trainingMode);
 el("exitTrainingModeBtn")?.addEventListener("click",()=>setTrainingMode(false));
@@ -7176,7 +7216,15 @@ function kcSeedAccounts(){
   if(localStorage.getItem(KC_ACCOUNT_KEY))return;
   kcWrite(KC_ACCOUNT_KEY,[{id:"ACC-STADTMARKETING",name:"Stadtmarketing Werne",status:"active",validFrom:"2026-09-01",validUntil:"2027-01-31",limit:500,allowedGroups:["Speisen","Getränke"],allowProducts:[],blockProducts:[],version:2,approvedAt:new Date().toISOString()}]);
 }
-function kcAccounts(){kcSeedAccounts();return kcRead(KC_ACCOUNT_KEY)}
+// KC-UEBUNGSKONTO-NUR-UEBUNG (r186, sechzehnte Prüfung): Die Übungskonten der Schulungskasse („Testfirma“, „Bauhof“) standen in der
+// gemeinsamen Kontenliste und waren danach in der echten Kasse buchbar. Jetzt eigene Liste, auch für dort geübte Kontopflege.
+// Reste bis r185 blendet die Kasse aus – außer es steht schon eine echte Buchung darauf.
+const KC_ACCOUNT_UEBUNG_KEY="kc_account_master_schulung_v1";
+const kcUebungskonto=a=>["ACC-TESTFIRMA","ACC-BAUHOF"].includes(a.id)&&!kcEvents().some(e=>e.accountId===a.id&&!e.training);
+function kcAccounts(){
+  kcSeedAccounts();const echt=kcRead(KC_ACCOUNT_KEY).filter(a=>!kcUebungskonto(a));if(!KC_UEBUNG_FEST)return echt;
+  const uebung=kcRead(KC_ACCOUNT_UEBUNG_KEY);return [...echt.map(a=>uebung.find(u=>u.id===a.id)||a),...uebung.filter(u=>!echt.some(a=>a.id===u.id))];
+}
 function kcEvents(){return kcRead(KC_ACCOUNT_EVENTS_KEY)}
 function kcInvoices(){return kcRead(KC_ACCOUNT_INVOICES_KEY)}
 function kcAccountEvents(id){return kcEvents().filter(x=>x.accountId===id&&x.status!=="void")}
@@ -7280,7 +7328,7 @@ function kcSaveAccountControl(){
   const rows=kcAccounts(),id=el("amId").value||`ACC-${crypto.randomUUID()}`,old=rows.find(x=>x.id===id);
   const a={id,name:el("amName").value.trim(),validFrom:el("amValidFrom").value,validUntil:el("amValidUntil").value,limit:Number(el("amLimit").value||0),status:el("amStatus").value,allowedGroups:[...el("amGroups").querySelectorAll("input:checked")].map(x=>x.value),allowProducts:el("amAllowProducts").value.split(",").map(x=>x.trim()).filter(Boolean),blockProducts:el("amBlockProducts").value.split(",").map(x=>x.trim()).filter(Boolean),version:Number(old?.version||0)+1,approvedAt:new Date().toISOString()};
   if(!a.name)return setSystemHint("Kontoname ist Pflicht","warn");
-  if(old)rows[rows.findIndex(x=>x.id===id)]=a;else rows.push(a);kcWrite(KC_ACCOUNT_KEY,rows);recordAdminChange("account",old?"update":"create",id,old||null,a);kcRenderAccountControl();setSystemHint("Konto freigegeben und für Synchronisation vorgemerkt");
+  if(KC_UEBUNG_FEST)kcWrite(KC_ACCOUNT_UEBUNG_KEY,[...kcRead(KC_ACCOUNT_UEBUNG_KEY).filter(x=>x.id!==id),a]);else{if(old)rows[rows.findIndex(x=>x.id===id)]=a;else rows.push(a);kcWrite(KC_ACCOUNT_KEY,rows)}recordAdminChange("account",old?"update":"create",id,old||null,a);kcRenderAccountControl();setSystemHint("Konto freigegeben und für Synchronisation vorgemerkt");
 }
 // KC-KASSE-RECHNUNGSNUMMER (r165, PRUEFUNG_FUENF N2): Jede Kasse zählte für sich „RG-Jahr-n“ - zwei Kassen vergaben dieselbe Nummer.
 // Entscheidung Betreiber (22.12.2026): RG-Jahr-K1-n mit der Kassennummer. n läuft je Kasse und Jahr; alte Nummern desselben Jahres
@@ -7291,7 +7339,10 @@ function kcNaechsteRechnungsnummer(rechnungen,registerId,jahr=new Date().getFull
   const hoechste=(rechnungen||[]).reduce((max,r)=>{const nr=String(r?.invoiceNo||""),rest=nr.startsWith(neu)?nr.slice(neu.length):nr.startsWith(alt)?nr.slice(alt.length):"";return /^\d+$/.test(rest)?Math.max(max,Number(rest)):max},0);
   return `${neu}${String(hoechste+1).padStart(4,"0")}`;
 }
+// KC-SCHULUNG-AENDERT-NICHT-ECHT (r186): In der Übung wurde aus echten Buchungen eine echte Sammelrechnung, „bezahlt“ inklusive.
+const KC_RECHNUNG_UEBUNG="Übung: Sammelrechnungen gibt es nur in der echten Kasse. Es wurde nichts geändert.";
 function kcCreateInvoice(){
+  if(kcUebungJetzt())return el("invoiceResult").textContent=KC_RECHNUNG_UEBUNG;
   // r143 (PRUEFUNG_FUENF H5): Uebungsbuchungen „Auf Konto“ kommen nie in eine echte Sammelrechnung (nicht stornierbar).
   const accountId=el("invoiceAccount").value,from=el("invoiceFrom").value,until=el("invoiceUntil").value,a=kcAccounts().find(x=>x.id===accountId);
   const events=kcEvents(),selected=events.filter(e=>e.accountId===accountId&&!e.training&&e.status==="open"&&(!from||kcLokalerTag(e.date)>=from)&&(!until||kcLokalerTag(e.date)<=until));   // r165 (N2): deutscher Tag (KC-KASSE-TAGESGRENZE), nicht UTC
@@ -7301,6 +7352,7 @@ function kcCreateInvoice(){
   inv.push({invoiceId,invoiceNo,registerId:state.master.registerId,accountId,accountName:a.name,from,until,total:sum,status:"issued",createdAt:new Date().toISOString(),eventIds:selected.map(e=>e.eventId)});kcWrite(KC_ACCOUNT_INVOICES_KEY,inv);kcRenderAccountControl();el("invoiceResult").textContent=`${invoiceNo} über ${money(sum)} erzeugt. ${selected.length} Buchungen gemeinsam in Rechnung gestellt.`;
 }
 function kcMarkInvoicePaid(){
+  if(kcUebungJetzt())return el("invoiceResult").textContent=KC_RECHNUNG_UEBUNG;
   const id=el("invoiceSelect").value,inv=kcInvoices(),invoice=inv.find(x=>x.invoiceId===id);if(!invoice)return;
   invoice.status="paid";invoice.paidAt=new Date().toISOString();const events=kcEvents();events.filter(e=>e.invoiceId===id).forEach(e=>e.status="paid");kcWrite(KC_ACCOUNT_EVENTS_KEY,events);kcWrite(KC_ACCOUNT_INVOICES_KEY,inv);kcRenderAccountControl();el("invoiceResult").textContent=`${invoice.invoiceNo}: Zahlungseingang ${money(invoice.total)} verbucht; alle enthaltenen Artikelbuchungen sind bezahlt.`;
 }

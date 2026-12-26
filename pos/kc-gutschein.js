@@ -48,13 +48,12 @@
   // KC-GUTSCHEIN-ALLE-KASSEN: Kennung dieser Kasse für Gutschein, Einlösung und Storno. Früher nur aus den
   // Verbindungsdaten gelesen - dort steht sie oft nicht, dann blieb das Feld leer und niemand wusste, wo eingelöst wurde.
   function kasseKennung() {
+    try { if (typeof state !== 'undefined' && state?.master?.registerId) return String(state.master.registerId); } catch (e) { /* weiter */ }   // KC-GUTSCHEIN-EIGENES-FENSTER
     try { const k = JSON.parse(localStorage.getItem('kc_master_v040') || '{}').registerId; if (k) return String(k); } catch (e) { /* weiter */ }
     return String(global.KCSyncConnection?.config?.registerId || '');
   }
   function kassenNummer() {
-    let kennung = '';
-    try { kennung = String(JSON.parse(localStorage.getItem('kc_master_v040') || '{}').registerId || ''); } catch (e) { kennung = ''; }
-    if (!kennung) kennung = String(kasseKennung());
+    const kennung = kasseKennung();
     const nr = Number((kennung.match(/\d+/) || [''])[0]);
     if (nr > 0) return String(nr);
     // Kasse ohne Nummer in der Kennung: feste Zufallsnummer 900-999 je Geraet, damit auch dann nichts doppelt wird.
@@ -94,7 +93,11 @@
 
   // KC-GUTSCHEIN-UEBUNG (19.12.2026): Ein im Trainingsmodus ausgestellter Gutschein ist kein Geld wert -
   // er darf im echten Verkauf nicht angenommen werden und zaehlt nicht zu den offenen Verpflichtungen.
+  // KC-GUTSCHEIN-EIGENES-FENSTER (r186, sechzehnte Prüfung): Ob geübt wird, stand nur im gemeinsamen Speicher. War die Schulungskasse
+  // gleichzeitig offen, galt ein echter Gutschein als Übung (wertlos, Geld fehlte im Soll) und ein geübter als echt. Jetzt zählt
+  // allein die Kasse in diesem Fenster; der Speicher wird nur gefragt, wenn keine Kasse geladen ist.
   function uebungJetzt() {
+    if (typeof global.kcUebungJetzt === 'function') return global.kcUebungJetzt() === true;
     try { return JSON.parse(localStorage.getItem('kc_master_v040') || '{}').trainingMode === true; } catch (e) { return false; }
   }
   const UEBUNG_TEXT = 'Das ist ein Übungs-Gutschein aus dem Trainingsmodus. Er gilt nicht im echten Verkauf.';

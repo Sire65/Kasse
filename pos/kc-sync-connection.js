@@ -88,6 +88,7 @@
   // Geraet "Kasse 1" mit Fehlalarm "Verbindung verloren" 30 s spaeter (Befund 04.12.: 19 von 23).
   function kasseId() {
     if (config.registerId) return config.registerId;
+    try { if (typeof state !== 'undefined' && state?.master?.registerId) return state.master.registerId; } catch (e) { /* Kasse noch nicht geladen */ }   // KC-UEBUNG-SCHREIBT-NICHT-ECHT (r186)
     try { return JSON.parse(localStorage.getItem('kc_master_v040') || '{}').registerId || null; } catch (e) { return null; }
   }
 

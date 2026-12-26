@@ -10,7 +10,7 @@ const pr = H.pruefer(10);
   for (const d of ['pos', 'schulung/pos']) {
     const a = H.lies(d + '/app.js'), s = H.lies(d + '/kc-schulung.js'), h = H.lies(d + '/index.html'), sw = H.lies(d + '/service-worker.js');
     pr(`${d}: Kennungen im Programm`, ['KC-KASSE-MENGE-RUECKFRAGE', 'KC-ABSCHLUSS-SPEICHER-VOLL', 'KC-SCHULUNG-KEINE-ECHTEN-ZAHLEN'].every((k) => a.includes(k)));
-    pr(`${d}: Schulungs-Modul 0.1.4 in Seite und Zwischenspeicher`, s.includes('0.1.4 (r181)') && [h, sw].every((x) => x.includes('kc-schulung.js?build=0.1.4')));
+    pr(`${d}: Schulungs-Modul 0.1.4 in Seite und Zwischenspeicher`, s.includes('0.1.4 (r181)') && [h, sw].every((x) => x.includes('kc-schulung.js?build=0.1.5')));
     pr(`${d}: Schulungstablet nennt den Rückweg (?schulung=0)`, s.includes('zurück zur echten Kasse: Adresse der Kasse mit ?schulung=0 öffnen'));
   }
   pr('Schulungskasse hat denselben Programmtext (Schulungs-Modul)', H.lies('pos/kc-schulung.js') === H.lies('schulung/pos/kc-schulung.js'));

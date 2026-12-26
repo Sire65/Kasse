@@ -38,7 +38,7 @@ const BILD = process.env.BILD || '';
 
       await stelle(false); const aus = await plus();
       pr(`${n}: ausgeschaltet → kein Pluszeichen mehr, alle ${d.kacheln} Kacheln bleiben`, aus.plus === 0 && aus.kacheln === d.kacheln, JSON.stringify(aus));
-      const gemerkt = await p.evaluate(() => { const ls = JSON.parse(localStorage.getItem('kc_master_v040')).showVariantPlus; openSettings(); const x = document.getElementById('showVariantPlusToggle').checked; document.querySelectorAll('dialog[open]').forEach((q) => q.close()); return ls + '/' + x; });
+      const gemerkt = await p.evaluate((ablage) => { const ls = JSON.parse(localStorage.getItem(ablage)).showVariantPlus; openSettings(); const x = document.getElementById('showVariantPlusToggle').checked; document.querySelectorAll('dialog[open]').forEach((q) => q.close()); return ls + '/' + x; }, (n.startsWith('schulung') ? 'kc_master_schulung_v1' : 'kc_master_v040')); // r186: Schulungskasse speichert in eigener Ablage
       pr(`${n}: Wahl ist gespeichert und steht wieder im Einstellungsfenster`, gemerkt === 'false/false', gemerkt);
       if (BILD) await p.screenshot({ path: path.join(BILD, `plus_aus_${seite.replace('/', '_')}.png`) });
       // Kachel bucht normal, Varianten über das Mengenfenster
@@ -52,13 +52,13 @@ const BILD = process.env.BILD || '';
       await zu(); await p.evaluate(() => { window.KCMengenfenster?.zu?.(); state.cart = []; renderCart(); });
 
       await stelle(true); const z = await plus();
-      pr(`${n}: wieder eingeschaltet → genau wie vorher`, z.plus === d.plus && z.kacheln === d.kacheln && await p.evaluate(() => JSON.parse(localStorage.getItem('kc_master_v040')).showVariantPlus) === true, JSON.stringify(z));
+      pr(`${n}: wieder eingeschaltet → genau wie vorher`, z.plus === d.plus && z.kacheln === d.kacheln && await p.evaluate((ablage) => JSON.parse(localStorage.getItem(ablage)).showVariantPlus, (n.startsWith('schulung') ? 'kc_master_schulung_v1' : 'kc_master_v040')) === true, JSON.stringify(z));
       await p.click('#productGrid .product-variant-button'); await p.waitForTimeout(400);
       pr(`${n}: Pluszeichen öffnet wieder die Varianten`, await p.evaluate(() => !!document.getElementById('optionDialog')?.open));
       pr(`${n}: keine Skriptfehler`, js.length === 0, js.join(' | ').slice(0, 200));
       await c.close();
     }
-    for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => fs.readFileSync(path.join(W, d, x), 'utf8').includes('app.js?build=0.31.3.6-r185-pruefung-fuenfzehn')));
+    for (const d of ['pos', 'schulung/pos']) pr(`${d}: Buildkennung in Seite und Zwischenspeicher`, ['index.html', 'service-worker.js'].every((x) => fs.readFileSync(path.join(W, d, x), 'utf8').includes('app.js?build=0.31.3.6-r186-pruefung-sechzehn')));
   } finally { await b.close(); s.close(); }
   console.log(f ? `FEHLER: ${f}` : 'PASS kasse-plus-zeichen'); process.exit(f ? 1 : 0);
 })();

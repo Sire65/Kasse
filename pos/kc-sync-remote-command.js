@@ -66,6 +66,7 @@
   const ZUGANG_VERLOREN_R141 = [
     'kc_tse_relay_token_v1', 'kc_datenschluessel_sitzung_v1',
     'kc_account_master_v029', 'kc_accounts_v1',
+    'kc_account_master_schulung_v1', 'kc_master_schulung_v1',   // r186: eigene Ablagen der Schulungskasse
     'kc_time_clock_zugaenge_eingang_v1', 'kc_time_clock_zugaenge_stand_v1',
   ];
   global.KCFernLoeschen = { NACHTRAG_R141, ZUGANG_VERLOREN_R141 };
