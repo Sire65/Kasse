@@ -78,6 +78,7 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [ ] Am Stand prüfen (r176): Happy-Hour-Artikel mit Bon reklamieren; Update an zwei Tablets beobachten; als Kassenwart fehlt der Reiter „Core-Katalog“
 - [ ] Noch nicht entschieden: Sende-Warteschlange in der Vollsicherung (aus der siebten Prüfung)
 - [ ] Fernseher-Präsentation und Ausweise: Einverständnis der Mitglieder für die Fotos klären
+- [ ] Kassen-Prüfung (CI) auf zehn gleichzeitige Jobs verteilt, Zweig `claude/kassen-tests-aufteilen` (KC-KASSE-TESTS-PARALLEL). Neue Tests in den kürzesten Job eintragen; `tests/ci-aufteilung.test.cjs` achtet auf vergessene und doppelte Tests
 
 ## 2. Fehler, gefunden am 22.12.
 
