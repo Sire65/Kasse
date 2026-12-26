@@ -1230,6 +1230,7 @@ function renderWorkspaceModePanel(){
 function applyModes(){
   if(state.master.allowTraining===false&&state.master.trainingMode)state.master.trainingMode=false;
   if(state.master.showRushMode===false&&state.master.rushMode)state.master.rushMode=false;
+  window.dispatchEvent(new Event("kc-uebung-geaendert")); // KC-TRAININGSKNOPF-GETRENNT (r185): Module schalten zwischen echter und Übungsliste um
   el("rushModeBtn")?.classList.toggle("active",!!state.master.rushMode);
   el("trainingModeBtn")?.classList.toggle("active",!!state.master.trainingMode);
   el("trainingModeTopBtn")?.classList.toggle("active",!!state.master.trainingMode);
@@ -4551,7 +4552,17 @@ function legacyTransferFingerprint(p){
 function cashTransferKey(p){
   return p.transferId||legacyTransferFingerprint(p);
 }
+// KC-WECHSELGELD-UEBUNG-GETRENNT (r185, fünfzehnte Prüfung): Geübtes Wechselgeld stand ohne Kennzeichen in der echten Liste und erhöhte
+// den Soll-Bestand der echten Kasse. In der Übung (Schulungskasse, Schulungstablet, Trainingsknopf) geht es jetzt in eine eigene
+// Liste - ohne Eintrag im echten Protokoll und ohne den Code zu verbrauchen. Die echte Kasse liest nur die echte Liste.
+const KC_WECHSELGELD_UEBUNG="kc_cash_movements_uebung_v1";
+function kcNurUebungsGeraet(){return KC_UEBUNG_FEST||window.KCSchulung?.stand?.()?.aktiv===true}
+function kcUebungJetzt(){return kcNurUebungsGeraet()||state.master.trainingMode===true}
+window.kcNurUebungsGeraet=kcNurUebungsGeraet;window.kcUebungJetzt=kcUebungJetzt;
+function kcWechselgeldListe(uebung=kcNurUebungsGeraet()){return uebung?[...safeArray("kc_cash_movements"),...safeArray(KC_WECHSELGELD_UEBUNG)]:safeArray("kc_cash_movements")}
+function wechselgeldMeldung(p){return `${p.training?"Übung (kein echtes Geld): ":""}${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} über ${money(p.total)} wurde für ${p.registerId} am ${displayBusinessDate(p.effectiveDate)} gespeichert.${gemeinsamHinweis(p)}`}
 function recordCashImportAttempt(entry){
+  if(kcUebungJetzt())return;
   const audit=safeArray("kc_cash_import_audit");
   audit.push(entry);
   localStorage.setItem("kc_cash_import_audit",JSON.stringify(audit));
@@ -4637,6 +4648,8 @@ function gemeinsamAnteilAuspacken(p,registerId){
 }
 function gemeinsamHinweis(p){return p?.scope==="shared"&&p.kassetteTotal?` Das ist der Anteil dieser Kasse an ${money(p.kassetteTotal)} gemeinsam für ${gemeinsamKassen(p).join(" und ")}. Jede Kasse liest denselben Code selbst ein.`:""}
 function applyCashPayload(text,source="unknown"){
+  // Vom Büro geschicktes Geld ist immer echt: in der Übung weder buchen noch quittieren - es wartet auf die echte Kasse.
+  if(kcUebungJetzt()&&["manager-direct","finance-bridge"].includes(source)){const f=new Error("Übung: Eine echte Geldübergabe wird erst in der echten Kasse übernommen.");f.code="KC_CASH_UEBUNG";throw f}
   let p=decodeCashPayload(text);
   if(p?.format!=="KC_CASH_TRANSFER")throw new Error("Der Code ist keine Bargeldübergabe");
   if(!p.checksum||checksumObject(p)!==p.checksum)throw new Error("Prüfsumme falsch – Code beschädigt oder verändert");
@@ -4685,8 +4698,9 @@ function applyCashPayload(text,source="unknown"){
 
   if(sharedScope)p=gemeinsamAnteilAuspacken(p,state.master.registerId);   // r163 (M3)
   const key=cashTransferKey(p);
+  const uebung=kcUebungJetzt();
   const used=safeArray("kc_cash_used_transfers");
-  const movements=safeArray("kc_cash_movements");
+  const movements=kcWechselgeldListe(uebung);
   // r163 (M3): auch ein gemeinsamer Bestand, der vor r163 unter der ungeteilten Kennung übernommen wurde, gilt als eingelesen
   if(used.includes(key)||movements.some(row=>row.transferId===key)||(sharedScope&&used.includes(p.kassetteTransferId))){
     recordCashImportAttempt({
@@ -4703,6 +4717,11 @@ function applyCashPayload(text,source="unknown"){
   if(p.type==="opening"&&movements.some(row=>row.type==="opening"&&row.registerId===p.registerId&&cashMovementDate(row)===p.effectiveDate)){
     recordCashImportAttempt({time:new Date().toISOString(),result:"rejected-second-opening",source,transferId:key,registerId:p.registerId,effectiveDate:p.effectiveDate,total:p.total});
     throw new Error(`Für ${displayBusinessDate(p.effectiveDate)} wurde bereits ein Anfangsbestand übernommen. Weiteres Wechselgeld bitte als Nachfüllung erzeugen.`);
+  }
+  if(uebung){
+    const eintrag={...p,transferId:key,importSource:source,importedAt:new Date().toISOString(),training:true};
+    localStorage.setItem(KC_WECHSELGELD_UEBUNG,JSON.stringify([...safeArray(KC_WECHSELGELD_UEBUNG),eintrag]));
+    return eintrag;
   }
   movements.push({
     ...p,
@@ -4725,7 +4744,7 @@ function applyCashPayload(text,source="unknown"){
   });
   return {...p,transferId:key};
 }
-el("applyCashDeposit").onclick=()=>{try{const p=applyCashPayload(el("cashDepositPayload").value.trim(),"manual-paste");el("cashDepositResult").textContent=`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} über ${money(p.total)} wurde für ${p.registerId} am ${displayBusinessDate(p.effectiveDate)} gespeichert.${gemeinsamHinweis(p)}`}catch(err){el("cashDepositResult").textContent="Fehler: "+err.message}};
+el("applyCashDeposit").onclick=()=>{try{const p=applyCashPayload(el("cashDepositPayload").value.trim(),"manual-paste");el("cashDepositResult").textContent=wechselgeldMeldung(p)}catch(err){el("cashDepositResult").textContent="Fehler: "+err.message}};
 // Kurzer, von Hand eintippbarer Rückfall-Code (Format Vorgangsart-Kasse-Betrag-Prüfziffer, z.B. "2-1-060000-4").
 // Baut daraus einen vollständigen, gültigen Bargeld-Übergabevorgang und leitet ihn durch dieselbe
 // geprüfte Übernahmefunktion (applyCashPayload) wie der normale QR-Weg - keine zweite, separate
@@ -4766,7 +4785,7 @@ function applyCashShortCode(eingabe){
   const text="KCASH1:"+btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
   return applyCashPayload(text,"manual-shortcode");
 }
-el("applyCashShortCode").onclick=()=>{try{const p=applyCashShortCode(el("cashShortCodeInput").value);el("cashShortCodeResult").textContent=`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} über ${money(p.total)} wurde für ${p.registerId} am ${displayBusinessDate(p.effectiveDate)} gespeichert.${gemeinsamHinweis(p)}`}catch(err){el("cashShortCodeResult").textContent="Fehler: "+err.message}};
+el("applyCashShortCode").onclick=()=>{try{const p=applyCashShortCode(el("cashShortCodeInput").value);el("cashShortCodeResult").textContent=wechselgeldMeldung(p)}catch(err){el("cashShortCodeResult").textContent="Fehler: "+err.message}};
 
 function payloadChecksum(text){let h=2166136261;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16).padStart(8,"0")}
 function checksumObject(value){const copy=cloneData(value);delete copy.checksum;return payloadChecksum(JSON.stringify(copy))}
@@ -4866,7 +4885,7 @@ function closingSnapshot(endAt=null){
   const inRange=time=>(!ab||String(time)>ab)&&(!endAt||String(time)<=endAt);
   const drin=(art,rec,time)=>inRange(time)&&!(konflikt&&konflikt.abgedeckt(art,rec,time));
   const tx=readTransactions().filter(t=>(!t.registerId||t.registerId===state.master.registerId)&&drin("tx",t,t.time));
-  const movements=safeArray("kc_cash_movements").filter(m=>m.registerId===state.master.registerId&&drin("wg",m,m.importedAt||m.time));
+  const movements=kcWechselgeldListe().filter(m=>m.registerId===state.master.registerId&&drin("wg",m,m.importedAt||m.time));
   const withdrawals=safeArray(WITHDRAWAL_KEY).filter(m=>m.registerId===state.master.registerId&&!m.training&&drin("en",m,m.time));
   const tips=tipRecords().filter(t=>t.registerId===state.master.registerId&&!t.training&&drin("tg",t,t.time));
   // Personalverbrauch: Ware geht raus, aber KEIN Geld in die Kasse. Wird deshalb bewusst
@@ -4912,7 +4931,7 @@ function pflegeAnfangsbestandHinweis(){
   const feld=el("closingOpeningHint");
   if(!feld)return;
   const heute=localBusinessDate();
-  const eroeffnungen=safeArray("kc_cash_movements").filter(m=>m.type==="opening"&&m.registerId===state.master.registerId&&cashMovementDate(m)===heute);
+  const eroeffnungen=kcWechselgeldListe().filter(m=>m.type==="opening"&&m.registerId===state.master.registerId&&cashMovementDate(m)===heute);
   if(!eroeffnungen.length){
     feld.textContent=`Für heute ist an ${state.master.registerName||state.master.registerId} kein Anfangsbestand hinterlegt. Der erwartete Bestand unten ist dadurch zu niedrig. Der Übergabecode des Kassenwarts kann heute noch eingelesen werden.`;
     feld.className="closing-hinweis closing-hinweis-offen";
@@ -6835,7 +6854,7 @@ document.addEventListener("keydown",async e=>{if(["INPUT","TEXTAREA","SELECT"].i
     const mitglied=ersterTreffer(c=>istMitgliedsausweis(c)?operatorFromKngQr(c):null);
     if(mitglied){confirmOperator(mitglied.wert,"qr");layoutHinweis();return}
     if(schreibweisen.some(istMitgliedsausweis)){showMessage("Ausweis nicht bekannt","!",`Dieses Mitglied ist an dieser Kasse nicht als Bediener hinterlegt. Im PC-Manager unter Bediener eintragen und an die Kassen senden.\n\nGelesen wurde: ${code}`);return}
-    if(code.startsWith("KCASH1:")){try{const p=applyCashPayload(code,"hid-scanner");showMessage("Bargeldeinzahlung",money(p.total),`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} für ${displayBusinessDate(p.effectiveDate)} übernommen.`)}catch(err){showMessage("QR-Code abgelehnt","!",err.message)}return;}    // BEFUND: hier stand nur eine fest verdrahtete Liste aus fuenf Demo-Codes. Ein echtes
+    if(code.startsWith("KCASH1:")){try{const p=applyCashPayload(code,"hid-scanner");showMessage(p.training?"Übung: Bargeldeinzahlung":"Bargeldeinzahlung",money(p.total),`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} für ${displayBusinessDate(p.effectiveDate)} übernommen.`)}catch(err){showMessage("QR-Code abgelehnt","!",err.message)}return;}    // BEFUND: hier stand nur eine fest verdrahtete Liste aus fuenf Demo-Codes. Ein echtes
     // Etikett mit der Artikelnummer wurde vom Scanner zwar gelesen, aber von der Kasse
     // ignoriert - ohne jede Meldung. Jetzt wird zuerst der Artikelstamm ueber die
     // Artikelnummer durchsucht (shared/kc-artikelnummern-core.js), die alten Demo-Codes

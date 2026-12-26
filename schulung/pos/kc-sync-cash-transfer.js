@@ -9,9 +9,12 @@
   if (!window.KCSyncConnection) return; // kein Companion konfiguriert - Funktion bleibt einfach inaktiv
 
   let pruefeGeradeSchon = false;
+  // KC-UEBERGABE-NUR-ECHT (r185, fünfzehnte Prüfung): Eine Schulungskasse nahm das für die echte Kasse bestimmte Geld selbst an und
+  // bestätigte es. In der Übung (Schulungskasse, Schulungstablet, Trainingsknopf) wird nicht nachgefragt; die Übergabe wartet.
+  const uebung = () => window.KC_SCHULUNG_FEST === true || window.kcUebungJetzt?.() === true;
 
   async function pruefeAufBargeldUebergabe() {
-    if (pruefeGeradeSchon) return;
+    if (pruefeGeradeSchon || uebung()) return;
     pruefeGeradeSchon = true;
     try {
       const antwort = await fetch(window.KCSyncConnection.buildUrl('/kc-sync-cash-transfer'), { signal: kcZeitlimit(4000) });

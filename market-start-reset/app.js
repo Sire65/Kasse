@@ -5,7 +5,7 @@ const POS_KEYS=[
   'kc_transactions_v040','kc_transactions_v030','kc_transactions_v020',
   'kc_training_transactions_v040','kc_cash_withdrawals_v018','kc_closings',
   'kc_discount_audit_v020','kc_tip_records','kc_donation_records','kc_voids_v040',
-  'kc_cash_movements','kc_cash_import_audit','kc_cash_used_transfers','kc_training_next_bon_v018',
+  'kc_cash_movements','kc_cash_movements_uebung_v1','kc_cash_import_audit','kc_cash_used_transfers','kc_training_next_bon_v018',
   // KC-MARKTSTART-MINIPC (02.12.2026): seither dazugekommene Ablagen. Vor allem die Warteschlangen –
   // blieben sie stehen, würde das Tablet alte Testverkäufe nach dem Leeren des Mini-PCs erneut melden.
   'kc_sync_offene_buchungen_v1','kc_sync_outbox_v1','kc_sync_ack_v1','kc_sync_conflicts_v1','kc_sync_nachmeldung_luecke_v1',

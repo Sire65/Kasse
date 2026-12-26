@@ -7,7 +7,7 @@ const H = require('./hilfe-kasse-browser.cjs'), { lies } = H, pr = H.pruefer();
 (async () => {
   for (const d of ['pos', 'schulung/pos']) {
     const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Module 1.3.1 / 1.1.1 / 0.2.0 in Seite und Zwischenspeicher`, ['kc-finance-transfer-kasse.js?build=1.3.1', 'kc-sync-cash-transfer.js?build=1.1.1', 'kc-bedienung-farbig.js?build=0.2.0'].every((x) => h.includes(x) && sw.includes(x)));
+    pr(`${d}: Module 1.3.1 / 1.1.1 / 0.2.0 in Seite und Zwischenspeicher`, ['kc-finance-transfer-kasse.js?build=1.3.2', 'kc-sync-cash-transfer.js?build=1.1.2', 'kc-bedienung-farbig.js?build=0.2.0'].every((x) => h.includes(x) && sw.includes(x)));
   }
   pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/wechselgeld-gemeinsam.test.cjs'));
 

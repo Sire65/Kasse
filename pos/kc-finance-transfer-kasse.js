@@ -77,6 +77,8 @@
   function beschaeftigt(){
     try { const s=typeof state!=='undefined'?state:global.state;return !!(s?.cart?.length||s?.saleInProgress||s?.master?.rushMode||s?.discount?.haendlerausweis||document.querySelector?.('dialog[open],#kcPinLockOverlay,#kcStartkarteOverlay')); }catch{return true;}
   }
+  // KC-UEBERGABE-NUR-ECHT (r185, fünfzehnte Prüfung): In der Übung wird keine echte Geldübergabe angezeigt, gebucht oder bestätigt.
+  const uebung = () => global.KC_SCHULUNG_FEST === true || global.kcUebungJetzt?.() === true;
   function pruefeZielDatum(payload){
     const id=aktuelleKasse(payload),heute=typeof localBusinessDate==='function'?localBusinessDate():new Date().toISOString().slice(0,10);
     const erlaubt=payload.scope==='split'||payload.scope==='shared'?payload.registerIds?.includes(id):payload.registerId===id;
@@ -172,6 +174,7 @@
   // Kasse ueber den bewaehrten Meldeweg zurückmelden UND beim Companion als erledigt bestätigen.
   async function uebernehmeUndBestaetige(transferId, payload, warBereitsEroeffnet) {
     const heute = typeof localBusinessDate === 'function' ? localBusinessDate() : new Date().toISOString().slice(0, 10);
+    if (uebung()) throw new Error('Übung läuft – echtes Geld bitte erst nach dem Trainingsmodus übernehmen.');
     const registerId = pruefeZielDatum(payload);
     const betrag=betragFuerKasse(payload, registerId);
     if(!Number.isFinite(betrag)||betrag<=0)throw new Error('Betrag für diese Kasse ist ungültig oder die Kassenaufteilung ist beschädigt.');
@@ -229,7 +232,7 @@
   }
 
   async function pruefeAufUebergabe() {
-    if (pruefeGeradeSchon || wartendeUebergabe || !global.KCSyncConnection) return;
+    if (pruefeGeradeSchon || wartendeUebergabe || !global.KCSyncConnection || uebung()) return;
     pruefeGeradeSchon = true;
     try {
       const antwort = await fetch(global.KCSyncConnection.buildUrl('/kc-sync-finance-transfer'), { signal: AbortSignal.timeout(3000) });
