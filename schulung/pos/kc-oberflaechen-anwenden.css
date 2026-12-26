@@ -256,6 +256,10 @@ body.kc-zahlenseite-offen .kc-menue-schwebend { display: none; }
 /* Erste zwei <small> nebeneinander in Zeile 2 (der uebliche Fall) */
 .kc-bereich.bon.tabelle .cart-row > .cart-name > small, .kc-bereich.bon.kompakt .cart-row > .cart-name > small { justify-self: start; }
 .kc-bereich.bon.tabelle .cart-row > .cart-name > small:nth-of-type(2), .kc-bereich.bon.kompakt .cart-row > .cart-name > small:nth-of-type(2) { justify-self: end; text-align: right; }
+/* KC-KORB-ZUSATZ-UMBRUCH (r189, Prüfung 17): Ein sehr langer Zusatzname lief über das zweite <small> derselben Zeile. Folgt auf einen
+   Zusatz noch ein <small>, bekommt jedes seinen Teil der Breite und bricht um. Kurze Zusätze sehen aus wie bisher. */
+body:not(.kc-korb-zoom-breit) .kc-bereich.bon:is(.tabelle, .kompakt) .cart-row > .cart-name > small.cart-option:first-of-type:not(:last-of-type) { max-width: 58%; white-space: normal; }
+body:not(.kc-korb-zoom-breit) .kc-bereich.bon:is(.tabelle, .kompakt) .cart-row > .cart-name > small.cart-option:first-of-type + small { max-width: 40%; white-space: normal; }
 /* Ab dem dritten <small> (z.B. Positionsrabatt): eigene volle Zeile statt Ueberlappung */
 .kc-bereich.bon.tabelle .cart-name > small:nth-of-type(n+3), .kc-bereich.bon.kompakt .cart-name > small:nth-of-type(n+3) {
   justify-self: start !important; text-align: left; white-space: normal;

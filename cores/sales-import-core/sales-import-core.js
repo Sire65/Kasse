@@ -1,6 +1,6 @@
 (function(global){
   "use strict";
-  const VERSION="0.5.9",text=(value,max=120)=>String(value??"").slice(0,max),num=value=>Number(value)||0;
+  const VERSION="0.5.10",text=(value,max=120)=>String(value??"").slice(0,max),num=value=>Number(value)||0;
   // 0.3.0 (23.09.2026): Warengruppe und Leihglaeser (bei Personal/Helfer weggelassenes Pfand) und die
   // Helfer-Gruppe bleiben erhalten - vorher warf der Import alles ausser id/name/qty/price weg, eine
   // Helfer-Auswertung im PC-Manager haette keine einzige Gruppe gesehen. Altes Format bleibt lesbar.
@@ -102,11 +102,14 @@
     try{tagFormat=tagFormat||new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Berlin",year:"numeric",month:"2-digit",day:"2-digit"});const t=tagFormat.format(d);if(/^\d{4}-\d{2}-\d{2}$/.test(t))return t}catch{}
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
   }
+  // 0.5.10 (KC-GUTSCHEIN-ANGABE-VOLLZAHLUNG, r189, Prüfung 17): Ein ganz mit Gutschein bezahlter Bon (Zahlart "voucher") hat keine
+  // Gutscheinzeile - in "davon … mit Gutschein bezahlt" fehlte er. Jetzt trägt dort jede Zeile ihren Betrag als gutscheinBetrag;
+  // eine Teilzahlung auf demselben Bon steckt darin schon (Zeilensumme = Bonbetrag + Teilzahlung) und zählt nicht doppelt.
   function bonZeilen(tx){
-    const out=[];let gutschein=0;
+    const ganz=tx?.method==="voucher"||tx?.payment==="voucher",out=[];let gutschein=0;
     for(const it of Array.isArray(tx?.items)?tx.items:[]){
       const qty=num(it.qty),mitBetrag=zahlOderNull(it.betrag)!==null,voll=mitBetrag?Number(it.betrag):num(it.price)*qty;
-      if(it.gutschein){gutschein+=-voll;out.push({...it,betrag:0,gutscheinBetrag:r2(-voll),anteil:"gutschein"});continue}
+      if(it.gutschein){gutschein+=-voll;out.push({...it,betrag:0,gutscheinBetrag:ganz?0:r2(-voll),anteil:"gutschein"});continue}
       const pfand=mitBetrag?r2(num(it.pfand)*qty):0,ware=r2(voll-pfand);
       const original=tx?.type==="reversal"?-ware:ware;
       const anteil=it.discountLine||it.category==="Rabatt"||it.category==="Positionsrabatt"?"rabatt":istPfandZeile(it)?(original<0?"pfandZurueck":"pfandAus"):"ware";
@@ -115,12 +118,13 @@
     }
     if(tx?.betraege){const ziel=r2(num(tx.total)+gutschein),summe=r2(out.reduce((s,row)=>s+row.betrag,0)),rest=r2(ziel-summe);
       if(Math.abs(rest)>=0.01)out.push({id:"NICHT-AUFGESCHLUESSELT",name:"Bon ohne Einzelbetrag (Pfand/Zusätze)",category:"Nicht aufgeschlüsselt",qty:0,price:0,betrag:rest,anteil:"offen",virtuell:true})}
+    if(ganz)for(const row of out)if(row.anteil!=="gutschein")row.gutscheinBetrag=row.betrag;
     return out;
   }
   function zusammensetzung(rows){
     const z={ware:0,pfandAus:0,pfandAusStk:0,pfandZurueck:0,pfandZurueckStk:0,rabatt:0,offen:0,gutschein:0,umsatz:0};
     for(const row of rows||[]){const b=num(row.betrag);
-      if(row.anteil==="gutschein"){z.gutschein+=num(row.gutscheinBetrag);continue}
+      z.gutschein+=num(row.gutscheinBetrag);if(row.anteil==="gutschein")continue;
       if(row.anteil==="pfandAus"){z.pfandAus+=b;z.pfandAusStk+=num(row.qty)}
       else if(row.anteil==="pfandZurueck"){z.pfandZurueck+=b;z.pfandZurueckStk+=num(row.qty)}
       else if(row.anteil==="rabatt")z.rabatt+=b;else if(row.anteil==="offen")z.offen+=b;else z.ware+=b;
