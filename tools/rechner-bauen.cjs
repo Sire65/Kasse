@@ -48,6 +48,7 @@ const NICHT_LADEN = Object.freeze([
   'kc-finance-transfer-kasse.js', // Gelduebergabe mit Bestaetigung
   'kc-kamera-scan.js',            // KC-KASSE-KAMERA-SCAN: Ersatz fuer den Handscanner (Rechner hat keine Scanner-Codes)
   'jsQR.js',                      // dazu: QR-Leser (nur fuer kc-kamera-scan.js)
+  'kc-bon-retten.js',             // KC-KASSE-BON-RETTEN: der Rechner hat seinen eigenen Ablauf, kein Bon der Kasse
   'kc-kasse-fenster.js',          // KC-KASSE-EIN-FENSTER: Sperre gegen doppelte Bonnummern (Rechner vergibt keine Bons)
   'kc-abschluss-fern.js',         // KC-KASSE-ABSCHLUSS-FERN: Tagesabschluss von zu Hause (Rechner speichert keine Verkaeufe)
   'kc-bon-zeile.js'               // KC-KASSE-BON-ZEILE: Bonnummer ueber dem Warenkorb (Rechner vergibt keine Bons)
@@ -129,7 +130,7 @@ function baueServiceWorker(posSw) {
   }
   let sw = posSw.replace(m[0], 'const ASSETS=' + JSON.stringify([...umgesetzt, ...eigene]) + ';');
   const n = sw.split('kc-bildrechner-').length - 1;
-  if (n !== 2) throw new Error(`Rechner-Bau: Speichername im Service-Worker – erwartet 2 Fundstellen, gefunden ${n}.`);
+  if (n !== 1) throw new Error(`Rechner-Bau: Speichername im Service-Worker – erwartet 1 Fundstelle, gefunden ${n}.`);
   // Eigener Speichername: die Kasse raeumt nur "kc-bildrechner-*" auf, der Rechner nur "kc-rechner-*".
   sw = sw.split('kc-bildrechner-').join('kc-rechner-');
   return '// ERZEUGT von tools/rechner-bauen.cjs aus pos/service-worker.js – NICHT von Hand aendern. Feature ' + FEATURE_ID + '\n' + sw;

@@ -1722,7 +1722,7 @@ function fullBackupObject(){
   };
 }
 function kcmKombiPaketeAnzahl(){try{const p=JSON.parse(localStorage.getItem("kc_packages_v100")||"null");return Array.isArray(p)?p.length:0}catch(e){return 0}} // KC-PRUEFUNG-ELF-REST
-el("oneClickBackup").onclick=async()=>{const backup=fullBackupObject();backup.checksum=await sha256Hex(JSON.stringify(backup));download(`KC_MarktKasse_Vollbackup_${new Date().toISOString().slice(0,10)}.kcfullbackup`,JSON.stringify(backup,null,2))};
+el("oneClickBackup").onclick=async()=>{const backup=fullBackupObject();backup.checksum=await sha256Hex(JSON.stringify(backup));download(`KC_MarktKasse_Vollbackup_${new Date().toISOString().slice(0,10)}.kcfullbackup`,JSON.stringify(backup,null,2));window.KCSicherungErinnerung?.erstellt()};   // KC-PCM-SICHERUNG-ERINNERUNG
 el("restoreBackup").onclick=async()=>{
   const f=el("restoreFile").files[0];if(!f)return el("restoreStatus").textContent="Bitte Datei auswählen.";
   try{
