@@ -16,7 +16,7 @@
 // Welche Arten es gibt und welche Felder sie brauchen, meldet der Dienst; hier steht kein Anbieter fest im Programm.
 (function (global) {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const LAGER_ADRESSE = 'kc_tse_verwaltung_adresse_v1';
   const ZEITLIMIT_MS = 20000;
   const $ = (id) => document.getElementById(id);
@@ -28,6 +28,8 @@
     pflichtfeld_fehlt: 'Ein Pflichtfeld fehlt.', kennung_ungueltig: 'Eine Kennung ist doppelt oder ungültig.', art_unbekannt: 'Der Dienst kennt diese Art nicht.',
     umgebung_fehlt: 'Bei einem Anbieter fehlt die Umgebung.', zu_viele_anbieter: 'Es sind höchstens 5 Anbieter möglich.', feld_zu_lang: 'Ein Feld ist zu lang.',
     kein_vorheriger_stand: 'Es gibt keinen vorherigen Stand.', live_nicht_bestaetigt: 'Der Echtbetrieb wurde nicht bestätigt.', kein_anbieter_erreichbar: 'Kein Anbieter ist erreichbar.',
+    zu_viele_fehlversuche: 'Zu viele falsche Passwörter. Bitte 5 Minuten warten.', geheimnis_neu_eingeben: 'Die Adresse ist neu. Bitte das Passwort dafür neu eingeben.',
+    einstellungen_unlesbar: 'Die Einstellungen am Dienst sind nicht lesbar.',
     nicht_eingerichtet: 'Angaben unvollständig', tse_nicht_erreichbar: 'nicht erreichbar', ausgeschaltet: 'ausgeschaltet', art_unbekannt_zustand: 'Art unbekannt'
   };
   const grundText = (g) => GRUND[g] || (/^tse_zustand_/.test(g || '') ? 'TSE nicht in Betrieb (' + String(g).slice(12) + ')' : g || 'unbekannt');
@@ -64,6 +66,7 @@
     const f = $('kcTsaGesamt'); if (!f) return;
     const g = z.gesamt;
     if (!g) { f.className = 'kc-tsa-status'; f.innerHTML = '<strong>Zustand unbekannt</strong> – noch nicht mit dem Dienst verbunden.'; return; }
+    if (z.quelle === 'unlesbar') { f.className = 'kc-tsa-status fehler'; f.innerHTML = '<strong>Die Einstellungen am Dienst sind nicht lesbar.</strong> Die Kassen bekommen keine Signatur. „Vorherigen Stand“ wiederherstellen oder die Anbieter neu eintragen.'; return; }
     const aktive = z.liste.filter((e) => e.aktiv);
     const test = g.umgebung === 'TEST' ? ' <strong>Testumgebung – Signaturen ohne rechtliche Wirkung.</strong>' : g.umgebung === 'LIVE' ? ' <strong>Echtbetrieb.</strong>' : '';
     if (!aktive.length) { f.className = 'kc-tsa-status warn'; f.innerHTML = '<strong>Kein Anbieter eingeschaltet.</strong> Die Kassen bekommen keine Signatur.'; return; }
@@ -107,6 +110,7 @@
     const verbunden = !!z.gesamt;
     $('kcTsaBereich').hidden = !verbunden;
     for (const id of ['kcTsaNeu', 'kcTsaPruefen', 'kcTsaZurueck']) if ($(id)) $(id).disabled = !z.speicherbar || z.laeuft;
+    for (const id of ['kcTsaVerbinden', 'kcTsaTrennen']) if ($(id)) $(id).disabled = z.laeuft;
     if ($('kcTsaSpeichern')) $('kcTsaSpeichern').disabled = !z.speicherbar || z.laeuft || !z.geprueft || z.geprueft !== fingerabdruck();
     if ($('kcTsaNurLesen')) $('kcTsaNurLesen').hidden = !verbunden || z.speicherbar;
     zeigeGesamt();
@@ -135,12 +139,13 @@
   }
 
   async function verbinden() {
+    if (z.laeuft) return;   // T11: kein zweites „Verbinden“ während der Wartezeit
     const adresse = String($('kcTsaAdresse').value || '').trim().replace(/\/+$/, ''), passwort = $('kcTsaPasswort').value || '';
     if (!adresseGueltig(adresse)) return melde('Die Adresse muss mit https:// beginnen.', 'fehler');
     if (!passwort) return melde('Bitte das Verwaltungs-Passwort eingeben.', 'fehler');
     z.adresse = adresse; z.passwort = passwort; z.gesamt = null; z.laeuft = true; melde('Verbinde …'); zeigeListe();
     const r = await laden(); z.laeuft = false;
-    if (r.http !== 200) { z.passwort = ''; z.gesamt = null; zeigeListe(); return melde(r.http === 0 ? 'Der Dienst ist unter dieser Adresse nicht erreichbar.' : r.http === 401 ? GRUND.nicht_autorisiert : 'Der Dienst antwortet mit einem Fehler (HTTP ' + r.http + ').', 'fehler'); }
+    if (r.http !== 200) { z.passwort = ''; z.gesamt = null; zeigeListe(); return melde(r.http === 0 ? 'Der Dienst ist unter dieser Adresse nicht erreichbar.' : r.http === 401 ? GRUND.nicht_autorisiert : r.http === 429 ? GRUND.zu_viele_fehlversuche : 'Der Dienst antwortet mit einem Fehler (HTTP ' + r.http + ').', 'fehler'); }
     try { localStorage.setItem(LAGER_ADRESSE, adresse); } catch (e) { /* nur Bequemlichkeit */ }
     $('kcTsaPasswort').value = '';
     melde('Verbunden.', 'ok'); zeigeListe(); zeigeProtokoll();
@@ -173,6 +178,7 @@
     const a = z.letzteAuswirkung || {}, body = { anbieter: eingabe() };
     if (a.umgebung === 'LIVE') { if (!global.confirm('ECHTBETRIEB\n\nDie Kassen signieren danach mit einer echten TSE. Jede Signatur ist rechtlich verbindlich und der Betrieb beim Anbieter kostenpflichtig.\n\nWirklich im Echtbetrieb eintragen?')) return; body.bestaetigeLive = true; }
     if (a.ohneTse) { if (!global.confirm('Kein eingeschalteter Anbieter ist erreichbar.\n\nDanach bekommen die Kassen keine Signatur, bis ein Anbieter erreichbar ist.\n\nTrotzdem eintragen?')) return; body.bestaetigeOhneTse = true; }
+    if (a.ablageUnlesbar) { if (!global.confirm('Die bisherigen Einstellungen am Dienst sind nicht lesbar und werden durch diese Liste ersetzt.\n\nWirklich ersetzen?')) return; body.bestaetigeUnlesbar = true; }
     z.laeuft = true; melde('Speichere …'); zeigeListe();
     const r = await rufe('/verwaltung/anbieter', 'PUT', body);
     if (r.http !== 200 || r.daten.gespeichert !== true) { z.laeuft = false; zeigeListe(); return melde(fehlerText(r) + ' Es wurde nichts geändert.', 'fehler'); }

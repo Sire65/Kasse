@@ -27,7 +27,12 @@ Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederda
 
 Test: `tests/pruefung-acht-manager.test.cjs` (läuft in der Kassen-Prüfung).
 
-## Offen: TSE über Cloud (r174)
+## Behoben mit r196: TSE über Cloud (r174)
+
+T1 bis T11 sind behoben und stehen in `tests/tse-pruefung-acht.test.cjs`, weiter nur gegen den Nachbau geprüft. Grenzen: Entnahmen ohne
+steuerliche Einordnung lehnt der Dienst weiter ab (offen als M12), sie halten aber nichts mehr auf. Der Merker gegen doppeltes Signieren (T2)
+braucht im Cloudflare-Speicher bis zu einer Minute, bis er überall sichtbar ist. Die Passwortsperre (T9) gilt je laufender Instanz.
+Die folgende Beschreibung gilt für die Stände davor.
 
 Der Schalter an der Kasse ist standardmäßig aus; dann geht keine Anfrage an den Dienst. Auch eingeschaltet wird
 jeder Verkauf sofort gebucht. Diese Punkte sind vor dem Einschalten zu beheben (nur gegen den Nachbau geprüft):

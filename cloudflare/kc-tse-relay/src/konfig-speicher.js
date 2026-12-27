@@ -34,16 +34,18 @@ export function pruefeListe(eingabe, bisher = []) {
     const id = String(roh.id || '');
     if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id) || kennungen.has(id)) return { fehler: 'kennung_ungueltig', anbieter: id };
     kennungen.add(id);
-    const art = ANBIETERARTEN[roh.art];
+    const art = Object.hasOwn(ANBIETERARTEN, String(roh.art)) ? ANBIETERARTEN[roh.art] : null;   // T8: "constructor" ist keine Art
     if (!art) return { fehler: 'art_unbekannt', anbieter: id };
     const umgebung = String(roh.umgebung || '').toUpperCase();
     if (umgebung !== 'TEST' && umgebung !== 'LIVE') return { fehler: 'umgebung_fehlt', anbieter: id };
     const alt = bisher.find((b) => b.id === id && b.art === roh.art) || {};
     const e = { id, art: roh.art, name: String(roh.name || id).slice(0, 60), aktiv: roh.aktiv === true, umgebung, einstellung: {}, geheim: {} };
+    // T7: Ein hinterlegtes Geheimnis gehoert zu der Adresse, fuer die es eingegeben wurde. Neue Adresse = neu eingeben.
+    const neueAdresse = art.felder.some((f) => f.bindetGeheimnis && String((roh.einstellung || {})[f.name] || '').trim() !== String((alt.einstellung || {})[f.name] || ''));
     for (const f of art.felder) {
       const ziel = f.geheim ? e.geheim : e.einstellung, quelle = (f.geheim ? roh.geheim : roh.einstellung) || {};
       let w = typeof quelle[f.name] === 'string' ? quelle[f.name].trim() : '';
-      if (!w && f.geheim) w = (alt.geheim || {})[f.name] || '';
+      if (!w && f.geheim && (alt.geheim || {})[f.name]) { if (neueAdresse) return { fehler: 'geheimnis_neu_eingeben', anbieter: id, feld: f.name }; w = alt.geheim[f.name]; }
       if (w.length > 500) return { fehler: 'feld_zu_lang', anbieter: id, feld: f.name };
       if (w) ziel[f.name] = w;
       else if (f.pflicht && e.aktiv) return { fehler: 'pflichtfeld_fehlt', anbieter: id, feld: f.name };
@@ -79,8 +81,13 @@ export function erzeugeKonfigSpeicher(env, { jetzt = Date.now } = {}) {
     const k = await lies();
     return k ? { quelle: 'verwaltung', geaendert: k.geaendert, liste: k.liste || [] } : { quelle: 'umgebung', geaendert: null, liste: ausUmgebung() };
   }
+  // T6: fuer die Verwaltung - eine unlesbare Ablage (anderer Schluessel, beschaedigt) sperrt niemanden aus.
+  async function ladeFuerVerwaltung() {
+    try { return await lade(); } catch (e) { return { quelle: 'unlesbar', geaendert: null, liste: [] }; }
+  }
   async function protokolliere(eintrag) {
-    const alt = JSON.parse((await kv.get(ORT_PROTOKOLL)) || '[]');
+    let alt; try { alt = JSON.parse((await kv.get(ORT_PROTOKOLL)) || '[]'); } catch (e) { alt = []; }
+    if (!Array.isArray(alt)) alt = [];
     alt.push({ zeit: new Date(jetzt()).toISOString(), ...eintrag });
     await kv.put(ORT_PROTOKOLL, JSON.stringify(alt.slice(-MAX_PROTOKOLL)));
   }
@@ -94,19 +101,21 @@ export function erzeugeKonfigSpeicher(env, { jetzt = Date.now } = {}) {
   async function stelleVorherigenHer() {
     const vorher = await kv.get(ORT_VORHER);
     if (!vorher) return false;
+    try { await entschluessle(geheimnis, vorher); } catch (e) { return false; }   // ein unlesbarer Stand hilft nicht weiter
     const jetztStand = await kv.get(ORT);
     await kv.put(ORT, vorher);
     if (jetztStand) await kv.put(ORT_VORHER, jetztStand);
     await protokolliere({ aktion: 'vorheriger_stand_wiederhergestellt', stand: kurz((await lies()).liste || []) });
     return true;
   }
-  const protokoll = async () => (bereit ? JSON.parse((await kv.get(ORT_PROTOKOLL)) || '[]') : []);
+  const protokoll = async () => { if (!bereit) return []; try { const p = JSON.parse((await kv.get(ORT_PROTOKOLL)) || '[]'); return Array.isArray(p) ? p : []; } catch (e) { return []; } };
 
   // Merker je Vorgang: wo wurde signiert, wenn es nicht der erste Anbieter war. Verhindert doppeltes Signieren nach einem Wechsel.
   const merker = kv ? {
-    lies: async (txId) => { try { return JSON.parse((await kv.get('tx:' + txId)) || 'null'); } catch (e) { return null; } },
+    // Ein Lesefehler wird gemeldet, nicht als "kein Merker" ausgegeben (T2).
+    lies: async (txId) => JSON.parse((await kv.get('tx:' + txId)) || 'null'),
     schreibe: (txId, wert) => kv.put('tx:' + txId, JSON.stringify(wert), { expirationTtl: 60 * 60 * 24 * 400 })
   } : null;
 
-  return { bereit, lade, speichere, stelleVorherigenHer, protokoll, merker };
+  return { bereit, lade, ladeFuerVerwaltung, speichere, stelleVorherigenHer, protokoll, merker };
 }

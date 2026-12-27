@@ -43,7 +43,7 @@ const pr = H.pruefer(12);
       geprueft++; if (ex[19] !== kern[19] || ex[7] !== kern[7]) { ungleich++; if (!beispiel) beispiel = `${a}/${b}/${proz} %: Kern ${kern[19]}/${kern[7]}, Export ${ex[19]}/${ex[7]}`; }
     }
     pr(`E8 Export verteilt den Rabatt wie der MwSt-Kern (${geprueft} Bons, ${ungleich} Abweichungen)`, geprueft > 800 && ungleich === 0, beispiel);
-    pr('E8 Export-Kern meldet Version 1.5.3', K.VERSION === '1.5.3', String(K.VERSION));
+    pr('E8 Export-Kern meldet Version 1.5.4', K.VERSION === '1.5.4', String(K.VERSION));
   }
 
   await H.mitKasse(['pos', 'schulung/pos'], async (p, seite, js) => {

@@ -2813,7 +2813,7 @@ function digitalBonText(rec){
   if(rec.discount&&rec.discount.amount>0)zeilen.push(`Rabatt -${money(rec.discount.amount)}`);}
   zeilen.push(`SUMME ${money(rec.due)}`,`Kassen-ID ${rec.registerId||state.master.registerId||"?"}`);
   const tse=window.KCTseRelay?.belegAngaben?.(rec);
-  if(tse)zeilen.push(...(tse.ausfall?[kcBonTseAusfall(tse)]:[`TSE ${tse.tseSeriennummer}`,`TA ${tse.transaktionsnummer} · SigZ ${tse.signaturzaehler}`,`${kcUhrzeit(tse.start)} - ${kcUhrzeit(tse.ende)}`,`Prüfwert ${tse.pruefwert}`]));
+  if(tse)zeilen.push(...(tse.ausfall?[kcBonTseAusfall(tse)]:[...(tse.test?[KC_TSE_TEST]:[]),`TSE ${tse.tseSeriennummer}`,`TA ${tse.transaktionsnummer} · SigZ ${tse.signaturzaehler}`,`${kcUhrzeit(tse.start)} - ${kcUhrzeit(tse.ende)}`,`Prüfwert ${tse.pruefwert}`]));
   return zeilen.join("\n");
 }
 // KC-KASSE-BON-PFLICHTANGABEN (r170, PRUEFUNG_FUENF K2): Angaben nach § 6 KassenSichV. Anschrift aus den Einstellungen des
@@ -2821,6 +2821,7 @@ function digitalBonText(rec){
 function kcBonAnschrift(){const m=state.master;return [m.clubStreet,[m.clubZip,m.clubCity].filter(Boolean).join(" ")].map(x=>String(x||"").trim()).filter(Boolean)}
 function kcUhrzeit(v){const t=Date.parse(v);return Number.isFinite(t)?new Date(t).toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):""}
 function kcBonBeginn(t){return kcUhrzeit(t.startTime||"")}
+const KC_TSE_TEST="TSE-TESTUMGEBUNG – keine gültige Signatur"; // PRUEFUNG_ACHT T4
 const kcBonTseAusfall=a=>a.nieAngestossen?"Beleg ohne TSE-Signatur":"TSE ausgefallen – Beleg ohne Signatur";
 // TSE-Block: nur wenn der Vorgang signiert ist oder die TSE eingeschaltet, aber ausgefallen ist (kc-tse-relay.js).
 function kcBonTse(t,esc){
@@ -2828,7 +2829,7 @@ function kcBonTse(t,esc){
   if(a.ausfall)return`<div class="rule"></div><div class="tse">${kcBonTseAusfall(a)}</div>`;
   let bild="";
   if(a.qr&&window.KCQrCode){try{const c=document.createElement("canvas");if(window.KCQrCode.zeichne(c,a.qr,260)?.ok!==false)bild=`<img class="tse-qr" alt="Prüf-QR-Code der TSE" src="${c.toDataURL("image/png")}">`}catch(err){console.warn("TSE-QR",err)}}
-  return`<div class="rule"></div><div class="tse"><div>TSE-Transaktion: ${esc(a.transaktionsnummer)} · Signaturzähler: ${esc(a.signaturzaehler)}</div><div>TSE-Start: ${esc(kcUhrzeit(a.start))} · TSE-Ende: ${esc(kcUhrzeit(a.ende))}</div><div>TSE-Seriennummer: ${esc(a.tseSeriennummer)}</div><div>Prüfwert: ${esc(a.pruefwert)}</div>${bild}</div>`;
+  return`<div class="rule"></div><div class="tse">${a.test?`<div><b>${KC_TSE_TEST}</b></div>`:""}<div>TSE-Transaktion: ${esc(a.transaktionsnummer)} · Signaturzähler: ${esc(a.signaturzaehler)}</div><div>TSE-Start: ${esc(kcUhrzeit(a.start))} · TSE-Ende: ${esc(kcUhrzeit(a.ende))}</div><div>TSE-Seriennummer: ${esc(a.tseSeriennummer)}</div><div>Prüfwert: ${esc(a.pruefwert)}</div>${bild}</div>`;
 }
 // Nicht-blockierende Anzeige, genau wie kcBonDruckAnbieten: erscheint zusätzlich, haelt
 // niemanden auf, verschwindet von selbst. Die Kasse ist sofort wieder fuer den naechsten

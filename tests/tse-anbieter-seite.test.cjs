@@ -14,7 +14,7 @@ const lies = (d) => fs.readFileSync(path.join(WURZEL, d), 'utf8');
 (async () => {
   // ---- Einbindung (ohne Browser) ----
   const seite = lies('pc-manager/index.html'), modul = lies('pc-manager/kc-tse-anbieter.js');
-  pruefe('Seite eingebunden: Menüpunkt, Bereich, Skript, Stil', seite.includes('data-view="tseanbieter"') && seite.includes('data-view-panel="tseanbieter"') && seite.includes('kc-tse-anbieter.js?build=1.0.0') && seite.includes('kc-tse-anbieter.css?build=1.0.0'));
+  pruefe('Seite eingebunden: Menüpunkt, Bereich, Skript, Stil', seite.includes('data-view="tseanbieter"') && seite.includes('data-view-panel="tseanbieter"') && seite.includes('kc-tse-anbieter.js?build=1.1.0') && seite.includes('kc-tse-anbieter.css?build=1.0.0'));
   pruefe('Schulungs-Manager hat die Seite nicht (echte Zugangsdaten gehören nicht in die Übung)', !lies('schulung/pc-manager/index.html').includes('tseanbieter') && !fs.existsSync(path.join(WURZEL, 'schulung/pc-manager/kc-tse-anbieter.js')));
   pruefe('Modul legt nur die Adresse ab, kein Passwort und keine Zugangsdaten', (modul.match(/localStorage\.setItem\(/g) || []).length === 1 && /localStorage\.setItem\(LAGER_ADRESSE, adresse\)/.test(modul) && !/sessionStorage|indexedDB|document\.cookie/.test(modul));
   pruefe('kein Anbieter fest im Modul', !/fiskaly/i.test(modul.replace(/^\s*\/\/.*$/gm, '')));

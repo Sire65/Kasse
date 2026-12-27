@@ -150,6 +150,10 @@ export function erzeugeFiskaly(e, { fetchFn = fetch, jetzt = Date.now } = {}) {
       const clientId = await kassenKennung(tssId, kasseId);
       const pfad = `/tss/${tssId}/tx/${txId}`;
       const lies = () => mitZugang('GET', pfad);
+      // T5: Die Kasse wartet 2 Sekunden. Die Stammdaten werden neben dem Signieren geholt, nicht danach.
+      await anmelden();
+      const stammdaten = tseStamm().catch(() => (stamm ? stamm.daten : {}));
+      let selbstBeendet = false;
       const fertig = (tx) => tx && tx.state === 'FINISHED' && tx.signature && tx.signature.value;
 
       let tx = null;
@@ -164,7 +168,7 @@ export function erzeugeFiskaly(e, { fetchFn = fetch, jetzt = Date.now } = {}) {
       if (!fertig(tx)) {
         const stand = (Number(tx.latest_revision) || Number(tx.revision) || 1) + 1;
         const body = { state: 'FINISHED', client_id: clientId, schema: { raw: { process_type: vorgangsart, process_data: base64(vorgangsdaten) } } };
-        try { tx = await mitZugang('PUT', `${pfad}?tx_revision=${stand}`, body); }
+        try { tx = await mitZugang('PUT', `${pfad}?tx_revision=${stand}`, body); selbstBeendet = true; }
         catch (e) {
           if (!e.http || e.http === 401 || e.http >= 500) throw e;
           const da = await lies().catch(() => null);
@@ -173,8 +177,11 @@ export function erzeugeFiskaly(e, { fetchFn = fetch, jetzt = Date.now } = {}) {
         }
       }
       if (!fertig(tx)) throw new AnbieterFehler(502, 'KEINE_SIGNATUR', 'fiskaly liefert keine Signatur');
-      const d = await tseStamm().catch(() => ({}));
-      return { http: 200, body: ergebnis(tx, d, vorgangsdaten) };
+      // T10: War der Vorgang schon beendet, zaehlt, was damals signiert wurde. Andere Daten: keine Signatur fuer diese Anfrage.
+      // Nennt fiskaly die alten Daten nicht, bleiben sie leer - es wird nichts behauptet.
+      const damals = tx.schema && tx.schema.raw && tx.schema.raw.process_data;
+      if (!selbstBeendet && damals && damals !== base64(vorgangsdaten)) return { http: 422, body: { ok: false, grund: 'vorgang_mit_anderen_daten_signiert' } };
+      return { http: 200, body: ergebnis(tx, await stammdaten, selbstBeendet || damals ? vorgangsdaten : '') };
     } catch (e) {
       return fehlerAntwort(e);
     }

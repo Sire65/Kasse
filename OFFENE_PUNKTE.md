@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 27.12.2026, Programmstand in diesem Repo: r195** (`0.31.3.6-r195-bon-retten`; r194 mit PR #288 eingespielt; r193 mit PR #287 eingespielt; r192 mit PR #286 eingespielt; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 27.12.2026, Programmstand in diesem Repo: r196** (`0.31.3.6-r196-tse-befunde`; r195 mit PR #289 eingespielt; r194 mit PR #288 eingespielt; r193 mit PR #287 eingespielt; r192 mit PR #286 eingespielt; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -66,8 +66,9 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r194 eingespielt (PR #288, 27.12.)
 - [x] r195: offener Bon übersteht das Neuladen (`KASSE_BON_RETTEN.md`); PC-Manager erinnert nach 7 Tagen an die Vollsicherung (KC-PCM-SICHERUNG-ERINNERUNG); Artikelseite passt ab 900 px (KC-ARTIKELSEITE-BREITE); zwei Updates kurz nacheinander (KC-UPDATE-DOPPELT)
 - [x] (r195) PC-Manager: Kam die Meldung „Schlüssel abgelaufen“ verspätet an, wurde der Datenbank-Schlüssel ein zweites Mal erneuert (KC-PCM-ERNEUERUNG-EINMAL)
-- [ ] r195 einspielen
-- [ ] PC-Manager auf stark ausgelastetem PC: Direkt nach dem Öffnen wird ein ungültiger Happy-Hour-Preis ohne Warnung gespeichert (gemessen 27.12. an der Schulung, r194 und r195 gleich; `pruefung-neun-manager` ist dann rot). Ursache klären
+- [x] r195 eingespielt (PR #289, 27.12.)
+- [ ] r196 einspielen
+- [x] (r196) PC-Manager auf stark ausgelastetem PC: Direkt nach dem Öffnen wurde ein ungültiger Happy-Hour-Preis ohne Warnung gespeichert. Ursache: Speichern ging, bevor alle Prüfungen geladen waren. Jetzt kommt bis dahin der Hinweis „wird noch geladen“ (KC-PCM-ERST-FERTIG-LADEN)
 - [ ] Am Stand prüfen (r195): Artikel in den Bon, Seite neu laden – der Bon ist wieder da; kassieren, neu laden – der Bon ist leer
 - [ ] Am Handy ansehen (r194): Money Butler – Anmeldung, Kopfzeile und Vorgang-Knöpfe ohne seitliches Schieben
 - [ ] Am Stand ansehen (r193): fünftes Kästchen „Nr.“ beim Kurzcode an der Kasse, Übergabe-Nummer auf dem QR-Beleg und dem Übergabeprotokoll
@@ -90,10 +91,10 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [ ] Offen aus der elften Prüfung (`PRUEFUNG_ELF.md`, „Nicht behoben“): geplante Preisänderung löschen, X-Bericht der Schulungskasse, fehlende Ablagen in der Vollsicherung, Knöpfe ohne Meldung
 - [ ] Update-Test `r176-update-atomar` hängt an Wartezeiten (auf dem Prüfrechner gelegentlich rot); auf das Ereignis des Umschaltens warten lassen (r194: die Suche nach dem Update ist abgesichert, die übrigen festen Wartezeiten bleiben offen)
 - [ ] Am Stand prüfen (r179): Bon mit Erstattungszeile über SONDER → PERSONAL buchen (muss abgelehnt werden)
-- [ ] Tests mit festem Port 47502 auf freie Ports umstellen (stoßen auf dem Prüfrechner gelegentlich zusammen, `PRUEFUNG_ZEHN.md`)
+- [x] Tests mit festem Port 47502: bleiben so. Die Tests prüfen den Port, den Kasse und PC-Manager fest benutzen; auf GitHub laufen sie nacheinander
 - [ ] Am Stand prüfen (r178): Bon mit Gutschein-Anteil reklamieren; reklamierten Bon stornieren (muss abgelehnt werden); Artikel einer Kombi löschen – Kombi fehlt an der Kasse
 - [ ] Update-Verfahren (r176): zweites Fenster blockiert, Wechsel bis zu fünf Minuten, kein Update über http (`PRUEFUNG_NEUN.md`, „Nicht behoben“)
-- [ ] TSE über Cloud (r174): Befunde T1 bis T11 aus `PRUEFUNG_ACHT.md` vor dem Einschalten beheben (der Schalter ist aus; für den laufenden Betrieb ohne Wirkung)
+- [x] (r196) TSE über Cloud: Befunde T1 bis T11 aus `PRUEFUNG_ACHT.md` behoben, nur mit Nachbau geprüft (der Schalter bleibt aus). Entnahmen ohne steuerliche Einordnung (M12) bleiben unsigniert und sichtbar offen
 - [ ] Am Stand prüfen (r173): Tablet über http – Verkauf und Hauptverwalter-PIN; halbe Portion reklamieren
 - [x] Entscheidungen aus der siebten Prüfung: am 23.12. entschieden. Umgesetzt mit r176 (`ENTSCHEIDUNGEN_23_12.md`): Reklamation zum bezahlten Preis vom Bon, EC-Taste und Schalter „Kartenzahlung“ ausgeblendet, Reiter „Core-Katalog“ nur für den Hauptverwalter, „Umsatz“-Zahlen mit Namen und „i“, Update der Kasse in einem Schritt. „So lassen“: siehe Abschnitt 6
 - [x] Entscheidung Betreiber 23.12.: Das Repo bleibt öffentlich (Abschnitt 6)
@@ -149,8 +150,8 @@ Mit dem Steuerberater ist noch nichts geklärt. Die folgenden Punkte stammen aus
 
 ## 5. Noch zu bauen
 
-- [ ] H7: Gutscheinverkauf und Wechselgeld-Einlage als eigene Buchung – Betreiber 22.12.: bauen, zuerst kurzes Konzept
-- [ ] M19: lückenlose Protokolle – Betreiber 22.12.: bauen, zuerst kurzes Konzept
+- [ ] H7: Gutscheinverkauf und Wechselgeld-Einlage als eigene Buchung – Betreiber 22.12.: bauen, zuerst kurzes Konzept. Konzept liegt vor (`KONZEPT_H7_M19.md`), Fragen 1 und 2 offen
+- [ ] M19: lückenlose Protokolle – Betreiber 22.12.: bauen, zuerst kurzes Konzept. Konzept liegt vor (`KONZEPT_H7_M19.md`), Fragen 3 und 4 offen
 - [x] Signierung von Storno, Reklamation, Trinkgeld und Entnahme vorbereitet (r170). Nur mit Nachbau geprüft, nicht mit echter TSE
 - [ ] Vor dem Echtbetrieb mit TSE: Signaturliste vom localStorage in die IndexedDB
 - [x] (r195) Artikelseite im PC-Manager bei 1280 px Fensterbreite 25 px zu breit

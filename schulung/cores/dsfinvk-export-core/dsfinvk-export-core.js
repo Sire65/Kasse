@@ -12,7 +12,7 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.5.3",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.5.4",TAXONOMIE="2.4",WAEHRUNG="EUR";
   // 1.5.0 (KC-KASSE-BON-PFLICHTANGABEN, r170): Entnahme „Bank / Tresor“ = GV_TYP Geldtransit, Schlüssel 5 (DSFinV-K 2.4: „hat aus
   //   umsatzsteuerlicher Sicht keine Relevanz“). Alle anderen Gründe bleiben Auszahlung (Steuer je Sachverhalt, Steuerberater).
   //   Neu: vorgangsdaten() = processData nach Anhang I aus derselben Aufbereitung - Signatur und Export nennen dieselben Beträge.
@@ -211,8 +211,9 @@
     const befund=(stufe,code,text,anzahl)=>befunde.push({stufe,code,text,...(anzahl===undefined?{}:{anzahl})});
     const artikelMap=new Map((e.artikel||[]).map(a=>[String(a.id),a]));
     // TSE (1.1.0): Signaturen je Vorgang und Stammdaten je TSE-Seriennummer, wie sie die Kasse meldet (kc-tse-relay.js ab 0.2.0).
-    const tseSig=new Map(),tseStamm=new Map();
-    for(const x of e.tse?.signaturen||[])if(x&&x.transactionId&&x.signatur&&x.tseSeriennummer)tseSig.set(String(x.transactionId),x);
+    // PRUEFUNG_ACHT T4 (r196): Signaturen aus der Testumgebung gelten nicht als Signatur - der Vorgang bleibt unsigniert, mit eigenem Befund.
+    const tseSig=new Map(),tseStamm=new Map();let tseTest=0;
+    for(const x of e.tse?.signaturen||[])if(x&&x.transactionId&&x.signatur&&x.tseSeriennummer){if(x.umgebung==="TEST")tseTest++;else tseSig.set(String(x.transactionId),x)}
     for(const x of e.tse?.stamm||[])if(x&&x.tseSeriennummer)tseStamm.set(String(x.tseSeriennummer),x);
     const STAMM_PFLICHT=[["signaturAlgorithmus","Signaturalgorithmus"],["zeitformat","Zeitformat"],["vorgangsdatenKodierung","Kodierung der Vorgangsdaten"],["publicKey","öffentlicher Schlüssel"],["zertifikat","Zertifikat"]];
     const stammLuecken=new Map();let signiert=0,unsigniert=0;
@@ -307,6 +308,7 @@
     const fehlt=[["name","Name"],["strasse","Straße"],["plz","PLZ"],["ort","Ort"],["steuernummer","Steuernummer"]].filter(([k])=>!String(u[k]||"").trim()).map(x=>x[1]);
     if(!gewaehlt.length)befund("fehler","KEIN-ABSCHLUSS","Im gewählten Zeitraum gibt es keinen Tagesabschluss. Ohne Abschluss kann nichts exportiert werden.");
     if(fehlt.length)befund("fehler","UNTERNEHMEN-UNVOLLSTAENDIG",`Angaben zum Unternehmen fehlen: ${fehlt.join(", ")}. Bitte in den Einstellungen des PC-Managers eintragen.`);
+    if(tseTest)befund("fehler","TSE-TEST","Signaturen aus der Testumgebung der TSE. Sie sind nicht gültig und stehen nicht im Export.",tseTest);
     if(unsigniert&&!signiert)befund("fehler","TSE-FEHLT",`Kein Vorgang trägt eine TSE-Signatur (die Kasse wurde ohne TSE betrieben). Die Datei transactions_tse.csv nennt das je Vorgang, tse.csv ist leer.`,unsigniert);
     else if(unsigniert)befund("fehler","TSE-FEHLT",`Vorgänge ohne TSE-Signatur (${signiert} sind signiert). Mögliche Ursachen: TSE war nicht erreichbar, die Signatur ist noch nicht beim PC-Manager angekommen, oder der Vorgang stammt aus der Zeit vor Kassenstand r170 (Storno, Reklamation, Trinkgeld und Entnahme wurden vorher nicht signiert).`,unsigniert);
     for(const [serie,fehlt] of stammLuecken)befund("fehler","TSE-STAMMDATEN-FEHLEN",`TSE ${serie}: in tse.csv fehlen ${fehlt.join(", ")}. Der TSE-Dienst am Mini-PC muss diese Angaben mitliefern.`);

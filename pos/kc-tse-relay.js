@@ -37,7 +37,7 @@
  */
 'use strict';
 (function (global) {
-  const VERSION = '0.3.0';
+  const VERSION = '0.4.0';
   const LAGER_SIGNATUREN = 'kc_tse_signaturen_v1';
   const LAGER_OFFEN = 'kc_tse_offen_v1';
   const LAGER_TOKEN = 'kc_tse_relay_token_v1';
@@ -45,7 +45,10 @@
   const TIMEOUT_MS = 2000;
   const TAKT_MS = 30000;
   const MAX_PRO_RUNDE = 20;
+  const ABGELEHNT_WARTEN_MS = 3600000; // T1: endgueltig abgelehnte Vorgaenge nur noch stuendlich erneut versuchen
 
+  const NACHFRAGE_MS = 5000;
+  let nachfrage = null;
   let takt = null, laeuft = false, letzteRunde = null;
 
   // state ist in app.js eine globale const (klassisches Skript) - kein window-Eintrag, aber
@@ -53,6 +56,15 @@
   function master() { try { return (typeof state !== 'undefined' && state && state.master) || null; } catch (e) { return null; } }
   function aktiv() { const m = master(); return !!m && m.tseEntwicklungAktiv === true; }
   function basisAdresse(ersatz) { const m = master(); return String((ersatz != null ? ersatz : m && m.tseRelayAdresse) || '').trim().replace(/\/+$/, ''); }
+
+  // T11 (0.4.0): Passwort und Vorgangsdaten gehen nur verschluesselt ins Internet. http gilt allein im eigenen Netz (Mini-PC am Stand).
+  function adresseErlaubt(basis) {
+    let u; try { u = new URL(basis); } catch (e) { return false; }
+    if (u.protocol === 'https:') return true;
+    if (u.protocol !== 'http:') return false;
+    const h = u.hostname;
+    return h === 'localhost' || h === '[::1]' || !/[.:]/.test(h) || /\.(local|lan|home|internal|box)$/i.test(h) || /^(127|10)\.\d+\.\d+\.\d+$/.test(h) || /^192\.168\.\d+\.\d+$/.test(h) || /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(h);
+  }
 
   function lesen(schluessel, ersatz) { try { const w = JSON.parse(localStorage.getItem(schluessel) || 'null'); return w == null ? ersatz : w; } catch (e) { return ersatz; } }
   function schreiben(schluessel, wert) { try { localStorage.setItem(schluessel, JSON.stringify(wert)); } catch (e) { console.warn('TSE-Relay: lokale Speicherung fehlgeschlagen', e); } }
@@ -67,6 +79,7 @@
   function anfrage(pfad, { methode = 'GET', body = null, mitToken = true, adresse = null } = {}) {
     const basis = basisAdresse(adresse);
     if (!basis) return Promise.reject(new Error('keine Relay-Adresse eingestellt'));
+    if (!adresseErlaubt(basis)) return Promise.reject(new Error('Adresse außerhalb des eigenen Netzes nur mit https://'));
     const c = new AbortController();
     const uhr = setTimeout(() => c.abort(), TIMEOUT_MS);
     const kopf = { 'Accept': 'application/json' };
@@ -86,6 +99,7 @@
     // 0.3.0: liefert der Dienst die Vorgangsdaten nicht zurueck, gelten die mitgeschickten (genau diese hat er signiert).
     const vd = typeof daten.vorgangsdaten === 'string' ? daten.vorgangsdaten : a.vorgangsdaten;
     if (typeof vd === 'string' && vd && vd.length <= 1000) s[id].vorgangsdaten = vd;
+    if (daten.umgebung === 'TEST') s[id].umgebung = 'TEST'; // T4: Signatur ohne rechtliche Wirkung, Bon und Export sagen das
     schreiben(LAGER_SIGNATUREN, s);
     schreiben(LAGER_OFFEN, offene().filter((e) => e.transaktionId !== id));
     stammMerken(daten);
@@ -143,6 +157,7 @@
         if (n >= MAX_PRO_RUNDE) break;
         const p = { kcArt: 'tse', id: 'tse:' + id, transactionId: id, registerId: e.kasseId || kasse, time: e.signiertAm, signatur: e.signatur, signaturzaehler: e.signaturzaehler, transaktionsnummer: e.transaktionsnummer, tseSeriennummer: e.tseSeriennummer, vorgangsart: e.vorgangsart || VORGANGSART, startzeit: e.startzeit || '', endzeit: e.endzeit || '' };
         if (e.vorgangsdaten) p.vorgangsdaten = e.vorgangsdaten;
+        if (e.umgebung) p.umgebung = e.umgebung;
         if (!melden(sender, 'tse:' + id, p, () => {
           const alle = signaturen(); if (alle[id]) { alle[id].gemeldet = true; schreiben(LAGER_SIGNATUREN, alle); }
         })) continue;
@@ -155,7 +170,7 @@
   // Erstversuch direkt nach dem Verkauf: zaehlt noch nicht als offen (kein Aufblinken des
   // Hinweises bei jedem erfolgreichen Verkauf) und wird vom Takt nicht doppelt geschickt.
   function inArbeit(e) { return e.letzterFehler === LAEUFT && Date.now() - Date.parse(e.letzterVersuch || 0) < TIMEOUT_MS + 3000; }
-  function alsAusstehend(anfrageDaten, grund, inRelayWarteschlange) {
+  function alsAusstehend(anfrageDaten, grund, inRelayWarteschlange, abgelehnt = false) {
     const id = anfrageDaten.transaktionId;
     const liste = offene();
     let eintrag = liste.find((e) => e.transaktionId === id);
@@ -164,6 +179,7 @@
     eintrag.letzterFehler = String(grund || 'unbekannt').slice(0, 120);
     eintrag.letzterVersuch = new Date().toISOString();
     if (inRelayWarteschlange) eintrag.inRelayWarteschlange = true;
+    if (abgelehnt) eintrag.abgelehnt = true; else if (grund !== LAEUFT) delete eintrag.abgelehnt;
     schreiben(LAGER_OFFEN, liste);
     const s = signaturen();
     if (!s[id] || s[id].status !== 'signiert') { s[id] = { status: 'ausstehend', seit: eintrag.seit }; schreiben(LAGER_SIGNATUREN, s); }
@@ -173,10 +189,13 @@
   function signieren(anfrageDaten) {
     return anfrage('/signieren', { methode: 'POST', body: anfrageDaten }).then(({ http, daten }) => {
       if (http === 200 && daten.ok === true && daten.signatur) { alsSigniert(anfrageDaten.transaktionId, daten, anfrageDaten); return true; }
-      alsAusstehend(anfrageDaten, daten.grund || ('HTTP ' + http), daten.inWarteschlangeGestellt === true);
+      alsAusstehend(anfrageDaten, daten.grund || ('HTTP ' + http), daten.inWarteschlangeGestellt === true, http === 400 || http === 422 || http === 502 && daten.grund === 'tse_lehnt_ab');
       return false;
     }).catch((err) => {
-      alsAusstehend(anfrageDaten, err && err.name === 'AbortError' ? 'Zeitüberschreitung' : (err && err.message) || 'nicht erreichbar', false);
+      const zuSpaet = err && err.name === 'AbortError';
+      alsAusstehend(anfrageDaten, zuSpaet ? 'Zeitüberschreitung' : (err && err.message) || 'nicht erreichbar', false);
+      // T5: Der Dienst signiert nach dem Abbruch weiter. Bald noch einmal fragen, statt auf den naechsten Takt (30 s) zu warten.
+      if (zuSpaet && !nachfrage && !laeuft) nachfrage = setTimeout(() => { nachfrage = null; nachtragen(); }, NACHFRAGE_MS);
       return false;
     }).then((ok) => { hinweisAktualisieren(); return ok; });
   }
@@ -222,9 +241,10 @@
       if (!rec || rec.training) return null;
       const e = status(rec.transactionId);
       if (!e || e.status !== 'signiert') return e ? { ausfall: true } : aktiv() ? { ausfall: true, nieAngestossen: true } : null; // nieAngestossen: Bon von vor der TSE
-      const st = lesen(LAGER_STAMM, {})[e.tseSeriennummer] || {};
+      const st = lesen(LAGER_STAMM, {})[e.tseSeriennummer] || {}, test = e.umgebung === 'TEST';
       const iso = (w) => { const t = Date.parse(w); return Number.isFinite(t) ? new Date(t).toISOString() : ''; };
       const a = { kasse: e.kasseId || rec.registerId || '', tseSeriennummer: e.tseSeriennummer || '', transaktionsnummer: e.transaktionsnummer, signaturzaehler: e.signaturzaehler, pruefwert: e.signatur || '', start: iso(e.startzeit), ende: iso(e.endzeit) };
+      if (test) { a.test = true; a.qr = null; return a; } // T4: kein amtlicher Pruef-QR-Code fuer eine Test-Signatur
       const f = ['V0', a.kasse, e.vorgangsart, e.vorgangsdaten, a.transaktionsnummer, a.signaturzaehler, a.start, a.ende, st.signaturAlgorithmus, st.zeitformat, a.pruefwert, st.publicKey];
       a.qr = f.every((x) => x !== undefined && x !== null && String(x) !== '' && !String(x).includes(';')) ? f.join(';') : null;
       return a;
@@ -256,10 +276,15 @@
       await anfrage('/warteschlange/verarbeiten', { methode: 'POST' }).catch(() => null);
       const ws = await anfrage('/warteschlange').catch(() => null);
       const nochImRelay = new Set(ws && ws.daten && Array.isArray(ws.daten.offen) ? ws.daten.offen : []);
-      for (const eintrag of liste.slice(0, MAX_PRO_RUNDE)) {
+      // T1: Frueher kamen je Runde immer die ersten 20 dran. Lehnte der Dienst sie dauerhaft ab (Entnahme ohne steuerliche
+      // Einordnung), wurde danach kein Verkauf mehr nachsigniert. Jetzt zuerst, was am laengsten nicht versucht wurde;
+      // Abgelehntes hinten an und nur stuendlich. Es bleibt sichtbar offen, nichts wird verworfen.
+      const alter = (e) => Date.parse(e.letzterVersuch || 0) || 0;
+      const dran = liste.filter((e) => !nochImRelay.has(e.transaktionId) && !(e.abgelehnt && Date.now() - alter(e) < ABGELEHNT_WARTEN_MS))
+        .sort((a, b) => (a.abgelehnt ? 1 : 0) - (b.abgelehnt ? 1 : 0) || alter(a) - alter(b));
+      for (const eintrag of dran.slice(0, MAX_PRO_RUNDE)) {
         if (!aktiv()) break;
-        if (nochImRelay.has(eintrag.transaktionId)) continue;
-        const { seit, versuche, letzterFehler, letzterVersuch, inRelayWarteschlange, ...anfrageDaten } = eintrag;
+        const { seit, versuche, letzterFehler, letzterVersuch, inRelayWarteschlange, abgelehnt, ...anfrageDaten } = eintrag;
         if (await signieren(anfrageDaten)) runde.signiert++;
       }
     } catch (e) {
@@ -337,7 +362,8 @@
   function statusText() {
     const o = offene().length, s = signaturen(), signiert = Object.values(s).filter((e) => e && e.status === 'signiert').length;
     const r = letzteRunde ? ` · letzte Nachtrage-Runde ${new Date(letzteRunde.zeit).toLocaleTimeString('de-DE')}: ${letzteRunde.erreichbar ? (letzteRunde.tseVerfuegbar ? letzteRunde.signiert + ' nachgetragen' : 'TSE nicht verfügbar') : 'Mini-PC nicht erreichbar'}` : '';
-    return `Signiert: ${signiert} · offen: ${o} · Passwort ${token() ? 'hinterlegt' : 'FEHLT'}${r}`;
+    const ab = offene().filter((e) => e.abgelehnt).length, probe = Object.values(s).filter((e) => e && e.umgebung === 'TEST').length;
+    return `Signiert: ${signiert}${probe ? ` (davon ${probe} nur Testumgebung)` : ''} · offen: ${o}${ab ? ` (davon ${ab} vom Dienst abgelehnt)` : ''} · Passwort ${token() ? 'hinterlegt' : 'FEHLT'}${r}`;
   }
   function knoepfeVerdrahten() {
     const $ = (id) => document.getElementById(id);
@@ -360,7 +386,7 @@
     if (tab) tab.addEventListener('click', () => zeigen(statusText()));
   }
 
-  global.KCTseRelay = { VERSION, signiereVorgang, belegAngaben, warteAufSignatur, nachtragen, signaturenMelden, einstellungenGeaendert, verbindungTesten, offene, status, signaturen, setzeToken, hatToken: () => !!token(), letzteRunde: () => letzteRunde };
+  global.KCTseRelay = { VERSION, signiereVorgang, belegAngaben, warteAufSignatur, nachtragen, signaturenMelden, einstellungenGeaendert, adresseErlaubt, verbindungTesten, offene, status, signaturen, setzeToken, hatToken: () => !!token(), letzteRunde: () => letzteRunde };
   try { knoepfeVerdrahten(); } catch (e) { /* nur Einstellungsbereich */ }
   einstellungenGeaendert();
 })(window);
