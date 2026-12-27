@@ -12,6 +12,7 @@
 // 0.1.5: KC-KASSE-MEHR-EINSTELLUNGEN - "Weitere Funktionen" mit zwei Reitern: Funktionen | Einstellungen.
 //        Einstellungen als gleichmaessige Zeilen (Name links, Auswahl rechts); jede Zeile bedient die
 //        vorhandene Einstellung ueber deren Modul, die alten Schalter bleiben (ausgeblendet) an ihrem Platz.
+// 0.2.1: KC-WECHSELGELD-UEBERGABE-NR (r193) - fuenftes Kaestchen fuer die Uebergabe-Nummer im Kurzcode; alter Kurzcode: leer lassen.
 // 0.1.6: Zeile "Kopfzeile: Klein / Immer ganz" (KC-KASSE-KOPF-KLEIN) im Reiter Einstellungen.
 // 0.1.7: Zeile "Akku-Warnung ab" (KC-KASSE-AKKU-WARNUNG) im Reiter Einstellungen.
 // 0.1.9: Zeile "Bon-Zeile im Warenkorb: An / Aus" (KC-KASSE-BON-ZEILE) im Reiter Einstellungen.
@@ -429,14 +430,15 @@ const GRUPPEN = [
         + '<input id="kcKurz1" inputmode="numeric" maxlength="1" style="width:52px" aria-label="Vorgangsart (1 oder 2)"><i>–</i>'
         + '<input id="kcKurz2" inputmode="numeric" maxlength="1" style="width:52px" aria-label="Kasse"><i>–</i>'
         + '<input id="kcKurz3" inputmode="numeric" maxlength="6" style="width:140px" aria-label="Betrag in Cent (6 Ziffern)"><i>–</i>'
+        + '<input id="kcKurzNr" inputmode="numeric" maxlength="4" style="width:100px" placeholder="Nr." aria-label="Übergabe-Nummer (4 Ziffern, bei alten Codes leer)"><i>–</i>'
         + '<input id="kcKurz4" inputmode="numeric" maxlength="1" style="width:52px" aria-label="Prüfziffer">'
-        + '<p id="kcKurzText" class="kc-bg-kurz-text">Format z. B. 2 – 1 – 060000 – 4 (vom Übergabebeleg)</p>';
+        + '<p id="kcKurzText" class="kc-bg-kurz-text">Format z. B. 2 – 1 – 060000 – 4831 – 7 (vom Übergabebeleg)</p>';
       alt.insertAdjacentElement('beforebegin', box);
       // Der alte Erklaertext steht jetzt in den Kaestchen selbst.
       [...dlg.querySelectorAll('p')].filter(x => /Kurzcode von Hand/.test(x.textContent)).forEach(x => { x.hidden = true; });
       const knopf = el('applyCashShortCode');
       if (knopf) box.insertBefore(knopf, el('kcKurzText'));
-      const felder = [1, 2, 3, 4].map(i => el('kcKurz' + i));
+      const felder = [1, 2, 3, 'Nr', 4].map(i => el('kcKurz' + i));
       felder.forEach((f, i) => f.addEventListener('input', () => {
         f.value = f.value.replace(/\D/g, '').slice(0, Number(f.getAttribute('maxlength')));
         if (f.value.length === Number(f.getAttribute('maxlength')) && felder[i + 1]) felder[i + 1].focus();
@@ -473,24 +475,22 @@ const GRUPPEN = [
     v.hidden = false;
   }
   function kurzcodePruefen() {
-    const felder = [1, 2, 3, 4].map(i => el('kcKurz' + i));
+    const felder = [1, 2, 3, 'Nr', 4].map(i => el('kcKurz' + i));
     if (felder.some(f => !f)) return;
-    const [a, b, c, d] = felder.map(f => f.value);
+    const [a, b, c, nr, d] = felder.map(f => f.value);
     const alt = el('cashShortCodeInput'), knopf = el('applyCashShortCode'), text = el('kcKurzText');
-    const komplett = a.length === 1 && b.length === 1 && c.length === 6 && d.length === 1;
-    if (alt) alt.value = komplett ? `${a}-${b}-${c}-${d}` : '';
+    const komplett = a.length === 1 && b.length === 1 && c.length === 6 && (nr.length === 4 || !nr) && d.length === 1;   // ohne Nummer = alter Kurzcode
+    if (alt) alt.value = komplett ? `${a}-${b}-${c}-${nr ? nr + '-' : ''}${d}` : '';
     let ok = false;
     if (komplett) {
-      const ziffern = a + b + c;
-      let q = 0; for (let i = 0; i < ziffern.length; i++) q += Number(ziffern[i]) * (i + 2);
-      ok = /^[12]$/.test(a) && /^[1-9]$/.test(b) && Number(c) > 0 && String(q % 10) === d;
+      try { ok = !!global.KCWechselgeldNr.lies(alt.value); } catch (e) { ok = false; }   // eine Stelle: shared/kc-wechselgeld-nummer.js
       text.className = 'kc-bg-kurz-text ' + (ok ? 'ok' : 'fehler');
       text.textContent = ok
-        ? `✓ ${a === '1' ? 'Anfangsbestand' : 'Nachfüllung'} ${geld(Number(c) / 100)} für ${b === '9' ? 'beide Kassen, je zur Hälfte' : 'Kasse ' + b}`
+        ? `✓ ${a === '1' ? 'Anfangsbestand' : 'Nachfüllung'} ${geld(Number(c) / 100)} für ${b === '9' ? 'beide Kassen, je zur Hälfte' : 'Kasse ' + b}${nr ? ` · Übergabe-Nr. ${nr}` : ''}`
         : 'Prüfziffer oder Angabe stimmt nicht – bitte den Code noch einmal genau ablesen.';
     } else {
       text.className = 'kc-bg-kurz-text';
-      text.textContent = 'Format z. B. 2 – 1 – 060000 – 4 (vom Übergabebeleg)';
+      text.textContent = 'Format z. B. 2 – 1 – 060000 – 4831 – 7 (vom Übergabebeleg)';
     }
     if (knopf) knopf.disabled = !ok;
   }

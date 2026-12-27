@@ -1852,13 +1852,11 @@ function renderCashTotal(){const data=cashData();el("cashLooseTotal").textConten
 // oder „weiteres Geld“ gedrückt wird; die Kasse erkennt sie dann als schon eingelesen.
 let cashUebergabe=null;
 function cashUebergabeKennung(payload){
-  const {transferId,time,poolId,checksum:pruef,...rest}=payload,merkmal=JSON.stringify(rest);
-  if(cashUebergabe?.merkmal!==merkmal)cashUebergabe={id:transferId,time,poolId,merkmal,gesendet:false};
-  payload.transferId=cashUebergabe.id;payload.time=cashUebergabe.time;if(poolId)payload.poolId=cashUebergabe.poolId;   // Kassette: poolId ist aus der ID gebildet
+  cashUebergabe=KCWechselgeldNr.behalteKennung(cashUebergabe,payload);
   if(el("cashNeueUebergabe"))el("cashNeueUebergabe").hidden=false;
   return payload;
 }
-function clearManagerCashOutput(){cashUebergabe=null;if(el("cashNeueUebergabe"))el("cashNeueUebergabe").hidden=true;el("cashQrPayload").value="";el("cashResultType").textContent="—";el("cashResultRegister").textContent="—";el("cashResultDate").textContent="—";const ctx=el("cashQrCanvas").getContext("2d");ctx.clearRect(0,0,el("cashQrCanvas").width,el("cashQrCanvas").height)}
+function clearManagerCashOutput(){cashUebergabe=null;if(el("cashNeueUebergabe"))el("cashNeueUebergabe").hidden=true;el("cashQrPayload").value="";el("cashResultType").textContent="—";el("cashResultRegister").textContent="—";el("cashResultDate").textContent="—";if(el("cashResultNr"))el("cashResultNr").textContent="—";const ctx=el("cashQrCanvas").getContext("2d");ctx.clearRect(0,0,el("cashQrCanvas").width,el("cashQrCanvas").height)}
 document.querySelectorAll("[data-denom],[data-cash-roll-value]").forEach(n=>n.oninput=()=>{renderCashTotal();clearManagerCashOutput()});
 ["cashRegister","cashType","cashEffectiveDate","cashNote"].forEach(id=>el(id).addEventListener("input",clearManagerCashOutput));
 el("cashRegister")?.addEventListener("change",()=>{zeichneKassettenAufteilung();clearManagerCashOutput()});
@@ -1902,6 +1900,7 @@ el("generateCashQr").onclick=()=>requireAuth(()=>{
     ?`Kassette – ${cashKassette.kassen[0]} ${money(teile[cashKassette.kassen[0]].total)} / ${cashKassette.kassen[1]} ${money(teile[cashKassette.kassen[1]].total)}`
     :(el("cashRegister").selectedOptions[0]?.textContent||payload.registerId);
   el("cashResultDate").textContent=displayBusinessDate(payload.effectiveDate);
+  if(el("cashResultNr"))el("cashResultNr").textContent=KCWechselgeldNr.nummer(payload.transferId);
   try{drawRealQR(el("cashQrCanvas"),encoded)}
   catch(err){
     const flaeche=el("cashQrCanvas"),stift=flaeche.getContext("2d");
@@ -1914,20 +1913,13 @@ el("generateCashQr").onclick=()=>requireAuth(()=>{
   setManagerCashSection(document.querySelector('[data-manager-cash-section="result"]'),true)
   const kurzcodeFeld=el("cashKurzcode");
   if(kurzcodeFeld){
-    const typZiffer=payload.type==="opening"?"1":"2";
+    // KC-WECHSELGELD-UEBERGABE-NR (r193): Aufbau und Nummer stehen in shared/kc-wechselgeld-nummer.js.
     // Der Kurzcode kann keine Stueckelung tragen. Bei der Kassette bekommt deshalb JEDE Kasse
     // ihren eigenen Kurzcode ueber ihren eigenen Anteil - genau wie im Money Butler.
+    const zuHoch="Betrag zu hoch für den Kurzcode (über 9.999,99 Euro) - bitte den vollständigen Code verwenden.";
     if(teile){
-      const codeFuer=(ziffer,betrag)=>{
-        const cent=String(Math.round(betrag*100)).padStart(6,"0");
-        if(cent.length>6)return null;
-        const ziffern=typZiffer+ziffer+cent;
-        let quersumme=0;for(let i=0;i<ziffern.length;i++)quersumme+=Number(ziffern[i])*(i+2);
-        return `${typZiffer}-${ziffer}-${cent}-${quersumme%10}`;
-      };
-      const eins=codeFuer("1",teile[cashKassette.kassen[0]].total),zwei=codeFuer("2",teile[cashKassette.kassen[1]].total);
-      kurzcodeFeld.textContent=eins&&zwei?`Kasse 1: ${eins}    Kasse 2: ${zwei}`
-        :"Betrag zu hoch für den Kurzcode (über 9.999,99 Euro) - bitte den vollständigen Code verwenden.";
+      const [eins,zwei]=["1","2"].map((ziffer,i)=>KCWechselgeldNr.kurzcode(payload.type,ziffer,teile[cashKassette.kassen[i]].total,payload.transferId));
+      kurzcodeFeld.textContent=eins&&zwei?`Kasse 1: ${eins}    Kasse 2: ${zwei}`:zuHoch;
       return;
     }
     // ECHTER FUND: hier wurde fuer JEDE Kasse ausser 01 und 02 die Ziffer 9 erzeugt - und 9
@@ -1935,15 +1927,8 @@ el("generateCashQr").onclick=()=>requireAuth(()=>{
     // dritte Kasse waere also an Kasse 1 oder 2 buchbar gewesen. Jetzt kommt die Ziffer aus
     // der Kassen-ID, und ohne ableitbare Ziffer gibt es gar keinen Kurzcode.
     const kasseZiffer=(String(payload.registerId||"").match(/^KASSE-0([1-8])$/)||[])[1];
-    const betragCent=String(Math.round(payload.total*100)).padStart(6,"0");
-    if(!kasseZiffer){kurzcodeFeld.textContent=`Für ${payload.registerId} gibt es keinen Kurzcode - bitte den QR-Code oder die Datei verwenden.`}
-    else if(betragCent.length>6){kurzcodeFeld.textContent="Betrag zu hoch für den Kurzcode (über 9.999,99 Euro) - bitte den vollständigen Code verwenden."}
-    else{
-      const ziffern=typZiffer+kasseZiffer+betragCent;
-      let quersumme=0;for(let i=0;i<ziffern.length;i++)quersumme+=Number(ziffern[i])*(i+2);
-      const pruefziffer=quersumme%10;
-      kurzcodeFeld.textContent=`${typZiffer}-${kasseZiffer}-${betragCent}-${pruefziffer}`;
-    }
+    kurzcodeFeld.textContent=kasseZiffer?KCWechselgeldNr.kurzcode(payload.type,kasseZiffer,payload.total,payload.transferId)||zuHoch
+      :`Für ${payload.registerId} gibt es keinen Kurzcode - bitte den QR-Code oder die Datei verwenden.`;
   }
 })
 // Baut denselben KC_CASH_TRANSFER-Datensatz wie der QR-Knopf, aber ohne ihn anzuzeigen - für
@@ -2049,29 +2034,18 @@ el("sendCashDirect").onclick=()=>requireAuth(async()=>{
     if(diese)diese.gesendet=true;
     el("sendCashDirectResult").textContent=schonGesendet?`Diese Übergabe über ${money(payload.total)} war schon gesendet – sie zählt an der Kasse nur einmal. Ist es weiteres Geld, bitte „Gleicher Betrag, aber weiteres Geld“ drücken.`:payload.scope==="split"
       ?`Geldkassette über ${money(payload.total)} an ${ziele.map(z=>z.kasse).join(" und ")} gesendet - jede Kasse holt sich innerhalb von 15 Sekunden ihren eigenen Anteil.`
-      :`Übergabe über ${money(payload.total)} an ${el("cashRegister").selectedOptions[0]?.textContent||payload.registerId} gesendet - wird von der Kasse innerhalb von 15 Sekunden abgeholt.`;
+      :`Übergabe über ${money(payload.total)} an ${el("cashRegister").selectedOptions[0]?.textContent||payload.registerId} gesendet - wird von der Kasse innerhalb von 15 Sekunden abgeholt. Übergabe-Nr. ${KCWechselgeldNr.nummer(payload.transferId)}.`;
   }catch(e){
     el("sendCashDirectResult").textContent="Konnte nicht gesendet werden - ist der Kassen-Companion auf diesem Rechner gestartet und im selben WLAN wie die Kasse? Ersatzweise QR-Code oder Kurzcode verwenden.";
   }
 });
 function decodeIncomingCashShortCode(eingabe){
-  const bereinigt=String(eingabe||"").trim().replace(/\s+/g,"");
-  const teile=bereinigt.split("-");
-  if(teile.length!==4)throw new Error("Kurzcode-Format muss Vorgangsart-Kasse-Betrag-Prüfziffer sein.");
-  const [typZiffer,kasseZiffer,betragCent,pruefzifferEingegeben]=teile;
-  if(!/^[12]$/.test(typZiffer))throw new Error("Erste Ziffer muss 1 (Anfangsbestand) oder 2 (Nachfüllung) sein.");
-  if(!/^[1-9]$/.test(kasseZiffer))throw new Error("Zweite Ziffer muss Kassennummer 1–8 oder 9 für gemeinsam sein.");
-  if(!/^\d{6}$/.test(betragCent)||!/^\d$/.test(pruefzifferEingegeben))throw new Error("Betrag/Prüfziffer im Kurzcode sind ungültig.");
-  const ziffern=typZiffer+kasseZiffer+betragCent;
-  let quersumme=0;for(let i=0;i<ziffern.length;i++)quersumme+=Number(ziffern[i])*(i+2);
-  if(String(quersumme%10)!==pruefzifferEingegeben)throw new Error("Prüfziffer des Kurzcode stimmt nicht.");
-  const total=Number(betragCent)/100;
-  if(!(total>0))throw new Error("Kurzcode-Betrag muss größer als 0 sein.");
+  const {total,ziffern,kasseZiffer,art}=KCWechselgeldNr.lies(eingabe);   // r193: eine Stelle für alle, alter Kurzcode ohne Nummer geht weiter
   const payload={
     format:"KC_CASH_TRANSFER",version:4,
     transferId:`KURZCODE-${ziffern}-${localBusinessDate()}`,
     time:new Date().toISOString(),effectiveDate:localBusinessDate(),
-    type:typZiffer==="1"?"opening":"topup",
+    type:art,
     breakdown:{[total]:1},looseBreakdown:{[total]:1},coinRolls:{},
     looseTotal:total,rollTotal:0,total,
     note:"Money Butler Kurzcode über PC-Manager"
@@ -2507,6 +2481,7 @@ const CASH_REJECT_GRUND={
   "rejected-wrong-effective-date":"Code war für ein anderes Datum vorgesehen",
   "rejected-wrong-register":"Code war für eine andere Kasse vorgesehen",
   "rejected-duplicate":"Code wurde bereits einmal eingelesen (Duplikat verhindert)",
+  "same-money-not-booked":"Dasselbe Geld auf anderem Weg – nicht noch einmal gebucht",
   "rejected-second-opening":"Für diesen Tag gibt es bereits einen Anfangsbestand",
   "rejected-shortcode-format":"Kurzcode falsch aufgebaut (Format nicht erkannt)",
   "rejected-shortcode-checksum":"Kurzcode falsch abgetippt (Prüfziffer stimmt nicht)"
@@ -2515,7 +2490,7 @@ function renderCashMovementsOverview(){
   const bewegungenKörper=el("cashMovementsBody"),auditKörper=el("cashAuditBody");
   if(!bewegungenKörper||!auditKörper)return;
   const sortiert=[...cashMovementsLog].sort((a,b)=>String(b.importedAt||b.time).localeCompare(String(a.importedAt||a.time)));
-  bewegungenKörper.innerHTML=sortiert.map(m=>`<tr><td>${new Date(m.importedAt||m.time).toLocaleString("de-DE")}</td><td>${/* KC-PRUEFUNG-ELF: Text aus der Kassendatei nur als Text ausgeben, nie als HTML */escAttr(m.registerId||"—")}</td><td>${m.type==="opening"?"Anfangsbestand":"Nachfüllung"}</td><td>${money(m.total)}</td><td>${(m.importSource||"").includes("shortcode")?"Kurzcode":(m.importSource||"").includes("manual")?"Code eingefügt":"QR-Scan"}</td><td class="diff-ok">Angenommen</td></tr>`).join("")||"<tr><td colspan=\"6\">Noch keine Bargeldbewegungen importiert.</td></tr>";
+  bewegungenKörper.innerHTML=sortiert.map(m=>`<tr><td>${new Date(m.importedAt||m.time).toLocaleString("de-DE")}</td><td>${/* KC-PRUEFUNG-ELF: Text aus der Kassendatei nur als Text ausgeben, nie als HTML */escAttr(m.registerId||"—")}</td><td>${m.type==="opening"?"Anfangsbestand":"Nachfüllung"}</td><td>${money(m.total)}</td><td>${(m.importSource||"").includes("shortcode")?"Kurzcode":(m.importSource||"").includes("manual")?"Code eingefügt":"QR-Scan"}</td><td>${KCWechselgeldNr.nummer(m.transferId)||"—"}</td><td class="diff-ok">Angenommen</td></tr>`).join("")||"<tr><td colspan=\"7\">Noch keine Bargeldbewegungen importiert.</td></tr>";
   const auditSortiert=[...cashAuditLog].filter(a=>a.result!=="accepted").sort((a,b)=>String(b.time).localeCompare(String(a.time)));
   auditKörper.innerHTML=auditSortiert.map(a=>`<tr><td>${new Date(a.time).toLocaleString("de-DE")}</td><td>${/* KC-PRUEFUNG-ELF: Text aus der Kassendatei nur als Text ausgeben, nie als HTML */escAttr(a.registerId||"—")}</td><td>${escAttr(CASH_REJECT_GRUND[a.result]||a.result)}</td></tr>`).join("")||"<tr><td colspan=\"3\">Keine abgelehnten Versuche protokolliert.</td></tr>";
 }

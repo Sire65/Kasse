@@ -60,7 +60,7 @@
       }).catch(() => {});
 
       if (typeof setSystemHint === 'function') {
-        setSystemHint(`Bargeldübergabe vom Manager eingegangen: ${ergebnis.type === 'opening' ? 'Anfangsbestand' : 'Nachfüllung'} über ${ergebnis.total.toFixed(2).replace('.', ',')} € automatisch übernommen.`, 'ok');
+        setSystemHint(`Bargeldübergabe vom Manager eingegangen: ${ergebnis.type === 'opening' ? 'Anfangsbestand' : 'Nachfüllung'} über ${ergebnis.total.toFixed(2).replace('.', ',')} € automatisch übernommen. Übergabe-Nr. ${window.KCWechselgeldNr?.nummer(ergebnis.transferId) || '—'}.`, 'ok');
       }
     } catch (e) { /* Companion gerade nicht erreichbar - beim nächsten Takt erneut versuchen */ }
     finally { pruefeGeradeSchon = false; }

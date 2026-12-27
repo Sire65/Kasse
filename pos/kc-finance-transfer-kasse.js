@@ -119,7 +119,7 @@
         <h2 style="margin:10px 0 6px;font-size:1.3rem;">Neue Kassenfüllung vom PC Manager</h2>
         <p style="color:#475569;margin:0 0 4px;">${art}: <strong>${geld(betragFuerKasse(payload, aktuelleKasse(payload)))}</strong></p>
         <p style="color:#475569;margin:0 0 4px;">Für: <strong>${payload.registerId || aktuelleKasse(payload) || ''}</strong></p>
-        <p style="color:#475569;margin:0 0 18px;">Datum: <strong>${datumFuerKasse(payload, heute) || ''}</strong></p>
+        <p style="color:#475569;margin:0 0 18px;">Datum: <strong>${datumFuerKasse(payload, heute) || ''}</strong>${global.KCWechselgeldNr ? ` · Übergabe-Nr. <strong>${global.KCWechselgeldNr.nummer(payload.transferId || transferId)}</strong>` : ''}</p>
         <div id="kcFinanceTransferArbeitet" style="display:none;margin:0 0 4px;">
           <div style="height:10px;border-radius:6px;background:#e2e8f0;overflow:hidden;position:relative;">
             <div style="position:absolute;top:0;bottom:0;width:40%;border-radius:6px;background:#166534;animation:kcFtLauf 1.1s ease-in-out infinite;"></div>
@@ -186,9 +186,9 @@
     // KC-WECHSELGELD-GLEICHES-GELD (r192): Wurde derselbe Betrag heute schon per Kurzcode gebucht, fragt die Kasse nach.
     let dasselbe=false;
     if(!verarbeiteteIds().includes(transferId)&&!vorhanden&&typeof kcGleichesGeld==='function'){
-      const neu={type:payload.type||'topup',registerId,total:betrag,effectiveDate},key=buchungsId(transferId,payload),gleich=kcGleichesGeld(neu,key);
+      const neu={type:payload.type||'topup',registerId,total:betrag,effectiveDate},key=buchungsId(transferId,payload),sicher=kcSicherGleich(neu,key),gleich=sicher||kcGleichesGeld(neu,key);
       if(gleich){
-        const wahl=await kcGleichesGeldFragen(gleich,neu);
+        const wahl=sicher?'dasselbe':await kcGleichesGeldFragen(gleich,neu);   // gleiche Übergabe-Nummer: keine Frage nötig (r193)
         if(wahl==='spaeter')throw new Error('Noch nicht entschieden – es wurde nichts gebucht.');
         if(wahl==='dasselbe'){kcGleichesGeldMerken(gleich.transferId,key);dasselbe=true;}
       }

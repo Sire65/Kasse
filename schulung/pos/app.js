@@ -4598,17 +4598,24 @@ function kcNurUebungsGeraet(){return KC_UEBUNG_FEST||window.KCSchulung?.stand?.(
 function kcUebungJetzt(){return kcNurUebungsGeraet()||state.master.trainingMode===true}
 window.kcNurUebungsGeraet=kcNurUebungsGeraet;window.kcUebungJetzt=kcUebungJetzt;
 function kcWechselgeldListe(uebung=kcNurUebungsGeraet()){return uebung?[...safeArray("kc_cash_movements"),...safeArray(KC_WECHSELGELD_UEBUNG)]:safeArray("kc_cash_movements")}
-function wechselgeldMeldung(p){return `${p.training?"Übung (kein echtes Geld): ":""}${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} über ${money(p.total)} wurde für ${p.registerId} am ${displayBusinessDate(p.effectiveDate)} gespeichert.${gemeinsamHinweis(p)}`}
+function wechselgeldMeldung(p){return `${p.training?"Übung (kein echtes Geld): ":""}${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} über ${money(p.total)} wurde für ${p.registerId} am ${displayBusinessDate(p.effectiveDate)} gespeichert.${kcUebergabeNr(p.transferId)?` Übergabe-Nr. ${kcUebergabeNr(p.transferId)}.`:""}${gemeinsamHinweis(p)}`}
 // KC-SPEICHER-VOLL-KLARTEXT (r192, neunzehnte Prüfung): eine Stelle, die „Speicher voll“ erkennt - statt der englischen Browsermeldung.
 function kcIstSpeicherVoll(err){return !!err&&(err.name==="QuotaExceededError"||err.name==="NS_ERROR_DOM_QUOTA_REACHED"||err.code===22||err.code===1014)}
 // KC-WECHSELGELD-GLEICHES-GELD (r192, neunzehnte Prüfung): Der Kurzcode trägt die Kennung der Übergabe nicht. Wurde dieselbe Nachfüllung
 // erst per Kurzcode und dann per QR-Code/Direktübergabe eingelesen (oder umgekehrt), zählte sie zweimal. Gleiche Kasse, gleicher Tag,
 // gleicher Betrag, einmal Kurzcode und einmal nicht: Die Kasse fragt nach. „Dasselbe Geld“ merkt sich die Kennung an der vorhandenen
 // Buchung (gleichesGeld), „weiteres Geld“ bucht. Ohne Antwort wird nichts gebucht. Ein zweiter Anfangsbestand war schon gesperrt.
-const kcIstKurzcode=id=>/^KURZCODE-/.test(String(id||""));
+// KC-WECHSELGELD-UEBERGABE-NR (r193): Neue Kurzcodes tragen die Übergabe-Nummer. Gleiche Nummer = dieselbe Übergabe (ohne Frage, wird wie
+// „schon eingelesen“ behandelt), andere Nummer = anderes Geld (ohne Frage gebucht). Gefragt wird nur noch bei alten Kurzcodes ohne Nummer.
+const kcIstKurzcode=id=>KCWechselgeldNr.istKurzcode(id);
+const kcUebergabeNr=id=>KCWechselgeldNr.nummer(id);
+const kcGleicheUebergabe=(m,p,key)=>!!m&&m.type===p?.type&&m.registerId===p.registerId&&cashMovementDate(m)===p.effectiveDate&&toCents(Number(m.total))===toCents(Number(p.total))&&kcIstKurzcode(m.transferId)!==kcIstKurzcode(key);
+function kcSicherGleich(p,key,movements=safeArray("kc_cash_movements")){
+  const nr=kcUebergabeNr(key);return nr?movements.find(m=>kcGleicheUebergabe(m,p,key)&&kcUebergabeNr(m.transferId)===nr)||null:null;
+}
 function kcGleichesGeld(p,key,movements=safeArray("kc_cash_movements")){
   if(p?.type!=="topup")return null;
-  return movements.find(m=>m&&m.type==="topup"&&m.registerId===p.registerId&&cashMovementDate(m)===p.effectiveDate&&toCents(Number(m.total))===toCents(Number(p.total))&&kcIstKurzcode(m.transferId)!==kcIstKurzcode(key))||null;
+  return movements.find(m=>kcGleicheUebergabe(m,p,key)&&(!kcUebergabeNr(key)||!kcUebergabeNr(m.transferId)))||null;
 }
 const kcSchonAlsGleich=(row,key)=>Array.isArray(row?.gleichesGeld)&&row.gleichesGeld.includes(key);
 function kcGleichesGeldMerken(vorhandenId,key){
@@ -4798,7 +4805,11 @@ function applyCashPayload(text,source="unknown",{weiteresGeld=false}={}){
   const key=cashTransferKey(p);
   const uebung=kcUebungJetzt();
   const used=safeArray("kc_cash_used_transfers");
-  const movements=kcWechselgeldListe(uebung);
+  let movements=kcWechselgeldListe(uebung);
+  if(!movements.some(row=>row.transferId===key||kcSchonAlsGleich(row,key))){
+    const dieselbe=kcSicherGleich(p,key,movements);
+    if(dieselbe){kcGleichesGeldMerken(dieselbe.transferId,key);movements=kcWechselgeldListe(uebung)}   // ab hier: schon eingelesen
+  }
   // r163 (M3): auch ein gemeinsamer Bestand, der vor r163 unter der ungeteilten Kennung übernommen wurde, gilt als eingelesen
   if(used.includes(key)||movements.some(row=>row.transferId===key||kcSchonAlsGleich(row,key))||(sharedScope&&used.includes(p.kassetteTransferId))){
     recordCashImportAttempt({
@@ -4856,25 +4867,12 @@ el("applyCashDeposit").onclick=()=>{const code=el("cashDepositPayload").value.tr
 // geprüfte Übernahmefunktion (applyCashPayload) wie der normale QR-Weg - keine zweite, separate
 // Speicherlogik, dieselbe Duplikat-Erkennung und Prüfsummen-Sicherheit.
 function applyCashShortCode(eingabe,opts){
-  const bereinigt=String(eingabe||"").trim().replace(/\s+/g,"");
-  const protokolliereFehler=(grund)=>{recordCashImportAttempt({time:new Date().toISOString(),result:grund,source:"manual-shortcode",transferId:null,registerId:state.master.registerId||null,eingabe:bereinigt});};
-  const teile=bereinigt.split("-");
-  if(teile.length!==4){protokolliereFehler("rejected-shortcode-format");throw new Error("Format muss Vorgangsart-Kasse-Betrag-Prüfziffer sein, z. B. 2-1-060000-4")}
-  const [typZiffer,kasseZiffer,betragCent,pruefzifferEingegeben]=teile;
-  if(!/^[12]$/.test(typZiffer)){protokolliereFehler("rejected-shortcode-format");throw new Error("Erste Ziffer muss 1 (Anfangsbestand) oder 2 (Nachfüllung) sein")}
-  // Die zweite Ziffer ist die Kassennummer 1-8 (KASSE-01 bis KASSE-08), 9 steht fuer
-  // "gemeinsam". Vorher waren nur 1, 2 und 9 vorgesehen UND alles ausser 1 wurde unten als
-  // KASSE-02 gebucht - mit einer dritten Kasse waere Geld auf der falschen Kasse gelandet.
-  if(!/^[1-9]$/.test(kasseZiffer)){protokolliereFehler("rejected-shortcode-format");throw new Error("Zweite Ziffer muss die Kassennummer (1 bis 8) oder 9 für mehrere gemeinsam sein")}
-  if(!/^\d{6}$/.test(betragCent)){protokolliereFehler("rejected-shortcode-format");throw new Error("Betrag muss genau 6 Ziffern haben")}
-  if(!/^\d$/.test(pruefzifferEingegeben)){protokolliereFehler("rejected-shortcode-format");throw new Error("Prüfziffer muss eine einzelne Ziffer sein")}
-  const ziffern=typZiffer+kasseZiffer+betragCent;
-  let quersumme=0;for(let i=0;i<ziffern.length;i++)quersumme+=Number(ziffern[i])*(i+2);
-  const pruefzifferErwartet=quersumme%10;
-  if(String(pruefzifferErwartet)!==pruefzifferEingegeben){protokolliereFehler("rejected-shortcode-checksum");throw new Error("Prüfziffer stimmt nicht - bitte den Code noch einmal genau ablesen und eingeben")}
-  const total=Number(betragCent)/100;
-  if(total<=0){protokolliereFehler("rejected-shortcode-format");throw new Error("Betrag muss größer als 0 sein")}
-  const type=typZiffer==="1"?"opening":"topup";
+  const protokolliereFehler=grund=>recordCashImportAttempt({time:new Date().toISOString(),result:grund,source:"manual-shortcode",registerId:state.master.registerId});
+  // Aufbau, Prüfziffer und Übergabe-Nummer stehen in shared/kc-wechselgeld-nummer.js (r193) - dort auch der alte Kurzcode ohne Nummer.
+  let k;
+  try{k=KCWechselgeldNr.lies(eingabe)}
+  catch(err){protokolliereFehler(err.grund==="pruefziffer"?"rejected-shortcode-checksum":"rejected-shortcode-format");throw err}
+  const {total,ziffern,kasseZiffer,art:type}=k;
   const heute=localBusinessDate();
   const shortCodeId="KURZCODE-"+ziffern+"-"+heute;
   const payload={
@@ -6982,7 +6980,7 @@ document.addEventListener("keydown",async e=>{if(["INPUT","TEXTAREA","SELECT"].i
     const mitglied=ersterTreffer(c=>istMitgliedsausweis(c)?operatorFromKngQr(c):null);
     if(mitglied){confirmOperator(mitglied.wert,"qr");layoutHinweis();return}
     if(schreibweisen.some(istMitgliedsausweis)){showMessage("Ausweis nicht bekannt","!",`Dieses Mitglied ist an dieser Kasse nicht als Bediener hinterlegt. Im PC-Manager unter Bediener eintragen und an die Kassen senden.\n\nGelesen wurde: ${code}`);return}
-    if(code.startsWith("KCASH1:")){kcWechselgeldEinlesen(weiteresGeld=>applyCashPayload(code,"hid-scanner",{weiteresGeld}),p=>showMessage(p.training?"Übung: Bargeldeinzahlung":"Bargeldeinzahlung",money(p.total),`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} für ${displayBusinessDate(p.effectiveDate)} übernommen.`),(text,hinweis)=>showMessage(hinweis?"Nicht gebucht":"QR-Code abgelehnt",hinweis?"i":"!",text));return;}    // BEFUND: hier stand nur eine fest verdrahtete Liste aus fuenf Demo-Codes. Ein echtes
+    if(code.startsWith("KCASH1:")){kcWechselgeldEinlesen(weiteresGeld=>applyCashPayload(code,"hid-scanner",{weiteresGeld}),p=>showMessage(p.training?"Übung: Bargeldeinzahlung":"Bargeldeinzahlung",money(p.total),`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} für ${displayBusinessDate(p.effectiveDate)} übernommen. Übergabe-Nr. ${kcUebergabeNr(p.transferId)}.`),(text,hinweis)=>showMessage(hinweis?"Nicht gebucht":"QR-Code abgelehnt",hinweis?"i":"!",text));return;}    // BEFUND: hier stand nur eine fest verdrahtete Liste aus fuenf Demo-Codes. Ein echtes
     // Etikett mit der Artikelnummer wurde vom Scanner zwar gelesen, aber von der Kasse
     // ignoriert - ohne jede Meldung. Jetzt wird zuerst der Artikelstamm ueber die
     // Artikelnummer durchsucht (shared/kc-artikelnummern-core.js), die alten Demo-Codes

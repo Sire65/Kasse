@@ -537,7 +537,7 @@
             <input id="incomingCashCode" type="text" autocomplete="off" placeholder="QR scannen oder KCASH1:… einfügen">
           </label>
           <label>Kurzcode
-            <input id="incomingCashShortCode" type="text" autocomplete="off" placeholder="z. B. 2-1-001234-…">
+            <input id="incomingCashShortCode" type="text" autocomplete="off" placeholder="z. B. 2-1-060000-4831-7">
           </label>
           <div class="report-actions">
             <button type="button" id="acceptIncomingCashCode" class="secondary">▦ QR / Code übernehmen</button>
@@ -554,7 +554,7 @@
       <div class="manager-cash-body cash-result-body" id="manager-cash-result">
         <div id="cashTotal" class="cash-total">0,00 €</div>
         <div class="cash-total-parts"><span>Lose <b id="cashLooseTotal">0,00 €</b></span><span>Rollen <b id="cashRollTotal">0,00 €</b></span></div>
-        <div class="cash-transfer-check"><span>Vorgang <b id="cashResultType">—</b></span><span>Ziel <b id="cashResultRegister">—</b></span><span>Gültig für <b id="cashResultDate">—</b></span></div>
+        <div class="cash-transfer-check"><span>Vorgang <b id="cashResultType">—</b></span><span>Ziel <b id="cashResultRegister">—</b></span><span>Gültig für <b id="cashResultDate">—</b></span><span>Übergabe-Nr. <b id="cashResultNr">—</b></span></div>
         <canvas id="cashQrCanvas" width="320" height="320"></canvas>
         <div class="kurzcode-box"><small>Rückfall ohne Scanner - an der Kasse von Hand eingeben:</small><div id="cashKurzcode" class="kurzcode-anzeige">—</div></div>
         <textarea id="cashQrPayload" readonly></textarea>
@@ -989,7 +989,7 @@
   </div>
   <div class="page-head" style="margin-top:28px"><div><h1>Bargeldbewegungen</h1><p>Anfangsbestand und Nachfüllungen - angenommen und abgelehnt, mit Zeitpunkt und Herkunft.</p></div></div>
   <div class="table-card">
-    <table><thead><tr><th>Zeitpunkt</th><th>Kasse</th><th>Vorgang</th><th>Betrag</th><th>Weg</th><th>Status</th></tr></thead><tbody id="cashMovementsBody"></tbody></table>
+    <table><thead><tr><th>Zeitpunkt</th><th>Kasse</th><th>Vorgang</th><th>Betrag</th><th>Weg</th><th>Übergabe-Nr.</th><th>Status</th></tr></thead><tbody id="cashMovementsBody"></tbody></table>
   </div>
   <div class="table-card" style="margin-top:14px">
     <h3 style="padding:10px 14px 0">Abgelehnte Versuche</h3>
@@ -1283,11 +1283,11 @@
 <script src="../shared/release-manifest-core.js"></script><script src="manager-message-integration-v010.js?build=r180"></script>
 <script src="../cores/security-core/crypto-secure-sync.js"></script>
 <script src="../cores/design-core/design-core-presentation.js"></script><script src="../cores/weather-core/weather-core.js"></script><script src="../cores/audio-presentation-core/audio-presentation-core.js"></script><script src="../cores/mobile-presentation-exchange-core/mobile-presentation-exchange-core.js"></script><script src="../cores/pos-ui-profile-core/pos-ui-profile-core.js"></script><script src="../cores/sales-import-core/sales-import-core.js?build=0.5.10"></script><script src="manager-import-progress-core.js"></script><script src="../shared/pos-catalog-registry-v02946.js?build=0.29.47-becher7"></script><script src="../tv-content/weihnachtsmarkt-2026/presentation.js"></script>
-<script src="../shared/kc-geldkassette.js?build=0.2.0"></script>
+<script src="../shared/kc-wechselgeld-nummer.js?build=1.0.0"></script><script src="../shared/kc-geldkassette.js?build=0.2.0"></script>
 <script src="kc-demo-daten.js?build=0.1.0"></script>
 <script src="../shared/kc-artikelnummern-core.js?build=1.0.2"></script>
 <script src="../pos/images-v3.js?build=3-pfand"></script>
-<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="../cores/audit-core/audit-core.js"></script><!-- KC-F-N21: Protokoll Geschäftsjahr --><script src="kc-manager-fenster.js?build=1.0.0"></script><script src="app.js?build=20261227-pruefung-neunzehn"></script>
+<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="../cores/audit-core/audit-core.js"></script><!-- KC-F-N21: Protokoll Geschäftsjahr --><script src="kc-manager-fenster.js?build=1.0.0"></script><script src="app.js?build=20261227-uebergabe-nummer"></script>
 <script src="kc-sonderbuchungen.js?build=1.0.7"></script>
 <!-- 15.12.2026 KC-PCM-VERZEHRAUFSTELLUNG: Verzehraufstellung je Kundenkonto als druckfertige A4-Seite -->
 <script src="kc-verzehraufstellung.js?build=1.0.1"></script>

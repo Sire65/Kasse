@@ -63,7 +63,7 @@ pr('Test läuft in der Kassen-Prüfung (CI)', fs.readFileSync(path.join(W, '.git
       const o = {}; await kurz(k); o.nachKurz = ein(); await lang(code); o.offen = ein(); o.frage = await antwort('spaeter'); o.spaeter = [ein(), el('cashDepositResult').textContent];
       await lang(code); await antwort('dasselbe'); o.dasselbe = [ein(), el('cashDepositResult').textContent]; o.nochmal = [await lang(code), !!document.getElementById('kcGleichesGeld'), ein()];
       await lang(code3); await antwort('weiteres'); o.weiteres = [ein(), el('cashDepositResult').textContent]; o.kurzNochmal = [await kurz(k), ein()]; return o;
-    }, { code: c.r.code, code3: c.r.code3, k: c.r.kurz });
+    }, { code: c.r.code, code3: c.r.code3, k: await p.evaluate(() => kz(60)) });   // alter Kurzcode ohne Übergabe-Nummer (neue: tests/uebergabe-nummer.test.cjs)
     pr('Kasse: Kurzcode, dann QR-Code: Rückfrage, noch nichts gebucht', a.nachKurz === 6000 && a.offen === 6000 && /dasselbe Geld/.test(a.frage) && /60,00/.test(a.frage), T(a.frage));
     pr('Kasse: „Später“ bucht nichts und sagt es', a.spaeter[0] === 6000 && /nichts gebucht/.test(a.spaeter[1]), T(a.spaeter));
     pr('Kasse: „dasselbe Geld“ bucht nicht noch einmal, danach keine neue Frage', a.dasselbe[0] === 6000 && /Dasselbe Geld/.test(a.dasselbe[1]) && /bereits eingelesen/.test(a.nochmal[0]) && !a.nochmal[1] && a.nochmal[2] === 6000, T([a.dasselbe, a.nochmal]));
@@ -86,7 +86,7 @@ pr('Test läuft in der Kassen-Prüfung (CI)', fs.readFileSync(path.join(W, '.git
     await d.route(/\/kc-sync-cash-transfer(\?|$)/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: T({ ok: true, pending: wartet }) }));
     await d.route(/\/kc-sync-cash-transfer-ack/, (r) => { if (r.request().method() === 'POST') { quitt.push(r.request().postDataJSON().transferId); wartet = null; } return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }, body: '{"ok":true}' }); });
     const hole = (ms = 40000) => d.waitForSelector('#kcGleichesGeld', { timeout: ms }).then(() => true, () => false);
-    await d.evaluate((k) => kurz(k), c.r.kurz); wartet = { transferId: c.q[0].transferId, payload: c.q[0] };
+    await d.evaluate(() => kurz(kz(60))); wartet = { transferId: c.q[0].transferId, payload: c.q[0] };
     const gefragt = await hole(); const vor = await d.evaluate(() => ein()); await d.evaluate(() => antwort('dasselbe')); await d.waitForTimeout(500);
     pr('Direktübergabe nach Kurzcode: fragt nach; „dasselbe Geld“ wird quittiert, nicht gebucht', gefragt && vor === 6000 && (await d.evaluate(() => ein())) === 6000 && quitt.length === 1, T([gefragt, vor, quitt]));
     const drei = JSON.parse(Buffer.from(c.r.code3.slice(7), 'base64').toString('utf8')); await d.evaluate(() => { state.cart = []; addConfiguredProduct(PRODUCTS.find((q) => q.id === 'grot'), null); renderCart(); KCMengenfenster.zu(); }); wartet = { transferId: drei.transferId, payload: drei };
