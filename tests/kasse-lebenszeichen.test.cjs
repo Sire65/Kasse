@@ -141,7 +141,7 @@ const verkauf = (id, sek) => ({ type: 'sale', receivedAt: vor(sek), payload: { r
     // ---------- 4. Schulung, Build ----------
     p('Schulungs-PC-Manager hat dieselbe Pruefseite', lies('pc-manager/kc-verbindung-pruefen.js') === lies('schulung/pc-manager/kc-verbindung-pruefen.js'));
     for (const d of ['pc-manager', 'schulung/pc-manager']) {
-      p(`${d}: laedt kc-verbindung-pruefen.js 0.2.0`, lies(d + '/index.html').includes('kc-verbindung-pruefen.js?build=0.2.0'));
+      p(`${d}: laedt kc-verbindung-pruefen.js 0.2.1`, lies(d + '/index.html').includes('kc-verbindung-pruefen.js?build=0.2.1'));
     }
   } catch (e) { rot++; console.log('FEHLER  Abbruch: ' + (e && e.stack || e)); }
   console.log(rot ? `\n${rot} Pruefung(en) rot` : '\nAlle Pruefungen gruen');
