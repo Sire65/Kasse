@@ -1847,7 +1847,18 @@ function cashData(){
   looseTotal=+looseTotal.toFixed(2);rollTotal=+rollTotal.toFixed(2);return{looseBreakdown,coinRolls,breakdown,looseTotal,rollTotal,total:+(looseTotal+rollTotal).toFixed(2)};
 }
 function renderCashTotal(){const data=cashData();el("cashLooseTotal").textContent=money(data.looseTotal);el("cashRollTotal").textContent=money(data.rollTotal);el("cashTotal").textContent=money(data.total);document.querySelectorAll("[data-cash-roll-value]").forEach(n=>{const row=data.coinRolls[+n.dataset.cashRollValue];document.querySelector(`[data-cash-roll-total="${n.dataset.cashRollValue}"]`).textContent=money(row?.total||0)})}
-function clearManagerCashOutput(){el("cashQrPayload").value="";el("cashResultType").textContent="—";el("cashResultRegister").textContent="—";el("cashResultDate").textContent="—";const ctx=el("cashQrCanvas").getContext("2d");ctx.clearRect(0,0,el("cashQrCanvas").width,el("cashQrCanvas").height)}
+// KC-WECHSELGELD-EINE-KENNUNG (r192, neunzehnte Prüfung): QR-Code und „Direkt an Kasse senden“ vergaben bei jedem Druck eine neue
+// Übergabe-ID - dasselbe Geld zählte an der Kasse mehrfach. Jetzt behält eine Übergabe ihre ID, bis an der Eingabe etwas geändert
+// oder „weiteres Geld“ gedrückt wird; die Kasse erkennt sie dann als schon eingelesen.
+let cashUebergabe=null;
+function cashUebergabeKennung(payload){
+  const {transferId,time,poolId,checksum:pruef,...rest}=payload,merkmal=JSON.stringify(rest);
+  if(cashUebergabe?.merkmal!==merkmal)cashUebergabe={id:transferId,time,poolId,merkmal,gesendet:false};
+  payload.transferId=cashUebergabe.id;payload.time=cashUebergabe.time;if(poolId)payload.poolId=cashUebergabe.poolId;   // Kassette: poolId ist aus der ID gebildet
+  if(el("cashNeueUebergabe"))el("cashNeueUebergabe").hidden=false;
+  return payload;
+}
+function clearManagerCashOutput(){cashUebergabe=null;if(el("cashNeueUebergabe"))el("cashNeueUebergabe").hidden=true;el("cashQrPayload").value="";el("cashResultType").textContent="—";el("cashResultRegister").textContent="—";el("cashResultDate").textContent="—";const ctx=el("cashQrCanvas").getContext("2d");ctx.clearRect(0,0,el("cashQrCanvas").width,el("cashQrCanvas").height)}
 document.querySelectorAll("[data-denom],[data-cash-roll-value]").forEach(n=>n.oninput=()=>{renderCashTotal();clearManagerCashOutput()});
 ["cashRegister","cashType","cashEffectiveDate","cashNote"].forEach(id=>el(id).addEventListener("input",clearManagerCashOutput));
 el("cashRegister")?.addEventListener("change",()=>{zeichneKassettenAufteilung();clearManagerCashOutput()});
@@ -1984,12 +1995,15 @@ function baueCashTransferPayload(){
     if(!cashKassette)return{fehler:"Die Kassetten-Aufteilung konnte nicht geladen werden."};
     const ergebnis=cashKassette.anPayload(payload,checksum);
     if(ergebnis.fehler)return{fehler:ergebnis.fehler};
+    cashUebergabeKennung(payload);
     payload.checksum=checksum(JSON.stringify(payload));
     return{payload,teile:ergebnis.teile};
   }
+  cashUebergabeKennung(payload);
   payload.checksum=checksum(JSON.stringify(payload));
   return{payload};
 }
+if(el("cashNeueUebergabe"))el("cashNeueUebergabe").onclick=()=>{clearManagerCashOutput();if(el("cashKurzcode"))el("cashKurzcode").textContent="—";el("sendCashDirectResult").textContent="Neue Übergabe mit gleichem Betrag begonnen. Jetzt QR-Code erzeugen oder direkt senden."};
 async function queueCashTransferPayload(payload){
   const mehrere=Array.isArray(payload.registerIds)&&(payload.scope==="split"||payload.scope==="shared");
   const ziele=mehrere
@@ -2029,9 +2043,11 @@ el("sendCashDirect").onclick=()=>requireAuth(async()=>{
   const{payload,fehler}=baueCashTransferPayload();
   if(fehler)return alert(fehler);
   el("sendCashDirectResult").textContent="Wird gesendet …";
+  const schonGesendet=cashUebergabe?.gesendet===true,diese=cashUebergabe;
   try{
     const ziele=await queueCashTransferPayload(payload);
-    el("sendCashDirectResult").textContent=payload.scope==="split"
+    if(diese)diese.gesendet=true;
+    el("sendCashDirectResult").textContent=schonGesendet?`Diese Übergabe über ${money(payload.total)} war schon gesendet – sie zählt an der Kasse nur einmal. Ist es weiteres Geld, bitte „Gleicher Betrag, aber weiteres Geld“ drücken.`:payload.scope==="split"
       ?`Geldkassette über ${money(payload.total)} an ${ziele.map(z=>z.kasse).join(" und ")} gesendet - jede Kasse holt sich innerhalb von 15 Sekunden ihren eigenen Anteil.`
       :`Übergabe über ${money(payload.total)} an ${el("cashRegister").selectedOptions[0]?.textContent||payload.registerId} gesendet - wird von der Kasse innerhalb von 15 Sekunden abgeholt.`;
   }catch(e){

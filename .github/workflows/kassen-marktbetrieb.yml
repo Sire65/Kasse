@@ -468,3 +468,5 @@ jobs:
         run: node tests/r190-update-ohne-haenger.test.cjs
       - name: Korrekturen aus der achtzehnten Prüfung (r191)
         run: node tests/pruefung-achtzehn.test.cjs
+      - name: Korrekturen aus der neunzehnten Prüfung (r192)
+        run: node tests/pruefung-neunzehn.test.cjs
