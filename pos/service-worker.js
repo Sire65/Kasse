@@ -24,7 +24,8 @@ self.addEventListener("install",e=>e.waitUntil((async()=>{
   // Stand, der inzwischen lädt, steht nicht auf der Liste und behält seinen Speicher (UPDATE_UMSCHALTEN_URSACHE.md).
   const aeltere=(await caches.keys()).filter(k=>k.startsWith(CACHE.slice(0,CACHE.lastIndexOf("-")+1))&&k!==CACHE);
   const c=await caches.open(CACHE);
-  await c.put(KC_AELTERE,new Response(JSON.stringify(aeltere)));
+  // Der Merkzettel darf das Update nie verhindern: Ohne ihn räumt "activate" wie früher auf.
+  try{await c.put(KC_AELTERE,new Response(JSON.stringify(aeltere)))}catch(err){console.warn("Merkzettel der alten Speicher",err)}
   const fehlend=[];
   await Promise.all(ASSETS.map(async(pfad)=>{try{await c.add(new Request(pfad,{cache:"reload"}))}catch(err){fehlend.push(pfad)}}));
   if(fehlend.length){
@@ -51,7 +52,7 @@ async function kcAeltereLoeschen(){
   const da=await caches.keys();   // erst die Namen, dann nachsehen: ein Speicher eines neueren Standes heißt auch, dass dieser Stand gemeldet ist
   const neuererDa=!!(self.registration.installing||self.registration.waiting);
   await Promise.all(da.filter(k=>k.startsWith(vorsatz)&&k!==CACHE&&(!Array.isArray(liste)||!neuererDa||liste.includes(k))).map(k=>caches.delete(k)));
-  await c.delete(KC_AELTERE);
+  try{await c.delete(KC_AELTERE)}catch(err){}
 }
 const KC_ATOMAR_MARKE="kc-update-atomar.js";
 async function kcFenster(){return (await self.clients.matchAll({type:"window",includeUncontrolled:true})).filter(c=>c.url.startsWith(self.registration.scope));}

@@ -65,7 +65,9 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] Update-Test `r190-update-ohne-haenger` war auf GitHub einmal rot (27.12., Prüfung zu r192, „neuer Stand wurde nicht fertig geladen“): Fehler im Test, nicht in der Kasse. Einzelheiten: `UPDATE_UMSCHALTEN_URSACHE.md`, „Update-Test einmal rot“ (r194)
 - [x] r194 eingespielt (PR #288, 27.12.)
 - [x] r195: offener Bon übersteht das Neuladen (`KASSE_BON_RETTEN.md`); PC-Manager erinnert nach 7 Tagen an die Vollsicherung (KC-PCM-SICHERUNG-ERINNERUNG); Artikelseite passt ab 900 px (KC-ARTIKELSEITE-BREITE); zwei Updates kurz nacheinander (KC-UPDATE-DOPPELT)
+- [x] (r195) PC-Manager: Kam die Meldung „Schlüssel abgelaufen“ verspätet an, wurde der Datenbank-Schlüssel ein zweites Mal erneuert (KC-PCM-ERNEUERUNG-EINMAL)
 - [ ] r195 einspielen
+- [ ] PC-Manager auf stark ausgelastetem PC: Direkt nach dem Öffnen wird ein ungültiger Happy-Hour-Preis ohne Warnung gespeichert (gemessen 27.12. an der Schulung, r194 und r195 gleich; `pruefung-neun-manager` ist dann rot). Ursache klären
 - [ ] Am Stand prüfen (r195): Artikel in den Bon, Seite neu laden – der Bon ist wieder da; kassieren, neu laden – der Bon ist leer
 - [ ] Am Handy ansehen (r194): Money Butler – Anmeldung, Kopfzeile und Vorgang-Knöpfe ohne seitliches Schieben
 - [ ] Am Stand ansehen (r193): fünftes Kästchen „Nr.“ beim Kurzcode an der Kasse, Übergabe-Nummer auf dem QR-Beleg und dem Übergabeprotokoll

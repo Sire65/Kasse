@@ -110,8 +110,11 @@
   // Nur EINE Erneuerung gleichzeitig: Supabase gibt bei jeder Erneuerung einen neuen Schlüssel aus und beendet die
   // Sitzung, wenn derselbe alte Schlüssel zweimal benutzt wird (mehrere Abfragen liefen sonst parallel los).
   let erneuerungLaeuft = null;
-  async function tokenErneuern() {
+  // KC-PCM-ERNEUERUNG-EINMAL (r195): Kommt die Meldung „abgelaufen“ zu einer Abfrage erst an, wenn schon ein neuer Schlüssel da ist, wird nicht
+  // noch einmal erneuert – der neue Versuch nimmt den neuen Schlüssel. "benutzt" ist der Schlüssel, mit dem die Abfrage lief.
+  async function tokenErneuern(benutzt) {
     if (erneuerungLaeuft) return erneuerungLaeuft;
+    if (benutzt && session?.access_token && session.access_token !== benutzt) return;
     erneuerungLaeuft = (async () => {
       try {
         if (!session?.refresh_token) throw new Error('kein_refresh_token');
@@ -133,7 +136,9 @@
   }
 
   async function rufeFunktionAuf(name, argumente) {
+    let benutzt = null;
     const versuch = async () => {
+      benutzt = accessToken();
       const kopf = { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY };
       kopf.Authorization = 'Bearer ' + (accessToken() || SUPABASE_ANON_KEY);
       const antwort = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${name}`, {
@@ -150,7 +155,7 @@
       // Zugangs-Token abgelaufen (normal nach einer Weile) - einmal automatisch erneuern und
       // erneut versuchen, statt die Person zur erneuten Anmeldung zu zwingen.
       if (e.istAbgelaufen && session?.refresh_token) {
-        await tokenErneuern();
+        await tokenErneuern(benutzt);
         return await versuch();
       }
       throw e;
@@ -163,7 +168,9 @@
   // kleine Variante von rufeFunktionAuf() mit demselben Wiederholungs-bei-abgelaufenem-Token-
   // Verhalten, nur mit dem richtigen Pfad fuer Edge Functions.
   async function rufeEdgeFunktionAuf(name, argumente) {
+    let benutzt = null;
     const versuch = async () => {
+      benutzt = accessToken();
       const kopf = { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY };
       kopf.Authorization = 'Bearer ' + (accessToken() || SUPABASE_ANON_KEY);
       const antwort = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
@@ -177,7 +184,7 @@
       return await versuch();
     } catch (e) {
       if (e.istAbgelaufen && session?.refresh_token) {
-        await tokenErneuern();
+        await tokenErneuern(benutzt);
         return await versuch();
       }
       throw e;
@@ -193,7 +200,9 @@
   // z.B. "received_events?select=*&limit=50" oder "received_events?event_id=eq.123" - alles
   // nach dem Tabellennamen wird 1:1 an Supabase weitergereicht.
   async function rufeTabelleAuf(pfad, methode = 'GET', body = null) {
+    let benutzt = null;
     const versuch = async () => {
+      benutzt = accessToken();
       const kopf = { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Prefer: 'return=representation' };
       kopf.Authorization = 'Bearer ' + (accessToken() || SUPABASE_ANON_KEY);
       const antwort = await fetch(`${SUPABASE_URL}/rest/v1/${pfad}`, {
@@ -208,7 +217,7 @@
       return await versuch();
     } catch (e) {
       if (e.istAbgelaufen && session?.refresh_token) {
-        await tokenErneuern();
+        await tokenErneuern(benutzt);
         return await versuch();
       }
       throw e;
@@ -231,7 +240,9 @@
       const liste = await rufeFunktionAuf('kc_pcm_tabellen', {});
       if (Array.isArray(liste)) return liste.map((z) => (typeof z === 'string' ? z : z?.tabelle || z?.kc_pcm_tabellen)).filter(Boolean).sort((a, b) => a.localeCompare(b, 'de'));
     } catch (e) { /* Funktion (noch) nicht da: alter Weg */ }
+    let benutzt = null;
     const versuch = async () => {
+      benutzt = accessToken();
       const kopf = { apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + (accessToken() || SUPABASE_ANON_KEY) };
       const antwort = await fetch(`${SUPABASE_URL}/rest/v1/`, { headers: kopf });
       if (!antwort.ok) {
@@ -250,7 +261,7 @@
       return await versuch();
     } catch (e) {
       if (e.istAbgelaufen && session?.refresh_token) {
-        await tokenErneuern();
+        await tokenErneuern(benutzt);
         return await versuch();
       }
       throw e;

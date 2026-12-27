@@ -90,6 +90,16 @@ const SICHERHEIT = { version: 1, owner: 'Test', salt: SALZ.toString('base64'), i
     const erg = await p.evaluate(() => Promise.allSettled([1, 2, 3, 4, 5].map(() => window.KCSupabase.rufeFunktionAuf('kc_manager_connection_probe', {}))));
     await p.waitForTimeout(800);
     pruefe('Gleichzeitige Abfragen erneuern den Schlüssel genau einmal', sb.refresh - vorher === 1 && erg.every((x) => x.status === 'fulfilled'), `${sb.refresh - vorher} Erneuerungen, ${erg.filter((x) => x.status === 'fulfilled').length}/5 ok`);
+    // KC-PCM-ERNEUERUNG-EINMAL (r195): Eine „abgelaufen“-Antwort kommt erst an, wenn der neue Schlüssel schon da ist -> nicht noch einmal erneuern.
+    await p.evaluate(() => localStorage.setItem('kc_manager_supabase_session_v1', JSON.stringify({ access_token: 'AT-ALT', refresh_token: 'RT-ALT3', expires_at: Math.floor(Date.now() / 1000) + 3000 })));
+    await p.reload({ waitUntil: 'commit' }); const vorSpaet = sb.refresh; await p.waitForFunction(() => !!window.KCSupabase);
+    const spaet = await p.evaluate(async () => {
+      const echt = window.fetch; let nr = 0;
+      window.fetch = async (u, o) => { const a = await echt(u, o); if (String(u).includes('kc_manager_connection_probe') && String(o?.headers?.Authorization).includes('AT-ALT') && ++nr === 1) await new Promise((r) => setTimeout(r, 1500)); return a; };
+      const e = await Promise.allSettled([1, 2].map(() => window.KCSupabase.rufeFunktionAuf('kc_manager_connection_probe', {}))); window.fetch = echt;
+      return { nr, ok: e.filter((x) => x.status === 'fulfilled').length };
+    });
+    pruefe('Späte „abgelaufen“-Antwort löst keine zweite Erneuerung aus', spaet.nr >= 1 && spaet.ok === 2 && sb.refresh - vorSpaet === 1, `${sb.refresh - vorSpaet} Erneuerungen, ${JSON.stringify(spaet)}`);
     await c.close();
 
     // 4. Anmelden mit „angemeldet bleiben“

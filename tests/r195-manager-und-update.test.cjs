@@ -9,13 +9,13 @@ setTimeout(() => { console.log('FEHLER  Zeitlimit (4 min) überschritten'); proc
 pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/r195-manager-und-update.test.cjs'));
 
 // Service-Worker mit nachgebautem Speicher: install und activate wirklich ausführen, Reihenfolge von Hand bestimmt.
-async function swProbe(datei, vorsatz) {
+async function swProbe(datei, vorsatz, ohneZettel = false) {
   const speicher = new Map(), reg = { active: {}, installing: null, waiting: null, scope: 'http://x/' };
   const url = (r) => new URL(typeof r === 'string' ? r : r.url, 'http://x/').href;
   class Anfrage { constructor(u) { this.url = url(u); } }
   const caches = {
     keys: async () => [...speicher.keys()], delete: async (k) => speicher.delete(k),
-    open: async (k) => { if (!speicher.has(k)) speicher.set(k, new Map()); const m = speicher.get(k); return { add: async (r) => { m.set(url(r), 'x'); }, put: async (r, a) => { m.set(url(r), a); }, match: async (r) => m.get(url(r)), keys: async () => [...m.keys()].map((u) => ({ url: u })), delete: async (r) => m.delete(url(r)) }; }
+    open: async (k) => { if (!speicher.has(k)) speicher.set(k, new Map()); const m = speicher.get(k); return { add: async (r) => { m.set(url(r), 'x'); }, put: async (r, a) => { if (ohneZettel) throw new Error('voll'); m.set(url(r), a); }, match: async (r) => m.get(url(r)), keys: async () => [...m.keys()].map((u) => ({ url: u })), delete: async (r) => m.delete(url(r)) }; }
   };
   const laden = (stand) => {
     const h = {}, self = { registration: reg, location: { origin: 'http://x' }, addEventListener: (t, fn) => { h[t] = fn; }, skipWaiting: async () => {}, clients: { matchAll: async () => [{ url: 'http://x/', id: '1' }], claim: async () => {} } };
@@ -24,6 +24,7 @@ async function swProbe(datei, vorsatz) {
   };
   const namen = () => [...speicher.keys()].filter((k) => k.startsWith(vorsatz));
   const a = laden('A'); await a('install'); await a('activate'); const [nameA] = namen();
+  if (ohneZettel) { const x = laden('X'); const e = await x('install').then(() => '', (y) => String(y)); await x('activate'); pr(`${datei}: ohne Merkzettel läuft das Update wie früher`, !e && namen().length === 1 && namen()[0] !== nameA, e); return; }
   const b = laden('B'); reg.waiting = null; await b('install'); const nameB = namen().find((k) => k !== nameA);
   const c = laden('C'); reg.installing = {}; await c('install'); const nameC = namen().find((k) => k !== nameA && k !== nameB);   // C lädt schon, bevor B aufräumt
   await b('activate'); const nachB = namen();
@@ -39,6 +40,7 @@ async function swProbe(datei, vorsatz) {
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg' };
 (async () => {
   await swProbe('pos/service-worker.js', 'kc-bildrechner-'); await swProbe('schulung/pos/service-worker.js', 'kc-schulung-'); await swProbe('rechner/service-worker.js', 'kc-rechner-');
+  await swProbe('pos/service-worker.js', 'kc-bildrechner-', true);
   let pw; try { pw = require('playwright'); } catch (e) { console.log('  Browser-Teil übersprungen: Playwright fehlt'); return; }
   const server = http.createServer((q, r) => { const p = path.join(W, decodeURIComponent(q.url.split('?')[0])); fs.readFile(p, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(p)] || 'application/octet-stream' }); r.end(d); }); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); const B = `http://127.0.0.1:${server.address().port}/`, b = await pw.chromium.launch({ args: ['--no-proxy-server'] });
