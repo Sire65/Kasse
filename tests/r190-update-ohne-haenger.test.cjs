@@ -51,9 +51,18 @@ async function umgebung(b, seite, ohneHalten) {
     // anderen Speicher – auch den eines Standes, der in dieser Sekunde schon lädt (UPDATE_UMSCHALTEN_URSACHE.md, „Weiterer Befund“).
     await p.evaluate(async () => { const bis = Date.now() + 15000; for (;;) { const r = await navigator.serviceWorker.getRegistration(), k = (await caches.keys()).filter((n) => /^kc-(bildrechner|schulung)-/.test(n)); if ((r.active && r.active.state === 'activated' && !r.installing && (r.waiting || k.length === 1)) || Date.now() > bis) return; await new Promise((x) => setTimeout(x, 50)); } });
     lage.stand++;
-    await p.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
-    const da = await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(), bis = Date.now() + 60000; while (!(r.waiting && !r.installing) && Date.now() < bis) await new Promise((x) => setTimeout(x, 50)); return !!r.waiting && !r.installing; });
-    if (!da) throw new Error('neuer Stand wurde nicht fertig geladen');
+    // KC-TEST-UPDATE-SUCHE (r194): Rund 1,5 s nach dem Öffnen eines Fensters sucht der Browser selbst nach einem Update. Fällt update() in
+    // diese Suche, hängt es sich an sie an und findet nur den alten Stand (27.12. auf GitHub einmal rot). Deshalb erneut suchen, bis der
+    // Browser den neuen Stand gefunden hat – aber nur bis dahin: Ein gefundener und dann verworfener Stand bleibt ein Fehler.
+    const e = await p.evaluate(async () => {
+      const r = await navigator.serviceWorker.getRegistration(), bis = Date.now() + 60000, w = (ms) => new Promise((x) => setTimeout(x, ms));
+      let gefunden = false, suchen = 0; r.addEventListener('updatefound', () => { gefunden = true; }, { once: true });
+      while (!gefunden && Date.now() < bis) { suchen++; await r.update(); if (!gefunden) await w(200); }
+      const neu = r.installing || r.waiting;
+      while (neu && neu.state === 'installing' && Date.now() < bis) await w(50);
+      return { da: !!neu && neu === r.waiting && !r.installing, gefunden, suchen, zustand: neu ? neu.state : '' };
+    });
+    if (!e.da) throw new Error('neuer Stand wurde nicht fertig geladen ' + JSON.stringify(e));
   };
   const zu = async () => { await ctx.close().catch(() => {}); server.closeAllConnections(); server.close(); };
   return { oeffnen, bereit, zu };

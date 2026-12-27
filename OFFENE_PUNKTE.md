@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 27.12.2026, Programmstand in diesem Repo: r193** (`0.31.3.6-r193-uebergabe-nummer`; r192 mit PR #286 eingespielt; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 27.12.2026, Programmstand in diesem Repo: r194** (`0.31.3.6-r194-money-butler-handy`; r193 mit PR #287 eingespielt; r192 mit PR #286 eingespielt; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -60,7 +60,11 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r192: Korrekturen aus der neunzehnten Prüfung (dasselbe Wechselgeld zählt nur einmal; klare Meldungen bei vollem Speicher). Einzelheiten: `PRUEFUNG_NEUNZEHN.md`
 - [x] r192 einspielen (PR #286, 27.12.2026)
 - [x] r193: Übergabe-Nummer für Wechselgeld, auch im Kurzcode; Money Butler behält die Kennung. Einzelheiten: `UEBERGABE_NUMMER.md`
-- [ ] r193 einspielen
+- [x] r193 eingespielt (PR #287, 27.12.)
+- [x] r194: Der Money Butler ist auf Handy und Tablet nicht mehr breiter als der Bildschirm (KC-MB-HANDY-BREITE, 320 bis 1280 px, auch Schulung). Ursache: die drei Vorgang-Knöpfe und die Kopfzeile verlangten mindestens 453 px. Dauertest: `tests/money-butler-handy-breite.test.cjs`
+- [x] Update-Test `r190-update-ohne-haenger` war auf GitHub einmal rot (27.12., Prüfung zu r192, „neuer Stand wurde nicht fertig geladen“): Fehler im Test, nicht in der Kasse. Einzelheiten: `UPDATE_UMSCHALTEN_URSACHE.md`, „Update-Test einmal rot“ (r194)
+- [ ] r194 einspielen
+- [ ] Am Handy ansehen (r194): Money Butler – Anmeldung, Kopfzeile und Vorgang-Knöpfe ohne seitliches Schieben
 - [ ] Am Stand ansehen (r193): fünftes Kästchen „Nr.“ beim Kurzcode an der Kasse, Übergabe-Nummer auf dem QR-Beleg und dem Übergabeprotokoll
 - [ ] Am Stand ansehen (r192): Rückfrage „Ist das dasselbe Geld?“ an der Kasse, Knopf „Gleicher Betrag, aber weiteres Geld“ im PC-Manager
 - [x] Money Butler: „Übergabe vorbereiten“ behält die Übergabe-Kennung, bis die Eingabe geändert wird (r193)
@@ -79,7 +83,7 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [ ] Am Stand prüfen (r180): Schulungskasse öffnen, danach echte Kasse – muss echte Bons buchen; Helfer-Bon mit Glasrückgabe (muss abgelehnt werden)
 - [ ] Tablets, die vor r180 die Schulungskasse geöffnet hatten: einmal `pos/index.html?schulung=0` öffnen, Trainingsmodus ausschalten
 - [ ] Offen aus der elften Prüfung (`PRUEFUNG_ELF.md`, „Nicht behoben“): geplante Preisänderung löschen, X-Bericht der Schulungskasse, fehlende Ablagen in der Vollsicherung, Knöpfe ohne Meldung
-- [ ] Update-Test `r176-update-atomar` hängt an Wartezeiten (auf dem Prüfrechner gelegentlich rot); auf das Ereignis des Umschaltens warten lassen
+- [ ] Update-Test `r176-update-atomar` hängt an Wartezeiten (auf dem Prüfrechner gelegentlich rot); auf das Ereignis des Umschaltens warten lassen (r194: die Suche nach dem Update ist abgesichert, die übrigen festen Wartezeiten bleiben offen)
 - [ ] Am Stand prüfen (r179): Bon mit Erstattungszeile über SONDER → PERSONAL buchen (muss abgelehnt werden)
 - [ ] Tests mit festem Port 47502 auf freie Ports umstellen (stoßen auf dem Prüfrechner gelegentlich zusammen, `PRUEFUNG_ZEHN.md`)
 - [ ] Am Stand prüfen (r178): Bon mit Gutschein-Anteil reklamieren; reklamierten Bon stornieren (muss abgelehnt werden); Artikel einer Kombi löschen – Kombi fehlt an der Kasse

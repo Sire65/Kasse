@@ -49,3 +49,17 @@ Nach dem Wechsel räumt der neue Service-Worker mit etwa einer Sekunde Verzöger
 Standes, der genau dann schon lädt. Dieser Stand hätte einen unvollständigen Speicher und würde ohne Bitte übernommen. Dafür müssten
 zwei Updates im Abstand von etwa einer Sekunde eintreffen; gefunden im Test unter Last, nicht im Betrieb gesehen.
 Betroffen ist `activate` in `pos/service-worker.js`, unabhängig von r190.
+
+## Update-Test einmal rot (27.12.2026, geklärt mit r194)
+
+Bei der Prüfung zu r192 brach `tests/r190-update-ohne-haenger.test.cjs` auf GitHub einmal ab: „neuer Stand wurde nicht fertig geladen“,
+direkt nach dem Öffnen des zweiten Fensters (H3).
+
+- **Ursache:** Rund 1,5 Sekunden nach dem Öffnen einer Seite sucht der Browser selbst nach einem Update. Der Test bat genau dann um die
+  Suche. Der Browser hängt eine solche Bitte an die laufende Suche an; die hatte noch den alten Stand geholt. Der Test wartete danach
+  60 Sekunden auf einen Stand, nach dem niemand mehr suchte.
+- **Nachweis:** nachgestellt mit verzögerter Antwort des Servers (0,4 und 1 Sekunde): 6 von 8 Läufen rot mit derselben Meldung, eine
+  zweite Suche fand den Stand jedes Mal. Das Protokoll von GitHub zeigt dieselbe Stelle, aber nicht die einzelnen Abrufe.
+- **Behoben im Test** (`KC-TEST-UPDATE-SUCHE`, auch in `r176-update-atomar`): Er sucht erneut, bis der Browser den neuen Stand gefunden
+  hat. Danach 18 von 18 Läufen grün. Ein gefundener, aber verworfener Stand bleibt ein Fehler.
+- **Für die Kasse ohne Folge:** Sie läuft vollständig mit dem alten Stand weiter und findet das Update bei der nächsten Suche.
