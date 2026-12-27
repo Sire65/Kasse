@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 26.12.2026, Programmstand in diesem Repo: r189** (`0.31.3.6-r189-gutschein-angabe`, noch nicht eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 27.12.2026, Programmstand in diesem Repo: r189** (`0.31.3.6-r189-gutschein-angabe`, mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -46,13 +46,14 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r188 (Betreiber 26.12.: Warenkorb-Zoom): Lupe links in der GESAMT-Zeile, Taste NORMAL zurück; Gesamtbetrag im Hochformat nicht mehr abgeschnitten. Einzelheiten: `KASSE_KORB_ZOOM.md`
 - [x] r187 und r188 zusammen eingespielt (PR #280, 26.12.)
 - [x] r189: 2 Korrekturen aus der siebzehnten Prüfung (Gutschein-Angabe im PC-Manager, lange Zusatznamen im Warenkorb). Einzelheiten: `PRUEFUNG_SIEBZEHN.md`
-- [ ] r189 einspielen
+- [x] r189 eingespielt (PR #282, 27.12.)
 - [ ] Am Stand-Tablet ansehen (r188): Lupe antippen, Menge ändern, NORMAL; im Hochformat Bon mit Spirituose – Gesamtbetrag ganz zu lesen
 - [ ] Zu Hause prüfen (r187): im Schulungs-PC-Manager den TV-Designer öffnen, etwas ändern und speichern – der echte TV-Designer unter derselben Adresse behält seine Präsentation
 - [ ] Echten TV-Designer unter der Internetadresse ansehen, falls dort je in der Schulung geübt wurde (vor r187 ersetzte eine geübte Präsentation die echte; „Projektstände“ ansehen)
 - [ ] Artikel, Preise und Bonkopf an Geräten ansehen, auf denen Schulungskasse und Kasse unter der Internetadresse benutzt wurden (vor r186 galten geübte Änderungen auch echt)
 - [ ] Am Stand prüfen (r185): mit dem Trainingsknopf Wechselgeld per Kurzcode einbuchen und einen Artikel auf „Ausverkauft“ setzen – nach dem Ausschalten ist beides in der echten Kasse nicht zu sehen
-- [ ] Ursache klären: Umschalten auf ein Update dauert im Browser selten bis zu fünf Minuten (Test `r176-update-atomar` dann rot)
+- [x] Ursache geklärt (27.12.): Umschalten auf ein Update dauert selten bis zu fünf Minuten, wenn die Kasse genau beim Umschalten eine Anfrage schickt – der Browser startet dann den alten Service-Worker neu. Einzelheiten: `UPDATE_UMSCHALTEN_URSACHE.md`
+- [ ] Entscheiden: Abhilfe dazu einbauen (Anfragen der Kasse beim Umschalten kurz zurückhalten; Vorschlag in `UPDATE_UMSCHALTEN_URSACHE.md`, in der Messumgebung erprobt)
 - [ ] Am Stand prüfen (r184): in der Schulungskasse einen Artikel auf „Ausverkauft“ setzen (echte Kasse verkauft ihn weiter) und Kommen/Gehen üben (erscheint nicht in der Zeiterfassung)
 - [ ] Zeiterfassung im PC-Manager auf Stempel von Schulungstagen vor r184 durchsehen (sie sind nicht gekennzeichnet)
 - [ ] Am Stand prüfen (r183): Übungs-Abschluss in der Schulungskasse (darf im echten PC-Manager nicht erscheinen); geplanter Preis wird bei laufendem PC-Manager zur Uhrzeit gültig; echten Gutschein in der Schulungskasse suchen (kein Storno-Knopf)
