@@ -4599,11 +4599,71 @@ function kcUebungJetzt(){return kcNurUebungsGeraet()||state.master.trainingMode=
 window.kcNurUebungsGeraet=kcNurUebungsGeraet;window.kcUebungJetzt=kcUebungJetzt;
 function kcWechselgeldListe(uebung=kcNurUebungsGeraet()){return uebung?[...safeArray("kc_cash_movements"),...safeArray(KC_WECHSELGELD_UEBUNG)]:safeArray("kc_cash_movements")}
 function wechselgeldMeldung(p){return `${p.training?"Übung (kein echtes Geld): ":""}${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} über ${money(p.total)} wurde für ${p.registerId} am ${displayBusinessDate(p.effectiveDate)} gespeichert.${gemeinsamHinweis(p)}`}
+// KC-SPEICHER-VOLL-KLARTEXT (r192, neunzehnte Prüfung): eine Stelle, die „Speicher voll“ erkennt - statt der englischen Browsermeldung.
+function kcIstSpeicherVoll(err){return !!err&&(err.name==="QuotaExceededError"||err.name==="NS_ERROR_DOM_QUOTA_REACHED"||err.code===22||err.code===1014)}
+// KC-WECHSELGELD-GLEICHES-GELD (r192, neunzehnte Prüfung): Der Kurzcode trägt die Kennung der Übergabe nicht. Wurde dieselbe Nachfüllung
+// erst per Kurzcode und dann per QR-Code/Direktübergabe eingelesen (oder umgekehrt), zählte sie zweimal. Gleiche Kasse, gleicher Tag,
+// gleicher Betrag, einmal Kurzcode und einmal nicht: Die Kasse fragt nach. „Dasselbe Geld“ merkt sich die Kennung an der vorhandenen
+// Buchung (gleichesGeld), „weiteres Geld“ bucht. Ohne Antwort wird nichts gebucht. Ein zweiter Anfangsbestand war schon gesperrt.
+const kcIstKurzcode=id=>/^KURZCODE-/.test(String(id||""));
+function kcGleichesGeld(p,key,movements=safeArray("kc_cash_movements")){
+  if(p?.type!=="topup")return null;
+  return movements.find(m=>m&&m.type==="topup"&&m.registerId===p.registerId&&cashMovementDate(m)===p.effectiveDate&&toCents(Number(m.total))===toCents(Number(p.total))&&kcIstKurzcode(m.transferId)!==kcIstKurzcode(key))||null;
+}
+const kcSchonAlsGleich=(row,key)=>Array.isArray(row?.gleichesGeld)&&row.gleichesGeld.includes(key);
+function kcGleichesGeldMerken(vorhandenId,key){
+  for(const speicher of ["kc_cash_movements",KC_WECHSELGELD_UEBUNG]){
+    const liste=safeArray(speicher),row=liste.find(m=>m&&m.transferId===vorhandenId);if(!row)continue;
+    if(!kcSchonAlsGleich(row,key)){row.gleichesGeld=[...(Array.isArray(row.gleichesGeld)?row.gleichesGeld:[]),key];
+      try{localStorage.setItem(speicher,JSON.stringify(liste))}catch(err){throw new Error(kcIstSpeicherVoll(err)?KC_WECHSELGELD_SPEICHER_VOLL:err.message)}
+      recordCashImportAttempt({time:new Date().toISOString(),result:"same-money-not-booked",transferId:key,registerId:row.registerId,total:row.total,vorhanden:vorhandenId})}
+    return true;
+  }
+  return false;
+}
+const KC_WECHSELGELD_SPEICHER_VOLL="Der Speicher dieses Tablets ist voll. Das Wechselgeld wurde NICHT gebucht – bitte den Kassenwart holen (Speicher freigeben) und dann noch einmal einlesen.";
+// Antwort: "dasselbe" | "weiteres" | "spaeter"
+function kcGleichesGeldFragen(vorhanden,neu){
+  return new Promise(fertig=>{
+    document.getElementById("kcGleichesGeld")?.remove();
+    const uhr=new Date(vorhanden.importedAt||vorhanden.time||""),um=Number.isNaN(uhr.getTime())?"":` um ${uhr.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})} Uhr`;
+    const d=document.createElement("dialog");d.id="kcGleichesGeld";d.setAttribute("aria-labelledby","kcGleichesGeldTitel");
+    d.style.cssText="max-width:520px;width:calc(100% - 32px);border:0;border-radius:16px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.35);font-family:system-ui,sans-serif;text-align:center;";
+    const knopf="min-height:60px;border-radius:12px;font-weight:800;font-size:1.05rem;width:100%;";
+    d.innerHTML=`<div style="font-size:2.4rem">💶</div><h2 id="kcGleichesGeldTitel" style="margin:6px 0 8px;font-size:1.35rem">Ist das dasselbe Geld?</h2>
+      <p style="margin:0 0 16px;line-height:1.45">Heute${um} wurden schon <strong>${money(Number(vorhanden.total))}</strong> Nachfüllung eingebucht. Jetzt kommen noch einmal <strong>${money(Number(neu.total))}</strong>.</p>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <button type="button" data-wahl="dasselbe" style="${knopf}border:0;background:#0b6b3a;color:#fff">Ja, dasselbe Geld – nicht noch einmal buchen</button>
+        <button type="button" data-wahl="weiteres" style="${knopf}border:2px solid #0b315d;background:#fff;color:#0b315d">Nein, es ist weiteres Geld – buchen</button>
+        <button type="button" data-wahl="spaeter" style="min-height:48px;border:0;background:transparent;color:#475467;font-size:1rem">Später entscheiden</button>
+      </div>`;
+    document.body.appendChild(d);let wahl="spaeter";
+    d.addEventListener("click",e=>{const b=e.target.closest?.("button[data-wahl]");if(!b)return;wahl=b.dataset.wahl;d.close()});
+    d.addEventListener("close",()=>{d.remove();fertig(wahl)});
+    try{d.showModal()}catch(err){d.setAttribute("open","")}
+  });
+}
+// Gemeinsamer Ablauf für Einlesen von Hand, Kurzcode und Scanner: buche(weiteresGeld) -> gebucht(p) oder nichtGebucht(Text, istHinweis)
+async function kcWechselgeldEinlesen(buche,gebucht,nichtGebucht){
+  try{return gebucht(buche(false))}
+  catch(err){
+    if(err.code!=="KC_CASH_GLEICH")return nichtGebucht(err.message,false);
+    const wahl=await kcGleichesGeldFragen(err.vorhanden,err.neu);
+    try{
+      if(wahl==="weiteres")return gebucht(buche(true));
+      if(wahl==="dasselbe"){kcGleichesGeldMerken(err.vorhanden.transferId,err.key);return nichtGebucht(`Dasselbe Geld – ${money(Number(err.neu.total))} wurden nicht noch einmal gebucht.`,true)}
+      return nichtGebucht("Noch nicht entschieden – es wurde nichts gebucht.",true);
+    }catch(e){return nichtGebucht(e.message,false)}
+  }
+}
 function recordCashImportAttempt(entry){
   if(kcUebungJetzt())return;
-  const audit=safeArray("kc_cash_import_audit");
-  audit.push(entry);
-  localStorage.setItem("kc_cash_import_audit",JSON.stringify(audit));
+  // r192: Das Protokoll darf weder eine Buchung noch die richtige Meldung verhindern - bei vollem Speicher wird es nachgetragen.
+  kcNachtragSchritt(`Wechselgeld-Protokoll ${entry.time} ${entry.result} ${entry.transferId||""}`,()=>{
+    const audit=safeArray("kc_cash_import_audit");
+    audit.push(entry);
+    localStorage.setItem("kc_cash_import_audit",JSON.stringify(audit));
+  });
 }
 // Geldkassette (scope "split"): der Kassenwart bringt EINE Kassette, ihr Inhalt wurde im Money
 // Butler einmal erfasst und auf die beiden Geldladen aufgeteilt. Der Code traegt beide Anteile;
@@ -4685,7 +4745,7 @@ function gemeinsamAnteilAuspacken(p,registerId){
   return eigen;
 }
 function gemeinsamHinweis(p){return p?.scope==="shared"&&p.kassetteTotal?` Das ist der Anteil dieser Kasse an ${money(p.kassetteTotal)} gemeinsam für ${gemeinsamKassen(p).join(" und ")}. Jede Kasse liest denselben Code selbst ein.`:""}
-function applyCashPayload(text,source="unknown"){
+function applyCashPayload(text,source="unknown",{weiteresGeld=false}={}){
   // Vom Büro geschicktes Geld ist immer echt: in der Übung weder buchen noch quittieren - es wartet auf die echte Kasse.
   if(kcUebungJetzt()&&["manager-direct","finance-bridge"].includes(source)){const f=new Error("Übung: Eine echte Geldübergabe wird erst in der echten Kasse übernommen.");f.code="KC_CASH_UEBUNG";throw f}
   let p=decodeCashPayload(text);
@@ -4740,7 +4800,7 @@ function applyCashPayload(text,source="unknown"){
   const used=safeArray("kc_cash_used_transfers");
   const movements=kcWechselgeldListe(uebung);
   // r163 (M3): auch ein gemeinsamer Bestand, der vor r163 unter der ungeteilten Kennung übernommen wurde, gilt als eingelesen
-  if(used.includes(key)||movements.some(row=>row.transferId===key)||(sharedScope&&used.includes(p.kassetteTransferId))){
+  if(used.includes(key)||movements.some(row=>row.transferId===key||kcSchonAlsGleich(row,key))||(sharedScope&&used.includes(p.kassetteTransferId))){
     recordCashImportAttempt({
       time:new Date().toISOString(),
       result:"rejected-duplicate",
@@ -4756,9 +4816,18 @@ function applyCashPayload(text,source="unknown"){
     recordCashImportAttempt({time:new Date().toISOString(),result:"rejected-second-opening",source,transferId:key,registerId:p.registerId,effectiveDate:p.effectiveDate,total:p.total});
     throw new Error(`Für ${displayBusinessDate(p.effectiveDate)} wurde bereits ein Anfangsbestand übernommen. Weiteres Wechselgeld bitte als Nachfüllung erzeugen.`);
   }
+  if(!weiteresGeld){
+    const vorhanden=kcGleichesGeld(p,key,movements);
+    if(vorhanden){
+      const f=new Error(`Heute wurden schon ${money(Number(vorhanden.total))} Nachfüllung eingebucht. Ist das dasselbe Geld? Es wurde nichts gebucht.`);
+      f.code="KC_CASH_GLEICH";f.vorhanden=vorhanden;f.neu=p;f.key=key;throw f;
+    }
+  }
+  // KC-WECHSELGELD-SPEICHER-VOLL (r192): gebucht ist, was in der Liste steht. Geht das nicht, Klartext; danach wird nur noch nachgetragen.
+  const speichern=(schluessel,liste)=>{try{localStorage.setItem(schluessel,JSON.stringify(liste))}catch(err){throw new Error(kcIstSpeicherVoll(err)?KC_WECHSELGELD_SPEICHER_VOLL:err.message)}};
   if(uebung){
     const eintrag={...p,transferId:key,importSource:source,importedAt:new Date().toISOString(),training:true};
-    localStorage.setItem(KC_WECHSELGELD_UEBUNG,JSON.stringify([...safeArray(KC_WECHSELGELD_UEBUNG),eintrag]));
+    speichern(KC_WECHSELGELD_UEBUNG,[...safeArray(KC_WECHSELGELD_UEBUNG),eintrag]);
     return eintrag;
   }
   movements.push({
@@ -4767,10 +4836,9 @@ function applyCashPayload(text,source="unknown"){
     importSource:source,
     importedAt:new Date().toISOString()
   });
-  localStorage.setItem("kc_cash_movements",JSON.stringify(movements));
+  speichern("kc_cash_movements",movements);
 
-  used.push(key);
-  localStorage.setItem("kc_cash_used_transfers",JSON.stringify(used));
+  kcNachtragSchritt(`Wechselgeld-Kennung ${key}`,()=>{const jetzt=safeArray("kc_cash_used_transfers");if(!jetzt.includes(key)){jetzt.push(key);localStorage.setItem("kc_cash_used_transfers",JSON.stringify(jetzt))}});
 
   recordCashImportAttempt({
     time:new Date().toISOString(),
@@ -4782,12 +4850,12 @@ function applyCashPayload(text,source="unknown"){
   });
   return {...p,transferId:key};
 }
-el("applyCashDeposit").onclick=()=>{try{const p=applyCashPayload(el("cashDepositPayload").value.trim(),"manual-paste");el("cashDepositResult").textContent=wechselgeldMeldung(p)}catch(err){el("cashDepositResult").textContent="Fehler: "+err.message}};
+el("applyCashDeposit").onclick=()=>{const code=el("cashDepositPayload").value.trim();return kcWechselgeldEinlesen(weiteresGeld=>applyCashPayload(code,"manual-paste",{weiteresGeld}),p=>{el("cashDepositResult").textContent=wechselgeldMeldung(p)},(text,hinweis)=>{el("cashDepositResult").textContent=(hinweis?"":"Fehler: ")+text})};
 // Kurzer, von Hand eintippbarer Rückfall-Code (Format Vorgangsart-Kasse-Betrag-Prüfziffer, z.B. "2-1-060000-4").
 // Baut daraus einen vollständigen, gültigen Bargeld-Übergabevorgang und leitet ihn durch dieselbe
 // geprüfte Übernahmefunktion (applyCashPayload) wie der normale QR-Weg - keine zweite, separate
 // Speicherlogik, dieselbe Duplikat-Erkennung und Prüfsummen-Sicherheit.
-function applyCashShortCode(eingabe){
+function applyCashShortCode(eingabe,opts){
   const bereinigt=String(eingabe||"").trim().replace(/\s+/g,"");
   const protokolliereFehler=(grund)=>{recordCashImportAttempt({time:new Date().toISOString(),result:grund,source:"manual-shortcode",transferId:null,registerId:state.master.registerId||null,eingabe:bereinigt});};
   const teile=bereinigt.split("-");
@@ -4821,9 +4889,9 @@ function applyCashShortCode(eingabe){
   const raw=JSON.stringify(payload);
   payload.checksum=payloadChecksum(raw);
   const text="KCASH1:"+btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-  return applyCashPayload(text,"manual-shortcode");
+  return applyCashPayload(text,"manual-shortcode",opts);
 }
-el("applyCashShortCode").onclick=()=>{try{const p=applyCashShortCode(el("cashShortCodeInput").value);el("cashShortCodeResult").textContent=wechselgeldMeldung(p)}catch(err){el("cashShortCodeResult").textContent="Fehler: "+err.message}};
+el("applyCashShortCode").onclick=()=>{const code=el("cashShortCodeInput").value;return kcWechselgeldEinlesen(weiteresGeld=>applyCashShortCode(code,{weiteresGeld}),p=>{el("cashShortCodeResult").textContent=wechselgeldMeldung(p)},(text,hinweis)=>{el("cashShortCodeResult").textContent=(hinweis?"":"Fehler: ")+text})};
 
 function payloadChecksum(text){let h=2166136261;for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16).padStart(8,"0")}
 function checksumObject(value){const copy=cloneData(value);delete copy.checksum;return payloadChecksum(JSON.stringify(copy))}
@@ -5192,7 +5260,7 @@ function createClosing(opts={}){
   // Jeder andere Fehler läuft wie bisher in die vorhandene Meldung "NICHT gespeichert: <Grund>".
   const closings=safeArray(CLOSING_KEY);closings.push(payload);
   try{localStorage.setItem(CLOSING_KEY,JSON.stringify(closings))}
-  catch(err){if(!(err&&(err.name==="QuotaExceededError"||err.name==="NS_ERROR_DOM_QUOTA_REACHED"||err.code===22||err.code===1014)))throw err;throw new Error("Der Speicher dieses Tablets ist voll. Es ist nichts verloren – bitte den Kassenwart holen (Speicher freigeben) und den Abschluss dann noch einmal machen.")}
+  catch(err){if(!kcIstSpeicherVoll(err))throw err;throw new Error("Der Speicher dieses Tablets ist voll. Es ist nichts verloren – bitte den Kassenwart holen (Speicher freigeben) und den Abschluss dann noch einmal machen.")}
   // KC-ABSCHLUSS-UHRZEIT (r146, M7): uhrunabhängig merken, was dieser Abschluss enthält (Zusatz - der Abschluss scheitert nie daran)
   try{kcAbdeckungSpeichern(closingId,kcAbdeckungAus(s,kcAbschlussGrenze(payload)))}catch(err){console.error("Abschluss-Abdeckung",err)}
   if(kcSchaden.length)kcSchadenErledigt(kcSchaden);   // steht jetzt dauerhaft im Abschluss; die Kopie der Daten bleibt aufgehoben
@@ -6914,7 +6982,7 @@ document.addEventListener("keydown",async e=>{if(["INPUT","TEXTAREA","SELECT"].i
     const mitglied=ersterTreffer(c=>istMitgliedsausweis(c)?operatorFromKngQr(c):null);
     if(mitglied){confirmOperator(mitglied.wert,"qr");layoutHinweis();return}
     if(schreibweisen.some(istMitgliedsausweis)){showMessage("Ausweis nicht bekannt","!",`Dieses Mitglied ist an dieser Kasse nicht als Bediener hinterlegt. Im PC-Manager unter Bediener eintragen und an die Kassen senden.\n\nGelesen wurde: ${code}`);return}
-    if(code.startsWith("KCASH1:")){try{const p=applyCashPayload(code,"hid-scanner");showMessage(p.training?"Übung: Bargeldeinzahlung":"Bargeldeinzahlung",money(p.total),`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} für ${displayBusinessDate(p.effectiveDate)} übernommen.`)}catch(err){showMessage("QR-Code abgelehnt","!",err.message)}return;}    // BEFUND: hier stand nur eine fest verdrahtete Liste aus fuenf Demo-Codes. Ein echtes
+    if(code.startsWith("KCASH1:")){kcWechselgeldEinlesen(weiteresGeld=>applyCashPayload(code,"hid-scanner",{weiteresGeld}),p=>showMessage(p.training?"Übung: Bargeldeinzahlung":"Bargeldeinzahlung",money(p.total),`${p.type==="opening"?"Anfangsbestand":"Nachfüllung"} für ${displayBusinessDate(p.effectiveDate)} übernommen.`),(text,hinweis)=>showMessage(hinweis?"Nicht gebucht":"QR-Code abgelehnt",hinweis?"i":"!",text));return;}    // BEFUND: hier stand nur eine fest verdrahtete Liste aus fuenf Demo-Codes. Ein echtes
     // Etikett mit der Artikelnummer wurde vom Scanner zwar gelesen, aber von der Kasse
     // ignoriert - ohne jede Meldung. Jetzt wird zuerst der Artikelstamm ueber die
     // Artikelnummer durchsucht (shared/kc-artikelnummern-core.js), die alten Demo-Codes
@@ -7073,7 +7141,7 @@ function currencyRate(from,to){const r=kcCurrencyState.rates;if(!r[from]||!r[to]
 function renderCurrencyConverter(){const from=el("currencyFrom")?.value||"EUR",to=el("currencyTo")?.value||"USD",amount=Math.max(0,Number(el("currencyAmount")?.value||0)),rate=currencyRate(from,to),result=rate==null?null:amount*rate;el("currencyEquation").textContent=`${currencyFmt(amount,from)} (${from})`;el("currencyConverted").textContent=result==null?"Kurs nicht verfügbar":currencyFmt(result,to);el("currencyRateText").textContent=rate==null?"Kein Kurs vorhanden":`1 ${from} = ${rate.toLocaleString("de-DE",{minimumFractionDigits:4,maximumFractionDigits:6})} ${to}`;el("currencyRateDate").textContent=kcCurrencyState.date||"–";el("currencyFetchedAt").textContent=kcCurrencyState.fetchedAt?new Date(kcCurrencyState.fetchedAt).toLocaleString("de-DE"):"noch kein Internetabruf";const s=el("currencyOnlineState");s.textContent=kcCurrencyState.status==="online"?"ECB-Kurse geladen":"Offline-/Cache-Kurse";s.classList.toggle("online",kcCurrencyState.status==="online")}
 function fillCurrencySelects(){const codes=Object.keys(kcCurrencyState.rates).sort((a,b)=>(KC_CURRENCY_NAMES[a]||a).localeCompare(KC_CURRENCY_NAMES[b]||b,"de"));[el("currencyFrom"),el("currencyTo")].forEach((select,i)=>{const old=select.value||(i?"USD":"EUR");select.innerHTML=codes.map(c=>`<option value="${c}">${c} – ${KC_CURRENCY_NAMES[c]||c}</option>`).join("");select.value=codes.includes(old)?old:(i?"USD":"EUR")})}
 function renderCurrencyHistory(){const body=el("currencyHistoryBody");if(!body)return;const h=currencyHistory();body.innerHTML=h.length?h.map(x=>`<tr><td>${escapeHtml(new Date(x.fetchedAt).toLocaleString("de-DE"))}</td><td>${escapeHtml(x.date||"–")}</td><td>ECB</td><td>${x.count||0}</td><td>${escapeHtml(x.status||"OK")}</td></tr>`).join(""):'<tr><td colspan="5">Noch keine Kursabrufe gespeichert.</td></tr>'}
-async function refreshEcbRates(){const btn=el("currencyRefresh"),stateText=el("currencyOnlineState");btn.disabled=true;btn.textContent="Kurse werden abgerufen …";stateText.textContent="Internetabgleich läuft";try{const response=await fetch(KC_ECB_URL,{cache:"no-store"});if(!response.ok)throw new Error(`HTTP ${response.status}`);const xml=new DOMParser().parseFromString(await response.text(),"application/xml");if(xml.querySelector("parsererror"))throw new Error("Ungültige XML-Antwort");const day=xml.querySelector('Cube[time]');if(!day)throw new Error("Kein Kursdatum enthalten");const rates={EUR:1};day.querySelectorAll('Cube[currency][rate]').forEach(n=>{const code=n.getAttribute("currency"),rate=Number(n.getAttribute("rate"));if(code&&Number.isFinite(rate))rates[code]=rate});if(Object.keys(rates).length<10)throw new Error("Zu wenige Kurse empfangen");kcCurrencyState={rates,date:day.getAttribute("time"),fetchedAt:new Date().toISOString(),source:"European Central Bank",status:"online"};saveCurrencyCache();addCurrencyHistory({fetchedAt:kcCurrencyState.fetchedAt,date:kcCurrencyState.date,count:Object.keys(rates).length,status:"Internetabgleich erfolgreich"});fillCurrencySelects();renderCurrencyConverter();setSystemHint(`ECB-Wechselkurse aktualisiert · Kursstand ${kcCurrencyState.date}`)}catch(err){kcCurrencyState.status="offline";renderCurrencyConverter();showMessage("Kursabruf nicht möglich","!",`Die zuletzt lokal gespeicherten Kurse bleiben erhalten. ${err.message}. Alle Werte dienen ausschließlich der Orientierung und sind ohne Gewähr.`)}finally{btn.disabled=false;btn.textContent="↻ Kurse mit Internet abgleichen"}}
+async function refreshEcbRates(){const btn=el("currencyRefresh"),stateText=el("currencyOnlineState");btn.disabled=true;btn.textContent="Kurse werden abgerufen …";stateText.textContent="Internetabgleich läuft";try{const response=await fetch(KC_ECB_URL,{cache:"no-store"});if(!response.ok)throw new Error(`HTTP ${response.status}`);const xml=new DOMParser().parseFromString(await response.text(),"application/xml");if(xml.querySelector("parsererror"))throw new Error("Ungültige XML-Antwort");const day=xml.querySelector('Cube[time]');if(!day)throw new Error("Kein Kursdatum enthalten");const rates={EUR:1};day.querySelectorAll('Cube[currency][rate]').forEach(n=>{const code=n.getAttribute("currency"),rate=Number(n.getAttribute("rate"));if(code&&Number.isFinite(rate))rates[code]=rate});if(Object.keys(rates).length<10)throw new Error("Zu wenige Kurse empfangen");kcCurrencyState={rates,date:day.getAttribute("time"),fetchedAt:new Date().toISOString(),source:"European Central Bank",status:"online"};saveCurrencyCache();addCurrencyHistory({fetchedAt:kcCurrencyState.fetchedAt,date:kcCurrencyState.date,count:Object.keys(rates).length,status:"Internetabgleich erfolgreich"});fillCurrencySelects();renderCurrencyConverter();setSystemHint(`ECB-Wechselkurse aktualisiert · Kursstand ${kcCurrencyState.date}`)}catch(err){kcCurrencyState.status="offline";renderCurrencyConverter();showMessage("Kursabruf nicht möglich","!",`Die zuletzt lokal gespeicherten Kurse bleiben erhalten. ${err instanceof TypeError?"Keine Verbindung zum Internet":err.message}. Alle Werte dienen ausschließlich der Orientierung und sind ohne Gewähr.`)}finally{btn.disabled=false;btn.textContent="↻ Kurse mit Internet abgleichen"}}
 function openCurrencyConverter(){loadCurrencyCache();fillCurrencySelects();renderCurrencyHistory();renderCurrencyConverter();el("currencyDialog").showModal()}
 el("currencyDialogCloseX")?.addEventListener("click",()=>el("currencyDialog").close());
 el("currencyAmount")?.addEventListener("input",renderCurrencyConverter);el("currencyFrom")?.addEventListener("change",renderCurrencyConverter);el("currencyTo")?.addEventListener("change",renderCurrencyConverter);

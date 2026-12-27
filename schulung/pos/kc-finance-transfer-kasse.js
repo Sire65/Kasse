@@ -73,7 +73,7 @@
     try { return JSON.parse(localStorage.getItem('kc_master_v040')||'{}').registerId||payload.registerId; } catch { return payload.registerId; }
   }
   function buchungsId(transferId,payload){return payload.scope==='split'||payload.scope==='shared'?`${payload.transferId||transferId.split('#')[0]}#${aktuelleKasse(payload)}`:payload.transferId||transferId;}
-  function bewegung(transferId,payload){return JSON.parse(localStorage.getItem('kc_cash_movements')||'[]').find(m=>m.transferId===buchungsId(transferId,payload)&&m.registerId===aktuelleKasse(payload));}
+  function bewegung(transferId,payload){return JSON.parse(localStorage.getItem('kc_cash_movements')||'[]').find(m=>(m.transferId===buchungsId(transferId,payload)||m.gleichesGeld?.includes?.(buchungsId(transferId,payload)))&&m.registerId===aktuelleKasse(payload));}
   function beschaeftigt(){
     try { const s=typeof state!=='undefined'?state:global.state;return !!(s?.cart?.length||s?.saleInProgress||s?.master?.rushMode||s?.discount?.haendlerausweis||document.querySelector?.('dialog[open],#kcPinLockOverlay,#kcStartkarteOverlay')); }catch{return true;}
   }
@@ -162,7 +162,7 @@
           if(typeof setSystemHint==='function')setSystemHint('Geld ist gebucht. Die Empfangsbestätigung wird automatisch erneut versucht.','info');
         }else{
           knoepfe.forEach(b=>b.disabled=false);
-          if(typeof setSystemHint==='function')setSystemHint('Kassenfüllung nicht übernommen: '+(err?.message||String(err)),'error');
+          if(typeof setSystemHint==='function')setSystemHint('Kassenfüllung nicht übernommen: '+(typeof kcIstSpeicherVoll==='function'&&kcIstSpeicherVoll(err)?'Der Speicher dieses Tablets ist voll. Bitte den Kassenwart holen.':err?.message||String(err)),'error');
         }
       }
     });
@@ -183,11 +183,21 @@
 
     const vorhanden=bewegung(transferId,payload);
     if(vorhanden&&(Math.abs(Number(vorhanden.total)-betrag)>.009||vorhanden.effectiveDate!==effectiveDate))throw new Error("Übergabe-ID wurde bereits mit anderem Betrag oder Datum verwendet.");
-    if(!verarbeiteteIds().includes(transferId)&&!vorhanden){
+    // KC-WECHSELGELD-GLEICHES-GELD (r192): Wurde derselbe Betrag heute schon per Kurzcode gebucht, fragt die Kasse nach.
+    let dasselbe=false;
+    if(!verarbeiteteIds().includes(transferId)&&!vorhanden&&typeof kcGleichesGeld==='function'){
+      const neu={type:payload.type||'topup',registerId,total:betrag,effectiveDate},key=buchungsId(transferId,payload),gleich=kcGleichesGeld(neu,key);
+      if(gleich){
+        const wahl=await kcGleichesGeldFragen(gleich,neu);
+        if(wahl==='spaeter')throw new Error('Noch nicht entschieden – es wurde nichts gebucht.');
+        if(wahl==='dasselbe'){kcGleichesGeldMerken(gleich.transferId,key);dasselbe=true;}
+      }
+    }
+    if(!verarbeiteteIds().includes(transferId)&&!vorhanden&&!dasselbe){
       // Vollständige Money-Butler-Pakete nehmen denselben geprüften Weg wie QR und Direktübergabe.
       if(payload.format==='KC_CASH_TRANSFER'&&payload.breakdown&&typeof applyCashPayload==='function'){
         const text='KCASH1:'+btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-        applyCashPayload(text,'finance-bridge');
+        applyCashPayload(text,'finance-bridge',{weiteresGeld:true});   // Rückfrage ist oben schon beantwortet
       }else{
         // Kompatibilität für ältere Finance-Bridge-Pakete ohne Stückelung.
         const bewegungen=JSON.parse(localStorage.getItem('kc_cash_movements')||'[]');
