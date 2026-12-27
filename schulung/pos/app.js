@@ -2691,6 +2691,7 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
     rec.recordHash=await sha256Hex(canonicalTransaction(rec));rows.push(rec);
     // Erst die lokale, dauerhafte Speicherung bestätigen. Kein Warten auf Netz/Manager.
     if(!window.KCTransactionStore)throw new Error("Dauerhafter Umsatzspeicher fehlt");
+    window.KCBonRetten?.buchungBeginnt(rec.transactionId);   // KC-KASSE-BON-RETTEN: ein gebuchter Bon kommt nach einem Absturz nie zurück
     await window.KCTransactionStore.replaceAll(training?window.KCTransactionStore.STORE_TRAINING:window.KCTransactionStore.STORE_SALES,rows,{verbindlich:true});
     // KC-F-M5 (22.12.2026, Prüfung fünf): kam während des Wartens (Prüfsumme, verbindliches Speichern) etwas dazu – das Nachladen
     // nach der PIN –, wird zusammengeführt statt überschrieben, wie beim Storno (r142) und bei der Reklamation (r143). Vorher fehlten

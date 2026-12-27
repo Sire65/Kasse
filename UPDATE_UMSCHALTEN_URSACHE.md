@@ -43,7 +43,10 @@ Anfragen, alle unter 0,5 Sekunden, keine Anfrage verloren. Die Gegenprobe ohne d
 - Bei zwei offenen Fenstern hält nur das Fenster seine Anfragen zurück, das gerade bittet. Empfehlung bleibt: je Tablet ein Fenster.
 - Nicht geprüft: echte Tablets.
 
-## Weiterer Befund (nicht behoben)
+## Weiterer Befund (behoben mit r195, `KC-UPDATE-DOPPELT`)
+
+Seit r195 merkt sich jeder Stand beim Laden, welche Speicher schon da waren, und räumt nur diese weg, solange ein neuerer lädt oder wartet.
+Die Beschreibung unten gilt für die Stände davor; wirksam ab dem ersten Update nach r195.
 
 Nach dem Wechsel räumt der neue Service-Worker mit etwa einer Sekunde Verzögerung alle anderen Speicher weg, auch den eines noch neueren
 Standes, der genau dann schon lädt. Dieser Stand hätte einen unvollständigen Speicher und würde ohne Bitte übernommen. Dafür müssten

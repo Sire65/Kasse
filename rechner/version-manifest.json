@@ -6,12 +6,12 @@
   "displayVersion": "Rechner 1.0.0 · Kasse V0.31.3.6 Repair 12 · Bilderversion 3",
   "basisKasse": {
     "version": "0.31.3.6.12",
-    "betriebsBuild": "0.31.3.6-r194-money-butler-handy"
+    "betriebsBuild": "0.31.3.6-r195-bon-retten"
   },
   "quellen": {
-    "pos/index.html": "101f1f09e2e0b268",
-    "pos/service-worker.js": "69c5c40db8f81c38",
+    "pos/index.html": "f6b43077e1a59e44",
+    "pos/service-worker.js": "1df201a63a62364b",
     "pos/manifest.webmanifest": "767a46d347920e45",
-    "pos/version-manifest.json": "acef3e7d426ed3ab"
+    "pos/version-manifest.json": "53bc695b82573e4b"
   }
 }

@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 27.12.2026, Programmstand in diesem Repo: r194** (`0.31.3.6-r194-money-butler-handy`; r193 mit PR #287 eingespielt; r192 mit PR #286 eingespielt; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 27.12.2026, Programmstand in diesem Repo: r195** (`0.31.3.6-r195-bon-retten`; r194 mit PR #288 eingespielt; r193 mit PR #287 eingespielt; r192 mit PR #286 eingespielt; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -63,19 +63,22 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r193 eingespielt (PR #287, 27.12.)
 - [x] r194: Der Money Butler ist auf Handy und Tablet nicht mehr breiter als der Bildschirm (KC-MB-HANDY-BREITE, 320 bis 1280 px, auch Schulung). Ursache: die drei Vorgang-Knöpfe und die Kopfzeile verlangten mindestens 453 px. Dauertest: `tests/money-butler-handy-breite.test.cjs`
 - [x] Update-Test `r190-update-ohne-haenger` war auf GitHub einmal rot (27.12., Prüfung zu r192, „neuer Stand wurde nicht fertig geladen“): Fehler im Test, nicht in der Kasse. Einzelheiten: `UPDATE_UMSCHALTEN_URSACHE.md`, „Update-Test einmal rot“ (r194)
-- [ ] r194 einspielen
+- [x] r194 eingespielt (PR #288, 27.12.)
+- [x] r195: offener Bon übersteht das Neuladen (`KASSE_BON_RETTEN.md`); PC-Manager erinnert nach 7 Tagen an die Vollsicherung (KC-PCM-SICHERUNG-ERINNERUNG); Artikelseite passt ab 900 px (KC-ARTIKELSEITE-BREITE); zwei Updates kurz nacheinander (KC-UPDATE-DOPPELT)
+- [ ] r195 einspielen
+- [ ] Am Stand prüfen (r195): Artikel in den Bon, Seite neu laden – der Bon ist wieder da; kassieren, neu laden – der Bon ist leer
 - [ ] Am Handy ansehen (r194): Money Butler – Anmeldung, Kopfzeile und Vorgang-Knöpfe ohne seitliches Schieben
 - [ ] Am Stand ansehen (r193): fünftes Kästchen „Nr.“ beim Kurzcode an der Kasse, Übergabe-Nummer auf dem QR-Beleg und dem Übergabeprotokoll
 - [ ] Am Stand ansehen (r192): Rückfrage „Ist das dasselbe Geld?“ an der Kasse, Knopf „Gleicher Betrag, aber weiteres Geld“ im PC-Manager
 - [x] Money Butler: „Übergabe vorbereiten“ behält die Übergabe-Kennung, bis die Eingabe geändert wird (r193)
 - [ ] Test `ausgabe-tablet` war auf GitHub einmal rot (27.12., PR #283), nach einem Neustart ohne Änderung grün: Der Stand-PC-Dienst startete langsam, danach kam etwa 25 Sekunden nichts am Ausgabe-Tablet an. Ursache offen, hier nicht nachstellbar
-- [ ] Update-Verfahren: Kommen zwei Updates im Abstand von etwa einer Sekunde, löscht das erste den Speicher des zweiten (sehr selten; `UPDATE_UMSCHALTEN_URSACHE.md`, „Weiterer Befund“)
+- [x] (r195) Update-Verfahren: Kommen zwei Updates im Abstand von etwa einer Sekunde, löscht das erste den Speicher des zweiten (sehr selten; `UPDATE_UMSCHALTEN_URSACHE.md`, „Weiterer Befund“)
 - [ ] Am Stand beobachten (r190): erst das Update NACH r190 läuft mit dem neuen Verfahren – es soll in der Ruhepause ohne lange Wartezeit umschalten
 - [ ] Am Stand prüfen (r184): in der Schulungskasse einen Artikel auf „Ausverkauft“ setzen (echte Kasse verkauft ihn weiter) und Kommen/Gehen üben (erscheint nicht in der Zeiterfassung)
 - [ ] Zeiterfassung im PC-Manager auf Stempel von Schulungstagen vor r184 durchsehen (sie sind nicht gekennzeichnet)
 - [ ] Am Stand prüfen (r183): Übungs-Abschluss in der Schulungskasse (darf im echten PC-Manager nicht erscheinen); geplanter Preis wird bei laufendem PC-Manager zur Uhrzeit gültig; echten Gutschein in der Schulungskasse suchen (kein Storno-Knopf)
 - [ ] Am Stand prüfen (r182): Warengruppe „Speisen“ umbenennen – halbe Portion an der Kasse; Schulungskasse abschließen, danach echte Kasse (Wechselgeld muss noch da sein); Menge 99 → „+“ (Rückfrage); große Konfigurationsdatei erstellen
-- [ ] Offen aus der zwölften Prüfung (`PRUEFUNG_ZWOELF.md`, „Nicht behoben“): automatische Sicherung/Erinnerung im PC-Manager; offener Bon beim Neuladen der Kasse
+- [x] (r195) Offen aus der zwölften Prüfung (`PRUEFUNG_ZWOELF.md`, „Nicht behoben“): Erinnerung an die Sicherung im PC-Manager; offener Bon beim Neuladen der Kasse
 - [ ] Am Stand prüfen (r181): geplante Preisänderung anlegen und löschen; Artikelnummer ändern und an der Kasse verkaufen; Warengruppe mit neuer Nummer an der Kasse (halbe Portion); Menge 100 an der Kasse (Rückfrage)
 - [ ] Entscheiden: Empfängergruppen der Nachrichten und TV-Aufträge in die Vollsicherung? (bewusst draußen: Mitgliedsbezug bzw. Freischaltcode, die Sicherung ist Klartext)
 - [ ] Entscheiden (steuerlich): Personal- und Helfer-Bons in `businesscases.csv` des Finanzamt-Exports
@@ -148,7 +151,7 @@ Mit dem Steuerberater ist noch nichts geklärt. Die folgenden Punkte stammen aus
 - [ ] M19: lückenlose Protokolle – Betreiber 22.12.: bauen, zuerst kurzes Konzept
 - [x] Signierung von Storno, Reklamation, Trinkgeld und Entnahme vorbereitet (r170). Nur mit Nachbau geprüft, nicht mit echter TSE
 - [ ] Vor dem Echtbetrieb mit TSE: Signaturliste vom localStorage in die IndexedDB
-- [ ] Artikelseite im PC-Manager bei 1280 px Fensterbreite 25 px zu breit
+- [x] (r195) Artikelseite im PC-Manager bei 1280 px Fensterbreite 25 px zu breit
 - [ ] Kurzanleitung als PDF neu bauen (Entnahmegrund „Bank / Tresor“ und „EC-Taste ausgeblendet“ stehen schon im Text)
 - [ ] Reklamation mit Bon: Bons der anderen Kasse sind nicht wählbar (nur die Bons auf dem eigenen Tablet). Ohne Bon gilt weiter der heutige Normalpreis
 - [ ] N20, Teil Regel 3: Ausgabegefäß-Modul umhüllt den Rezept-Kern (Architekturentscheidung)
