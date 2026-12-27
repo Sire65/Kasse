@@ -6,12 +6,12 @@
   "displayVersion": "Rechner 1.0.0 · Kasse V0.31.3.6 Repair 12 · Bilderversion 3",
   "basisKasse": {
     "version": "0.31.3.6.12",
-    "betriebsBuild": "0.31.3.6-r193-uebergabe-nummer"
+    "betriebsBuild": "0.31.3.6-r194-money-butler-handy"
   },
   "quellen": {
-    "pos/index.html": "688a02b31ac598a0",
-    "pos/service-worker.js": "925f301fe92adc2d",
+    "pos/index.html": "101f1f09e2e0b268",
+    "pos/service-worker.js": "69c5c40db8f81c38",
     "pos/manifest.webmanifest": "767a46d347920e45",
-    "pos/version-manifest.json": "71ec3639d768ca64"
+    "pos/version-manifest.json": "acef3e7d426ed3ab"
   }
 }

@@ -69,7 +69,11 @@ const warte = (ms) => new Promise((r) => setTimeout(r, ms));
     await ctx.addInitScript(() => { if (!localStorage.getItem('kc_master_v040')) localStorage.setItem('kc_master_v040', JSON.stringify({ registerId: 'KASSE-01', pinLockEnabled: false })); }); return ctx; };
   // Erste Einrichtung mit Stand „start“: warten, bis der Service-Worker die Seite führt (clients.claim).
   const einrichten = async (ctx, seite, start) => { Object.assign(lage, { stand: start, fehlt: false, langsam: 0 }); const p = await oeffnen(ctx, seite); const z = await bis(p, (x) => x.fuehrt && x.aktiv && !x.laedt && x.speicher.length === 1); return { p, z }; };
-  const update = (p) => p.evaluate(async () => { window.__kcTestMarke = 'nicht-neu-geladen'; const reg = await navigator.serviceWorker.getRegistration(); await reg.update(); });
+  const update = (p) => p.evaluate(async () => { window.__kcTestMarke = 'nicht-neu-geladen'; const reg = await navigator.serviceWorker.getRegistration(), bis = Date.now() + 30000;
+    // KC-TEST-UPDATE-SUCHE (r194): trifft update() die eigene Suche des Browsers nach dem Öffnen, findet es nur den alten Stand – erneut suchen.
+    let gefunden = false; reg.addEventListener('updatefound', () => { gefunden = true; }, { once: true });
+    while (!gefunden && Date.now() < bis) { await reg.update(); if (!gefunden) await new Promise((r) => setTimeout(r, 200)); }
+  });
 
   try {
     for (const seite of ['pos', 'schulung/pos']) {

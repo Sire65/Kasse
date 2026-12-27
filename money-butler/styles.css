@@ -280,3 +280,11 @@ td.mbts-ok,td.mbts-minus,td.mbts-plus,td.mbts-unbekannt{font-weight:800}
 .mb-ergebnis-ok .mb-ergebnis-haupt{background:#15803d;border-color:#15803d;color:#fff;font-weight:800}
 .mb-ergebnis-fehler .mb-ergebnis-haupt{background:#b91c1c;border-color:#b91c1c;color:#fff;font-weight:800}
 .mb-ergebnis-knoepfe button[hidden]{display:none}
+
+/* KC-MB-HANDY-BREITE (r194, 27.12.2026): Der Money Butler passt auf Handy und Tablet. Vorher verlangten die drei Vorgang-Knoepfe
+   („Abend-/Nachzählung“) und die Kopfzeile mindestens 453 px, die ganze Seite wurde breiter als der Bildschirm. */
+main>*,.setup-fields>*,.choice-row>*{min-width:0}
+@media(max-width:820px){.choice-row.three{grid-template-columns:repeat(2,minmax(0,1fr))}.choice-row.three>.choice:last-child{grid-column:1/-1}}
+@media(max-width:700px){header{flex-wrap:wrap;padding:14px 16px}header>div:nth-child(2){flex:1;min-width:0}.header-tools{flex:1 0 100%;min-width:0;gap:8px;justify-content:flex-end}.header-tools>*{flex:0 0 auto}.header-tools .mb-auth-user-status{flex:0 1 auto;min-width:0}main{padding:12px;grid-template-columns:minmax(0,1fr)}.settings-money-row{grid-template-columns:54px minmax(0,1fr)}.settings-money-row>*{min-width:0}.settings-money-row .settings-extra input{width:100%}}
+@media(max-width:480px){.mbts-inhalt{padding:0 6px 8px}.mbts-tabelle{font-size:.78rem}.mbts-tabelle th,.mbts-tabelle td{padding:4px 3px;overflow-wrap:anywhere}.mbts-tabelle th{font-size:.72rem}}
+@media(max-width:350px){.denoms{grid-template-columns:minmax(0,1fr)}}
