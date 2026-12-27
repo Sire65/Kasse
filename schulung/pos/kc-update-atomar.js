@@ -11,11 +11,16 @@
 //   3. In der Ruhepause (Bon leer, kein Fenster offen, 2 Minuten keine Bedienung) bittet die Kasse um das Umschalten.
 //      Der Service-Worker schaltet um (alter Speicher weg, neuer aktiv) und die Kasse lädt sofort neu – ein Schritt.
 //   4. Sind zwei Fenster derselben Kasse offen, wird erst umgeschaltet, wenn beide darum gebeten haben.
+//   5. KC-UPDATE-OHNE-HAENGER (1.1.0, r190, 27.12.2026): Von der Bitte bis zum Wechsel hält die Kasse ihre eigenen Anfragen zurück
+//      (höchstens 3 Sekunden, keine geht verloren). Traf eine Anfrage genau in die rund 15 ms, in denen der Browser den alten
+//      Service-Worker beendet, startete er ihn neu und schaltete erst nach fünf Minuten um (UPDATE_UMSCHALTEN_URSACHE.md).
 // Diese Datei ist zugleich das Kennzeichen im Programmspeicher: Fehlt sie im alten Speicher (Stand vor r176), kennt die
 // laufende Seite das Umschalten nicht – dann übernimmt der Service-Worker einmalig wie früher sofort.
 (function (global) {
   'use strict';
   if (global.KCUpdateAtomar) return;
+  const HALT_MS = 3000;
+  let halt = null, gewechselt = false;
   let angefragt = 0, letzteAntwort = null, gemeldet = false;
   const sw = () => { try { return navigator.serviceWorker || null; } catch (e) { return null; } };
   async function registrierung() { try { return sw() ? (await sw().getRegistration()) || null : null; } catch (e) { return null; } }
@@ -31,6 +36,25 @@
   }
   async function wartend() { const reg = await registrierung(); return !!(reg && reg.waiting); }
 
+  // Hält neue Anfragen der Seite an. Rückgabe: Funktion, die sie wieder freigibt (in der Reihenfolge, in der sie kamen).
+  // Freigegeben wird immer: beim Wechsel, bei einer Absage und spätestens nach HALT_MS.
+  function anfragenHalten() {
+    if (halt) return halt;
+    const echt = global.fetch; let oeffnen;
+    const tor = new Promise((r) => { oeffnen = r; });
+    const angehalten = function (...a) { return tor.then(() => echt.apply(global, a)); };
+    global.fetch = angehalten;
+    const frei = () => {
+      if (halt !== frei) return;
+      halt = null; clearTimeout(t);
+      if (global.fetch === angehalten) global.fetch = echt;   // hat inzwischen jemand anders fetch ersetzt, reicht unsere Fassung nur noch durch
+      oeffnen();
+    };
+    const t = setTimeout(() => frei(), HALT_MS);
+    halt = frei;
+    return frei;
+  }
+
   // Bittet den wartenden Service-Worker umzuschalten.
   //   'nichts'       – es wartet kein Update (normales Neuladen ist unbedenklich)
   //   'laedt'        – das Update lädt noch: nicht neu laden, später erneut fragen
@@ -40,9 +64,13 @@
     const reg = await registrierung(); if (!reg) return 'nichts';
     if (reg.installing) return 'laedt';
     const w = reg.waiting; if (!w) return 'nichts';
-    angefragt = Date.now();
-    return new Promise((fertig) => {
-      let kanal; try { kanal = new MessageChannel(); } catch (e) { fertig('wartet'); return; }
+    angefragt = Date.now(); gewechselt = false;
+    return new Promise((loesen) => {
+      let kanal; try { kanal = new MessageChannel(); } catch (e) { loesen('wartet'); return; }
+      const frei = anfragenHalten();
+      // Schon VOR der Bitte auf den Wechsel hören: Er kann vor der Antwort eintreffen.
+      sw().addEventListener('controllerchange', () => { gewechselt = true; frei(); }, { once: true });
+      const fertig = (e) => { if (e !== 'umgeschaltet') frei(); loesen(e); };
       const t = setTimeout(() => fertig('wartet'), 5000);
       kanal.port1.onmessage = (ev) => { clearTimeout(t); letzteAntwort = ev.data || null; fertig(ev.data && ev.data.ok ? 'umgeschaltet' : 'wartet'); };
       try { w.postMessage({ type: 'KC_UMSCHALTEN' }, [kanal.port2]); } catch (e) { clearTimeout(t); fertig('wartet'); }
@@ -52,6 +80,7 @@
   function wechselAbwarten(ms) {
     return new Promise((fertig) => {
       const s = sw(); if (!s) return fertig(false);
+      if (gewechselt) return fertig(true);
       const t = setTimeout(() => fertig(false), ms || 10000);
       s.addEventListener('controllerchange', () => { clearTimeout(t); fertig(true); }, { once: true });
     });
@@ -74,7 +103,7 @@
     pruefe(reg.installing);
     reg.addEventListener('updatefound', () => { gemeldet = false; pruefe(reg.installing); });
   }
-  global.KCUpdateAtomar = { version: '1.0.0', umschalten, wartend, installAbwarten, wechselAbwarten, status: () => ({ angefragt, letzteAntwort, gemeldet }) };
+  global.KCUpdateAtomar = { version: '1.1.0', umschalten, wartend, installAbwarten, wechselAbwarten, status: () => ({ angefragt, letzteAntwort, gemeldet, haelt: !!halt }) };
   const los = () => { setTimeout(beobachten, 3000); };
   if (document.readyState === 'complete') los(); else global.addEventListener('load', los);
 })(window);

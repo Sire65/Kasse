@@ -1,6 +1,6 @@
 # Update der Kasse: warum das Umschalten selten bis zu fünf Minuten dauert (27.12.2026)
 
-Geprüft am Stand r189 mit Chromium 159 ohne Netz, Kasse `pos`. Am Programm wurde nichts geändert.
+Ursache geprüft am Stand r189 mit Chromium 159 ohne Netz, Kasse `pos`. Behoben mit r190 (siehe „Abhilfe“).
 Betrifft `KC-KASSE-UPDATE-ATOMAR` (r176), Test `tests/r176-update-atomar.test.cjs`, Punkt U7.
 
 ## Ergebnis
@@ -25,12 +25,27 @@ Ohne Störung dauert der Wechsel höchstens etwa eine halbe Sekunde.
 `wechselAbwarten` hört erst nach der Antwort auf das Umschalten. Kommt der Wechsel vor der Antwort (in der Erprobung 7 von 18 Mal),
 verpasst die Kasse ihn, wartet 10 Sekunden und lädt erst beim nächsten Versuch neu.
 
-## Vorschlag (nicht eingebaut)
+## Abhilfe (r190, `KC-UPDATE-OHNE-HAENGER`)
 
-In `kc-update-atomar.js`: die eigenen Anfragen der Kasse (`fetch`) von der Bitte bis zum Wechsel zurückhalten, höchstens 3 Sekunden,
-und schon vor der Bitte auf den Wechsel hören.
+`kc-update-atomar.js` 1.1.0, gleich in Kasse, Schulungskasse und Bilderrechner:
 
-- Das Zurückhalten ist erprobt: beim nachgestellten Fall 1 hing ohne Änderung schon der erste Wechsel, mit Änderung keiner von 18.
-- Noch nicht erprobt: das frühere Hören, zwei Fenster, echte Tablets.
-- Fall 2 behebt das nicht, dort bleibt die Grenze von fünf Minuten.
-- Den Test nur länger warten zu lassen, würde den Hänger verdecken.
+- Von der Bitte bis zum Wechsel hält die Kasse ihre eigenen Anfragen (`fetch`) zurück, höchstens 3 Sekunden. Danach gehen alle
+  in der alten Reihenfolge hinaus. Sagt der Service-Worker ab (zweites Fenster), geht es sofort weiter.
+- Die Kasse hört schon vor der Bitte auf den Wechsel (Nebenbefund).
+
+**Test:** `tests/r190-update-ohne-haenger.test.cjs` löst den Fall gezielt aus: je 8 Wechsel in Kasse und Schulungskasse unter dichten
+Anfragen, alle unter 0,5 Sekunden, keine Anfrage verloren. Die Gegenprobe ohne die Abhilfe blieb beim ersten Wechsel hängen.
+
+**Grenzen**
+
+- Der Wechsel **auf** r190 läuft noch mit dem alten Verfahren. Die Abhilfe wirkt ab dem nächsten Update.
+- Fall 2 (hängende Anfrage) bleibt: dort gilt weiter die Grenze von fünf Minuten.
+- Bei zwei offenen Fenstern hält nur das Fenster seine Anfragen zurück, das gerade bittet. Empfehlung bleibt: je Tablet ein Fenster.
+- Nicht geprüft: echte Tablets.
+
+## Weiterer Befund (nicht behoben)
+
+Nach dem Wechsel räumt der neue Service-Worker mit etwa einer Sekunde Verzögerung alle anderen Speicher weg, auch den eines noch neueren
+Standes, der genau dann schon lädt. Dieser Stand hätte einen unvollständigen Speicher und würde ohne Bitte übernommen. Dafür müssten
+zwei Updates im Abstand von etwa einer Sekunde eintreffen; gefunden im Test unter Last, nicht im Betrieb gesehen.
+Betroffen ist `activate` in `pos/service-worker.js`, unabhängig von r190.
