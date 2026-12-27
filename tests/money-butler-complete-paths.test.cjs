@@ -47,7 +47,7 @@ ok(cloud.includes('queueCashTransferPayload(payload)'),'Cloud intake must reuse 
 ok(cloud.includes("p.format!=='KC_CASH_TRANSFER'"),'Cloud payload format validation missing');
 ok(cloud.includes('Prüfsumme der Cloud-Geldübergabe fehlt')&&cloud.includes('function pruefsummeCloud'),'Cloud checksum validation missing (siehe money-butler-cloud-jsonb.test.cjs: jsonb sortiert Felder um)');
 
-ok(pos.includes('return applyCashPayload(text,"manual-shortcode")'),'POS shortcode must reuse applyCashPayload');
+ok(pos.includes('return applyCashPayload(text,"manual-shortcode",opts)'),'POS shortcode must reuse applyCashPayload');
 ok(pos.includes('rejected-duplicate'),'POS duplicate guard missing');
 ok(pos.includes('rejected-wrong-register'),'POS register guard missing');
 ok(pos.includes('rejected-wrong-effective-date'),'POS date guard missing');
