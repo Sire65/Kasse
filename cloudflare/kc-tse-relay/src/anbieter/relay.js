@@ -3,7 +3,7 @@
  * ein Dienst mit TSE-Stick oder das Relay eines anderen Betreibers. Der Dienst muss aus dem Internet
  * ueber https erreichbar sein; eine Adresse im WLAN des Standes erreicht ein Cloud-Dienst nicht. */
 export const FELDER = [
-  { name: 'adresse', bezeichnung: 'Adresse des Dienstes (https://…)', geheim: false, pflicht: true },
+  { name: 'adresse', bezeichnung: 'Adresse des Dienstes (https://…)', geheim: false, pflicht: true, bindetGeheimnis: true },
   { name: 'token', bezeichnung: 'Passwort des Dienstes', geheim: true, pflicht: true }
 ];
 const ZEITLIMIT_MS = 8000;
@@ -35,6 +35,8 @@ export function erzeugeRelayAnbieter(e, { fetchFn = fetch } = {}) {
     if (!eingerichtet) return { http: 503, body: { ok: false, grund: 'tse_nicht_eingerichtet', inWarteschlangeGestellt: false } };
     let r;
     try { r = await rufe('POST', '/signieren', daten, true); } catch (x) { return aus(true); }
+    // T10: Nennt der Dienst zur Kennung andere Vorgangsdaten, gehoert die Signatur zu einem anderen Inhalt.
+    if (r.http === 200 && r.daten.signatur && typeof r.daten.vorgangsdaten === 'string' && r.daten.vorgangsdaten && r.daten.vorgangsdaten !== daten.vorgangsdaten) return { http: 422, body: { ok: false, grund: 'vorgang_mit_anderen_daten_signiert' } };
     if (r.http === 200 && r.daten.ok === true && r.daten.signatur) return { http: 200, body: { ...r.daten, umgebung } };
     if (r.http === 409 || r.http === 422) return { http: r.http, body: { ok: false, grund: String(r.daten.grund || 'abgelehnt').slice(0, 60) } };
     if (r.http === 401 || r.http === 403 || r.http === 429 || r.http >= 500) return aus(false);

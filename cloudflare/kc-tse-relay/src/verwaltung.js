@@ -26,7 +26,8 @@ export function erzeugeVerwaltung({ speicher, werkzeug, verbundNeu, ladeVerbund 
   return async function verwalte(pfad, methode, request) {
     if (pfad === '/verwaltung/anbieterarten' && methode === 'GET') return { http: 200, body: { ok: true, arten: artenListe(), umgebungen: ['TEST', 'LIVE'] } };
     if (pfad === '/verwaltung/anbieter' && methode === 'GET') {
-      const k = await speicher.lade();
+      const k = await speicher.ladeFuerVerwaltung();
+      if (k.quelle === 'unlesbar') return { http: 200, body: { ok: true, quelle: 'unlesbar', speicherbar: speicher.bereit, geaendert: null, anbieter: [], zustand: [], gesamt: { verfuegbar: false, grund: 'einstellungen_unlesbar', umgebung: '', aktiv: '' } } };
       const verbund = await ladeVerbund();
       return { http: 200, body: { ok: true, quelle: k.quelle, speicherbar: speicher.bereit, geaendert: k.geaendert, anbieter: ohneGeheimnisse(k.liste), zustand: await verbund.einzelzustand(), gesamt: await verbund.zustand() } };
     }
@@ -42,16 +43,17 @@ export function erzeugeVerwaltung({ speicher, werkzeug, verbundNeu, ladeVerbund 
     const pruefen = pfad === '/verwaltung/anbieter/pruefen' && methode === 'POST';
     if (pruefen || (pfad === '/verwaltung/anbieter' && methode === 'PUT')) {
       const eingabe = await lesen(request);
-      const bisher = (await speicher.lade()).liste;
+      const geladen = await speicher.ladeFuerVerwaltung(), bisher = geladen.liste;
       const p = pruefeListe(eingabe && eingabe.anbieter, bisher);
       if (p.fehler) return { http: 400, body: { ok: false, grund: p.fehler, anbieter: p.anbieter, feld: p.feld } };
       const z = await zustaende(p.liste);
       const aktive = p.liste.filter((e) => e.aktiv);
-      const auswirkung = { aktive: aktive.length, erreichbar: z.filter((x) => x.verfuegbar).length, umgebung: aktive.length ? aktive[0].umgebung : '', ohneTse: !z.some((x) => x.verfuegbar) };
+      const auswirkung = { aktive: aktive.length, erreichbar: z.filter((x) => x.verfuegbar).length, umgebung: aktive.length ? aktive[0].umgebung : '', ohneTse: !z.some((x) => x.verfuegbar), ablageUnlesbar: geladen.quelle === 'unlesbar' || undefined };
       if (pruefen) return { http: 200, body: { ok: true, gespeichert: false, auswirkung, anbieter: ohneGeheimnisse(p.liste), zustand: z } };
       // Echtbetrieb und "kein Anbieter erreichbar" brauchen eine ausdrueckliche Bestaetigung.
       if (auswirkung.umgebung === 'LIVE' && eingabe.bestaetigeLive !== true) return { http: 409, body: { ok: false, grund: 'live_nicht_bestaetigt', auswirkung } };
       if (auswirkung.ohneTse && eingabe.bestaetigeOhneTse !== true) return { http: 409, body: { ok: false, grund: 'kein_anbieter_erreichbar', auswirkung, zustand: z } };
+      if (auswirkung.ablageUnlesbar && eingabe.bestaetigeUnlesbar !== true) return { http: 409, body: { ok: false, grund: 'einstellungen_unlesbar', auswirkung } };
       await speicher.speichere(p.liste);
       verbundNeu();
       return { http: 200, body: { ok: true, gespeichert: true, auswirkung, anbieter: ohneGeheimnisse(p.liste), zustand: z } };

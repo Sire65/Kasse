@@ -96,7 +96,8 @@ Kasse bisher nicht aus.
    **TEST**-Umgebung erzeugen. Das Secret wird nur einmal gezeigt.
 2. Auf dem eigenen PC (Node ab 20) im Ordner `cloudflare/kc-tse-relay`, mit Schlüssel, Secret und einer selbst gewählten
    Geheimzahl in den Umgebungsvariablen `FISKALY_API_KEY`, `FISKALY_API_SECRET`, `TSE_ADMIN_PIN`:
-   `node einrichten.mjs tse-anlegen` – nennt am Ende die `FISKALY_TSS_ID`.
+   `node einrichten.mjs tse-anlegen` – nennt am Ende die `FISKALY_TSS_ID`. Die PUK liegt danach in `kc-tse-einrichtung` im eigenen
+   Benutzerordner (sicher aufbewahren, nie ins Repository). Bricht der Befehl ab: einfach noch einmal starten, er setzt fort.
 3. Je Kasse, mit zusätzlich `FISKALY_TSS_ID`: `node einrichten.mjs kasse-anmelden KASSE-01`. Die Kennung muss genau der
    Kassen-ID an der Kasse entsprechen (`state.master.registerId`), sie steht später im Prüf-QR-Code.
 4. Worker: `wrangler kv namespace create TSE_KONFIG`, die id in `wrangler.toml` eintragen, die drei Geheimnisse

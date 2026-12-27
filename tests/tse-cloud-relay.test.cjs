@@ -156,7 +156,10 @@ let fehler = 0; const pruefe = (n, b, z = '') => { console.log(`${b ? '  OK  ' :
     const stamm = await p.evaluate(() => JSON.parse(localStorage.getItem('kc_tse_stamm_v1') || '{}')['nachbau-serie-0001']);
     pruefe('Kasse: Stammdaten für den Finanzamt-Export vollständig', stamm && ['signaturAlgorithmus', 'zeitformat', 'vorgangsdatenKodierung', 'publicKey', 'zertifikat', 'zertifikat2'].every((f) => !!stamm[f]) && (stamm.zertifikat + stamm.zertifikat2).length === 1700, JSON.stringify(stamm || {}).slice(0, 160));
     const bon = await p.evaluate((r) => KCTseRelay.belegAngaben(r), rec);
-    pruefe('Kasse: Bon bekommt TSE-Angaben und Prüf-QR-Code', bon && !bon.ausfall && typeof bon.qr === 'string' && bon.qr.startsWith('V0;KASSE-01;Kassenbeleg-V1;Beleg^') && bon.qr.endsWith(';PUBKEYnachbau'), bon && bon.qr);
+    // r196 (PRUEFUNG_ACHT T4): Signatur der Testumgebung ohne amtlichen QR-Code. Dieselbe Signatur ohne die Kennzeichnung „TEST“ bekommt ihn.
+    pruefe('Kasse: Bon bekommt TSE-Angaben, Testumgebung ohne Prüf-QR-Code', bon && !bon.ausfall && bon.test === true && bon.qr === null && !!bon.pruefwert, JSON.stringify(bon));
+    const echt = await p.evaluate((r) => { const k = 'kc_tse_signaturen_v1', alt = localStorage.getItem(k), s = JSON.parse(alt); delete s[r.transactionId].umgebung; localStorage.setItem(k, JSON.stringify(s)); const a = KCTseRelay.belegAngaben(r); localStorage.setItem(k, alt); return a; }, rec);
+    pruefe('Kasse: Prüf-QR-Code im Echtbetrieb', typeof echt.qr === 'string' && echt.qr.startsWith('V0;KASSE-01;Kassenbeleg-V1;Beleg^') && echt.qr.endsWith(';PUBKEYnachbau'), echt.qr);
     pruefe('Kasse: nichts offen', (await p.evaluate(() => KCTseRelay.offene().length)) === 0);
     pruefe('Kasse: Bon-Prüfkette bleibt gültig', (await p.evaluate(async () => inspectLedger(readTransactions(), 'Umsatz'))).status === 'pass');
 

@@ -6,12 +6,12 @@
   "displayVersion": "Rechner 1.0.0 · Kasse V0.31.3.6 Repair 12 · Bilderversion 3",
   "basisKasse": {
     "version": "0.31.3.6.12",
-    "betriebsBuild": "0.31.3.6-r195-bon-retten"
+    "betriebsBuild": "0.31.3.6-r196-tse-befunde"
   },
   "quellen": {
-    "pos/index.html": "f6b43077e1a59e44",
-    "pos/service-worker.js": "22e789704502cedf",
+    "pos/index.html": "169648c49d942c6e",
+    "pos/service-worker.js": "a91ba7f3e0420264",
     "pos/manifest.webmanifest": "767a46d347920e45",
-    "pos/version-manifest.json": "53bc695b82573e4b"
+    "pos/version-manifest.json": "75a0d787b6ef46cf"
   }
 }

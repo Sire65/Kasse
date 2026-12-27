@@ -19,7 +19,7 @@ export function artenListe() {
 }
 
 export function baueAnbieter(eintrag, werkzeug) {
-  const art = ANBIETERARTEN[eintrag.art];
+  const art = Object.hasOwn(ANBIETERARTEN, String(eintrag.art)) ? ANBIETERARTEN[eintrag.art] : null;
   if (!art) return null;
   return art.bauer({ umgebung: eintrag.umgebung, ...(eintrag.einstellung || {}), ...(eintrag.geheim || {}) }, werkzeug);
 }

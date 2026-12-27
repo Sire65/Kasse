@@ -1,4 +1,4 @@
-/* KC TSE-Relay (Cloud) - Feature KC-TSE-CLOUD-RELAY, Version 0.2.0, Status DEV.
+/* KC TSE-Relay (Cloud) - Feature KC-TSE-CLOUD-RELAY, Version 0.3.0, Status DEV.
  *
  * Spricht nach aussen genau die Schnittstelle, die pos/kc-tse-relay.js erwartet (bisher gedacht
  * fuer den Dienst am Mini-PC), und reicht die Signieranfrage an einen TSE-Anbieter weiter:
@@ -12,9 +12,13 @@
  * Der Dienst speichert keine Bons und keine Warteschlange. Offene Vorgaenge fuehrt die Kasse
  * selbst und fragt erneut; der Anbieter erkennt die Wiederholung an der Vorgangskennung.
  */
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 const VORGANGSART = 'Kassenbeleg-V1';
 const MAX_BODY = 8000;
+// T9: Sperre der Verwaltung nach falschen Passwoertern, je Absenderadresse. Gilt je laufender Instanz des Dienstes, ersetzt also
+// kein langes Zufallspasswort. Fuer die Kassen gibt es keine Sperre: alle Tablets am Stand haben dieselbe Adresse, ein falsch
+// eingerichtetes wuerde sonst die anderen aussperren.
+const MAX_FALSCH = 10, FALSCH_FENSTER_MS = 5 * 60000, MAX_ADRESSEN = 500;
 
 async function gleich(a, b) {
   const h = async (t) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))));
@@ -24,7 +28,8 @@ async function gleich(a, b) {
   return d === 0;
 }
 
-export function erzeugeRelay({ ladeVerbund, relayToken, verwaltungToken = '', verwalte = null, erlaubteHerkunft = '' }) {
+export function erzeugeRelay({ ladeVerbund, relayToken, verwaltungToken = '', verwalte = null, erlaubteHerkunft = '', jetzt = Date.now }) {
+  const falsch = new Map();   // Adresse -> { n, bis }
   const erlaubt = String(erlaubteHerkunft || '').split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
 
   function cors(request) {
@@ -64,7 +69,9 @@ export function erzeugeRelay({ ladeVerbund, relayToken, verwaltungToken = '', ve
     if (methode === 'OPTIONS') return new Response(null, { status: 204, headers: cors(request) });
 
     if (pfad === '/health' && methode === 'GET') {
-      const z = await (await ladeVerbund()).zustand();
+      let z;
+      try { z = await (await ladeVerbund()).zustand(); }
+      catch (e) { return antworte(request, 503, { ok: false, tseVerfuegbar: false, dienst: 'kc-tse-relay', version: VERSION, grund: 'einstellungen_unlesbar' }); }
       return antworte(request, 200, { ok: true, tseVerfuegbar: z.verfuegbar === true, warteschlangeLaenge: 0, dienst: 'kc-tse-relay', version: VERSION, anbieter: z.aktiv || '', ersatzbetrieb: z.ersatzbetrieb || undefined, umgebung: z.umgebung || '', grund: z.grund || undefined });
     }
 
@@ -73,8 +80,16 @@ export function erzeugeRelay({ ladeVerbund, relayToken, verwaltungToken = '', ve
 
     if (pfad.startsWith('/verwaltung/')) {
       // Das Passwort der Kassen oeffnet die Verwaltung nie - auch nicht, wenn beide gleich gesetzt wurden.
-      if (!verwalte || !verwaltungToken || verwaltungToken === relayToken || !(await passt(verwaltungToken)))
+      const absender = request.headers.get('CF-Connecting-IP') || 'unbekannt', f = falsch.get(absender);
+      if (f && f.bis <= jetzt()) falsch.delete(absender);
+      else if (f && f.n >= MAX_FALSCH) return antworte(request, 429, { ok: false, grund: 'zu_viele_fehlversuche' });
+      if (!verwalte || !verwaltungToken || verwaltungToken === relayToken || !(await passt(verwaltungToken))) {
+        const alt = falsch.get(absender);
+        if (!alt && falsch.size >= MAX_ADRESSEN) falsch.delete(falsch.keys().next().value);
+        falsch.set(absender, { n: (alt ? alt.n : 0) + 1, bis: jetzt() + FALSCH_FENSTER_MS });
         return antworte(request, 401, { ok: false, grund: 'nicht_autorisiert' });
+      }
+      falsch.delete(absender);
       const r = await verwalte(pfad, methode, request);
       return antworte(request, r.http, r.body);
     }
@@ -85,7 +100,9 @@ export function erzeugeRelay({ ladeVerbund, relayToken, verwaltungToken = '', ve
       if (p.fehler) return antworte(request, p.http || 400, { ok: false, grund: p.fehler });
       // Die Kasse bricht nach 2 Sekunden ab. Die Signatur soll trotzdem fertig werden, damit die
       // naechste Anfrage sie sofort bekommt - deshalb laeuft die Arbeit ueber waitUntil weiter.
-      const arbeit = (await ladeVerbund()).signiere(p.daten);
+      let verbund;
+      try { verbund = await ladeVerbund(); } catch (e) { return antworte(request, 503, { ok: false, grund: 'einstellungen_unlesbar', inWarteschlangeGestellt: false }); }
+      const arbeit = verbund.signiere(p.daten);
       if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(arbeit.catch(() => {}));
       const r = await arbeit;
       return antworte(request, r.http, r.body);

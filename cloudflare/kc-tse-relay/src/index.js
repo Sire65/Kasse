@@ -21,7 +21,7 @@ export function erzeugeBearbeiter(env, werkzeug = {}) {
     return verbund;
   }
   const verwalte = erzeugeVerwaltung({ speicher, werkzeug, ladeVerbund, verbundNeu: () => { verbund = null; } });
-  return erzeugeRelay({ ladeVerbund, relayToken: env.RELAY_TOKEN || '', verwaltungToken: env.VERWALTUNG_TOKEN || '', verwalte, erlaubteHerkunft: env.ERLAUBTE_HERKUNFT || '' });
+  return erzeugeRelay({ ladeVerbund, relayToken: env.RELAY_TOKEN || '', verwaltungToken: env.VERWALTUNG_TOKEN || '', verwalte, erlaubteHerkunft: env.ERLAUBTE_HERKUNFT || '', jetzt });
 }
 
 let bearbeiter = null;
