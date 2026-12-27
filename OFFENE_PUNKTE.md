@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 27.12.2026, Programmstand in diesem Repo: r192** (`0.31.3.6-r192-wechselgeld-einmal`; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 27.12.2026, Programmstand in diesem Repo: r193** (`0.31.3.6-r193-uebergabe-nummer`; r192 mit PR #286 eingespielt; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -58,9 +58,12 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r191: 2 Korrekturen aus der achtzehnten Prüfung (Uhr zurückgestellt: nichts zählt mehr doppelt; „Kopieren“ im PC-Manager meldet sich). Einzelheiten: `PRUEFUNG_ACHTZEHN.md`
 - [x] r191 eingespielt (PR #285, 27.12.)
 - [x] r192: Korrekturen aus der neunzehnten Prüfung (dasselbe Wechselgeld zählt nur einmal; klare Meldungen bei vollem Speicher). Einzelheiten: `PRUEFUNG_NEUNZEHN.md`
-- [ ] r192 einspielen
+- [x] r192 einspielen (PR #286, 27.12.2026)
+- [x] r193: Übergabe-Nummer für Wechselgeld, auch im Kurzcode; Money Butler behält die Kennung. Einzelheiten: `UEBERGABE_NUMMER.md`
+- [ ] r193 einspielen
+- [ ] Am Stand ansehen (r193): fünftes Kästchen „Nr.“ beim Kurzcode an der Kasse, Übergabe-Nummer auf dem QR-Beleg und dem Übergabeprotokoll
 - [ ] Am Stand ansehen (r192): Rückfrage „Ist das dasselbe Geld?“ an der Kasse, Knopf „Gleicher Betrag, aber weiteres Geld“ im PC-Manager
-- [ ] Money Butler: „erzeugen“ vergibt bei jedem Druck eine neue Übergabe-Kennung (wie der PC-Manager vor r192). Noch nicht geändert
+- [x] Money Butler: „Übergabe vorbereiten“ behält die Übergabe-Kennung, bis die Eingabe geändert wird (r193)
 - [ ] Test `ausgabe-tablet` war auf GitHub einmal rot (27.12., PR #283), nach einem Neustart ohne Änderung grün: Der Stand-PC-Dienst startete langsam, danach kam etwa 25 Sekunden nichts am Ausgabe-Tablet an. Ursache offen, hier nicht nachstellbar
 - [ ] Update-Verfahren: Kommen zwei Updates im Abstand von etwa einer Sekunde, löscht das erste den Speicher des zweiten (sehr selten; `UPDATE_UMSCHALTEN_URSACHE.md`, „Weiterer Befund“)
 - [ ] Am Stand beobachten (r190): erst das Update NACH r190 läuft mit dem neuen Verfahren – es soll in der Ruhepause ohne lange Wartezeit umschalten

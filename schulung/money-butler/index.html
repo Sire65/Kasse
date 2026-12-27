@@ -131,6 +131,7 @@
 
     <section class="actions">
       <button id="generate" class="primary">Übergabe vorbereiten</button>
+      <button type="button" id="neueUebergabe" hidden>➕ Gleicher Betrag, aber weiteres Geld</button>
       <button id="reset">Zurücksetzen</button>
     </section>
 
@@ -140,7 +141,7 @@
         <button type="button" class="section-lock" aria-expanded="false" aria-controls="money-handover-body" title="Bereich ausklappen"><span class="lock-icon" aria-hidden="true">🔒</span><span class="lock-label">Ausklappen</span></button>
       </div>
       <div class="money-section-body" id="money-handover-body" hidden>
-        <div class="handover-check"><span>Vorgang <b id="handoverType">—</b></span><span>Ziel <b id="handoverRegister">—</b></span><span>Gültig für <b id="handoverDate">—</b></span></div>
+        <div class="handover-check"><span>Vorgang <b id="handoverType">—</b></span><span>Ziel <b id="handoverRegister">—</b></span><span>Gültig für <b id="handoverDate">—</b></span><span>Übergabe-Nr. <b id="handoverNr">—</b></span></div>
         <div class="handover-summary"><span>Lose <b id="handoverLooseTotal">0,00 €</b></span><span>Rollen <b id="handoverRollTotal">0,00 €</b></span><span>Gesamt <strong id="handoverTotal">0,00 €</strong></span></div>
         <p class="handover-prompt"><strong>Wie soll die Übergabe übertragen werden?</strong></p>
         <div class="handover-methods" role="group" aria-label="Übertragungsweg wählen">
@@ -279,11 +280,12 @@
 <script src="../shared/kc-qr.js?build=0.1.0"></script>
 <script src="../shared/runtime-flags.js"></script>
 <script src="../shared/kc-bargeld-statistik.js"></script>
+<script src="../shared/kc-wechselgeld-nummer.js?build=1.0.0"></script>
 <script src="../shared/kc-geldkassette.js?build=0.2.0"></script>
 <script src="../shared/kc-cash-measure-settings.js?build=1.1.0"></script>
 <script src="../shared/kc-uebergabeprotokoll.js"></script>
 <script src="../pc-manager/kc-communication-client.js"></script>
-<script src="app.js?build=zaehlfelder-leer-20261130"></script>
+<script src="app.js?build=uebergabe-nummer-20261227"></script>
 <script src="kc-communicator-bridge.js?build=kassette-nachzaehlung-20261129"></script>
 <script src="kc-schrittfolge.js?build=1.0.0"></script>
 </body>

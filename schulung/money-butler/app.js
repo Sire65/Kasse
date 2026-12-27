@@ -263,7 +263,11 @@ async function runConnectionTests(){
 }
 el("runAllTests")?.addEventListener("click",runConnectionTests);
 
+// KC-WECHSELGELD-EINE-KENNUNG (r193, wie im PC-Manager seit r192): „Übergabe vorbereiten“ vergab bei jedem Druck eine neue Kennung - dasselbe
+// Geld konnte an der Kasse doppelt zählen. Jetzt behält die Übergabe ihre Kennung, bis die Eingabe geändert oder „weiteres Geld“ gedrückt wird.
+let moneyUebergabe=null;
 function clearTransferOutput(){
+  moneyUebergabe=null;if(el("neueUebergabe"))el("neueUebergabe").hidden=true;if(el("handoverNr"))el("handoverNr").textContent="—";
   currentPayload="";el("payload").value="";el("handoverType").textContent="—";el("handoverRegister").textContent="—";el("handoverDate").textContent="—";
   const ctx=el("qrCanvas").getContext("2d");ctx.clearRect(0,0,el("qrCanvas").width,el("qrCanvas").height);
   el("handoverOutputQr")?.setAttribute("hidden","");
@@ -499,6 +503,9 @@ if(kassettenZaehlung){
   if(ergebnis.fehler)return alert(ergebnis.fehler);
   letzteTeile=ergebnis.teile;
 }
+if(currentType!=="count")moneyUebergabe=KCWechselgeldNr.behalteKennung(moneyUebergabe,payload);
+if(el("neueUebergabe"))el("neueUebergabe").hidden=currentType==="count";
+if(el("handoverNr"))el("handoverNr").textContent=currentType==="count"?"—":KCWechselgeldNr.nummer(payload.transferId);
 const raw=JSON.stringify(payload);payload.checksum=checksum(raw);
 // Fuer die Statistik festhalten, WAS uebergeben wurde - nicht nur die Summe. Bewusst ohne
 // await: der QR-Code darf nicht darauf warten, ob der Manager-Dienst gerade erreichbar ist.
@@ -527,35 +534,27 @@ currentPayload=(currentType==="count"?"KCOUNT1:":"KCASH1:")+btoa(unescape(encode
   if(kurzcodeFeld){
     if(currentType==="count"){kurzcodeFeld.textContent="Für die Abendzählung nicht verfügbar - bitte den vollständigen Code verwenden."}
     else{
-      const typZiffer=currentType==="opening"?"1":"2";
+      // KC-WECHSELGELD-UEBERGABE-NR (r193): Aufbau und Nummer stehen in shared/kc-wechselgeld-nummer.js.
       // Der Kurzcode kann keine Stueckelung tragen. Bei der Kassette bekommt deshalb JEDE Kasse
-      // ihren eigenen Kurzcode ueber ihren eigenen Anteil - der Kassenleser bleibt unveraendert.
-      const codeFuer=(kasseZiffer,betrag)=>{
-        const betragCent=String(Math.round(betrag*100)).padStart(6,"0");
-        if(betragCent.length>6)return null;
-        const ziffern=typZiffer+kasseZiffer+betragCent;
-        let quersumme=0;for(let i=0;i<ziffern.length;i++)quersumme+=Number(ziffern[i])*(i+2);
-        return `${typZiffer}-${kasseZiffer}-${betragCent}-${quersumme%10}`;
-      };
+      // ihren eigenen Kurzcode ueber ihren eigenen Anteil.
+      const zuHoch="Betrag zu hoch für den Kurzcode (über 9.999,99 Euro) - bitte den vollständigen Code verwenden.";
       if(istKassette()){
-        const eins=codeFuer("1",letzteTeile["KASSE-01"].total),zwei=codeFuer("2",letzteTeile["KASSE-02"].total);
-        kurzcodeFeld.textContent=eins&&zwei
-          ?`Kasse 1: ${eins}    Kasse 2: ${zwei}`
-          :"Betrag zu hoch für den Kurzcode (über 9.999,99 Euro) - bitte den vollständigen Code verwenden.";
+        const [eins,zwei]=["1","2"].map(z=>KCWechselgeldNr.kurzcode(currentType,z,letzteTeile["KASSE-0"+z].total,payload.transferId));
+        kurzcodeFeld.textContent=eins&&zwei?`Kasse 1: ${eins}    Kasse 2: ${zwei}`:zuHoch;
       }else{
         // Die Ziffer kommt aus der Kassen-ID (KASSE-03 -> "3"). Laesst sie sich nicht
         // ableiten, wird KEIN Kurzcode ausgegeben - frueher wurde daraus stillschweigend
         // eine andere Kasse, und das Geld waere falsch gebucht worden.
         const ziffer=(el("register").value.match(/^KASSE-0([1-8])$/)||[])[1];
-        const code=ziffer?codeFuer(ziffer,c.total):null;
         kurzcodeFeld.textContent=!ziffer
           ?`Für ${el("register").value} gibt es keinen Kurzcode - bitte den QR-Code oder die Datei verwenden.`
-          :(code||"Betrag zu hoch für den Kurzcode (über 9.999,99 Euro) - bitte den vollständigen Code verwenden.");
+          :(KCWechselgeldNr.kurzcode(currentType,ziffer,c.total,payload.transferId)||zuHoch);
       }
     }
   }
   zeichneProtokoll(payload,c);
 };
+if(el("neueUebergabe"))el("neueUebergabe").onclick=()=>{clearTransferOutput();el("note").dispatchEvent(new Event("change",{bubbles:true}));el("generate").focus()};   // „change“: der Ablauf (kc-schrittfolge.js) beginnt neu
 el("reset").onclick=()=>{document.querySelectorAll("[data-value],[data-roll-value]").forEach(n=>n.value="");document.querySelectorAll("[data-weigh-grams]").forEach(n=>{n.value="";updateWeighRow(n)});el("effectiveDate").value="";el("note").value="";updateCountDateHint();updateTotal();clearTransferOutput()};
 el("print").onclick=()=>{if(!currentPayload)return alert("Zuerst QR-Code erzeugen.");window.print()};
 el("copy").onclick=async()=>{if(!currentPayload)return alert("Zuerst QR-Code erzeugen.");await navigator.clipboard.writeText(currentPayload);alert("Code kopiert.")};
@@ -600,7 +599,7 @@ function zeichneProtokoll(payload,gesamt){
     <div class="protokoll-kopf">
       <div>
         <h3>Übergabeprotokoll ${kassette?"Geldkassette":"Bargeld"}</h3>
-        <p>Vorgang: ${payload.type==="opening"?"Anfangsbestand":payload.type==="topup"?"Nachfüllung":"Abendzählung"} &nbsp;·&nbsp; Gültig für: ${displayBusinessDate(payload.effectiveDate)}${kassette?"":` &nbsp;·&nbsp; Ziel: ${payload.registerId}`}</p>
+        <p>Vorgang: ${payload.type==="opening"?"Anfangsbestand":payload.type==="topup"?"Nachfüllung":"Abendzählung"} &nbsp;·&nbsp; Gültig für: ${displayBusinessDate(payload.effectiveDate)}${payload.type==="count"?"":` &nbsp;·&nbsp; Übergabe-Nr.: ${KCWechselgeldNr.nummer(payload.transferId)}`}${kassette?"":` &nbsp;·&nbsp; Ziel: ${payload.registerId}`}</p>
       </div>
       <div class="protokoll-qr">
         <canvas id="protokollQrCanvas" width="230" height="230" aria-label="QR-Code mit dem vollständigen Protokollinhalt"></canvas>
