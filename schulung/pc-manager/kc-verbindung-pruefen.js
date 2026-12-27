@@ -163,6 +163,15 @@
 
   // Die Kassenadressen stammen aus der Markttag-Einrichtung. Sie werden hier angezeigt, damit
   // niemand eine falsch abgeschriebene Adresse verwendet. Seit KS-01 bleiben Schluessel und Ports ueber Neustarts gleich.
+  // KC-VERBINDUNG-KOPIEREN-RUECKMELDUNG (0.2.1, r191, achtzehnte Prüfung): „Kopieren“ sagte nie, ob es geklappt hat. Sperrt der Browser die
+  // Zwischenablage, geht es über das markierte Feld; klappt auch das nicht, bleibt die Adresse markiert und der Knopf sagt, was zu tun ist.
+  async function kopiere(knopf) {
+    const feld = knopf.previousElementSibling; let ok = false;
+    try { await navigator.clipboard.writeText(feld.value); ok = true; }
+    catch (e) { feld.focus(); feld.select(); try { ok = document.execCommand('copy') === true; } catch (x) { ok = false; } }
+    knopf.textContent = ok ? 'Kopiert ✓' : 'Bitte Strg+C drücken';
+    clearTimeout(knopf._vbZurueck); knopf._vbZurueck = setTimeout(() => { knopf.textContent = 'Kopieren'; }, ok ? 2500 : 8000);
+  }
   async function zeigeAdressen() {
     const ziel = el('vbAdressen');
     if (!ziel) return;
@@ -173,9 +182,10 @@
         const adresse = `http://127.0.0.1:${location.port || 8090}/pos/index.html?kcPort=${k.port}&kcToken=${k.token}&kcRegisterId=${k.id}`;
         return `<div class="vb-adresse"><strong>${esc(k.name || k.id)}</strong>
           <input type="text" readonly value="${esc(adresse)}" onclick="this.select()">
-          <button type="button" onclick="navigator.clipboard?.writeText(this.previousElementSibling.value)">Kopieren</button>
+          <button type="button" data-vb-kopieren>Kopieren</button>
           <a href="${esc(adresse)}" target="_blank">\u00d6ffnen</a></div>`;
       }).join('') : '<p class="vb-hinweis">Keine Kassendaten gefunden.</p>';
+      ziel.querySelectorAll('[data-vb-kopieren]').forEach((b) => b.addEventListener('click', () => kopiere(b)));
     } catch (e) {
       ziel.innerHTML = `<p class="vb-hinweis">Die Kassenadressen konnten nicht gelesen werden.
         Sie stehen auf der \u00dcbersichtsseite, die beim Start erzeugt wird

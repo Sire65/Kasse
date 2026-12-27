@@ -466,3 +466,5 @@ jobs:
         run: node tests/pruefung-siebzehn.test.cjs
       - name: Update schaltet ohne Hänger um (r190)
         run: node tests/r190-update-ohne-haenger.test.cjs
+      - name: Korrekturen aus der achtzehnten Prüfung (r191)
+        run: node tests/pruefung-achtzehn.test.cjs

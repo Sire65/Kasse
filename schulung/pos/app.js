@@ -4850,13 +4850,31 @@ function drawRealQr(canvas,text){
 function kcAbschlussGrenze(c){return (c?.periodEnd&&String(c.periodEnd)<=String(c.createdAt)?c.periodEnd:c?.createdAt)||null}
 function kcAbdeckungLesen(){try{const o=JSON.parse(localStorage.getItem("kc_abschluss_abdeckung_v1")||"{}");return o&&typeof o==="object"&&!Array.isArray(o)?o:{}}catch(e){return {}}}
 function kcBonVon(t){const n=Number(t?.bonNumber??t?.bon);return Number.isInteger(n)&&n>0?n:null}
-function kcAbdeckungAus(s){
+function kcAbdeckungAus(s,grenze=null){
   const bons=[...new Set((s.tx||[]).map(kcBonVon).filter(n=>n!==null))].sort((a,b)=>a-b),bereiche=[];
   bons.forEach(n=>{const l=bereiche[bereiche.length-1];if(l&&n===l[1]+1)l[1]=n;else bereiche.push([n,n])});
   const ids=(liste,feld)=>(liste||[]).map(x=>x&&x[feld]).filter(Boolean);
   // KC-ABSCHLUSS-UHR-GUTSCHEIN (r180, elfte Prüfung): auch Gutscheinverkäufe (gs), Gutschein-Stornos (gx) und Spenden (sp) merken -
   // sie hatten keine Abdeckung und zählten nach dem Zurückstellen der Uhr im nächsten Abschluss noch einmal.
-  return {v:1,bons:bereiche,tx:(s.tx||[]).filter(t=>kcBonVon(t)===null).map(t=>t.transactionId).filter(Boolean),wg:ids(s.movements,"transferId"),en:ids(s.withdrawals,"withdrawalId"),tg:ids(s.tips,"id"),gs:(s.voucherIssuedIds||[]).map(String),gx:(s.voucherCancelledIds||[]).map(String),sp:ids(s.donations,"id")};
+  return {v:1,bons:bereiche,tx:(s.tx||[]).filter(t=>kcBonVon(t)===null).map(t=>t.transactionId).filter(Boolean),wg:ids(s.movements,"transferId"),en:ids(s.withdrawals,"withdrawalId"),tg:ids(s.tips,"id"),gs:(s.voucherIssuedIds||[]).map(String),gx:(s.voucherCancelledIds||[]).map(String),sp:ids(s.donations,"id"),nach:grenze?kcNachGrenze(s,grenze):{}};
+}
+// KC-ABSCHLUSS-UHR-VORGEGANGEN (r191, achtzehnte Prüfung): Ging die Geräteuhr vor und wurde sie zwischen zwei Verkäufen zurückgestellt,
+// enthält der Abschluss Vorgänge mit einer Uhrzeit NACH seiner eigenen Grenze. Im nächsten Abschluss lagen sie wieder "nach dem letzten
+// Abschluss" und zählten ein zweites Mal. Der Abschluss merkt sich deshalb genau diese Vorgänge über ihre eindeutige Kennung (nie über
+// die Bonnummer - die kann nach einem Zurücksetzen neu beginnen). Bei richtig gehender Uhr ist die Liste leer und alles wie bisher.
+const KC_NACH_FELD={tx:"transactionId",wg:"transferId",en:"withdrawalId",tg:"id",gs:"code",gx:"code",sp:"id"};
+function kcNachGrenze(s,grenze){
+  const spaeter=(liste,art,zeit)=>(liste||[]).filter(x=>x&&x[KC_NACH_FELD[art]]&&String(zeit(x)||"")>grenze).map(x=>String(x[KC_NACH_FELD[art]])),o={};
+  const gut=ids=>{const m=new Set((ids||[]).map(String));return m.size?(window.KCGutschein?.alle?.()||[]).filter(g=>g&&m.has(String(g.code))):[]};
+  const alle={tx:spaeter(s.tx,"tx",t=>t.time),wg:spaeter(s.movements,"wg",m=>m.importedAt||m.time),en:spaeter(s.withdrawals,"en",w=>w.time),tg:spaeter(s.tips,"tg",t=>t.time),
+    gs:spaeter(gut(s.voucherIssuedIds),"gs",g=>g.issuedAt),gx:spaeter(gut(s.voucherCancelledIds),"gx",g=>g.cancelledAt),sp:spaeter(s.donations,"sp",d=>d.time)};
+  Object.keys(alle).forEach(k=>{if(alle[k].length)o[k]=alle[k]});return o;
+}
+// Liefert null (Normalfall) oder die Prüfung "steckt dieser Vorgang schon in einem früheren Abschluss?"
+function kcSchonAbgeschlossen(alle){
+  const abd=kcAbdeckungLesen(),mengen={};let n=0;
+  alle.forEach(c=>{const nach=abd[c.closingId]?.nach;if(nach&&typeof nach==="object")Object.keys(KC_NACH_FELD).forEach(k=>(Array.isArray(nach[k])?nach[k]:[]).forEach(id=>{(mengen[k]=mengen[k]||new Set()).add(String(id));n++}))});
+  return n?(art,rec)=>!!mengen[art]?.has(String(rec?.[KC_NACH_FELD[art]]??"")):null;
 }
 function kcAbdeckungSpeichern(closingId,abdeckung){
   try{const o=kcAbdeckungLesen();o[closingId]=abdeckung;localStorage.setItem("kc_abschluss_abdeckung_v1",JSON.stringify(o));return true}
@@ -4919,9 +4937,11 @@ function closingSnapshot(endAt=null){
   const startAt=(prior?.periodEnd&&String(prior.periodEnd)<=String(prior.createdAt)?prior.periodEnd:prior?.createdAt)||null;
   // KC-ABSCHLUSS-UHRZEIT (r146, M7): siehe kcUhrKonflikt - im Normalfall null, dann alles wie bisher (ab = startAt)
   let konflikt=null;try{konflikt=kcUhrKonflikt(safeArray(CLOSING_KEY).filter(c=>c.registerId===state.master.registerId),prior,startAt,new Date().toISOString())}catch(e){konflikt=null}
+  // KC-ABSCHLUSS-UHR-VORGEGANGEN (r191): im Normalfall null
+  let schonZu=null;try{schonZu=kcSchonAbgeschlossen(safeArray(CLOSING_KEY).filter(c=>c.registerId===state.master.registerId))}catch(e){schonZu=null}
   const ab=konflikt?konflikt.neueGrenze:startAt;
   const inRange=time=>(!ab||String(time)>ab)&&(!endAt||String(time)<=endAt);
-  const drin=(art,rec,time)=>inRange(time)&&!(konflikt&&konflikt.abgedeckt(art,rec,time));
+  const drin=(art,rec,time)=>inRange(time)&&!(konflikt&&konflikt.abgedeckt(art,rec,time))&&!(schonZu&&schonZu(art,rec));
   const tx=readTransactions().filter(t=>(!t.registerId||t.registerId===state.master.registerId)&&drin("tx",t,t.time));
   const movements=kcWechselgeldListe().filter(m=>m.registerId===state.master.registerId&&drin("wg",m,m.importedAt||m.time));
   const withdrawals=safeArray(WITHDRAWAL_KEY).filter(m=>m.registerId===state.master.registerId&&!m.training&&drin("en",m,m.time));
@@ -5174,7 +5194,7 @@ function createClosing(opts={}){
   try{localStorage.setItem(CLOSING_KEY,JSON.stringify(closings))}
   catch(err){if(!(err&&(err.name==="QuotaExceededError"||err.name==="NS_ERROR_DOM_QUOTA_REACHED"||err.code===22||err.code===1014)))throw err;throw new Error("Der Speicher dieses Tablets ist voll. Es ist nichts verloren – bitte den Kassenwart holen (Speicher freigeben) und den Abschluss dann noch einmal machen.")}
   // KC-ABSCHLUSS-UHRZEIT (r146, M7): uhrunabhängig merken, was dieser Abschluss enthält (Zusatz - der Abschluss scheitert nie daran)
-  try{kcAbdeckungSpeichern(closingId,kcAbdeckungAus(s))}catch(err){console.error("Abschluss-Abdeckung",err)}
+  try{kcAbdeckungSpeichern(closingId,kcAbdeckungAus(s,kcAbschlussGrenze(payload)))}catch(err){console.error("Abschluss-Abdeckung",err)}
   if(kcSchaden.length)kcSchadenErledigt(kcSchaden);   // steht jetzt dauerhaft im Abschluss; die Kopie der Daten bleibt aufgehoben
   el("closingPayload").value=code;
   try{drawRealQr(el("closingQrCanvas"),code);el("closingQrCanvas").classList.add("ready")}catch(err){setSystemHint(`Abschluss gespeichert, QR nicht darstellbar: ${err.message}`,"warn")}
