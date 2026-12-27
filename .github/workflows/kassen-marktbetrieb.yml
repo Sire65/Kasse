@@ -464,3 +464,5 @@ jobs:
         run: node tests/kasse-korb-zoom.test.cjs
       - name: Korrekturen aus der siebzehnten Prüfung (r189)
         run: node tests/pruefung-siebzehn.test.cjs
+      - name: Update schaltet ohne Hänger um (r190)
+        run: node tests/r190-update-ohne-haenger.test.cjs

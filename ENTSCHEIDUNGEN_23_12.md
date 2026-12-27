@@ -79,6 +79,8 @@ Die Rechnung selbst ist unverändert (siehe `MANAGER_UMSATZ_WIE_KASSE.md`).
 - Der erste Wechsel von einem Stand vor r176 auf r176 läuft noch nach dem alten Muster (der alte Stand kennt das neue Verfahren nicht). Ab r176 gilt das neue Verfahren.
 - Ist ein zweites Fenster derselben Kasse offen und mitten im Bon, wartet das Update, bis auch dort der Bon leer ist.
 
+- r190: Das Umschalten blieb selten fünf Minuten liegen, behoben mit `kc-update-atomar.js` 1.1.0 (`UPDATE_UMSCHALTEN_URSACHE.md`).
+
 **Test:** `tests/r176-update-atomar.test.cjs` (echter Service-Worker, Kasse und Schulungskasse, sieben Abläufe).
 **Gegenprobe:** Mit einer fehlenden Datei im neuen Stand bleibt der alte Stand vollständig aktiv; mit offenem Bon wird nicht umgeschaltet.
 

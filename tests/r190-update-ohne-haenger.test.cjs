@@ -1,0 +1,117 @@
+/* r190 (27.12.2026) – KC-UPDATE-OHNE-HAENGER: Das Umschalten auf ein Update bleibt nicht mehr fünf Minuten liegen.
+   Ursache und Messung: UPDATE_UMSCHALTEN_URSACHE.md.  Aufruf: node tests/r190-update-ohne-haenger.test.cjs
+   Mit echtem Service-Worker im Browser, Kasse und Schulungskasse. Die Seite schickt rund um die Bitte dicht an dicht Anfragen – so
+   trifft eine davon den Augenblick, in dem der Browser den alten Service-Worker beendet.
+   H1 Acht Wechsel unter diesen Anfragen: jeder in höchstens 5 Sekunden.
+   H2 Keine angehaltene Anfrage geht verloren, danach ist fetch wieder das ursprüngliche.
+   H3 Sagt der Service-Worker ab (zweites Fenster), geht es sofort weiter.
+   H4 Bleibt der Wechsel aus (hängende Anfrage), geht es nach höchstens 3 Sekunden weiter.
+   H5 Ein Wechsel vor wechselAbwarten() wird nicht verpasst.
+   Gegenprobe (nur Anzeige, kein Fehler): dieselben Wechsel ohne das Anhalten – dort bleibt in der Regel einer hängen. */
+'use strict';
+const fs = require('fs'), path = require('path'), http = require('http');
+const W = path.join(__dirname, '..'), RUNDEN = 8;
+const lies = (d) => fs.readFileSync(path.join(W, d), 'utf8');
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+let f = 0, n = 0;
+const pr = (name, b, z = '') => { n++; console.log(`${b ? '  OK  ' : 'FEHLER'}  ${name}${z !== '' ? '  [' + z + ']' : ''}`); if (!b) f++; };
+const ende = () => { console.log(`\n${n - f}/${n} bestanden${f ? `, ${f} FEHLER` : ''}`); process.exit(f ? 1 : 0); };
+setTimeout(() => { console.log('FEHLER  Zeitlimit (8 min) überschritten'); process.exit(1); }, 480000).unref();
+const HALTEN = 'const frei = anfragenHalten();';
+
+async function umgebung(b, seite, ohneHalten) {
+  const lage = { stand: 0 };
+  const server = http.createServer((q, r) => {
+    const url = q.url.split('?')[0], p = path.join(W, decodeURIComponent(url), url.endsWith('/') ? 'index.html' : '');
+    const text = (t, s) => { r.writeHead(200, { 'Content-Type': t, 'Cache-Control': 'no-store' }); r.end(s); };
+    if (/\/kc-sync-master-data$/.test(url)) return text('application/json', '{"vorhanden":false}');
+    if (/\/haengt$/.test(url)) return undefined;                                   // antwortet nie
+    if (/\/echo$/.test(url)) return text('text/plain', q.url.split('?')[1] || '');
+    if (/\/service-worker\.js$/.test(url)) return text('text/javascript', fs.readFileSync(p, 'utf8').replace('./styles.css?', `./styles.css?test=${lage.stand}&`));
+    if (ohneHalten && /\/kc-update-atomar\.js$/.test(url)) return text('text/javascript', fs.readFileSync(p, 'utf8').replace(HALTEN, 'const frei = () => {};'));
+    fs.readFile(p, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': T[path.extname(p)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); r.end(d); });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const basis = `http://127.0.0.1:${server.address().port}/`;
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, timezoneId: 'Europe/Berlin' });
+  await ctx.route('**/*', (q) => (q.request().url().startsWith(basis) ? q.continue() : q.abort())); await ctx.routeWebSocket(/.*/, (ws) => ws.close());
+  await ctx.addInitScript(() => { if (!localStorage.getItem('kc_master_v040')) localStorage.setItem('kc_master_v040', JSON.stringify({ registerId: 'KASSE-01', pinLockEnabled: false })); });
+  const oeffnen = async () => {
+    const p = await ctx.newPage(); p.on('dialog', (d) => d.accept().catch(() => {}));
+    await p.goto(`${basis}${seite}/index.html`);
+    await p.waitForFunction(() => navigator.serviceWorker.controller && window.KCUpdateAtomar && window.KCProgrammVersion, null, { timeout: 60000 });
+    await p.waitForTimeout(1500);
+    // Die Kasse soll hier nicht von selbst umschalten oder neu laden – der Test bittet selbst.
+    await p.evaluate(() => { KCProgrammVersion.neuLadenAnfordern = () => true; });
+    return p;
+  };
+  // Neuen Stand laden, bis er vollständig wartet.
+  const bereit = async (p) => {
+    // Erst wenn der vorige Wechsel ganz fertig ist (alter Speicher aufgeräumt): „activate“ läuft rund 1 s nach dem Wechsel und löscht jeden
+    // anderen Speicher – auch den eines Standes, der in dieser Sekunde schon lädt (UPDATE_UMSCHALTEN_URSACHE.md, „Weiterer Befund“).
+    await p.evaluate(async () => { const bis = Date.now() + 15000; for (;;) { const r = await navigator.serviceWorker.getRegistration(), k = (await caches.keys()).filter((n) => /^kc-(bildrechner|schulung)-/.test(n)); if ((r.active && r.active.state === 'activated' && !r.installing && (r.waiting || k.length === 1)) || Date.now() > bis) return; await new Promise((x) => setTimeout(x, 50)); } });
+    lage.stand++;
+    await p.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
+    const da = await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(), bis = Date.now() + 60000; while (!(r.waiting && !r.installing) && Date.now() < bis) await new Promise((x) => setTimeout(x, 50)); return !!r.waiting && !r.installing; });
+    if (!da) throw new Error('neuer Stand wurde nicht fertig geladen');
+  };
+  const zu = async () => { await ctx.close().catch(() => {}); server.closeAllConnections(); server.close(); };
+  return { oeffnen, bereit, zu };
+}
+
+// Bitte um das Umschalten, davor und danach alle 1 ms eine Anfrage. Ergebnis: Dauer bis zum Wechsel (null = nicht in grenze ms).
+const wechsel = (p, grenze) => p.evaluate(async (grenze) => {
+  const w = (ms) => new Promise((r) => setTimeout(r, ms)), echt = window.fetch, antworten = [];
+  let da = 0; const t0 = performance.now(); let nr = 0, laeuft = true;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { da = performance.now(); }, { once: true });
+  const schicken = (async () => { while (laeuft && nr < 120) { const i = ++nr; antworten.push(fetch('echo?' + i).then((a) => a.text()).then((t) => t === String(i), () => false)); await w(1); } })();
+  await w(5);
+  const antwort = await KCUpdateAtomar.umschalten();
+  while (!da && performance.now() - t0 < grenze) await w(10);
+  laeuft = false; await schicken;
+  const ok = da ? (await Promise.all(antworten)).filter(Boolean).length : -1;
+  return { antwort, ms: da ? Math.round(da - t0) : null, gesendet: nr, ok, fetchZurueck: window.fetch === echt };
+}, grenze);
+
+(async () => {
+  for (const d of ['pos', 'schulung/pos']) {
+    const u = lies(d + '/kc-update-atomar.js');
+    pr(`${d}: kc-update-atomar.js 1.1.0 hält Anfragen beim Umschalten an (KC-UPDATE-OHNE-HAENGER)`, u.includes("version: '1.1.0'") && u.includes(HALTEN) && u.includes('KC-UPDATE-OHNE-HAENGER') && ['index.html', 'service-worker.js'].every((x) => lies(`${d}/${x}`).includes('kc-update-atomar.js?build=1.1.0')));
+  }
+  pr('Bilderrechner lädt dieselbe Fassung', ['index.html', 'service-worker.js'].every((x) => lies('rechner/' + x).includes('kc-update-atomar.js?build=1.1.0')));
+  pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/r190-update-ohne-haenger.test.cjs'));
+  let pw; try { pw = require('playwright'); } catch (e) { console.log('  Browser-Teil übersprungen: Playwright fehlt'); return ende(); }
+  const b = await pw.chromium.launch({ args: ['--no-proxy-server'] });
+  try {
+    for (const seite of ['pos', 'schulung/pos']) {
+      console.log(`— ${seite} —`);
+      const u = await umgebung(b, seite, false), p = await u.oeffnen(), e = [];
+      for (let i = 0; i < RUNDEN; i++) { await u.bereit(p); const r = await wechsel(p, 5000); e.push(r); if (r.ms === null) break; }
+      pr(`${seite}: H1 ${RUNDEN} Wechsel unter dichten Anfragen, jeder in höchstens 5 Sekunden`, e.length === RUNDEN && e.every((r) => r.antwort === 'umgeschaltet' && r.ms !== null), e.map((r) => r.ms).join(', ') + ' ms');
+      pr(`${seite}: H2 keine angehaltene Anfrage verloren, fetch danach wieder das ursprüngliche`, e.every((r) => r.ok === r.gesendet && r.fetchZurueck), e.map((r) => `${r.ok}/${r.gesendet}`).join(', '));
+
+      await u.bereit(p);
+      const h5 = await p.evaluate(async () => { const a = await KCUpdateAtomar.umschalten(); await new Promise((r) => setTimeout(r, 2500)); const t = performance.now(); return { a, w: await KCUpdateAtomar.wechselAbwarten(1500), ms: Math.round(performance.now() - t) }; });
+      pr(`${seite}: H5 ein schon geschehener Wechsel wird nicht verpasst`, h5.a === 'umgeschaltet' && h5.w === true && h5.ms < 500, JSON.stringify(h5));
+
+      const p2 = await u.oeffnen(); await u.bereit(p);
+      const h3 = await p.evaluate(async () => { const echt = window.fetch, a = await KCUpdateAtomar.umschalten(); return { a, zurueck: window.fetch === echt, haelt: KCUpdateAtomar.status().haelt }; });
+      pr(`${seite}: H3 Absage wegen zweitem Fenster – Anfragen laufen sofort weiter`, h3.a === 'wartet' && h3.zurueck && !h3.haelt, JSON.stringify(h3));
+      await p2.close();
+
+      const h4 = await p.evaluate(async () => {
+        const echt = window.fetch; echt('haengt').catch(() => {}); await new Promise((r) => setTimeout(r, 300));
+        const t = performance.now(), a = await KCUpdateAtomar.umschalten(), angehalten = window.fetch !== echt;
+        const text = await fetch('echo?weiter').then((x) => x.text()); return { a, angehalten, text, ms: Math.round(performance.now() - t), zurueck: window.fetch === echt };
+      });
+      pr(`${seite}: H4 Wechsel bleibt aus – Anfragen laufen nach höchstens 3 Sekunden weiter`, h4.a === 'umgeschaltet' && h4.angehalten && h4.text === 'weiter' && h4.ms >= 2500 && h4.ms < 4500 && h4.zurueck, JSON.stringify(h4));
+      await u.zu();
+    }
+    const g = await umgebung(b, 'pos', true), p = await g.oeffnen(); let haengt = 0, i = 0;
+    while (i < RUNDEN && !haengt) { i++; await g.bereit(p); const r = await wechsel(p, 5000); if (r.antwort === 'umgeschaltet' && r.ms === null) haengt = i; }
+    console.log(`  Gegenprobe ohne das Anhalten: ${haengt ? `Wechsel ${haengt} blieb hängen – der Test trifft den Fall` : `kein Hänger in ${RUNDEN} Wechseln (kommt vor, hängt vom Augenblick ab)`}`);
+    await g.zu();
+  } catch (e) { pr('Ablauf ohne Abbruch', false, String(e && e.stack || e).slice(0, 400)); }
+  finally { await b.close(); }
+  ende();
+})();
