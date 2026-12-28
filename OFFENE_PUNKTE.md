@@ -109,7 +109,7 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [ ] Fernseher-Präsentation und Ausweise: Einverständnis der Mitglieder für die Fotos klären
 - [ ] Kassen-Prüfung (CI) auf zehn gleichzeitige Jobs verteilt, Zweig `claude/kassen-tests-aufteilen` (KC-KASSE-TESTS-PARALLEL). Neue Tests in den kürzesten Job eintragen; `tests/ci-aufteilung.test.cjs` achtet auf vergessene und doppelte Tests
 - [ ] r198: „Geld angekommen“ wird nur noch einmal gemeldet (KC-WECHSELGELD-PUSH-EINMAL). Einzelheiten: `R198_AENDERUNGEN.md`
-- [ ] r198: Migration `20261228_kc_wechselgeld_push_einmal.sql` einspielen (Doppelschutz im Communicator)
+- [x] r198: Migration `20261228_kc_wechselgeld_push_einmal.sql` eingespielt, 28.12. (Doppelschutz im Communicator)
 
 ## 2. Fehler, gefunden am 22.12.
 

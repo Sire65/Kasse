@@ -24,12 +24,13 @@ Betroffen war nur die Meldung. Die Buchung an der Kasse hat einen eigenen Schutz
 
 ## Grenzen
 
-- Ohne die Migration kann ein zweiter PC Bestätigungen der letzten 24 Stunden noch einmal melden.
+- Der dauerhafte Schutz gilt für Meldungen ab dem 28.12.2026. Früher verschickte kennt der Communicator nur unter alten Schlüsseln;
+  ein PC-Manager vor r198 kann die alten Bestätigungen deshalb noch ein einziges Mal melden.
 - War länger als 24 Stunden kein PC-Manager offen, entfällt die Push-Meldung. Die Bestätigung selbst bleibt im PC-Manager sichtbar.
 
 ## Definition of Done
 
 - [x] Test `tests/money-butler-push-dedup.test.cjs`: frischer Browser, verspäteter Eingang, gleichzeitige Takte, Wiederholung nach Fehler
 - [x] Schulungs-PC-Manager gleich
-- [ ] Migration eingespielt
+- [x] Migration eingespielt (28.12.2026)
 - [ ] Zu Hause geöffnet: keine alten Meldungen mehr
