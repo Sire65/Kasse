@@ -15,7 +15,7 @@
 const NAME_VERWALTUNG = 'Verwaltung';        // Knopf + Überschrift, pc-manager/kc-admin-center.js
 const NAME_HAUPTROLLE = 'Hauptverwalter';    // Seite „…-Zugang“, pc-manager/index.html (Notfallzugang)
 // ======================================================================================================
-const STAND = '22.12.2026';
+const STAND = '28.12.2026';
 const HANDBUCH_VERSION = 'Version 1.1';
 
 const fs = require('fs'), path = require('path');

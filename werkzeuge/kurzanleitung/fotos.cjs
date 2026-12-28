@@ -235,7 +235,7 @@ const SZENEN = {
     await foto(p, 'rg-loeschen', '#kcGegebenLoeschen', { pad: 4 });
     await foto(p, 'rg-rechnung', '[data-ka="rechnung"]', { pad: 3 });
     await foto(p, 'rg-beleg', '#kcBeleg', { pad: 3 });
-    for (const [n, w] of [['pfeil', '#kcZahlenZurueckTaste'], ['bondruck', '#kcZahlenEbene #printBonBtn, #printBonBtn'], ['trinkgeld', '#tipBtn'], ['aufrunden', '#roundUpBtn'], ['stimmt', '#exactCashBtn'], ['bar', '#payBtn'], ['ec', '#cardBtn'], ['konto', '#accountChargeBtn']]) await foto(p, 'rg-kn-' + n, w, { pad: 4 });
+    for (const [n, w] of [['pfeil', '#kcZahlenZurueckTaste'], ['bondruck', '#kcZahlenEbene #printBonBtn, #printBonBtn'], ['trinkgeld', '#tipBtn'], ['aufrunden', '#roundUpBtn'], ['stimmt', '#exactCashBtn'], ['bar', '#payBtn'], ['konto', '#accountChargeBtn']]) await foto(p, 'rg-kn-' + n, w, { pad: 4 });
     await klick(p, '#roundUpBtn', 500);
     await foto(p, 'aufrunden', dlg, { pad: 0 });
     await zu(p); o.pruefe(); await o.ctx.close();
