@@ -69,7 +69,7 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r195 eingespielt (PR #289, 27.12.)
 - [x] r196 eingespielt (PR #290, 27.12.)
 - [x] r197: lückenlose Protokolle (M19), TSE-Signaturliste in der IndexedDB, Reklamation mit Bons der anderen Kasse, Nummernänderung überall, Verwaltungscode lesbar, Kurzanleitung neu. Einzelheiten: `R197_AENDERUNGEN.md`
-- [x] r197: 7 Korrekturen aus der zwanzigsten Prüfung (Einlesen der `.kcpos`-Datei, Nummernänderung, Lieferanten-Zuordnung), mit Dauertest. Einzelheiten: `PRUEFUNG_ZWANZIG.md`
+- [x] r197: 8 Korrekturen aus der zwanzigsten Prüfung (Einlesen der `.kcpos`-Datei, Nummernänderung, Lieferanten-Zuordnung), mit Dauertest. Einzelheiten: `PRUEFUNG_ZWANZIG.md`
 - [ ] r197 einspielen (zuerst Stand-PC, dann Kassen)
 - [ ] Am Stand prüfen (r197): die drei Punkte am Ende von `R197_AENDERUNGEN.md`
 - [ ] Entscheiden: Wie lange wird das Änderungsprotokoll aufbewahrt? Bis dahin wird nichts gelöscht (mit Steuerberater abstimmen)

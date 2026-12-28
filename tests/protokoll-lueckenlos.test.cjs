@@ -75,7 +75,9 @@ function kette(id, anzahl) { let v = 'ANFANG'; const e = []; for (let nr = 1; nr
   });
   p('304 Einträge auf einmal: fortlaufend nummeriert, Kette stimmt', r.bis === r.vor + 304 && r.wartend === 0 && r.pr.ok === true && r.e.every((e, i) => e.nr === r.vor + i + 1) && r.e[303].metadata.details === 'Nr 299', [r.vor, r.bis, r.wartend, r.pr]);
   p('Artikel: nur der geänderte Preis mit vorher und nachher', JSON.stringify([r.e[0].before, r.e[0].after]) === '[{"price":3},{"price":3.5}]', r.e[0]);
-  p('kein Name, keine PIN, kein Schlüssel im Protokoll; Kennung steht drin', !/Zacharias|zacharias|Erika|1234|9999|geheim/.test(r.roh) && /^B-[0-9A-F]{10}$/.test(r.e[0].actor) && r.e[1].after.rushMode === true, r.e[1]);
+  // Prüfsummen und Zufallskennungen enthalten zufällig auch einmal „1234“ oder „9999“ – sie zählen nicht als Inhalt.
+  const ohneZufall = r.roh.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{64}/g, '#');
+  p('kein Name, keine PIN, kein Schlüssel im Protokoll; Kennung steht drin', !/Zacharias|zacharias|Erika|1234|9999|geheim/.test(ohneZufall) && /^B-[0-9A-F]{10}$/.test(r.e[0].actor) && r.e[1].after.rushMode === true, r.e[1]);
   p('sehr große Änderung: gekürzt mit Feldnamen, passt in eine Meldung', r.e[3].after.gekuerzt === true && r.e[3].after.felder.includes('feld7') && r.max < 7000, r.max);
   const voll = await s.evaluate(async () => {
     const o = Storage.prototype.setItem; let warf = false; const meldung = []; const m = KCMessageCore.add; KCMessageCore.add = function (t) { meldung.push(t); return m.apply(this, arguments); };

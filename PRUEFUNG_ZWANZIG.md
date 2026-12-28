@@ -24,8 +24,10 @@ Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederda
 | 5 | PC-Manager, Ausgabegefäße | Nach einer Nummernänderung legte jeder Start die alte Nummer wieder an | Es wird die heutige Nummer verwendet |
 | 6 | Kasse, Ausverkauft | Nach einer Nummernänderung wurde die Feuerzangenbowle nicht mehr mit vorgeschlagen, wenn Glühwein rot ausverkauft ist (gesperrt war sie trotzdem) | Der Vorschlag kennt die heutige Nummer |
 | 7 | PC-Manager, stiller Stammdaten-Versand | Die alte Ausverkauft-Sperre blieb länger stehen als nötig | Auch dieser Versand meldet „gesendet“ |
+| 8 | PC-Manager, Zeiterfassung | Meldete sich mit einer anderen Versionsnummer, als geladen wurde (falscher Versionshinweis). Neu in r197 | Kennung und Versionsliste angeglichen |
 
-Dazu ein veralteter Test angepasst (`pruefung-fuenf-manager-speichern`); das Programm war dort richtig.
+Dazu zwei Tests berichtigt, das Programm war dort richtig: `pruefung-fuenf-manager-speichern` (veraltet) und `protokoll-lueckenlos`
+(suchte die Test-PIN auch in zufälligen Prüfsummen und war deshalb manchmal rot).
 Dauertest: `tests/pruefung-zwanzig.test.cjs`.
 
 ## Grenzen
