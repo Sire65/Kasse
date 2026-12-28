@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 28.12.2026, Programmstand in diesem Repo: r197** (`0.31.3.6-r197-protokoll`, noch nicht eingespielt; r196 mit PR #290 eingespielt; r195 mit PR #289 eingespielt; r194 mit PR #288 eingespielt; r193 mit PR #287 eingespielt; r192 mit PR #286 eingespielt; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 28.12.2026, Programmstand in diesem Repo: r197** (`0.31.3.6-r197-protokoll`, eingespielt mit PR #291; r196 mit PR #290 eingespielt; r195 mit PR #289 eingespielt; r194 mit PR #288 eingespielt; r193 mit PR #287 eingespielt; r192 mit PR #286 eingespielt; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -70,7 +70,7 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r196 eingespielt (PR #290, 27.12.)
 - [x] r197: lückenlose Protokolle (M19), TSE-Signaturliste in der IndexedDB, Reklamation mit Bons der anderen Kasse, Nummernänderung überall, Verwaltungscode lesbar, Kurzanleitung neu. Einzelheiten: `R197_AENDERUNGEN.md`
 - [x] r197: 8 Korrekturen aus der zwanzigsten Prüfung (Einlesen der `.kcpos`-Datei, Nummernänderung, Lieferanten-Zuordnung), mit Dauertest. Einzelheiten: `PRUEFUNG_ZWANZIG.md`
-- [ ] r197 einspielen (zuerst Stand-PC, dann Kassen)
+- [x] r197 eingespielt (PR #291, 28.12.2026)
 - [ ] Am Stand prüfen (r197): die drei Punkte am Ende von `R197_AENDERUNGEN.md`
 - [ ] Entscheiden: Wie lange wird das Änderungsprotokoll aufbewahrt? Bis dahin wird nichts gelöscht (mit Steuerberater abstimmen)
 - [x] (r196) PC-Manager auf stark ausgelastetem PC: Direkt nach dem Öffnen wurde ein ungültiger Happy-Hour-Preis ohne Warnung gespeichert. Ursache: Speichern ging, bevor alle Prüfungen geladen waren. Jetzt kommt bis dahin der Hinweis „wird noch geladen“ (KC-PCM-ERST-FERTIG-LADEN)
