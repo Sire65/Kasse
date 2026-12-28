@@ -33,4 +33,4 @@ Betroffen war nur die Meldung. Die Buchung an der Kasse hat einen eigenen Schutz
 - [x] Test `tests/money-butler-push-dedup.test.cjs`: frischer Browser, verspäteter Eingang, gleichzeitige Takte, Wiederholung nach Fehler
 - [x] Schulungs-PC-Manager gleich
 - [x] Migration eingespielt (28.12.2026)
-- [ ] Zu Hause geöffnet: keine alten Meldungen mehr
+- [x] Zu Hause geöffnet: keine alten Meldungen mehr (28.12.2026)
