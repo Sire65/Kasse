@@ -2675,8 +2675,15 @@ renderBusinessYear();
       const row=document.createElement("div");row.className="code-field-row";
       label.parentNode.insertBefore(row,label);row.appendChild(label);
       const btn=document.createElement("button");btn.type="button";btn.className="code-create-btn";btn.textContent=cfg.label;
-      btn.addEventListener("click",()=>{input.value=cfg.kind==="article"?makeArticleCode():randomDigits(6);input.dispatchEvent(new Event("input",{bubbles:true}));input.focus();/* KC-PRUEFUNG-ELF-REST: der Knopf gab keine Meldung. Ein Code in einem verdeckten Feld wird nicht in die Meldezeile geschrieben. */if(cfg.kind==="article")kcmMeldung(`Neuer Code „${input.value}“ ist eingetragen. Er gilt erst nach dem Speichern des Artikels.`,"info");else kcmMeldung(`Ein neuer zufälliger sechsstelliger Code steht jetzt im Feld${input.type==="password"?" (verdeckt, hier nicht lesbar)":""}. Wer den Code später braucht, tippt stattdessen einen eigenen ein.`,"info");});
+      btn.addEventListener("click",()=>{input.value=cfg.kind==="article"?makeArticleCode():randomDigits(6);input.dispatchEvent(new Event("input",{bubbles:true}));input.focus();/* KC-PRUEFUNG-ELF-REST: der Knopf gab keine Meldung. Ein Code in einem verdeckten Feld wird nicht in die Meldezeile geschrieben. */if(cfg.kind==="article")kcmMeldung(`Neuer Code „${input.value}“ ist eingetragen. Er gilt erst nach dem Speichern des Artikels.`,"info");else kcmMeldung(`Ein neuer zufälliger sechsstelliger Code steht jetzt im Feld${input.type==="password"?" (verdeckt; „Anzeigen“ macht ihn lesbar)":""}. Wer den Code später braucht, tippt stattdessen einen eigenen ein.`,"info");});
       row.appendChild(btn);
+      // KC-VERWALTUNGSCODE-LESBAR (r197): ein erzeugter Code war im verdeckten Feld nirgends zu lesen. Nach 30 Sekunden wieder verdeckt.
+      if(input.type==="password"){
+        row.style.gridTemplateColumns="minmax(0,1fr) auto auto";
+        const zeig=document.createElement("button");let uhr=null;zeig.type="button";zeig.className="code-create-btn";
+        const stelle=offen=>{clearTimeout(uhr);input.type=offen?"text":"password";input.autocomplete="off";zeig.textContent=offen?"Verdecken":"Anzeigen";zeig.setAttribute("aria-pressed",String(offen));if(offen)uhr=setTimeout(()=>stelle(false),30000)};
+        zeig.addEventListener("click",()=>stelle(input.type==="password"));stelle(false);row.appendChild(zeig);
+      }
     });
   }
   function markRequired(){
