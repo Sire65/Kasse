@@ -418,7 +418,7 @@ const SZENEN = {
       total: posten.reduce((s, i) => s + i.qty * i.unitPrice, 0), due: posten.reduce((s, i) => s + i.qty * i.unitPrice, 0), items: posten });
     const gericht = await p.evaluate(() => Object.fromEntries(['grot', 'gweiss', 'gruenkohl'].map(id => { const a = PRODUCTS.find(x => x.id === id); return [id, { key: a.id, id: a.id, name: a.name, qty: 1, unitPrice: a.price, price: a.price, deposit: 0, category: a.category }]; })));
     const bons = [fremd('K02-000041', '2026-12-11T14:02:00.000Z', [{ ...gericht.grot, qty: 2 }]), fremd('K02-000040', '2026-12-11T13:55:00.000Z', [gericht.gruenkohl, gericht.gweiss])];
-    await o.ctx.route('**/kc-sync-bon-auskunft', r => r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ bons, stand: bons.map(b => ({ id: b.transactionId, bekannt: true, storniert: false, unklar: false, ansprueche: [] })), kassen: [{ registerId: 'KASSE-02', zuletztGehoertVorSek: 4 }] }) }));
+    await o.ctx.route('**/kc-sync-bon-auskunft*', r => r.fulfill({ contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }, body: JSON.stringify({ bons, stand: bons.map(b => ({ id: b.transactionId, bekannt: true, storniert: false, unklar: false, ansprueche: [] })), kassen: [{ registerId: 'KASSE-02', zuletztGehoertVorSek: 4 }] }) }));
     await lege(p, 'Glühwein rot', 'Grünkohl', 'Feuerzangenbowle');
     await foto(p, 'sum-lupe', '#kcKorbZoomBtn', { pad: 5 });
     await klick(p, '#kcKorbZoomBtn', 900); await foto(p, 'haupt-lupe', null); await klick(p, '#kcKorbZoomBtn', 700);

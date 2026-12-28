@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 27.12.2026, Programmstand in diesem Repo: r196** (`0.31.3.6-r196-tse-befunde`; r195 mit PR #289 eingespielt; r194 mit PR #288 eingespielt; r193 mit PR #287 eingespielt; r192 mit PR #286 eingespielt; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 28.12.2026, Programmstand in diesem Repo: r197** (`0.31.3.6-r197-protokoll`, noch nicht eingespielt; r196 mit PR #290 eingespielt; r195 mit PR #289 eingespielt; r194 mit PR #288 eingespielt; r193 mit PR #287 eingespielt; r192 mit PR #286 eingespielt; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -67,7 +67,11 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r195: offener Bon übersteht das Neuladen (`KASSE_BON_RETTEN.md`); PC-Manager erinnert nach 7 Tagen an die Vollsicherung (KC-PCM-SICHERUNG-ERINNERUNG); Artikelseite passt ab 900 px (KC-ARTIKELSEITE-BREITE); zwei Updates kurz nacheinander (KC-UPDATE-DOPPELT)
 - [x] (r195) PC-Manager: Kam die Meldung „Schlüssel abgelaufen“ verspätet an, wurde der Datenbank-Schlüssel ein zweites Mal erneuert (KC-PCM-ERNEUERUNG-EINMAL)
 - [x] r195 eingespielt (PR #289, 27.12.)
-- [ ] r196 einspielen
+- [x] r196 eingespielt (PR #290, 27.12.)
+- [x] r197: lückenlose Protokolle (M19), TSE-Signaturliste in der IndexedDB, Reklamation mit Bons der anderen Kasse, Nummernänderung überall, Verwaltungscode lesbar, Kurzanleitung neu. Einzelheiten: `R197_AENDERUNGEN.md`
+- [ ] r197 einspielen (zuerst Stand-PC, dann Kassen)
+- [ ] Am Stand prüfen (r197): die drei Punkte am Ende von `R197_AENDERUNGEN.md`
+- [ ] Entscheiden: Wie lange wird das Änderungsprotokoll aufbewahrt? Bis dahin wird nichts gelöscht (mit Steuerberater abstimmen)
 - [x] (r196) PC-Manager auf stark ausgelastetem PC: Direkt nach dem Öffnen wurde ein ungültiger Happy-Hour-Preis ohne Warnung gespeichert. Ursache: Speichern ging, bevor alle Prüfungen geladen waren. Jetzt kommt bis dahin der Hinweis „wird noch geladen“ (KC-PCM-ERST-FERTIG-LADEN)
 - [ ] Am Stand prüfen (r195): Artikel in den Bon, Seite neu laden – der Bon ist wieder da; kassieren, neu laden – der Bon ist leer
 - [ ] Am Handy ansehen (r194): Money Butler – Anmeldung, Kopfzeile und Vorgang-Knöpfe ohne seitliches Schieben
@@ -85,11 +89,11 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [ ] Am Stand prüfen (r181): geplante Preisänderung anlegen und löschen; Artikelnummer ändern und an der Kasse verkaufen; Warengruppe mit neuer Nummer an der Kasse (halbe Portion); Menge 100 an der Kasse (Rückfrage)
 - [ ] Entscheiden: Empfängergruppen der Nachrichten und TV-Aufträge in die Vollsicherung? (bewusst draußen: Mitgliedsbezug bzw. Freischaltcode, die Sicherung ist Klartext)
 - [ ] Entscheiden (steuerlich): Personal- und Helfer-Bons in `businesscases.csv` des Finanzamt-Exports
-- [ ] Nummernänderung eines Artikels: Zeilen in der Vereinsdatenbank unter der alten Nummer (Lieferant, Ausgabegefäße, Artikelinfo, Etiketten) und Kombis/Favoriten auf anderen Geräten ziehen nicht mit
+- [x] (r197) Nummernänderung eines Artikels: Vereinsdatenbank, Ausverkauft-Liste, Kombis, Angebote und Favoriten der Kassen ziehen mit (KC-NUMMERNWECHSEL-UEBERALL)
 - [ ] Am Stand prüfen (r180): Schulungskasse öffnen, danach echte Kasse – muss echte Bons buchen; Helfer-Bon mit Glasrückgabe (muss abgelehnt werden)
 - [ ] Tablets, die vor r180 die Schulungskasse geöffnet hatten: einmal `pos/index.html?schulung=0` öffnen, Trainingsmodus ausschalten
-- [ ] Offen aus der elften Prüfung (`PRUEFUNG_ELF.md`, „Nicht behoben“): geplante Preisänderung löschen, X-Bericht der Schulungskasse, fehlende Ablagen in der Vollsicherung, Knöpfe ohne Meldung
-- [ ] Update-Test `r176-update-atomar` hängt an Wartezeiten (auf dem Prüfrechner gelegentlich rot); auf das Ereignis des Umschaltens warten lassen (r194: die Suche nach dem Update ist abgesichert, die übrigen festen Wartezeiten bleiben offen)
+- [x] Offen aus der elften Prüfung: am 28.12. durchgesehen. Preisänderung löschen, X-Bericht, Ablagen und Meldungen waren schon mit r181 behoben, Nummernänderung und Verwaltungscode sind es mit r197. Übrig sind nur Entscheidungen und Handgriffe (hier einzeln aufgeführt)
+- [x] (r197) Update-Test `r176-update-atomar` wartet auf Ereignisse statt auf feste Zeiten
 - [ ] Am Stand prüfen (r179): Bon mit Erstattungszeile über SONDER → PERSONAL buchen (muss abgelehnt werden)
 - [x] Tests mit festem Port 47502: bleiben so. Die Tests prüfen den Port, den Kasse und PC-Manager fest benutzen; auf GitHub laufen sie nacheinander
 - [ ] Am Stand prüfen (r178): Bon mit Gutschein-Anteil reklamieren; reklamierten Bon stornieren (muss abgelehnt werden); Artikel einer Kombi löschen – Kombi fehlt an der Kasse
@@ -151,12 +155,12 @@ Mit dem Steuerberater ist noch nichts geklärt. Die folgenden Punkte stammen aus
 ## 5. Noch zu bauen
 
 - [ ] H7: Gutscheinverkauf und Wechselgeld-Einlage als eigene Buchung – Betreiber 22.12.: bauen, zuerst kurzes Konzept. Konzept liegt vor (`KONZEPT_H7_M19.md`), Fragen 1 und 2 offen
-- [ ] M19: lückenlose Protokolle – Betreiber 22.12.: bauen, zuerst kurzes Konzept. Konzept liegt vor (`KONZEPT_H7_M19.md`), Fragen 3 und 4 offen
+- [x] M19: lückenlose Protokolle (r197). Nur die Aufbewahrungsfrist ist offen (Abschnitt 1)
 - [x] Signierung von Storno, Reklamation, Trinkgeld und Entnahme vorbereitet (r170). Nur mit Nachbau geprüft, nicht mit echter TSE
-- [ ] Vor dem Echtbetrieb mit TSE: Signaturliste vom localStorage in die IndexedDB
+- [x] (r197) Signaturliste der TSE vom localStorage in die IndexedDB
 - [x] (r195) Artikelseite im PC-Manager bei 1280 px Fensterbreite 25 px zu breit
-- [ ] Kurzanleitung als PDF neu bauen (Entnahmegrund „Bank / Tresor“ und „EC-Taste ausgeblendet“ stehen schon im Text)
-- [ ] Reklamation mit Bon: Bons der anderen Kasse sind nicht wählbar (nur die Bons auf dem eigenen Tablet). Ohne Bon gilt weiter der heutige Normalpreis
+- [x] (r197) Kurzanleitung als PDF neu gebaut
+- [x] (r197) Reklamation mit Bons der anderen Kasse (KC-REKLAMATION-ANDERE-KASSE)
 - [ ] N20, Teil Regel 3: Ausgabegefäß-Modul umhüllt den Rezept-Kern (Architekturentscheidung)
 - [x] Statistik im PC-Manager: Bedienung am Tablet – Wechsel der Warengruppe, Hänger, Bon-Speicherung (r171, `KASSE_HAENGER_MESSUNG.md`)
 - [ ] Club-App zeigt die Bedienung am Tablet noch nicht (anderes Repo)

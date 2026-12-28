@@ -1,6 +1,6 @@
 # Kurzkonzepte H7 und M19 (r196, 27.12.2026)
 
-Status: **Vorschlag, noch nichts gebaut.** Je Punkt braucht es eine Entscheidung des Betreibers, H7 zusätzlich den Steuerberater.
+Status 28.12.2026: **M19 ist gebaut (r197, `R197_AENDERUNGEN.md`).** H7 ist ein Vorschlag und wartet auf den Steuerberater.
 
 ## H7: Gutscheinverkauf und Wechselgeld-Einlage als eigene Buchung
 
@@ -20,7 +20,7 @@ Status: **Vorschlag, noch nichts gebaut.** Je Punkt braucht es eine Entscheidung
 
 ## M19: Lückenlose Protokolle
 
-**Heute:** Das Verwaltungsprotokoll der Kasse behält die letzten 2.000 Einträge, das Änderungsprotokoll 5.000, der Audit-Core 10.000.
+**Vor r197:** Das Verwaltungsprotokoll der Kasse behält die letzten 2.000 Einträge, das Änderungsprotokoll 5.000, der Audit-Core 10.000.
 Ältere fallen ohne Hinweis weg. Fehlende oder geänderte Einträge sind nicht erkennbar.
 
 **Vorschlag**
@@ -32,10 +32,11 @@ Status: **Vorschlag, noch nichts gebaut.** Je Punkt braucht es eine Entscheidung
 
 **Grenze:** Wer vollen Zugriff auf das Gerät hat, kann alles löschen. Erkennbar wird das nur, wenn der PC-Manager die Einträge schon hatte.
 
-**Zu klären**
-3. Betreiber: Wie lange aufbewahren? Vorschlag: 10 Jahre im PC-Manager und in der Vollsicherung, mit Steuerberater abstimmen.
-4. Betreiber: Dürfen Namen der Bediener so lange im Protokoll stehen, oder nur eine Kennung?
+**Entschieden (Betreiber, 28.12.2026)**
+3. Aufbewahrung: noch offen. Bis zur Entscheidung löscht weder die Kasse noch der PC-Manager etwas. Der Vorschlag „auslagern und löschen“
+   ist deshalb nicht gebaut.
+4. Bediener: nur eine Kennung, kein Name.
 
 ## Reihenfolge
 
-Zuerst M19 (keine Steuerfrage), dann H7 nach der Antwort des Steuerberaters.
+M19 ist erledigt. H7 folgt nach der Antwort des Steuerberaters.
