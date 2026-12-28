@@ -35,7 +35,9 @@
   function istAusverkauft(p) {
     if (!p) return false;
     if (ausverkauftIds.has(p.id)) return true;
-    if ((BESTEHT_AUS[p.id] || []).some((id) => ausverkauftIds.has(id))) return true;
+    // r197 (KC-NUMMERNWECHSEL-UEBERALL): auch nach einer Nummernänderung von Artikel oder Grundlage.
+    const heute = (id) => global.kcHeutigeNummer?.(id) ?? id;
+    if (Object.entries(BESTEHT_AUS).some(([id, aus]) => heute(id) === p.id && aus.some((g) => ausverkauftIds.has(g) || ausverkauftIds.has(heute(g))))) return true;
     // Pakete: ausverkauft, wenn IRGENDEINE Zutat ausverkauft ist - man kann das Paket sonst
     // nicht mehr vollständig zusammenstellen.
     if (Array.isArray(p.componentIds)) return p.componentIds.some((id) => ausverkauftIds.has(id));
@@ -292,7 +294,9 @@
       if (!gefunden.some((p) => p.id === artikel.id)) gefunden.unshift(artikel);
       // Feste Zusatz-Verknuepfung (siehe ZUSATZ_VERKNUEPFUNGEN oben) - unabhaengig von der
       // Namenssuche, genau wie beim ausloesenden Artikel selbst.
-      (ZUSATZ_VERKNUEPFUNGEN[artikel.id] || []).forEach((verknuepfteId) => {
+      // 1.0.8 (zwanzigste Prüfung): auch nach einer Nummernänderung im PC-Manager.
+      const heute = (id) => global.kcHeutigeNummer?.(id) ?? id;
+      Object.entries(ZUSATZ_VERKNUEPFUNGEN).filter(([id]) => heute(id) === artikel.id).flatMap(([, ids]) => ids.map(heute)).forEach((verknuepfteId) => {
         if (gefunden.some((p) => p.id === verknuepfteId)) return;
         const p = verkaufsartikel().find((x) => x.id === verknuepfteId);
         if (p) gefunden.push(p);

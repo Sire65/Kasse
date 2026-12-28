@@ -29,7 +29,7 @@ NODE_PATH=/opt/node-tools/node_modules node werkzeuge/kurzanleitung/fotos.cjs ha
 NODE_PATH=/opt/node-tools/node_modules node werkzeuge/kurzanleitung/bauen.cjs
 ```
 
-Szenen: `haupt schritte rueckgeld sammel sonder info mehr fenster1 fenster2 parken gutscheinteil neu neu2 training fuellung`.
+Szenen: `haupt schritte rueckgeld sammel sonder info mehr fenster1 bonwahl fenster2 parken gutscheinteil neu neu2 training fuellung`.
 
 `fotos.cjs` meldet am Ende unter „PROBLEME“, wenn ein Bild nicht entstanden ist – dann hat sich an der Kasse
 etwas geändert, und die Szene muss angepasst werden. `bauen.cjs` bricht ab, wenn ein Bild fehlt.

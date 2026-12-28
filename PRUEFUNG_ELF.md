@@ -83,10 +83,8 @@ Tests: `tests/pruefung-elf-rest-kasse.test.cjs`, `tests/pruefung-elf-rest-manage
 
 - Nicht in der Vollsicherung (bewusst, zu entscheiden): Empfängergruppen der Nachrichten (Mitgliedsbezug) und TV-Aufträge
   (Freischaltcode). Die Sicherung ist Klartext.
-- Nummernänderung eines Artikels: Zeilen in der Vereinsdatenbank unter der alten Nummer (Lieferant, Ausgabegefäße, Artikelinfo,
-  Etiketten), Kombis und Favoriten auf anderen Geräten und die Ausverkauft-Liste ziehen nicht mit. Artikel mit Rezept lassen sich
-  nicht umnummerieren.
-- „Code erstellen“ beim Verwaltungscode: Das Feld ist ein Passwortfeld, der erzeugte Code ist nicht lesbar. Die Meldung sagt das.
+- Nummernänderung eines Artikels: behoben mit r197 (`R197_AENDERUNGEN.md`). Artikel mit Rezept lassen sich weiter nicht umnummerieren.
+- „Code erstellen“ beim Verwaltungscode: behoben mit r197, „Anzeigen“ macht den Code lesbar.
 - Tablets, die vor r180 die Schulungskasse geöffnet hatten, einmal mit `pos/index.html?schulung=0` öffnen und den
   Trainingsmodus ausschalten.
 - Personal- und Helfer-Bons stehen im Finanzamt-Export in `lines.csv`, aber nicht in `businesscases.csv` (steuerliche Frage).

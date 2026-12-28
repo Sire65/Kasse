@@ -21,6 +21,8 @@
  * reklamiert) lässt sich nicht antippen. Ohne Bon bleibt der bisherige Weg (heutiger Normalpreis oder ½-Preis).
  * Gerechnet wird in app.js (kcReklamationBons, kcReklamationBonZeilen).
  *
+ * 0.5.0 (r197, KC-REKLAMATION-ANDERE-KASSE): Die Bon-Liste zeigt auch die Bons der anderen Kassen (vom Kassen-PC geholt, mit
+ *     Kassenname). Kassen-PC weg = klare Meldung statt leerer Liste. Rechnen und Vormerken: kc-reklamation-fremd.js und app.js.
  * 0.4.2 (r179, Prüfung 10): Bon-Liste je Durchlauf nur einmal holen (träge bei mehreren Tausend Bons).
  * 0.4.1 (r178, Prüfung 9):
  *  K3 KC-REKLAMATION-GUTSCHEIN-NICHT-BAR (Entscheidung Betreiber 23.12.2026: „Gutschein-Anteil nicht bar erstatten“): Am gewählten Bon,
@@ -54,8 +56,22 @@
   const uhr = (t) => { try { return new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
   function bonWaehlen(id) {
     const b = bons().find((x) => x.id === id); if (!b) return;
-    bonWahl = { id: b.id, bon: b.bon, time: b.time, due: b.due, gutscheinCents: b.gutscheinCents || 0, erstattbarCents: b.erstattbarCents || 0 }; bonListeOffen = false; bonAuswahl.clear(); auswahl.clear();
+    bonWahl = { id: b.id, bon: b.bon, kasse: b.kasse || '', time: b.time, due: b.due, gutscheinCents: b.gutscheinCents || 0, erstattbarCents: b.erstattbarCents || 0 }; bonListeOffen = false; bonAuswahl.clear(); auswahl.clear();
     zeichneSchritt1(true);
+  }
+  // KC-REKLAMATION-ANDERE-KASSE: Zustand der Abfrage am Kassen-PC: '' | 'laedt' | 'ok' | 'offline' | 'uebung'
+  let fremdStand = '', fremdNr = 0;
+  async function fremdeLaden() {
+    const F = global.KCReklamationFremd; if (!F) return;
+    const nr = ++fremdNr; fremdStand = 'laedt';
+    const r = await F.laden({ nummer: bonSuche, ids: bons().filter((b) => !b.kasse).slice(0, 40).map((b) => b.id) });
+    if (nr !== fremdNr) return;   // inzwischen neu gesucht
+    fremdStand = r; bonsMerker = null;
+    if (ebene && bonListeOffen && schritt === 1) {
+      const feld = $('#kcRekBonSuche', ebene), wert = feld ? feld.value : null, fokus = feld && document.activeElement === feld;
+      zeichneBonListe();
+      const neu = $('#kcRekBonSuche', ebene); if (neu && wert !== null) { neu.value = wert; if (fokus) neu.focus(); }
+    }
   }
   function ohneBon() { bonWahl = null; bonListeOffen = false; bonAuswahl.clear(); zeichneSchritt1(true); }
 
@@ -152,6 +168,7 @@
 .kc-rek-bons button b{font-size:17px}.kc-rek-bons button span{font-weight:800;font-size:17px}
 .kc-rek-bons button small{grid-column:1 / -1;color:#475569;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kc-rek-bons button:disabled{opacity:.55;cursor:not-allowed}
+.kc-rek-fremdkopf{margin:12px 0 0;font-size:17px;font-weight:900}
 .kc-rek-bonsuche{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .kc-rek-bonsuche input{min-height:44px;width:180px;padding:0 10px;border:2px solid #334155;border-radius:10px;font-size:16px}
 .kc-rek-k-aktion{font-size:12px;font-weight:800;color:#9a3412}
@@ -181,13 +198,13 @@
     // KC-REKLAMATION-BON-SUCHE (r178, Prüfung 9, K6): Eingabetaste im Feld „Bonnummer“ sucht (vorher passierte nichts).
     ebene.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Enter' || !ev.target || ev.target.id !== 'kcRekBonSuche') return;
-      ev.preventDefault(); bonSuche = (ev.target.value || '').trim(); zeichneSchritt1(true);
+      ev.preventDefault(); bonSuche = (ev.target.value || '').trim(); fremdeLaden(); zeichneSchritt1(true);
     });
     ebene.addEventListener('click', (ev) => {
       const bw = ev.target.closest('[data-rek-bon]'); if (bw) { bonWaehlen(bw.dataset.rekBon); return; }
       const ba = ev.target.closest('[data-rek-bonaktion]'); if (ba) {
-        if (ba.dataset.rekBonaktion === 'liste') { bonListeOffen = true; bonSuche = ''; zeichneSchritt1(true); }
-        else if (ba.dataset.rekBonaktion === 'suchen') { bonSuche = (($('#kcRekBonSuche', ebene) || {}).value || '').trim(); zeichneSchritt1(true); }
+        if (ba.dataset.rekBonaktion === 'liste') { bonListeOffen = true; bonSuche = ''; fremdeLaden(); zeichneSchritt1(true); }
+        else if (ba.dataset.rekBonaktion === 'suchen') { bonSuche = (($('#kcRekBonSuche', ebene) || {}).value || '').trim(); fremdeLaden(); zeichneSchritt1(true); }
         else if (ba.dataset.rekBonaktion === 'zurueck') { bonListeOffen = false; zeichneSchritt1(true); }
         else ohneBon();
         return;
@@ -261,7 +278,7 @@
   }
   function oeffnen() {
     try { if (global.KCZahlZoom) global.KCZahlZoom.schliesse(); } catch (e) { /* */ }   // Geldzählen endet hier (Artikel wieder da)
-    bauen(); schritt = 1; grund = null; auswahl.clear(); bonWahl = null; bonListeOffen = false; bonSuche = ''; bonAuswahl.clear();
+    bauen(); schritt = 1; grund = null; auswahl.clear(); bonWahl = null; bonListeOffen = false; bonSuche = ''; fremdStand = ''; bonAuswahl.clear();
     const gr = kategorien(); gruppe = gr[0] || null;
     const ausBon = ausBonUebernehmen();
     if (ausBon && gr.includes(ausBon)) gruppe = ausBon;
@@ -315,7 +332,7 @@
   }
   // KC-REKLAMATION-BON-PREIS: Zeile über den Artikeln – Bon wählen oder gewählten Bon zeigen.
   function bonZeileHtml() {
-    if (bonWahl) return `<div class="kc-rek-bonzeile gewaehlt" data-rek-bonzeile="gewaehlt"><b>🧾 Bon ${esc(bonNr(bonWahl))}</b><small>${esc(uhr(bonWahl.time))} Uhr · ${geld(bonWahl.due)} · erstattet wird der bezahlte Preis</small><button type="button" data-rek-bonaktion="liste">Anderer Bon</button><button type="button" data-rek-bonaktion="ohne">Ohne Bon</button>${gutscheinHinweis(bonWahl)}</div>`;
+    if (bonWahl) return `<div class="kc-rek-bonzeile gewaehlt" data-rek-bonzeile="gewaehlt"><b>🧾 Bon ${esc(bonNr(bonWahl))}${bonWahl.kasse ? ` · ${esc(bonWahl.kasse)}` : ''}</b><small>${esc(uhr(bonWahl.time))} Uhr · ${geld(bonWahl.due)} · erstattet wird der bezahlte Preis</small><button type="button" data-rek-bonaktion="liste">Anderer Bon</button><button type="button" data-rek-bonaktion="ohne">Ohne Bon</button>${gutscheinHinweis(bonWahl)}</div>`;
     return '<div class="kc-rek-bonzeile" data-rek-bonzeile="ohne"><button type="button" class="haupt" data-rek-bonaktion="liste">🧾 Bon des Kunden wählen</button><small>Mit Bon wird genau der bezahlte Preis erstattet (auch Happy Hour, Aktion, Rabatt). Ohne Bon gilt der heutige Normalpreis.</small></div>';
   }
   // KC-REKLAMATION-GUTSCHEIN-NICHT-BAR (r178, K3): Hinweis am Bon – was mit Gutschein bezahlt wurde, geht nicht bar zurück.
@@ -329,14 +346,28 @@
     $('.kc-rek-titel', ebene).textContent = 'Reklamation · Bon des Kunden wählen';
     // K6 (r178): verglichen werden die Ziffern der Bonnummer – so findet „1“ auch den Übungsbon „T-000001“.
     const alle = bons(), n = ziffern(bonSuche), ueb = uebung();
-    const liste = (bonSuche ? alle.filter((b) => (n && ziffern(b.bon).padStart(6, '0') === n.padStart(6, '0')) || String(b.bon).toLowerCase() === bonSuche.toLowerCase()) : alle.slice(0, 40));
+    const passt = (b) => (n && ziffern(b.bon).padStart(6, '0') === n.padStart(6, '0')) || String(b.bon).toLowerCase() === bonSuche.toLowerCase();
+    const eigene = alle.filter((b) => !b.kasse), fremde = alle.filter((b) => b.kasse);
+    const liste = (bonSuche ? eigene.filter(passt) : eigene.slice(0, 40)), listeFremd = (bonSuche ? fremde.filter(passt) : fremde.slice(0, 40));
+    const zeile = (b) => {
+      const offen = b.zeilen.reduce((s, z) => s + z.offen, 0);
+      return `<button type="button" data-rek-bon="${esc(b.id)}"${b.kasse ? ' data-rek-fremd' : ''} ${offen ? '' : 'disabled'}><b>Bon ${esc(bonNr(b))}</b><span>${b.kasse ? `${esc(b.kasse)} · ` : ''}${esc(uhr(b.time))} Uhr</span><span>${geld(b.due)}</span><small>${offen ? '' : 'schon reklamiert · '}${b.gutscheinCents > 0 ? (b.erstattbarCents > 0 ? `mit Gutschein bezahlt: ${geld(b.gutscheinCents / 100)} – nicht bar · ` : 'mit Gutschein bezahlt – keine Barerstattung · ') : ''}${esc(b.zeilen.map((z) => `${z.gekauft} × ${z.name}`).join(', '))}</small></button>`;
+    };
     $('.kc-rek-inhalt', ebene).innerHTML = '<div class="kc-rek-s1"><div class="kc-rek-bonsuche"><button type="button" data-rek-bonaktion="zurueck">← Zurück zu den Artikeln</button>' +
       `<input type="text" id="kcRekBonSuche" inputmode="${ueb ? 'text' : 'numeric'}" enterkeyhint="search" maxlength="40" placeholder="${ueb ? 'Bonnummer, z. B. T-000001 oder 1' : 'Bonnummer'}" value="${esc(bonSuche)}" aria-label="Bonnummer"><button type="button" data-rek-bonaktion="suchen">Suchen</button></div>` +
-      '<div class="kc-rek-bons">' + (liste.map((b) => {
-        const offen = b.zeilen.reduce((s, z) => s + z.offen, 0);
-        return `<button type="button" data-rek-bon="${esc(b.id)}" ${offen ? '' : 'disabled'}><b>Bon ${esc(bonNr(b))}</b><span>${esc(uhr(b.time))} Uhr</span><span>${geld(b.due)}</span><small>${offen ? '' : 'schon reklamiert · '}${b.gutscheinCents > 0 ? (b.erstattbarCents > 0 ? `mit Gutschein bezahlt: ${geld(b.gutscheinCents / 100)} – nicht bar · ` : 'mit Gutschein bezahlt – keine Barerstattung · ') : ''}${esc(b.zeilen.map((z) => `${z.gekauft} × ${z.name}`).join(', '))}</small></button>`;
-      }).join('') || `<p class="kc-rek-leer">${bonSuche ? 'Dieser Bon wurde an dieser Kasse nicht gefunden (anderer Bon, andere Kasse oder storniert).' : 'An dieser Kasse gibt es noch keinen Bon mit reklamierbaren Artikeln.'}</p>`) +
-      '</div><p class="kc-rek-hinweis">Gezeigt werden die letzten 40 Bons dieser Kasse. Ältere über die Bonnummer suchen. Bons der anderen Kasse bitte dort reklamieren.</p></div>';
+      '<div class="kc-rek-bons">' + (liste.map(zeile).join('') || `<p class="kc-rek-leer">${bonSuche ? 'Dieser Bon wurde an dieser Kasse nicht gefunden (anderer Bon, andere Kasse oder storniert).' : 'An dieser Kasse gibt es noch keinen Bon mit reklamierbaren Artikeln.'}</p>`) +
+      fremdHtml(listeFremd, zeile) +
+      '</div><p class="kc-rek-hinweis">Gezeigt werden die letzten 40 Bons dieser Kasse und der anderen Kassen. Ältere über die Bonnummer suchen.</p></div>';
+  }
+  // Abschnitt „Andere Kassen“: nie eine leere Liste ohne Erklärung (nicht erreichbar ist nicht dasselbe wie nichts gefunden).
+  function fremdHtml(liste, zeile) {
+    const F = global.KCReklamationFremd; if (!F || fremdStand === 'uebung' || !fremdStand) return '';
+    const kopf = (t) => `<h3 class="kc-rek-fremdkopf" data-rek-fremdstand="${fremdStand}">Bons der anderen Kassen${t}</h3>`, satz = (t) => `<p class="kc-rek-leer">${t}</p>`;
+    if (fremdStand === 'laedt') return kopf('') + satz('Wird vom Kassen-PC geholt …');
+    if (fremdStand === 'offline') return kopf('') + satz('Der Kassen-PC ist gerade nicht erreichbar. Bons der anderen Kassen bitte dort reklamieren oder später noch einmal versuchen. Ob ein Bon dieser Kasse schon anderswo reklamiert wurde, ist gerade nicht bekannt.');
+    const still = F.stille();
+    return kopf('') + (still.length ? satz(`⚠ ${esc(still.join(', '))} meldet sich gerade nicht. Neue Bons und Stornos von dort können hier noch fehlen.`) : '') +
+      (liste.map(zeile).join('') || satz(bonSuche ? 'Auch an den anderen Kassen gibt es dazu keinen Bon, der sich reklamieren lässt.' : 'Von den anderen Kassen ist noch kein Bon mit reklamierbaren Artikeln angekommen.'));
   }
   function zeichneBonArtikel(scroll) {
     const zeilen = bonZeilen();
@@ -410,5 +441,5 @@
   }
 
   // r142 (G12): die Versionsangabe stand seit 0.3.0 still, die Ladekennung (?build=) ging bis 0.3.2 - jetzt gleich (0.3.3).
-  global.KCReklamation = { version: '0.4.2', oeffnen, schliessen };
+  global.KCReklamation = { version: '0.5.0', oeffnen, schliessen };
 })(window);

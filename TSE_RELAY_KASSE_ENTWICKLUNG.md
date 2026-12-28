@@ -90,8 +90,8 @@ Signatur, der Verkauf wartet nie. Fehlt sie, steht „TSE ausgefallen – Beleg 
 tragen beim Nachdruck „Beleg ohne TSE-Signatur“. Ist die TSE ausgeschaltet, erscheint nichts davon.
 
 ## Bekannte Grenzen
-* Die Signaturliste liegt im localStorage (~250 Byte pro Vorgang). Das reicht für die Entwicklung.
-  Vor einem Echtbetrieb sollte sie in die IndexedDB wandern (localStorage ≈ 5 MB pro Gerät).
+* Die Signaturliste liegt seit r197 in der IndexedDB (`kc_tse_v1`, KC-TSE-SIGNATUREN-IDB). Alte Einträge aus dem localStorage
+  ziehen beim ersten Start um.
 * Die Signatur liegt an dem Gerät, das gebucht hat. Ein Nachdruck an einem anderen Gerät trägt sie nicht.
 * Mit einer echten TSE wurde noch nichts geprüft.
 

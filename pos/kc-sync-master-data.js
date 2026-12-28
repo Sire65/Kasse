@@ -49,13 +49,7 @@
       // das loeschte auf jeder Kasse ALLE Kombis. Wie bei Warengruppen/Artikeln nur eine gefuellte
       // Liste uebernehmen.
       if (Array.isArray(daten.packages) && daten.packages.length) localStorage.setItem('kc_packages_v100', JSON.stringify(daten.packages));
-      if (Array.isArray(daten.accounts) && daten.accounts.length) {
-        const konten = JSON.stringify(daten.accounts);
-        // kc_account_master_v029 ist der von der Kontofunktion tatsächlich gelesene Schlüssel.
-        // kc_accounts_v1 bleibt als kompatible Zweitschrift für ältere Diagnose-/Migrationswege.
-        localStorage.setItem('kc_account_master_v029', konten);
-        localStorage.setItem('kc_accounts_v1', konten);
-      }
+      kontenUebernehmen(daten.accounts);
 
       // Darstellung übernehmen: Knopfgrößen, Bild oder Text, Farben, welche Sondertasten es
       // gibt, Vereinsname, Bedienerliste. Das entscheidet der Betreiber, nicht das Gerät.
@@ -118,10 +112,45 @@
           }
         } catch (e) { /* Speicher gesperrt - beim nächsten Abgleich erneut */ }
       }
+      nummernwechselAnwenden(daten.settings?.artikelNummernwechsel, daten.articles);
       // Vollständig übernommen: ab jetzt reicht beim nächsten Abruf „unverändert“.
       bekannterStand = typeof daten.stand === 'string' && daten.stand ? daten.stand : null;
       abrufeSeitVoll = 0;
     } catch (e) { /* Companion nicht erreichbar (z. B. offline) - zuletzt bekannter Stand bleibt gültig, kein Fehler für die Kasse */ }
+  }
+
+  // Konten für „Auf Konto“: eine Regel für den Stammdaten-Abgleich und die .kcpos-Datei (1.2.4). Nur eine gefüllte Liste zählt.
+  function kontenUebernehmen(accounts) {
+    if (!Array.isArray(accounts) || !accounts.length) return;
+    const konten = JSON.stringify(accounts);
+    // kc_account_master_v029 ist der von der Kontofunktion tatsächlich gelesene Schlüssel.
+    // kc_accounts_v1 bleibt als kompatible Zweitschrift für ältere Diagnose-/Migrationswege.
+    localStorage.setItem('kc_account_master_v029', konten);
+    localStorage.setItem('kc_accounts_v1', konten);
+  }
+
+  // KC-NUMMERNWECHSEL-UEBERALL (r197): Wurde im PC-Manager die Nummer eines Artikels geändert, hingen Kombis und Angebote dieser
+  // Kasse noch an der alten. Umgezogen wird nur, wenn es die neue Nummer im Artikelstamm gibt und die alte nicht mehr.
+  // 1.2.4 (zwanzigste Prüfung): dieselbe Regel gilt in app.js für die mitgelieferten Kombis eines neuen Tablets und für die
+  // .kcpos-Datei; auch das gewählte Bild einer Kombi (imageProductId, vorneProductId) zieht mit. Ergebnis: wurde etwas geändert?
+  function nummernInListe(liste, wechsel, artikel) {
+    if (!wechsel || typeof wechsel !== 'object' || !Array.isArray(liste) || !Array.isArray(artikel) || !artikel.length) return false;
+    const da = new Set(artikel.map((a) => String(a?.id))), heute = (id) => (Object.prototype.hasOwnProperty.call(wechsel, id) && !da.has(String(id)) && da.has(String(wechsel[id])) ? wechsel[id] : id);
+    let anders = false;
+    liste.forEach((x) => {
+      ['componentIds', 'productIds'].forEach((feld) => { if (!Array.isArray(x?.[feld])) return; const neu = x[feld].map(heute); if (neu.some((id, i) => id !== x[feld][i])) { x[feld] = neu; anders = true; } });
+      ['imageProductId', 'vorneProductId'].forEach((feld) => { if (!x?.[feld]) return; const neu = heute(x[feld]); if (neu !== x[feld]) { x[feld] = neu; anders = true; } });
+    });
+    return anders;
+  }
+  function nummernwechselAnwenden(wechsel, artikel) {
+    if (!wechsel || typeof wechsel !== 'object' || !Array.isArray(artikel) || !artikel.length) return;
+    ['kc_packages_v100', 'kc_offers_v100'].forEach((schluessel) => {
+      try {
+        const liste = JSON.parse(localStorage.getItem(schluessel) || 'null'); if (!Array.isArray(liste)) return;
+        if (nummernInListe(liste, wechsel, artikel)) localStorage.setItem(schluessel, JSON.stringify(liste));
+      } catch (e) { /* Speicher voll oder gesperrt - beim nächsten Abgleich erneut */ }
+    });
   }
 
   // Eine Regel für beide Wege (Stammdaten-Abgleich und .kcpos-Datei, r140): bonVorgabe des PC-Managers in die Bon-Einstellung
@@ -137,6 +166,6 @@
     if (vat !== null && (alt === undefined || alt.vat !== vat)) master.receipt = { ...(master.receipt || {}), vat };
     return master;
   }
-  global.KCMasterDataSync = { bereit: holeUndUebernehmeStammdaten(), aktualisieren: holeUndUebernehmeStammdaten, bonVorgabeAnwenden };
+  global.KCMasterDataSync = { bereit: holeUndUebernehmeStammdaten(), aktualisieren: holeUndUebernehmeStammdaten, bonVorgabeAnwenden, nummernwechselAnwenden, nummernInListe, kontenUebernehmen };
   setInterval(holeUndUebernehmeStammdaten, 60000);
 })(window);

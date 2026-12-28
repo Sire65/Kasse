@@ -850,6 +850,24 @@ class DeviceCompanion {
         });
         return;
       }
+      // KC-REKLAMATION-ANDERE-KASSE (r197): Bons der anderen Kassen und Vormerkung einer Reklamation - sofort an den Manager
+      // weitergereicht (angemeldet mit der Kopplung dieser Kasse). Nicht erreichbar = 503, nie eine leere Liste.
+      if (req.method === 'POST' && req.url.split('?')[0] === '/kc-sync-bon-auskunft') {
+        let koerper = '';
+        req.on('data', (c) => { koerper += c; if (koerper.length > 65536) req.destroy(); });
+        req.on('end', async () => {
+          let daten;
+          try { daten = JSON.parse(koerper); } catch (e) { daten = null; }
+          if (!daten || !['liste', 'vormerken', 'freigeben'].includes(daten.aktion)) {
+            res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'payload_invalid' })); return;
+          }
+          const { aktion, nummer, ids, mitBons, anspruchId, zeilen, bekannt, anspruchIds } = daten;
+          const antwort = await this._anManager('/api/v1/bon-auskunft', { aktion, nummer, ids, mitBons, anspruchId, zeilen, bekannt, anspruchIds }, 4000);
+          res.writeHead(antwort ? 200 : 503, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify(antwort || { error: 'manager_nicht_erreichbar' }));
+        });
+        return;
+      }
       // Eine Nummer aus dem Vorrat an die Kasse geben. Sie wird dabei sofort aus dem Vorrat
       // entfernt - lieber eine Nummer verlieren, wenn die Kasse danach abstuerzt, als
       // dieselbe Nummer zweimal fuer zwei verschiedene Gutscheine zu vergeben.
@@ -1161,6 +1179,11 @@ class DeviceCompanion {
   }
 
   async _ausgabeAnManager(daten, zeitgrenzeMs = 4000) {
+    return this._anManager('/api/v1/ausgabe', { aktion: daten.aktion, bon: daten.bon, zeit: daten.zeit, teile: daten.teile, kasseName: daten.kasseName, offen: daten.offen }, zeitgrenzeMs);
+  }
+
+  // Eine angemeldete Anfrage an den Manager mit kurzer Zeitgrenze. null = nicht erreichbar oder abgelehnt.
+  async _anManager(pfad, nutzlast, zeitgrenzeMs) {
     const pinned = this.pinned;
     if (!pinned.credentialId) return null;
     let uhr;
@@ -1176,10 +1199,9 @@ class DeviceCompanion {
       try { target = await Promise.race([this._ausgabeSuche, zeitgrenze()]); } catch (e) { target = null; } finally { clearTimeout(uhr); }
       if (!target) return null;
     }
-    const nutzlast = { aktion: daten.aktion, bon: daten.bon, zeit: daten.zeit, teile: daten.teile, kasseName: daten.kasseName, offen: daten.offen };
     try {
       const antwort = await Promise.race([
-        this._request(target, 'POST', '/api/v1/ausgabe', nutzlast, { 'X-KC-Credential': pinned.credentialId }, pinned.fingerprint),
+        this._request(target, 'POST', pfad, nutzlast, { 'X-KC-Credential': pinned.credentialId }, pinned.fingerprint),
         zeitgrenze(),
       ]);
       if (!antwort || antwort.error) return null;

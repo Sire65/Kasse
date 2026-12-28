@@ -394,7 +394,7 @@ window.KCKassenArtikel=()=>kassenArtikel(articles);
 // bei jedem Senden der Stammdaten (Knopf, Stempeluhr-Zugänge, Wechselgeld-Vorgaben). Nur dieser Wert, sonst nichts aus der Vorlage.
 // KC-MWST-DARSTELLUNG-AN-KASSE (r140, Paket E4): Die MwSt-Darstellung des Bons (receipt.vat: peritem/block/none) kam nie an einer
 // Kasse an, obwohl kc-mwst-manager.js das zusagt. Sie geht jetzt ebenfalls in bonVorgabe mit - nur gültige Werte, sonst nichts.
-window.KCKassenEinstellungen=(s=settings)=>{const v=(typeof receipt==="object"&&receipt)||{},b={};if(v.diversSatz!==undefined)b.diversSatz=String(v.diversSatz??"");if(["peritem","block","none"].includes(v.vat))b.vat=v.vat;return Object.keys(b).length?{...s,bonVorgabe:b}:{...s}};
+window.KCKassenEinstellungen=(s=settings)=>{const v=(typeof receipt==="object"&&receipt)||{},b={};if(v.diversSatz!==undefined)b.diversSatz=String(v.diversSatz??"");if(["peritem","block","none"].includes(v.vat))b.vat=v.vat;const w=window.KCNummernwechsel?.fuerKassen?.();/* KC-NUMMERNWECHSEL-UEBERALL (r197): alte -> neue Artikelnummern für Kombis, Angebote und Favoriten der Kassen */return {...s,...(Object.keys(b).length?{bonVorgabe:b}:{}),...(w?{artikelNummernwechsel:w}:{})}};
 // Artikelnummern aus derselben Tabelle wie die Kasse (shared/kc-artikelnummern-core.js).
 // Dadurch traegt ein Artikel im Manager, in der Kasse und auf dem gedruckten Etikett
 // dieselbe Nummer - sonst zeigt ein Etikett spaeter auf einen Artikel, den die Kasse
@@ -1066,6 +1066,8 @@ function kcmArtikelnummerUmziehen(alt,neu){
   try{karte("kcm_recipe_serving_materials_v1")}catch(e){offen.push("Ausgabegefäße")}
   try{karte("kcm_recipe_procurement_catalog_v1","links")}catch(e){offen.push("Einkaufszutaten")}
   try{window.KCManagerSalesInventoryDashboard?.artikelnummerGeaendert?.(alt,neu)}catch(e){offen.push("Bestand")}
+  // KC-NUMMERNWECHSEL-UEBERALL (r197): Vereinsdatenbank und Ausverkauft-Liste nachziehen, sobald es geht (kc-nummernwechsel.js).
+  try{window.KCNummernwechsel?.gemeldet(alt,neu)}catch(e){offen.push("Vereinsdatenbank und Ausverkauft-Liste")}
   return offen;
 }
 function articlePriceHistory(articleId){
@@ -1692,7 +1694,7 @@ const VOLLBACKUP_ZUSATZ_ABLAGEN=["kcm_accounts","kcm_cash_movements","kcm_cash_a
 // Bewusst NICHT dabei: Anmeldungen, PIN-Hashes, QR-Geheimnis, Sicherheitskarten, Pseudonyme, Personenliste und Fotos,
 // Empfängergruppen der Nachrichten (Mitgliedsbezug) und TV-Aufträge (Freischaltcode) - die Sicherung ist Klartext,
 // Warteschlangen, Zwischenspeicher und einmalige Umstellungs-Merker.
-const VOLLBACKUP_ZUSATZ_ABLAGEN_2=["kcm_recipe_procurement_catalog_v1","kcm_event_participation_v1","kcm_manager_cash_sections_v0161","kcm_tv_import_history_v1","kcm_verkaeufe_ab","kcm_closing_vermerk_name_v1","kcm_pos_admin_audit","kcm_pos_admin_changes","kcm_artikelnummer_alias_v1"],
+const VOLLBACKUP_ZUSATZ_ABLAGEN_2=["kcm_recipe_procurement_catalog_v1","kcm_event_participation_v1","kcm_manager_cash_sections_v0161","kcm_tv_import_history_v1","kcm_verkaeufe_ab","kcm_closing_vermerk_name_v1","kcm_pos_admin_audit","kcm_pos_admin_changes","kcm_artikelnummer_alias_v1","kcm_nummernwechsel_offen_v1"],
   VOLLBACKUP_ZUSATZ_PRAEFIXE=["kcm_programm_wm2026_"];
 function vollbackupZusatzUmfang(){return [...VOLLBACKUP_ZUSATZ_ABLAGEN_2,...VOLLBACKUP_ZUSATZ_PRAEFIXE.map(p=>p+"*")]}
 function leseZusatzAblagen(){
@@ -1726,7 +1728,9 @@ function fullBackupObject(){
   };
 }
 function kcmKombiPaketeAnzahl(){try{const p=JSON.parse(localStorage.getItem("kc_packages_v100")||"null");return Array.isArray(p)?p.length:0}catch(e){return 0}} // KC-PRUEFUNG-ELF-REST
-el("oneClickBackup").onclick=async()=>{const backup=fullBackupObject();backup.checksum=await sha256Hex(JSON.stringify(backup));download(`KC_MarktKasse_Vollbackup_${new Date().toISOString().slice(0,10)}.kcfullbackup`,JSON.stringify(backup,null,2));window.KCSicherungErinnerung?.erstellt()};   // KC-PCM-SICHERUNG-ERINNERUNG
+// KC-PROTOKOLL-LUECKENLOS (M19, r197): Das Änderungsprotokoll der Kassen liegt beim Dienst am Stand-PC und kommt mit in die Vollsicherung.
+async function kcmMitProtokoll(b){if(window.KCAuditManager)b.auditProtokoll=await window.KCAuditManager.fuerSicherung();return b}
+el("oneClickBackup").onclick=async()=>{const backup=await kcmMitProtokoll(fullBackupObject());backup.checksum=await sha256Hex(JSON.stringify(backup));download(`KC_MarktKasse_Vollbackup_${new Date().toISOString().slice(0,10)}.kcfullbackup`,JSON.stringify(backup,null,2));if(backup.auditProtokoll?.fehlt)kcmMeldung(`Sicherung erstellt, aber ohne das Änderungsprotokoll der Kassen: ${backup.auditProtokoll.fehlt}`,"warning");window.KCSicherungErinnerung?.erstellt()};   // KC-PCM-SICHERUNG-ERINNERUNG
 el("restoreBackup").onclick=async()=>{
   const f=el("restoreFile").files[0];if(!f)return el("restoreStatus").textContent="Bitte Datei auswählen.";
   try{
@@ -1742,7 +1746,7 @@ el("restoreBackup").onclick=async()=>{
       if(![...kcListen,...kcObjekte].some(k=>b[k]!=null))throw new Error("Die Sicherung enthält keine Daten. Es wurde nichts geändert.");}
     if(!confirm(`Sicherung vom ${String(b.createdAt||"").slice(0,16).replace("T"," ")||"unbekannten Zeitpunkt"} wiederherstellen?\n\nAlle aktuellen Daten dieses PC-Managers (Artikel, Verkäufe, Abschlüsse, Konten, Bestand, Rezepte) werden durch den Stand der Sicherung ersetzt.${/* KC-PRUEFUNG-ELF-REST: die Kombi-Pakete wurden in der Rückfrage nicht genannt */Array.isArray(b.kombiPakete)?`\n\nDie Sicherung enthält ${b.kombiPakete.length===1?"1 Kombi-Paket":b.kombiPakete.length+" Kombi-Pakete"}: Sie ersetzt auch die Kombi-Pakete der Kasse auf diesem Gerät (jetzt ${kcmKombiPaketeAnzahl()}).`:""}\n\nJetzt im PC-Manager: ${sales.length} Verkäufe, ${closings.length} Abschlüsse.\nIn der Sicherung: ${Array.isArray(b.sales)?b.sales.length:"?"} Verkäufe, ${Array.isArray(b.closings)?b.closings.length:"?"} Abschlüsse.\n\nDer jetzige Stand wird vorher automatisch als Datei gesichert.`)){el("restoreStatus").textContent="Abgebrochen – nichts wurde geändert.";return}
     // KC-MANAGER-WIEDERHERSTELLEN-SICHER (19.12.2026): vor dem Überschreiben den jetzigen Stand als Datei sichern.
-    {const vorher=fullBackupObject();vorher.checksum=await sha256Hex(JSON.stringify(vorher));download(`KC_MarktKasse_Vollbackup_vor_Wiederherstellung_${new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")}.kcfullbackup`,JSON.stringify(vorher,null,2))}
+    {const vorher=await kcmMitProtokoll(fullBackupObject());vorher.checksum=await sha256Hex(JSON.stringify(vorher));download(`KC_MarktKasse_Vollbackup_vor_Wiederherstellung_${new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")}.kcfullbackup`,JSON.stringify(vorher,null,2))}
     // KC-PRUEFUNG-ELF: scheitert das Einlesen trotz Prüfung, bleibt der bisherige Stand im Arbeitsspeicher (alles oder nichts).
     const kcVorher={groups,articles,settings,registers,sales,devices,receipt,closings,cashCounts,syncSettings,priceHistory,managerTips,cashWithdrawals,managerDiscountAudit,depositGroups,practiceState};
     try{
@@ -1770,7 +1774,7 @@ el("restoreBackup").onclick=async()=>{
     if(!saveAll())throw new Error("Speicher voll");
     schreibeZusatzAblagen(b.zusatzAblagen,b.zusatzAblagenUmfang);/* KC-PRUEFUNG-ELF: Kombi-Pakete zurückspielen; ältere Sicherungen ohne dieses Feld lassen vorhandene Pakete unberührt */if(Array.isArray(b.kombiPakete))localStorage.setItem("kc_packages_v100",JSON.stringify(b.kombiPakete));
     }catch(e){const zurueck=kcAllesZurueck(),text=zurueck?"Die Sicherung passt nicht in den Speicher dieses Browsers – sie wurde NICHT eingespielt. Es wurde nichts geändert: Der bisherige Stand ist vollständig wieder da (zusätzlich liegt er als Datei im Download-Ordner).":"Die Sicherung konnte nicht vollständig gespeichert werden (Speicher voll?) und der bisherige Stand ließ sich nicht vollständig zurückholen. Bitte dieses Fenster NICHT neu laden. Der vorherige Stand liegt als Datei im Download-Ordner – bitte den Kassenwart holen.";el("restoreStatus").textContent=text;kcmMeldung(text,"error");return}
-    el("restoreStatus").textContent="Sicherung erfolgreich wiederhergestellt.";location.reload();
+    {const text="Sicherung erfolgreich wiederhergestellt."+(await window.KCAuditManager?.ausSicherung(b.auditProtokoll)||"");el("restoreStatus").textContent=text;if(text.includes("⚠"))alert(text)}location.reload();
   }catch(err){el("restoreStatus").textContent="Fehler: "+err.message}
 };
 
@@ -2689,7 +2693,7 @@ el("runBusinessYearAssistant")?.addEventListener("click",()=>requireAuth(()=>{
   // nicht geladen. Der Jahreswechsel kam so NIE ins Protokoll, still. Jetzt geladen (index.html), richtig aufgerufen, und fehlt der
   // Eintrag doch, steht es in der Meldung (Regel 11). Der Jahreswechsel selbst bleibt wie bisher.
   let protokolliert=false;
-  try{protokolliert=!!window.KCAuditCore?.append?.({action:"business-year.change",entity:"business-year",entityId:String(year),actor:owner,role:"manager",result:"success",reason,oldValue:current,newValue:{year,nextBon:start}})}catch{protokolliert=false}
+  try{protokolliert=!!window.KCAuditCore?.append?.({action:"business-year.change",entity:"business-year",entityId:String(year),actorId:"PC-MANAGER",role:"manager",result:"success",reason,oldValue:current,newValue:{year,nextBon:start}})}catch{protokolliert=false}
   el("businessYearResult").textContent=`Geschäftsjahr ${year} wurde gestartet, der bisherige Stand ist archiviert und die Sicherungsdatei wurde erstellt. Die Bonnummern der Kassen laufen fortlaufend weiter – sie werden hier nicht zurückgesetzt.${protokolliert?"":" ⚠ Der Eintrag im Änderungsprotokoll konnte nicht geschrieben werden (Speicher voll?) – bitte Sicherung aufbewahren."}`;
   el("yearChangeConfirm").checked=false; renderBusinessYear();
 }));
@@ -2717,8 +2721,15 @@ renderBusinessYear();
       const row=document.createElement("div");row.className="code-field-row";
       label.parentNode.insertBefore(row,label);row.appendChild(label);
       const btn=document.createElement("button");btn.type="button";btn.className="code-create-btn";btn.textContent=cfg.label;
-      btn.addEventListener("click",()=>{input.value=cfg.kind==="article"?makeArticleCode():randomDigits(6);input.dispatchEvent(new Event("input",{bubbles:true}));input.focus();/* KC-PRUEFUNG-ELF-REST: der Knopf gab keine Meldung. Ein Code in einem verdeckten Feld wird nicht in die Meldezeile geschrieben. */if(cfg.kind==="article")kcmMeldung(`Neuer Code „${input.value}“ ist eingetragen. Er gilt erst nach dem Speichern des Artikels.`,"info");else kcmMeldung(`Ein neuer zufälliger sechsstelliger Code steht jetzt im Feld${input.type==="password"?" (verdeckt, hier nicht lesbar)":""}. Wer den Code später braucht, tippt stattdessen einen eigenen ein.`,"info");});
+      btn.addEventListener("click",()=>{input.value=cfg.kind==="article"?makeArticleCode():randomDigits(6);input.dispatchEvent(new Event("input",{bubbles:true}));input.focus();/* KC-PRUEFUNG-ELF-REST: der Knopf gab keine Meldung. Ein Code in einem verdeckten Feld wird nicht in die Meldezeile geschrieben. */if(cfg.kind==="article")kcmMeldung(`Neuer Code „${input.value}“ ist eingetragen. Er gilt erst nach dem Speichern des Artikels.`,"info");else kcmMeldung(`Ein neuer zufälliger sechsstelliger Code steht jetzt im Feld${input.type==="password"?" (verdeckt; „Anzeigen“ macht ihn lesbar)":""}. Wer den Code später braucht, tippt stattdessen einen eigenen ein.`,"info");});
       row.appendChild(btn);
+      // KC-VERWALTUNGSCODE-LESBAR (r197): ein erzeugter Code war im verdeckten Feld nirgends zu lesen. Nach 30 Sekunden wieder verdeckt.
+      if(input.type==="password"){
+        row.style.gridTemplateColumns="minmax(0,1fr) auto auto";
+        const zeig=document.createElement("button");let uhr=null;zeig.type="button";zeig.className="code-create-btn";
+        const stelle=offen=>{clearTimeout(uhr);input.type=offen?"text":"password";input.autocomplete="off";zeig.textContent=offen?"Verdecken":"Anzeigen";zeig.setAttribute("aria-pressed",String(offen));if(offen)uhr=setTimeout(()=>stelle(false),30000)};
+        zeig.addEventListener("click",()=>stelle(input.type==="password"));stelle(false);row.appendChild(zeig);
+      }
     });
   }
   function markRequired(){
@@ -2940,6 +2951,7 @@ document.getElementById('masterDataPushBtn')?.addEventListener('click', () => re
     });
     if (!antwort.ok) throw new Error('Manager antwortete mit ' + antwort.status);
     const daten = await antwort.json();
+    document.dispatchEvent(new CustomEvent('kc:stammdaten-gesendet'));
     statusFeld.textContent = `Gesendet - Stand Nr. ${daten.revision}: Warengruppen, Artikel, Konten und Darstellung. `
       + 'Jede Kasse übernimmt es beim nächsten Abgleich. Die am Stand gewählte Ansicht bleibt unangetastet.'
       + (haendlerStand?.ok ? ` Händlerausweise: ${haendlerStand.anzahl}.` : ' Händlerausweisliste nicht aktualisiert; bitte Anmeldung und Datenbankfreigabe prüfen.');

@@ -40,6 +40,7 @@ const NICHT_LADEN = Object.freeze([
   'dsfinvk-export-core.js',       // Finanzamt-Export-Kern, nur fuer die Vorgangsdaten der TSE
   'kc-gutschein.js',              // Gutscheine verkaufen/einloesen
   'kc-reklamation.js',            // Reklamation mit Auszahlung
+  'kc-reklamation-fremd.js',      // KC-REKLAMATION-ANDERE-KASSE: Bons der anderen Kasse
   'kc-erfassung-getrennt.js',     // Entnahme-/Reklamationsfenster
   'kc-vorfuehrdaten.js',          // legt Vorfuehr-Verkaeufe an
   'kc-verkaufskurve.js',          // Auswertung gespeicherter Verkaeufe
@@ -50,6 +51,7 @@ const NICHT_LADEN = Object.freeze([
   'jsQR.js',                      // dazu: QR-Leser (nur fuer kc-kamera-scan.js)
   'kc-bon-retten.js',             // KC-KASSE-BON-RETTEN: der Rechner hat seinen eigenen Ablauf, kein Bon der Kasse
   'kc-kasse-fenster.js',          // KC-KASSE-EIN-FENSTER: Sperre gegen doppelte Bonnummern (Rechner vergibt keine Bons)
+  'kc-audit-senden.js',           // KC-PROTOKOLL-LUECKENLOS: Protokoll der Kasse senden (Rechner speichert keines)
   'kc-abschluss-fern.js',         // KC-KASSE-ABSCHLUSS-FERN: Tagesabschluss von zu Hause (Rechner speichert keine Verkaeufe)
   'kc-bon-zeile.js'               // KC-KASSE-BON-ZEILE: Bonnummer ueber dem Warenkorb (Rechner vergibt keine Bons)
 ]);

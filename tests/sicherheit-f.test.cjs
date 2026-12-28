@@ -235,21 +235,23 @@ setTimeout(() => { console.log('FEHLER  Zeitlimit (8 Min.) überschritten – ei
         const out = {}, warte = (ms) => new Promise((r) => setTimeout(r, ms));
         if (!window.KCTseRelay) return { fehlt: true };
         const LAGER = 'kc_tse_signaturen_v1';
+        const gemeldet = () => KCTseRelay.status('F6-T').gemeldet === true;   // r197: Signaturliste in der IndexedDB, Umzug beim Laden
         localStorage.setItem(LAGER, JSON.stringify({ 'F6-T': { status: 'signiert', signatur: 'abc', signaturzaehler: 1, transaktionsnummer: 1, tseSeriennummer: 'S1', signiertAm: new Date().toISOString(), kasseId: 'KASSE-01' } }));
+        await KCTseRelay.neuLaden();
         const vorher = state.master.tseEntwicklungAktiv; state.master.tseEntwicklungAktiv = true;
         const alt = window.KCSyncLiveEvent.recordReliable; const aufrufe = []; let antwort = null, freigeben = null;
         window.KCSyncLiveEvent.recordReliable = (t, d) => { aufrufe.push(d.id); return new Promise((r) => { freigeben = r; }); };
         try {
           out.erste = KCTseRelay.signaturenMelden();
-          out.waehrend = JSON.parse(localStorage.getItem(LAGER))['F6-T'].gemeldet === true;
+          out.waehrend = gemeldet();
           out.zweite = KCTseRelay.signaturenMelden();
           freigeben && freigeben(false); await warte(50);
-          out.nachFalse = JSON.parse(localStorage.getItem(LAGER))['F6-T'].gemeldet === true;
+          out.nachFalse = gemeldet();
           out.dritte = KCTseRelay.signaturenMelden();
           freigeben && freigeben(true); await warte(50);
-          out.nachTrue = JSON.parse(localStorage.getItem(LAGER))['F6-T'].gemeldet === true;
+          out.nachTrue = gemeldet();
           out.vierte = KCTseRelay.signaturenMelden();
-        } finally { window.KCSyncLiveEvent.recordReliable = alt; state.master.tseEntwicklungAktiv = vorher; localStorage.removeItem(LAGER); }
+        } finally { window.KCSyncLiveEvent.recordReliable = alt; state.master.tseEntwicklungAktiv = vorher; await KCTseRelay.allesLoeschen(); }
         out.aufrufe = aufrufe.length;
         return out;
       });

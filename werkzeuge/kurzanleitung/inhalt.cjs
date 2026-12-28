@@ -17,7 +17,7 @@ const NEU = true;
 
 module.exports = {
   version: '5',
-  stand: '18.12.2026',
+  stand: '28.12.2026',
   programm: 'V0.31.3.6',
   kopf: 'Köcheclub Werne · Bilderrechner · Kurzanleitung · Version 5',
 
@@ -122,6 +122,8 @@ module.exports = {
       ['z', 'wk-weg', 'Artikel entfernen', 'Nimmt diesen Artikel aus dem Bon.'],
       ['z', 'zeitbalken', 'Zeitbalken „Abschließen“', 'Erscheint unten im Warenkorb, sobald etwas im Bon steht. Er zählt die Sekunden rückwärts, bis die Erinnerung kommt (siehe Teil 9). Jeder Tipp startet die Zeit neu.', NEU],
       ['nr', 4, 'Bon-Summe'],
+      ['z', 'sum-lupe', 'Lupe', 'Macht den Warenkorb fast so breit wie den Bildschirm, mit großer Schrift und großen Tasten. Zurück geht es mit derselben Taste, sie heißt dann **NORMAL**.', NEU],
+      ['bild', 'haupt-lupe', { breite: 112, unter: 'Warenkorb mit der Lupe vergrößert. Ist der Bon leer oder verkauft, wird die Ansicht von selbst wieder normal.' }],
       ['z', 'sum-pos', 'Positionszeile', 'Pos. = Anzahl der Zeilen, Ges. = Stückzahl gesamt, Pfand = Pfandstücke, % = Rabatt.'],
       ['z', 'sum-rabatt', 'RABATT', 'Öffnet das Fenster „Rabatt festlegen“ für den ganzen Bon (siehe Teil 4). Auf Pfand gibt es nie Rabatt.'],
       ['z', 'rabatt-rot', 'RABATT ist rot', 'Auf diesem Bon ist ein Rabatt. Daneben steht, wie viel: zum Beispiel „− 2,10 € (20 %)“.', NEU],
@@ -195,7 +197,6 @@ module.exports = {
       ['z', 'rg-kn-aufrunden', 'AUFRUNDEN', 'Der Kunde rundet auf. Das Fenster schlägt Beträge vor und zeigt dazu Trinkgeld und Rückgeld. Oder du tippst bei „Freier Zielbetrag“ einen eigenen Betrag ein.'],
       ['z', 'rg-kn-stimmt', 'STIMMT SO', 'Schließt bar ab, der Überschuss wird Trinkgeld. Grau, solange das gegebene Geld nicht reicht.'],
       ['z', 'rg-kn-bar', 'BAR', 'Schließt bar ab. Das Rückgeld steht in der Rechnung.'],
-      ['z', 'rg-kn-ec', 'EC-KARTE', 'Kartenzahlung gibt es nicht – bei uns nur bar. Die Taste ist seit r176 ausgeblendet.'],
       ['z', 'rg-kn-konto', 'KONTO', 'Bucht auf ein Kundenkonto.'],
       ['f', 'aufrunden', 'Aufrunden', 'öffnet sich über AUFRUNDEN', [
         'Oben steht, was zu zahlen ist und was schon gegeben wurde.',
@@ -352,6 +353,15 @@ module.exports = {
       ['p', 'Eine eigene Seite mit drei Schritten. „Zurück“ oben links geht einen Schritt zurück, „Abbrechen“ oben rechts beendet die Reklamation, ohne etwas zu buchen.'],
       ['bild', 'rekla1', { breite: 132 }],
       ['p', '**Schritt 1 – Welche Artikel?** Oben die Warengruppe wählen, darunter die Artikel als Bilder. Jedes Antippen zählt 1 Stück, die rote Zahl auf dem Bild zeigt, wie viele es sind. Bei Getränken mit Schuss gibt es unter dem Bild **+ Rum** und **+ Amaretto**. Pfand steht hier nicht. Rechts unter „Reklamiert“ stehen alle angetippten Artikel; mit − und + wird korrigiert. Dann **Weiter → Grund**.'],
+      ['h', 'Mit dem Bon des Kunden', 'dann bekommt er genau den Preis zurück, den er bezahlt hat', NEU],
+      ['z', 'rekla-bonknopf', 'Bon des Kunden wählen', 'Steht oben in Schritt 1. Mit Bon gilt der bezahlte Preis, auch bei Happy Hour, Aktion oder Rabatt. Ohne Bon gilt der heutige Normalpreis.'],
+      ['bild', 'rekla-bonliste', { breite: 132 }],
+      ['liste', [
+        'Zuerst stehen die Bons **dieser Kasse**, darunter die **Bons der anderen Kassen**. Den Bon antippen oder die Bonnummer eintippen.',
+        'Danach die reklamierten Artikel vom Bon antippen. Mehr als auf dem Bon steht, geht nicht – auch nicht an zwei Kassen nacheinander.',
+        'Bons der anderen Kassen gehen nur, wenn der Kassen-PC erreichbar ist. Sonst bitte an der Kasse reklamieren, die den Bon gedruckt hat.',
+        'Was mit einem Gutschein bezahlt wurde, wird nicht bar ausgezahlt.',
+      ]],
       ['bild', 'rekla2', { breite: 132 }],
       ['p', '**Schritt 2 – Warum?** Den Grund antippen: Kalt ausgegeben, Verbrannt, Verdorben, Hat nicht geschmeckt, Zu kleine Menge, Falscher Artikel, Beschädigt oder verschüttet, Glas defekt / unrein oder Sonstiges.'],
       ['bild', 'rekla3', { breite: 132 }],
@@ -484,6 +494,10 @@ module.exports = {
         '**RABATT wird rot**, wenn ein Rabatt gegeben ist (Teil 1 und 4).',
         '**Bon verwerfen** mit Rückfrage und Meldung „Bon wurde gelöscht“ (Teil 1).',
         '**Einstellungen** für jeden unter MEHR, auch persönlich zum Mitnehmen (Teil 6).',
+        '**Lupe** im Warenkorb für eine große Ansicht (Teil 1).',
+        '**Reklamation mit Bon**, auch mit Bons der anderen Kassen (Teil 7).',
+        '**Seite neu geladen?** Der offene Bon ist danach wieder da.',
+        '**Ab 100 Stück** fragt die Kasse einmal nach, ob die Menge stimmt.',
         '**Entnahme:** zuerst der Grund, dann der Betrag; „KEIN BON“ als eigener Knopf (Teil 7).',
         '**Dienstplan** mit „Wer ist da?“; **Kamera** liest Codes (Teil 7).',
         'Auf den nächsten Seiten: Erinnerung, Fertigmachen, grüner Haken, kleine Kopfzeile, Scanner-Lampe, Akku-Warnung, Nachrichten, Kassenfüllung, Stoßzeiten und Schulungsvideos.',

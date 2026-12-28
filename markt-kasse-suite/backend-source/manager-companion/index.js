@@ -420,6 +420,8 @@ class ManagerCompanion {
     if (req.method === 'POST' && url.pathname === '/api/v1/feierabend') return this._feierabend(req, res, body);
     // KC-KASSE-AUSGABE-TABLET: Bon ans Ausgabe-Tablet, Abgleich, "ausgegeben" - nur angemeldete Kassen (Kasse aus der Kopplung).
     if (req.method === 'POST' && url.pathname === '/api/v1/ausgabe') return this._ausgabe(req, res, body);
+    // KC-REKLAMATION-ANDERE-KASSE (r197): Bons der anderen Kassen und Vormerkung einer Reklamation - nur angemeldete Kassen.
+    if (req.method === 'POST' && url.pathname === '/api/v1/bon-auskunft') return this._bonAuskunft(req, res, body);
     if (req.method === 'POST' && url.pathname === '/api/v1/cash-transfer/queue') return this._cashTransferQueue(req, res, body);
     if (req.method === 'GET' && url.pathname === '/api/v1/cash-transfer/pending') return this._cashTransferPending(req, res);
     if (req.method === 'POST' && url.pathname === '/api/v1/cash-transfer/ack') return this._cashTransferAck(req, res, body);
@@ -611,7 +613,7 @@ class ManagerCompanion {
     // Manager freigegebene Geldfuellung erfolgreich lokal gebucht hat. Derselbe bewaehrte
     // Meldeweg wie Verkauf/Abschluss/Zeiterfassung/Gutschein - keine neue Datenlogik.
     // 17.12.2026 (KC-KASSE-PERSOENLICH): 'operator_prefs' = persoenliche Kassen-Einstellungen eines Bedieners.
-    const ALLOWED_TYPES = new Set(['sale', 'void', 'closing', 'time_clock', 'voucher', 'cash_transfer_confirmed', 'operator_prefs', 'register_log']);
+    const ALLOWED_TYPES = new Set(['sale', 'void', 'closing', 'time_clock', 'voucher', 'cash_transfer_confirmed', 'operator_prefs', 'register_log', 'audit_log']); // audit_log: M19 (r197)
 
     const acknowledged = [], duplicates = [], rejected = [], neueWechselgeldBestaetigungen = [], neueBons = [];
     const insertEvent = this.db.prepare(
@@ -1456,6 +1458,32 @@ class ManagerCompanion {
           return this._json(res, 200, kp.liste(this.db, { von: q.get('von'), bis: q.get('bis'), kasse: q.get('kasse'), bediener: q.get('bediener'), typ: q.get('typ'), kat: q.get('kat'), suche: q.get('suche'), limit: q.get('limit') }));
         } catch (e) { return this._json(res, 500, { error: 'lesen_fehlgeschlagen' }); }
       }
+      // KC-PROTOKOLL-LUECKENLOS (M19, r197): nummeriertes Änderungsprotokoll je Gerät mit Prüfergebnis. Nur Lesen und das Zurückspielen
+      // aus einer Vollsicherung (nimmt nur Einträge mit stimmender Prüfsumme an, ändert und löscht nichts).
+      if (url.pathname.startsWith('/audit-protokoll/')) {
+        const lokal = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '');
+        const origin = req.headers.origin;
+        let herkunftOk = !origin || origin === 'null';
+        try { const o = new URL(origin); herkunftOk = ['http:', 'https:'].includes(o.protocol) && ['127.0.0.1', 'localhost', '[::1]'].includes(o.hostname); } catch (_) { /* kein Origin */ }
+        if (!lokal || !herkunftOk) return this._json(res, 403, { error: 'loopback_only' });
+        if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
+        if (req.method === 'OPTIONS') { res.setHeader('Access-Control-Allow-Methods', 'GET, POST'); res.setHeader('Access-Control-Allow-Headers', 'Content-Type'); res.writeHead(204); res.end(); return; }
+        const ap = require('./audit-protokoll'), q = url.searchParams;
+        try {
+          if (req.method === 'GET' && url.pathname === '/audit-protokoll/stand') return this._json(res, 200, ap.stand(this.db));
+          if (req.method === 'GET' && url.pathname === '/audit-protokoll/liste') return this._json(res, 200, ap.liste(this.db, { von: q.get('von'), bis: q.get('bis'), kasse: q.get('kasse'), suche: q.get('suche'), limit: q.get('limit') }));
+          if (req.method === 'GET' && url.pathname === '/audit-protokoll/export') return this._json(res, 200, ap.exportieren(this.db, { ab: q.get('ab'), limit: q.get('limit') }));
+        } catch (e) { return this._json(res, 500, { error: 'lesen_fehlgeschlagen' }); }
+        if (req.method !== 'POST' || url.pathname !== '/audit-protokoll/zurueckspielen') return this._json(res, 404, { error: 'not_found' });
+        const teile = []; let gross = 0;
+        req.on('data', (c) => { gross += c.length; if (gross > 4 * 1024 * 1024) req.destroy(); else teile.push(c); });
+        req.on('end', () => {
+          let daten;
+          try { daten = JSON.parse(Buffer.concat(teile).toString('utf8') || '{}'); } catch (e) { return this._json(res, 400, { error: 'payload_invalid' }); }
+          try { return this._json(res, 200, ap.zurueckspielen(this.db, daten)); } catch (e) { return this._json(res, 500, { error: 'schreiben_fehlgeschlagen' }); }
+        });
+        return;
+      }
       if (url.pathname === '/kassenprotokoll/alt-loeschen') {
         const lokal = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '');
         const origin = req.headers.origin;
@@ -1726,6 +1754,12 @@ class ManagerCompanion {
       if (ev.eventId) { try { this.db.prepare("UPDATE received_events SET payload = '{}' WHERE event_id = ? AND type = 'register_log'").run(ev.eventId); } catch (e) { /* nachrangig */ } }
       return;
     }
+    // KC-PROTOKOLL-LUECKENLOS (M19, r197): nummeriertes Änderungsprotokoll der Kassen. Der Inhalt steht danach nur in der Protokoll-Tabelle.
+    if (ev.type === 'audit_log') {
+      require('./audit-protokoll').uebernehmen(this.db, p);
+      if (ev.eventId) { try { this.db.prepare("UPDATE received_events SET payload = '{}' WHERE event_id = ? AND type = 'audit_log'").run(ev.eventId); } catch (e) { /* nachrangig */ } }
+      return;
+    }
     if (ev.type === 'operator_prefs') {
       if (require('./bediener-einstellungen').uebernehmen(this.db, p, jetzt)) {
         // Nur ERHOEHEN, nie anlegen: ohne Stammdatensatz bekaeme eine Kasse sonst leere Artikel als "Stammdaten".
@@ -1836,6 +1870,19 @@ class ManagerCompanion {
     if (aktion === 'bon') return this._json(res, 200, this.ausgabe.bonMelden(kasse, { bon: body.bon, zeit: body.zeit, teile: body.teile, kasseName: body.kasseName }));
     if (aktion === 'erledigt') return this._json(res, 200, this.ausgabe.erledigtMelden(kasse, body.bon, 'kasse'));
     if (aktion === 'abgleich') return this._json(res, 200, this.ausgabe.abgleich(kasse, body.offen));
+    return this._json(res, 400, { error: 'aktion_unbekannt' });
+  }
+
+  // KC-REKLAMATION-ANDERE-KASSE (r197): Regeln und Rechnung in bon-auskunft.js. Welche Kasse fragt, sagt allein die Kopplung.
+  _bonAuskunft(req, res, body) {
+    const auth = this._authenticate(req);
+    if (!auth.ok) return this._json(res, 401, { error: auth.error });
+    const kasse = auth.row.register_label;
+    if (!kasse) return this._json(res, 403, { error: 'unknown_device' });
+    const B = require('./bon-auskunft'), aktion = String(body?.aktion || '');
+    if (aktion === 'liste') return this._json(res, 200, { ...B.liste(this.db, kasse, body), kassen: this._kassenLebenszeichen().kassen });
+    if (aktion === 'vormerken') return this._json(res, 200, B.vormerken(this.db, kasse, body));
+    if (aktion === 'freigeben') return this._json(res, 200, B.freigeben(this.db, kasse, body?.anspruchIds));
     return this._json(res, 400, { error: 'aktion_unbekannt' });
   }
 
@@ -2250,6 +2297,7 @@ class ManagerCompanion {
         try { settings.operatorPrefs=require('./bediener-einstellungen').alle(this.db); } catch (e) { delete settings.operatorPrefs; }
         // KC-KASSENPROTOKOLL: daran erkennt die Kasse, dass dieser Dienst die Meldung "register_log" annimmt.
         settings.kassenprotokoll=true;
+        settings.auditProtokoll=true; // KC-PROTOKOLL-LUECKENLOS (M19): dieser Dienst nimmt "audit_log" an
         return settings; } catch (e) { return {}; } })(),
       revision: zeile.revision,
       updatedAt: zeile.updated_at,
