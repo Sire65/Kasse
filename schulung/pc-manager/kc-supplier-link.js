@@ -36,14 +36,19 @@ function mount(){
   const input=$('aSupplier');if(!input||$('kcSupplierLink'))return false;style();
   input.readOnly=true;input.title='Lieferant wird aus KC Verwaltung zugeordnet';
   const box=document.createElement('div');box.id='kcSupplierLink';box.className='kc-supplier-link';box.innerHTML='<div class="kc-supplier-link-grid"><label>Lieferant aus KC Verwaltung<select id="kcSupplierSelect"></select></label><label>Beschaffungsart<select id="kcProcurement"><option value="delivery">Lieferung durch Lieferant</option><option value="pickup">Abholung bei Lieferant</option></select></label><button type="button" id="kcSupplierRefresh">↻ Adressen laden</button></div><div class="kc-supplier-hint">Führende Lieferantenadresse: KC Verwaltung. Im PC Manager wird nur die Artikel-Zuordnung gespeichert.</div><div id="kcSupplierStatus" class="kc-supplier-status"></div>';
-  input.insertAdjacentElement('afterend',box);$('kcSupplierRefresh').onclick=()=>{fill();loadCurrent()};$('kcSupplierSelect').onchange=()=>{const o=$('kcSupplierSelect').selectedOptions[0];if(o?.dataset.method)$('kcProcurement').value=o.dataset.method;input.value=o?.textContent||''};fill();wire();loadCurrent();return true
+  input.insertAdjacentElement('afterend',box);$('kcSupplierRefresh').onclick=()=>{fill();loadCurrent()};$('kcSupplierSelect').onchange=()=>{abfrage++;const o=$('kcSupplierSelect').selectedOptions[0];if(o?.dataset.method)$('kcProcurement').value=o.dataset.method;input.value=o?.textContent||''};fill();wire();loadCurrent();return true
 }
 function fill(){const select=$('kcSupplierSelect');if(!select)return;const list=fromKCVerwaltung();select.innerHTML='<option value="">— Lieferant wählen —</option>'+list.map(x=>`<option value="${String(x.id).replace(/"/g,'&quot;')}" data-method="${x.method||''}">${(globalThis.escAttr||String)(x.name)}</option>`).join('')}
 function status(t,w=false){const n=$('kcSupplierStatus');if(n){n.textContent=t;n.className='kc-supplier-status'+(w?' warn':'')}}
+// 1.0.3 (r197, zwanzigste Prüfung): Beim schnellen Wechsel zwischen Artikeln überschrieb die langsamere Antwort des vorigen Artikels die
+// Anzeige – beim Speichern bekam der offene Artikel den falschen Lieferanten. Nur die jüngste Abfrage zählt; bis sie da ist, ist nichts
+// gewählt (Speichern ändert die Zuordnung dann nicht), und eine Auswahl von Hand geht einer späten Antwort vor.
+let abfrage=0,gezeigt='';
 async function loadCurrent(){
- const code=$('aId')?.value?.trim(),name=$('aName')?.value?.trim();if(!code)return;
+ const nr=++abfrage,code=$('aId')?.value?.trim(),name=$('aName')?.value?.trim();if(!code)return;
+ if(code!==gezeigt){gezeigt=code;if($('kcSupplierSelect'))$('kcSupplierSelect').value='';status('Zuordnung wird geladen …')}
  let link=readLocal()[code]||null;
- if(online())try{const r=await rpc('kc_manager_article_supplier_link',{p_article_code:code});if(r&&r.supplier_ref_id)link=r}catch(e){status('Zentrale Zuordnung konnte nicht geladen werden: '+e.message,true)}
+ if(online())try{const r=await rpc('kc_manager_article_supplier_link',{p_article_code:code});if(nr!==abfrage)return;if(r&&r.supplier_ref_id)link=r}catch(e){if(nr!==abfrage)return;status('Zentrale Zuordnung konnte nicht geladen werden: '+e.message,true)}
  if(!link){const d=defaultFor(code,name);if(d)link={supplier_ref_id:d.id,supplier_name:d.name,procurement_method:d.method,provisional:true}}
  if(link){const s=$('kcSupplierSelect');if(![...s.options].some(o=>o.value===link.supplier_ref_id)){const o=document.createElement('option');o.value=link.supplier_ref_id;o.textContent=link.supplier_name;s.appendChild(o)}s.value=link.supplier_ref_id;$('kcProcurement').value=link.procurement_method||'pickup';$('aSupplier').value=link.supplier_name||'';status(link.provisional?'Vorschlag gesetzt – beim Speichern wird die Zuordnung übernommen.':'Lieferantenzuordnung geladen.')}else{$('kcSupplierSelect').value='';status('Noch kein Lieferant zugeordnet.')}
 }

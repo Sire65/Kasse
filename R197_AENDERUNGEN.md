@@ -54,6 +54,11 @@ Wird im PC-Manager die Nummer eines Artikels geändert, folgen jetzt auch:
 - Kurzanleitung (PDF) neu gebaut: Lupe, Reklamation mit Bon, aktuelle Bilder.
 - Update-Test `r176-update-atomar` wartet auf Ereignisse statt auf feste Zeiten.
 
+## 6. Korrekturen aus der zwanzigsten Prüfung
+
+Kombis, Angebote und Konten beim Einlesen einer `.kcpos`-Datei, Nummernänderung auf neuen Tablets, Lieferant beim schnellen
+Artikelwechsel und drei kleinere. Einzelheiten: `PRUEFUNG_ZWANZIG.md`
+
 ## Am Stand prüfen
 
 1. Auswertung & Daten → Änderungsprotokoll: jede Kasse steht auf „lückenlos“.

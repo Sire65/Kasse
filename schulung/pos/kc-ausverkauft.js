@@ -294,7 +294,9 @@
       if (!gefunden.some((p) => p.id === artikel.id)) gefunden.unshift(artikel);
       // Feste Zusatz-Verknuepfung (siehe ZUSATZ_VERKNUEPFUNGEN oben) - unabhaengig von der
       // Namenssuche, genau wie beim ausloesenden Artikel selbst.
-      (ZUSATZ_VERKNUEPFUNGEN[artikel.id] || []).forEach((verknuepfteId) => {
+      // 1.0.8 (zwanzigste Prüfung): auch nach einer Nummernänderung im PC-Manager.
+      const heute = (id) => global.kcHeutigeNummer?.(id) ?? id;
+      Object.entries(ZUSATZ_VERKNUEPFUNGEN).filter(([id]) => heute(id) === artikel.id).flatMap(([, ids]) => ids.map(heute)).forEach((verknuepfteId) => {
         if (gefunden.some((p) => p.id === verknuepfteId)) return;
         const p = verkaufsartikel().find((x) => x.id === verknuepfteId);
         if (p) gefunden.push(p);

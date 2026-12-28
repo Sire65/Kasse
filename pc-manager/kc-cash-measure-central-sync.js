@@ -46,6 +46,7 @@
           signal:AbortSignal.timeout(4500)
         });
         if(!response.ok)throw new Error('Manager-Companion antwortete mit '+response.status);
+        document.dispatchEvent(new CustomEvent('kc:stammdaten-gesendet')); // 1.0.3 (r197): auch dieser Versand bringt neue Artikelnummern an die Kassen (kc-nummernwechsel.js)
       }
       global.dispatchEvent(new CustomEvent('kc-cash-measure-settings-updated',{detail:data.settings}));
       return true;

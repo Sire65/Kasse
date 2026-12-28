@@ -9,8 +9,8 @@
     "betriebsBuild": "0.31.3.6-r197-protokoll"
   },
   "quellen": {
-    "pos/index.html": "118668357a559568",
-    "pos/service-worker.js": "bb502623120a0762",
+    "pos/index.html": "c88611776437d149",
+    "pos/service-worker.js": "626e7265a1ec0aa5",
     "pos/manifest.webmanifest": "767a46d347920e45",
     "pos/version-manifest.json": "ff272e1e38482215"
   }

@@ -1,6 +1,6 @@
 (function(global){
   'use strict';
-  const VERSION='0.5.0';
+  const VERSION='0.5.1';
   const MATERIAL_STORE='kcm_consumables_v1';
   const ASSIGN_STORE='kcm_recipe_serving_materials_v1';
   const BOWL_ID='CONSUMABLE-BOWL-BAGASSE-500-WM';
@@ -24,7 +24,10 @@
   function seed(){
     const map=new Map((Array.isArray(materials())?materials():[]).map(x=>[x.id,x]));
     DEFAULTS.forEach(def=>{const old=map.get(def.id)||{},next={...def,...old,id:def.id};if(def.id===BOWL_ID){next.packSize=Math.max(1,Number(next.packSize)||100);next.packPriceGross=Math.max(0,Number(next.packPriceGross)||0);next.unitCostGross=next.packPriceGross/next.packSize}else next.unitCostGross=0;map.set(def.id,next)});write(MATERIAL_STORE,[...map.values()]);
-    const a=assignments();FOOD_PRODUCTS.forEach(id=>{if(!Array.isArray(a[id])||!a[id].length)a[id]=[{materialId:BOWL_ID,qtyPerPortion:1,role:'Ausgabegefäß'}]});DRINK_PRODUCTS.forEach(id=>{if(!Array.isArray(a[id])||!a[id].length)a[id]=[{materialId:GLASS_ID,qtyPerPortion:1,role:'Ausgabegefäß'}]});Object.entries(ZUBEHOER).forEach(([id,teile])=>{a[id]=Array.isArray(a[id])?a[id]:[];teile.forEach(t=>{if(!a[id].some(x=>x.materialId===t.materialId))a[id].push({...t})})});write(ASSIGN_STORE,a);
+    const a=assignments();
+    // 0.5.1 (r197, zwanzigste Prüfung): Nach einer Nummernänderung legte jeder Start die Werksnummer wieder an (auch in der Vereinsdatenbank).
+    const heute=id=>global.KCNummernwechsel?.heutigeNummer?.(id)??id;
+    FOOD_PRODUCTS.map(heute).forEach(id=>{if(!Array.isArray(a[id])||!a[id].length)a[id]=[{materialId:BOWL_ID,qtyPerPortion:1,role:'Ausgabegefäß'}]});DRINK_PRODUCTS.map(heute).forEach(id=>{if(!Array.isArray(a[id])||!a[id].length)a[id]=[{materialId:GLASS_ID,qtyPerPortion:1,role:'Ausgabegefäß'}]});Object.entries(ZUBEHOER).forEach(([werk,teile])=>{const id=heute(werk);a[id]=Array.isArray(a[id])?a[id]:[];teile.forEach(t=>{if(!a[id].some(x=>x.materialId===t.materialId))a[id].push({...t})})});write(ASSIGN_STORE,a);
   }
   function updateMaterial(id,patch={}){const list=materials(),i=list.findIndex(x=>x.id===id),base=DEFAULTS.find(x=>x.id===id)||{},old=i>=0?list[i]:base,next={...base,...old,...patch,id};if(id===BOWL_ID){next.packSize=Math.max(1,Number(next.packSize)||1);next.packPriceGross=Math.max(0,Number(next.packPriceGross)||0);next.unitCostGross=next.packPriceGross/next.packSize}else next.unitCostGross=0;if(i>=0)list[i]=next;else list.push(next);write(MATERIAL_STORE,list);render();return next}
   // Ausgabegefäß immer zuerst, Zubehör (z. B. Feuerzange) danach – Supabase liefert die Zuordnungen ohne feste Reihenfolge

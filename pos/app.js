@@ -536,6 +536,11 @@ const DEFAULT_PACKAGES=[
  {id:"PKG-GK-EI",name:"Grünkohl + Eierlikörpunsch",componentIds:["gruenkohl","eier"],price:12.00,category:"Kombi",active:true,autoManaged:false,source:"manual",note:"Startpackage"}
 ];
 let PACKAGES=kcLagerLesen(PACKAGE_STORAGE_KEY,"liste")||DEFAULT_PACKAGES;
+// KC-NUMMERNWECHSEL-NEUES-TABLET (r197, zwanzigste Prüfung): Die mitgelieferten Kombis und Angebote kennen nur die Werksnummern. Wurde
+// eine davon im PC-Manager geändert, fehlten auf einem neuen oder neu eingerichteten Tablet alle Kombis mit diesem Artikel.
+const KC_START_WECHSEL=(()=>{try{return JSON.parse(localStorage.getItem("kc_master_v040")||"null")?.artikelNummernwechsel||null}catch(e){return null}})();
+function kcNummernNachziehen(liste,wechsel=KC_START_WECHSEL){return !!window.KCMasterDataSync?.nummernInListe?.(liste,wechsel,PRODUCTS)}
+kcNummernNachziehen(PACKAGES);
 // 24.09.2026 (Betreiber): zwei weitere Kombis mit Gruenkohl-Wurst. Jedes Geraet bekommt sie EINMAL
 // ergaenzt - auch wenn es schon eine gespeicherte Kombi-Liste hat. Preis wie bei den bestehenden
 // Kombis = Summe der Einzelpreise (Pfand kommt ueber die Einzelteile extra dazu). Wer eine davon
@@ -546,6 +551,7 @@ let PACKAGES=kcLagerLesen(PACKAGE_STORAGE_KEY,"liste")||DEFAULT_PACKAGES;
    {id:"PKG-GKM-GR",name:"Grünkohl-Wurst + Glühwein rot",componentIds:["gruenkohlmett","grot"]},
    {id:"PKG-GKM-EI",name:"Grünkohl-Wurst + Eierlikörpunsch",componentIds:["gruenkohlmett","eier"]}
   ];
+  kcNummernNachziehen(NEUE_KOMBIS);
   const summe=ids=>ids.reduce((s,id)=>s+Number((PRODUCTS.find(p=>p.id===id)||{}).price||0),0);
   let neu=0;
   NEUE_KOMBIS.forEach(k=>{
@@ -638,6 +644,7 @@ const DEFAULT_OFFERS=[
   startDate:"",endDate:"",startTime:"17:00",endTime:"18:00",weekdays:[1,2,3,4,5,6,0],active:false,manualStart:true,note:"Vorlage – die Happy Hour wird im PC-Manager gepflegt."}
 ];
 let OFFERS=kcLagerLesen(OFFER_STORAGE_KEY,"liste")||DEFAULT_OFFERS;
+kcNummernNachziehen(OFFERS);
 let OFFER_OVERRIDES=kcLagerLesen(OFFER_OVERRIDE_KEY,"objekt")||{};
 let lastOfferRuntimeSignature="";
 function saveOffers(){if(kcNurInUebung())return;localStorage.setItem(OFFER_STORAGE_KEY,JSON.stringify(OFFERS))}
@@ -3617,12 +3624,16 @@ function normalizeIncomingConfig(raw){
       // r170: Anschrift für den Bon. Leer im PC-Manager überschreibt eine an der Kasse eingetragene nicht.
       clubStreet:safeText(sourceSettings.clubStreet||state.master.clubStreet||"",60),clubZip:safeText(sourceSettings.clubZip||state.master.clubZip||"",10),clubCity:safeText(sourceSettings.clubCity||state.master.clubCity||"",62),
       superAdminAccess:sourceSettings.superAdminAccess??state.master.superAdminAccess,
-      receipt:bon.receipt,bonVorgabe:bon.bonVorgabe
+      receipt:bon.receipt,bonVorgabe:bon.bonVorgabe,
+      artikelNummernwechsel:sourceSettings.artikelNummernwechsel??state.master.artikelNummernwechsel
     },
     groups:Array.isArray(raw.groups)?raw.groups:[],
     products:Array.isArray(raw.articles)?raw.articles:[],
-    packages:Array.isArray(raw.packages)?raw.packages:[],
-    offers:Array.isArray(raw.offers)?raw.offers:[],
+    // KC-KCPOS-KOMBIS-BLEIBEN (r197, zwanzigste Prüfung): Der PC-Manager schreibt keine Kombis und Angebote in die .kcpos-Datei. Das
+    // Fehlen galt als „leere Liste“ – das Einlesen löschte alle Kombis und Angebote der Kasse. Wie beim Stammdaten-Abgleich zählt nur eine gefüllte Liste.
+    packages:Array.isArray(raw.packages)&&raw.packages.length?raw.packages:undefined,
+    offers:Array.isArray(raw.offers)&&raw.offers.length?raw.offers:undefined,
+    accounts:Array.isArray(raw.accounts)?raw.accounts:undefined,   // KC-KCPOS-KONTEN: standen in der Datei, kamen aber nie an
     displayProfile:sourceSettings.posDisplayProfiles?.[register.id]||null,
     meta:{source:"KC_POS_CONFIG",clubName:sourceSettings.clubName,eventName:sourceSettings.eventName}
   };
@@ -3641,8 +3652,10 @@ function applyConfig(pkg){
   if(incomingMaster.superAdminAccess==null&&kcEigeneFreigabe)state.master.superAdminAccess=kcEigeneFreigabe;
   normalizeOperatorProfiles();state.operatorConfirmedForSale=state.master.requireOperatorConfirmation!==true;GROUPS=pkg.groups.map(sanitizeGroup);
   PRODUCTS=pkg.products.map(sanitizeProduct);
-  PACKAGES=Array.isArray(pkg.packages)?pkg.packages.map(sanitizePackage):PACKAGES;
+  [pkg.packages,pkg.offers,PACKAGES,OFFERS].forEach(l=>kcNummernNachziehen(l,state.master.artikelNummernwechsel));
+  PACKAGES=(Array.isArray(pkg.packages)?pkg.packages:PACKAGES).map(sanitizePackage);
   OFFERS=Array.isArray(pkg.offers)?pkg.offers.map(sanitizeOffer):OFFERS;
+  window.KCMasterDataSync?.kontenUebernehmen?.(pkg.accounts);
   if(pkg.displayProfile){displayProfile=cloneData(pkg.displayProfile);saveDisplayProfile()}
   kcFuerBeide=true;try{saveMaster();saveGroups();saveProducts();savePackages();saveOffers()}finally{kcFuerBeide=false}   // KC-SCHULUNG-AENDERT-NICHT-ECHT
   renderHeader();renderCategories();renderProducts();fillCategorySelect();populateTransferFilters();
