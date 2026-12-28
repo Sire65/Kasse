@@ -84,6 +84,7 @@
     // verwerfen - sonst schrieb die 20-s-Wiederholung der Kasse sie nach dem Löschen wieder hinein.
     try { if (typeof global.kcNachtragVerwerfen === 'function') global.kcNachtragVerwerfen(); } catch (e) { /* ignorieren */ }
     try { indexedDB.deleteDatabase('kc_pos_transactions_v1'); } catch (e) { /* ignorieren */ }
+    try { global.KCTseRelay?.allesLoeschen?.(); } catch (e) { /* ignorieren */ }   // TSE-Signaturen (r197: IndexedDB)
     try { global.KCAuditCore?.allesLoeschen?.(); } catch (e) { /* ignorieren */ }   // Protokoll (M19, r197); im PC-Manager bleibt es
     try { indexedDB.deleteDatabase('kc_belegfotos_v1'); } catch (e) { /* ignorieren */ }   // Belegfotos der Entnahmen (r138)
     [

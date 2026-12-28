@@ -39,7 +39,7 @@ async function verkaufen(p){
   await p.evaluate(()=>{const d=document.getElementById('messageDialog');if(d?.open)d.close();document.getElementById('kcBonFrage')?.remove()});
   return {dauer,rec};
 }
-const tseSpeicher=p=>p.evaluate(()=>({sig:JSON.parse(localStorage.getItem('kc_tse_signaturen_v1')||'null'),offen:JSON.parse(localStorage.getItem('kc_tse_offen_v1')||'null'),hinweis:document.getElementById('kcTseHinweis')?.textContent||null}));
+const tseSpeicher=p=>p.evaluate(async()=>(window.KCTseRelay?.bereit&&await KCTseRelay.bereit(),{sig:window.KCTseRelay&&(await indexedDB.databases()).some(d=>d.name==='kc_tse_v1')?KCTseRelay.signaturen():null,offen:JSON.parse(localStorage.getItem('kc_tse_offen_v1')||'null'),hinweis:document.getElementById('kcTseHinweis')?.textContent||null}));
 const ledger=p=>p.evaluate(async()=>inspectLedger(readTransactions(),'Umsatz'));
 
 (async()=>{

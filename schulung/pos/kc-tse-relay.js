@@ -19,8 +19,12 @@
  * rechnet sie nach. Ein nachtraeglich angehaengtes rec.tse wuerde dort als Manipulation gemeldet.
  * Die TSE-Ergebnisse liegen deshalb in einer eigenen Liste, zugeordnet ueber die transactionId.
  *
- * Speicher (localStorage, uebersteht Neustart):
- *   kc_tse_signaturen_v1  { [transactionId]: {status:"signiert", signatur, ...} | {status:"ausstehend", ...} }
+ * Speicher (uebersteht Neustart):
+ *   IndexedDB kc_tse_v1, Ablage „signaturen“  {id: transactionId, status:"signiert", signatur, ...} - ab 0.5.0 (KC-TSE-SIGNATUREN-IDB, r197).
+ *                         Vorher lag die ganze Liste in localStorage (kc_tse_signaturen_v1, rund 5 MB fuer die ganze Kasse) und wurde
+ *                         bei jedem Bon komplett neu geschrieben. Sie zieht beim Start einmal um. Gelesen wird aus dem Arbeitsspeicher.
+ *                         Ein Vorgang verlaesst kc_tse_offen_v1 erst, wenn seine Signatur wirklich gespeichert ist.
+ *   localStorage:
  *   kc_tse_offen_v1       [ {transaktionId, kasseId, vorgangsart, startzeit, endzeit, betragCent, seit, versuche, letzterFehler} ]
  *   kc_tse_relay_token_v1 Passwort (Bearer-Token) fuer den Mini-PC - bewusst NICHT in state.master,
  *                         damit es nicht in Einstellungs-Exporte, Sync oder Backups wandert.
@@ -37,8 +41,10 @@
  */
 'use strict';
 (function (global) {
-  const VERSION = '0.4.0';
-  const LAGER_SIGNATUREN = 'kc_tse_signaturen_v1';
+  const VERSION = '0.5.0';
+  const LAGER_SIGNATUREN = 'kc_tse_signaturen_v1'; // bis 0.4.0, wird beim Start uebernommen
+  const DB_NAME = 'kc_tse_v1', ABLAGE = 'signaturen';
+  const LAGER_MARKE = 'kc_tse_ablage_v1';            // es gibt eine Signaturliste in der IndexedDB (ohne TSE wird keine angelegt)
   const LAGER_OFFEN = 'kc_tse_offen_v1';
   const LAGER_TOKEN = 'kc_tse_relay_token_v1';
   const VORGANGSART = 'Kassenbeleg-V1';
@@ -71,9 +77,67 @@
   function token() { try { return localStorage.getItem(LAGER_TOKEN) || ''; } catch (e) { return ''; } }
   function setzeToken(wert) { try { const t = String(wert || '').trim(); if (t) localStorage.setItem(LAGER_TOKEN, t); else localStorage.removeItem(LAGER_TOKEN); } catch (e) { /* ohne Speicher kein Token */ } }
 
-  function signaturen() { const s = lesen(LAGER_SIGNATUREN, {}); return s && typeof s === 'object' && !Array.isArray(s) ? s : {}; }
-  function offene() { const o = lesen(LAGER_OFFEN, []); return Array.isArray(o) ? o : []; }
-  function status(transaktionId) { return signaturen()[transaktionId] || null; }
+  // ---- 0.5.0: Signaturliste in der IndexedDB, Arbeitskopie im Speicher ---------------------------------------------------
+  const bestand = new Map();              // id -> Eintrag, status immer "signiert"
+  const ungespeichert = new Set();        // ids, die noch in die Datenbank muessen (Speicher voll o. ae.) - naechster Takt versucht es wieder
+  let dbVersprechen = null, speicherFehler = '';
+  function db() {
+    if (dbVersprechen) return dbVersprechen;
+    dbVersprechen = new Promise((ok, nein) => {
+      const q = indexedDB.open(DB_NAME, 1);
+      q.onupgradeneeded = () => { q.result.createObjectStore(ABLAGE, { keyPath: 'id' }); };
+      q.onsuccess = () => { const d = q.result; d.onversionchange = () => { d.close(); dbVersprechen = null; }; d.onclose = () => { dbVersprechen = null; }; ok(d); };
+      q.onerror = () => nein(q.error); q.onblocked = () => nein(new Error('Speicher ist belegt'));
+    });
+    dbVersprechen.catch(() => { dbVersprechen = null; });
+    return dbVersprechen;
+  }
+  async function mitAblage(art, arbeit) {
+    const d = await db();
+    return new Promise((ok, nein) => { const tx = d.transaction(ABLAGE, art), a = arbeit(tx.objectStore(ABLAGE)); tx.oncomplete = () => ok(a && a.result); tx.onabort = () => nein(tx.error || new Error('nicht gespeichert')); });
+  }
+  // Schreibt alles Vorgemerkte. Erst danach verlassen die Vorgaenge die Nachtrage-Liste.
+  let schreibt = Promise.resolve();
+  function sichern() {
+    schreibt = schreibt.then(async () => {
+      const ids = [...ungespeichert]; if (!ids.length) return;
+      const stand = ids.map((id) => bestand.get(id));
+      try {
+        try { localStorage.setItem(LAGER_MARKE, '1'); } catch (e) { throw new Error('Speicher voll'); }
+        await mitAblage('readwrite', (a) => { ids.forEach((id, i) => { if (stand[i]) a.put({ ...stand[i], id }); }); });
+        ids.forEach((id, i) => { if (bestand.get(id) === stand[i]) ungespeichert.delete(id); });   // inzwischen geaendert: noch einmal
+        const fertig = new Set(ids), rest = offeneRoh(); if (rest.some((e) => fertig.has(e.transaktionId))) schreiben(LAGER_OFFEN, rest.filter((e) => !fertig.has(e.transaktionId)));
+        speicherFehler = '';
+      } catch (e) { speicherFehler = (e && e.message) || 'unbekannt'; console.warn('TSE-Relay: Signatur noch nicht gespeichert, wird wiederholt', e); }
+    });
+    return schreibt;
+  }
+  function merken(id, eintrag) { bestand.set(id, eintrag); ungespeichert.add(id); return sichern(); }
+  // Beim Start: Bestand laden, alte Liste aus localStorage uebernehmen. Die alte Liste verschwindet erst nach dem Speichern.
+  async function laden() {
+    try {
+      const alt = lesen(LAGER_SIGNATUREN, null), hatAlt = alt && typeof alt === 'object' && !Array.isArray(alt);
+      if (!hatAlt && !aktiv() && !localStorage.getItem(LAGER_MARKE)) return;
+      for (const z of await mitAblage('readonly', (a) => a.getAll()) || []) { const { id, ...e } = z; if (!ungespeichert.has(id)) bestand.set(id, e); }
+      if (hatAlt) {
+        for (const [id, e] of Object.entries(alt)) if (e && e.status === 'signiert' && !bestand.has(id)) { bestand.set(id, e); ungespeichert.add(id); }
+        await sichern();
+        if (!ungespeichert.size) localStorage.removeItem(LAGER_SIGNATUREN);
+      }
+      const rest = offeneRoh(), neu = rest.filter((e) => !bestand.has(e.transaktionId) || ungespeichert.has(e.transaktionId)); if (neu.length !== rest.length) schreiben(LAGER_OFFEN, neu);
+    } catch (e) { speicherFehler = (e && e.message) || 'unbekannt'; console.warn('TSE-Relay: Signaturliste nicht lesbar', e); }
+  }
+  let geladen = null;
+  const neuLaden = () => (geladen = laden());
+  async function allesLoeschen() {        // nur Fernbefehl „Datenbank leeren“ / „Geraet verloren“
+    bestand.clear(); ungespeichert.clear(); try { localStorage.removeItem(LAGER_MARKE); localStorage.removeItem(LAGER_SIGNATUREN); } catch (e) { /* */ }
+    return new Promise((ok) => { try { const q = indexedDB.deleteDatabase(DB_NAME); q.onsuccess = q.onerror = q.onblocked = () => ok(); } catch (e) { ok(); } });
+  }
+
+  function offeneRoh() { const o = lesen(LAGER_OFFEN, []); return Array.isArray(o) ? o : []; }
+  function offene() { return offeneRoh().filter((e) => !bestand.has(e.transaktionId)); }
+  function status(transaktionId) { const s = bestand.get(transaktionId); if (s) return s; const o = offeneRoh().find((e) => e.transaktionId === transaktionId); return o ? { status: 'ausstehend', seit: o.seit } : null; }
+  function signaturen() { const s = {}; offene().forEach((e) => { s[e.transaktionId] = { status: 'ausstehend', seit: e.seit }; }); bestand.forEach((e, id) => { s[id] = e; }); return s; }
 
   // fetch mit hartem Zeitlimit. Ein haengender Mini-PC darf die Kasse nie aufhalten.
   function anfrage(pfad, { methode = 'GET', body = null, mitToken = true, adresse = null } = {}) {
@@ -91,17 +155,16 @@
   }
 
   function alsSigniert(id, daten, anfrageDaten) {
-    const s = signaturen(), a = anfrageDaten || {};
+    const a = anfrageDaten || {};
     // 0.2.0 (KC-PCM-DSFINVK): Kasse, Vorgangsart und Zeiten bleiben an der Signatur - der Finanzamt-Export braucht sie.
     // tseStartzeit/tseEndzeit = Zeitstempel der TSE selbst (falls der Dienst sie liefert), sonst die Zeiten der Kasse.
-    s[id] = { status: 'signiert', signatur: daten.signatur, signaturzaehler: daten.signaturzaehler, transaktionsnummer: daten.transaktionsnummer, tseSeriennummer: daten.tseSeriennummer, signiertAm: new Date().toISOString(),
+    const e = { status: 'signiert', signatur: daten.signatur, signaturzaehler: daten.signaturzaehler, transaktionsnummer: daten.transaktionsnummer, tseSeriennummer: daten.tseSeriennummer, signiertAm: new Date().toISOString(),
       kasseId: a.kasseId || '', vorgangsart: a.vorgangsart || VORGANGSART, startzeit: daten.tseStartzeit || a.startzeit || '', endzeit: daten.tseEndzeit || a.endzeit || '' };
     // 0.3.0: liefert der Dienst die Vorgangsdaten nicht zurueck, gelten die mitgeschickten (genau diese hat er signiert).
     const vd = typeof daten.vorgangsdaten === 'string' ? daten.vorgangsdaten : a.vorgangsdaten;
-    if (typeof vd === 'string' && vd && vd.length <= 1000) s[id].vorgangsdaten = vd;
-    if (daten.umgebung === 'TEST') s[id].umgebung = 'TEST'; // T4: Signatur ohne rechtliche Wirkung, Bon und Export sagen das
-    schreiben(LAGER_SIGNATUREN, s);
-    schreiben(LAGER_OFFEN, offene().filter((e) => e.transaktionId !== id));
+    if (typeof vd === 'string' && vd && vd.length <= 1000) e.vorgangsdaten = vd;
+    if (daten.umgebung === 'TEST') e.umgebung = 'TEST'; // T4: Signatur ohne rechtliche Wirkung, Bon und Export sagen das
+    merken(id, e);
     stammMerken(daten);
     signaturenMelden();
   }
@@ -151,15 +214,15 @@
           const alle = lesen(LAGER_STAMM, {}); if (alle[serie]) { alle[serie].gemeldet = true; schreiben(LAGER_STAMM, alle); }
         });
       }
-      const s = signaturen(); let n = 0;
-      for (const id of Object.keys(s)) {
-        const e = s[id]; if (!e || e.status !== 'signiert' || e.gemeldet) continue;
+      let n = 0;
+      for (const [id, e] of bestand) {
+        if (e.gemeldet) continue;
         if (n >= MAX_PRO_RUNDE) break;
         const p = { kcArt: 'tse', id: 'tse:' + id, transactionId: id, registerId: e.kasseId || kasse, time: e.signiertAm, signatur: e.signatur, signaturzaehler: e.signaturzaehler, transaktionsnummer: e.transaktionsnummer, tseSeriennummer: e.tseSeriennummer, vorgangsart: e.vorgangsart || VORGANGSART, startzeit: e.startzeit || '', endzeit: e.endzeit || '' };
         if (e.vorgangsdaten) p.vorgangsdaten = e.vorgangsdaten;
         if (e.umgebung) p.umgebung = e.umgebung;
         if (!melden(sender, 'tse:' + id, p, () => {
-          const alle = signaturen(); if (alle[id]) { alle[id].gemeldet = true; schreiben(LAGER_SIGNATUREN, alle); }
+          const jetzt = bestand.get(id); if (jetzt) merken(id, { ...jetzt, gemeldet: true });
         })) continue;
         n++;
       }
@@ -171,8 +234,8 @@
   // Hinweises bei jedem erfolgreichen Verkauf) und wird vom Takt nicht doppelt geschickt.
   function inArbeit(e) { return e.letzterFehler === LAEUFT && Date.now() - Date.parse(e.letzterVersuch || 0) < TIMEOUT_MS + 3000; }
   function alsAusstehend(anfrageDaten, grund, inRelayWarteschlange, abgelehnt = false) {
-    const id = anfrageDaten.transaktionId;
-    const liste = offene();
+    const id = anfrageDaten.transaktionId; if (bestand.has(id)) return; // schon signiert (zweite Anfrage kam spaeter zurueck)
+    const liste = offeneRoh();
     let eintrag = liste.find((e) => e.transaktionId === id);
     if (!eintrag) { eintrag = { ...anfrageDaten, seit: new Date().toISOString(), versuche: 0 }; liste.push(eintrag); }
     if (grund !== LAEUFT) eintrag.versuche = (eintrag.versuche || 0) + 1;
@@ -181,8 +244,6 @@
     if (inRelayWarteschlange) eintrag.inRelayWarteschlange = true;
     if (abgelehnt) eintrag.abgelehnt = true; else if (grund !== LAEUFT) delete eintrag.abgelehnt;
     schreiben(LAGER_OFFEN, liste);
-    const s = signaturen();
-    if (!s[id] || s[id].status !== 'signiert') { s[id] = { status: 'ausstehend', seit: eintrag.seit }; schreiben(LAGER_SIGNATUREN, s); }
   }
 
   // Eine /signieren-Anfrage. Liefert immer ein Promise, das NIE rejected.
@@ -263,6 +324,8 @@
   // werden in dieser Runde uebersprungen (TSE ist dann offensichtlich noch nicht bereit).
   async function nachtragen() {
     if (laeuft || !aktiv()) return letzteRunde;
+    await geladen; if (ungespeichert.size) await sichern();
+    if (laeuft) return letzteRunde;
     signaturenMelden(); // 0.2.0: noch nicht gemeldete Signaturen (auch aus der Zeit vor 0.2.0) an den PC-Manager nachreichen
     const liste = offene().filter((e) => !inArbeit(e));
     if (!liste.length) { hinweisAktualisieren(); return letzteRunde; }
@@ -360,10 +423,10 @@
 
   // Knoepfe im Einstellungsbereich "TSE (Entwicklung)". Fehlen die Elemente, passiert nichts.
   function statusText() {
-    const o = offene().length, s = signaturen(), signiert = Object.values(s).filter((e) => e && e.status === 'signiert').length;
+    const o = offene().length, s = Object.fromEntries(bestand), signiert = bestand.size;
     const r = letzteRunde ? ` · letzte Nachtrage-Runde ${new Date(letzteRunde.zeit).toLocaleTimeString('de-DE')}: ${letzteRunde.erreichbar ? (letzteRunde.tseVerfuegbar ? letzteRunde.signiert + ' nachgetragen' : 'TSE nicht verfügbar') : 'Mini-PC nicht erreichbar'}` : '';
     const ab = offene().filter((e) => e.abgelehnt).length, probe = Object.values(s).filter((e) => e && e.umgebung === 'TEST').length;
-    return `Signiert: ${signiert}${probe ? ` (davon ${probe} nur Testumgebung)` : ''} · offen: ${o}${ab ? ` (davon ${ab} vom Dienst abgelehnt)` : ''} · Passwort ${token() ? 'hinterlegt' : 'FEHLT'}${r}`;
+    return `Signiert: ${signiert}${probe ? ` (davon ${probe} nur Testumgebung)` : ''} · offen: ${o}${ab ? ` (davon ${ab} vom Dienst abgelehnt)` : ''} · Passwort ${token() ? 'hinterlegt' : 'FEHLT'}${speicherFehler ? ` · ⚠ Signaturen noch nicht gespeichert (${speicherFehler})` : ''}${r}`;
   }
   function knoepfeVerdrahten() {
     const $ = (id) => document.getElementById(id);
@@ -386,7 +449,8 @@
     if (tab) tab.addEventListener('click', () => zeigen(statusText()));
   }
 
-  global.KCTseRelay = { VERSION, signiereVorgang, belegAngaben, warteAufSignatur, nachtragen, signaturenMelden, einstellungenGeaendert, adresseErlaubt, verbindungTesten, offene, status, signaturen, setzeToken, hatToken: () => !!token(), letzteRunde: () => letzteRunde };
+  global.KCTseRelay = { VERSION, signiereVorgang, belegAngaben, warteAufSignatur, nachtragen, signaturenMelden, einstellungenGeaendert, adresseErlaubt, verbindungTesten, offene, status, signaturen, neuLaden, bereit: () => geladen.then(() => schreibt), allesLoeschen, setzeToken, hatToken: () => !!token(), letzteRunde: () => letzteRunde };
   try { knoepfeVerdrahten(); } catch (e) { /* nur Einstellungsbereich */ }
+  neuLaden().then(() => { signaturenMelden(); hinweisAktualisieren(); });
   einstellungenGeaendert();
 })(window);
