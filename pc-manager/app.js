@@ -394,7 +394,7 @@ window.KCKassenArtikel=()=>kassenArtikel(articles);
 // bei jedem Senden der Stammdaten (Knopf, Stempeluhr-Zugänge, Wechselgeld-Vorgaben). Nur dieser Wert, sonst nichts aus der Vorlage.
 // KC-MWST-DARSTELLUNG-AN-KASSE (r140, Paket E4): Die MwSt-Darstellung des Bons (receipt.vat: peritem/block/none) kam nie an einer
 // Kasse an, obwohl kc-mwst-manager.js das zusagt. Sie geht jetzt ebenfalls in bonVorgabe mit - nur gültige Werte, sonst nichts.
-window.KCKassenEinstellungen=(s=settings)=>{const v=(typeof receipt==="object"&&receipt)||{},b={};if(v.diversSatz!==undefined)b.diversSatz=String(v.diversSatz??"");if(["peritem","block","none"].includes(v.vat))b.vat=v.vat;return Object.keys(b).length?{...s,bonVorgabe:b}:{...s}};
+window.KCKassenEinstellungen=(s=settings)=>{const v=(typeof receipt==="object"&&receipt)||{},b={};if(v.diversSatz!==undefined)b.diversSatz=String(v.diversSatz??"");if(["peritem","block","none"].includes(v.vat))b.vat=v.vat;const w=window.KCNummernwechsel?.fuerKassen?.();/* KC-NUMMERNWECHSEL-UEBERALL (r197): alte -> neue Artikelnummern für Kombis, Angebote und Favoriten der Kassen */return {...s,...(Object.keys(b).length?{bonVorgabe:b}:{}),...(w?{artikelNummernwechsel:w}:{})}};
 // Artikelnummern aus derselben Tabelle wie die Kasse (shared/kc-artikelnummern-core.js).
 // Dadurch traegt ein Artikel im Manager, in der Kasse und auf dem gedruckten Etikett
 // dieselbe Nummer - sonst zeigt ein Etikett spaeter auf einen Artikel, den die Kasse
@@ -1066,6 +1066,8 @@ function kcmArtikelnummerUmziehen(alt,neu){
   try{karte("kcm_recipe_serving_materials_v1")}catch(e){offen.push("Ausgabegefäße")}
   try{karte("kcm_recipe_procurement_catalog_v1","links")}catch(e){offen.push("Einkaufszutaten")}
   try{window.KCManagerSalesInventoryDashboard?.artikelnummerGeaendert?.(alt,neu)}catch(e){offen.push("Bestand")}
+  // KC-NUMMERNWECHSEL-UEBERALL (r197): Vereinsdatenbank und Ausverkauft-Liste nachziehen, sobald es geht (kc-nummernwechsel.js).
+  try{window.KCNummernwechsel?.gemeldet(alt,neu)}catch(e){offen.push("Vereinsdatenbank und Ausverkauft-Liste")}
   return offen;
 }
 function articlePriceHistory(articleId){
@@ -1692,7 +1694,7 @@ const VOLLBACKUP_ZUSATZ_ABLAGEN=["kcm_accounts","kcm_cash_movements","kcm_cash_a
 // Bewusst NICHT dabei: Anmeldungen, PIN-Hashes, QR-Geheimnis, Sicherheitskarten, Pseudonyme, Personenliste und Fotos,
 // Empfängergruppen der Nachrichten (Mitgliedsbezug) und TV-Aufträge (Freischaltcode) - die Sicherung ist Klartext,
 // Warteschlangen, Zwischenspeicher und einmalige Umstellungs-Merker.
-const VOLLBACKUP_ZUSATZ_ABLAGEN_2=["kcm_recipe_procurement_catalog_v1","kcm_event_participation_v1","kcm_manager_cash_sections_v0161","kcm_tv_import_history_v1","kcm_verkaeufe_ab","kcm_closing_vermerk_name_v1","kcm_pos_admin_audit","kcm_pos_admin_changes","kcm_artikelnummer_alias_v1"],
+const VOLLBACKUP_ZUSATZ_ABLAGEN_2=["kcm_recipe_procurement_catalog_v1","kcm_event_participation_v1","kcm_manager_cash_sections_v0161","kcm_tv_import_history_v1","kcm_verkaeufe_ab","kcm_closing_vermerk_name_v1","kcm_pos_admin_audit","kcm_pos_admin_changes","kcm_artikelnummer_alias_v1","kcm_nummernwechsel_offen_v1"],
   VOLLBACKUP_ZUSATZ_PRAEFIXE=["kcm_programm_wm2026_"];
 function vollbackupZusatzUmfang(){return [...VOLLBACKUP_ZUSATZ_ABLAGEN_2,...VOLLBACKUP_ZUSATZ_PRAEFIXE.map(p=>p+"*")]}
 function leseZusatzAblagen(){
@@ -2942,6 +2944,7 @@ document.getElementById('masterDataPushBtn')?.addEventListener('click', () => re
     });
     if (!antwort.ok) throw new Error('Manager antwortete mit ' + antwort.status);
     const daten = await antwort.json();
+    document.dispatchEvent(new CustomEvent('kc:stammdaten-gesendet'));
     statusFeld.textContent = `Gesendet - Stand Nr. ${daten.revision}: Warengruppen, Artikel, Konten und Darstellung. `
       + 'Jede Kasse übernimmt es beim nächsten Abgleich. Die am Stand gewählte Ansicht bleibt unangetastet.'
       + (haendlerStand?.ok ? ` Händlerausweise: ${haendlerStand.anzahl}.` : ' Händlerausweisliste nicht aktualisiert; bitte Anmeldung und Datenbankfreigabe prüfen.');

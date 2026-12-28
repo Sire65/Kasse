@@ -2,7 +2,7 @@
    Supabase ist führend; localStorage bleibt Offline-Cache. */
 (function(global){
   'use strict';
-  const VERSION='1.0.1';
+  const VERSION='1.0.2';
   const ORG_ID='KC_WERNE';
   const MATERIAL_STORE='kcm_consumables_v1';
   const ASSIGN_STORE='kcm_recipe_serving_materials_v1';
@@ -62,7 +62,9 @@
     const links=await request(`/rest/v1/kc_manager_recipe_serving_materials?org_id=eq.${ORG_ID}&active=eq.true&select=*`);
     if(Array.isArray(mats))write(MATERIAL_STORE,mats.map(fromDb));
     if(Array.isArray(links)){
-      const a={};links.forEach(x=>{(a[x.product_code]||(a[x.product_code]=[])).push({materialId:x.material_id,qtyPerPortion:Number(x.qty_per_portion||1),role:x.role||'Ausgabegefäß'})});
+      // 1.0.2 (r197, KC-NUMMERNWECHSEL-UEBERALL): Zeilen unter einer früheren Nummer zählen zur heutigen – sonst käme die alte Nummer zurück.
+      const heute=code=>global.KCNummernwechsel?.heutigeNummer?.(code)??code;
+      const a={};links.sort((x,y)=>(heute(x.product_code)!==x.product_code)-(heute(y.product_code)!==y.product_code)).forEach(x=>{const nr=heute(x.product_code),l=a[nr]||(a[nr]=[]);if(l.some(z=>z.materialId===x.material_id))return;l.push({materialId:x.material_id,qtyPerPortion:Number(x.qty_per_portion||1),role:x.role||'Ausgabegefäß'})});
       write(ASSIGN_STORE,a);
     }
     lastSnapshot=snapshot();ready=true;

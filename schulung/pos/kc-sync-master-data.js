@@ -118,10 +118,26 @@
           }
         } catch (e) { /* Speicher gesperrt - beim nächsten Abgleich erneut */ }
       }
+      nummernwechselAnwenden(daten.settings?.artikelNummernwechsel, daten.articles);
       // Vollständig übernommen: ab jetzt reicht beim nächsten Abruf „unverändert“.
       bekannterStand = typeof daten.stand === 'string' && daten.stand ? daten.stand : null;
       abrufeSeitVoll = 0;
     } catch (e) { /* Companion nicht erreichbar (z. B. offline) - zuletzt bekannter Stand bleibt gültig, kein Fehler für die Kasse */ }
+  }
+
+  // KC-NUMMERNWECHSEL-UEBERALL (r197): Wurde im PC-Manager die Nummer eines Artikels geändert, hingen Kombis und Angebote dieser
+  // Kasse noch an der alten. Umgezogen wird nur, wenn es die neue Nummer im Artikelstamm gibt und die alte nicht mehr.
+  function nummernwechselAnwenden(wechsel, artikel) {
+    if (!wechsel || typeof wechsel !== 'object' || !Array.isArray(artikel) || !artikel.length) return;
+    const da = new Set(artikel.map((a) => String(a?.id))), heute = (id) => (Object.prototype.hasOwnProperty.call(wechsel, id) && !da.has(String(id)) && da.has(String(wechsel[id])) ? wechsel[id] : id);
+    [['kc_packages_v100', 'componentIds'], ['kc_offers_v100', 'productIds']].forEach(([schluessel, feld]) => {
+      try {
+        const liste = JSON.parse(localStorage.getItem(schluessel) || 'null'); if (!Array.isArray(liste)) return;
+        let anders = false;
+        liste.forEach((x) => { if (!Array.isArray(x?.[feld])) return; const neu = x[feld].map(heute); if (neu.some((id, i) => id !== x[feld][i])) { x[feld] = neu; anders = true; } });
+        if (anders) localStorage.setItem(schluessel, JSON.stringify(liste));
+      } catch (e) { /* Speicher voll oder gesperrt - beim nächsten Abgleich erneut */ }
+    });
   }
 
   // Eine Regel für beide Wege (Stammdaten-Abgleich und .kcpos-Datei, r140): bonVorgabe des PC-Managers in die Bon-Einstellung
@@ -137,6 +153,6 @@
     if (vat !== null && (alt === undefined || alt.vat !== vat)) master.receipt = { ...(master.receipt || {}), vat };
     return master;
   }
-  global.KCMasterDataSync = { bereit: holeUndUebernehmeStammdaten(), aktualisieren: holeUndUebernehmeStammdaten, bonVorgabeAnwenden };
+  global.KCMasterDataSync = { bereit: holeUndUebernehmeStammdaten(), aktualisieren: holeUndUebernehmeStammdaten, bonVorgabeAnwenden, nummernwechselAnwenden };
   setInterval(holeUndUebernehmeStammdaten, 60000);
 })(window);

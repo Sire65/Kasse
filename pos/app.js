@@ -1192,10 +1192,14 @@ const FESTE_FAVORITEN=["grot","gweiss","feuer","sauerkrautmett","gruenkohlmett"]
 // sind“): ausverkaufte Artikel (kc-ausverkauft.js, auch über Grundlage wie Glühwein rot → Feuerzangenbowle oder über
 // Kombi-Bestandteile) stehen weder im Reiter „Favoriten“ noch in der Favoritenleiste, und der Zähler am Reiter zählt sie
 // nicht mit. In ihrer eigenen Warengruppe bleiben sie mit rotem Kreuz sichtbar; nach „Wieder verfügbar“ sind sie zurück.
+// KC-NUMMERNWECHSEL-UEBERALL (r197): heutige Nummer eines Artikels, dessen Nummer im PC-Manager geändert wurde (kommt mit den Stammdaten).
+// Trägt ein Artikel die alte Nummer noch oder wieder, gilt sie weiter. Bons werden nie umgeschrieben – nur beim Zuordnen gelesen.
+function kcHeutigeNummer(id){const m=state.master.artikelNummernwechsel;return m&&typeof m==="object"&&Object.prototype.hasOwnProperty.call(m,id)&&!PRODUCTS.some(p=>p.id===id)?m[id]:id}
+window.kcHeutigeNummer=kcHeutigeNummer;
 function istFavorit(p){
   if(!p)return false;
   if(window.KCAusverkauftSammel?.istAusverkauft?.(p))return false;
-  if(FESTE_FAVORITEN.includes(p.id)||p.favorite)return true;
+  if(FESTE_FAVORITEN.some(id=>kcHeutigeNummer(id)===p.id)||p.favorite)return true;
   return state.master.autoFavorites!==false&&p.category!=="Pfand"&&!p.manualDeposit&&autoFavoriteIds().includes(p.id);
 }
 function autoFavoriteIds(){
@@ -1203,7 +1207,8 @@ function autoFavoriteIds(){
   const artikel=PRODUCTS.map(p=>p.id).join("|");
   if(_autoFavMerker.liste===liste&&_autoFavMerker.anzahl===liste.length&&_autoFavMerker.artikel===artikel)return _autoFavMerker.ids;
   const zaehler=new Map();
-  liste.forEach(t=>(t.items||[]).forEach(i=>zaehler.set(i.id,(zaehler.get(i.id)||0)+Number(i.qty||0))));
+  const heute=new Map(),nr=id=>{if(!heute.has(id))heute.set(id,kcHeutigeNummer(id));return heute.get(id)};
+  liste.forEach(t=>(t.items||[]).forEach(i=>zaehler.set(nr(i.id),(zaehler.get(nr(i.id))||0)+Number(i.qty||0))));
   const ids=[...PRODUCTS]
     .map(p=>({id:p.id,count:zaehler.get(p.id)||0}))
     .sort((a,b)=>b.count-a.count)

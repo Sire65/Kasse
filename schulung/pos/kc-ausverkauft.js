@@ -35,7 +35,9 @@
   function istAusverkauft(p) {
     if (!p) return false;
     if (ausverkauftIds.has(p.id)) return true;
-    if ((BESTEHT_AUS[p.id] || []).some((id) => ausverkauftIds.has(id))) return true;
+    // r197 (KC-NUMMERNWECHSEL-UEBERALL): auch nach einer Nummernänderung von Artikel oder Grundlage.
+    const heute = (id) => global.kcHeutigeNummer?.(id) ?? id;
+    if (Object.entries(BESTEHT_AUS).some(([id, aus]) => heute(id) === p.id && aus.some((g) => ausverkauftIds.has(g) || ausverkauftIds.has(heute(g))))) return true;
     // Pakete: ausverkauft, wenn IRGENDEINE Zutat ausverkauft ist - man kann das Paket sonst
     // nicht mehr vollständig zusammenstellen.
     if (Array.isArray(p.componentIds)) return p.componentIds.some((id) => ausverkauftIds.has(id));

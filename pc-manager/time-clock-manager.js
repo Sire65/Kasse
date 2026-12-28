@@ -628,7 +628,7 @@
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({groups: gruppen, articles: artikel, packages: [], accounts: konten, settings: typeof global.KCKassenEinstellungen === 'function' ? global.KCKassenEinstellungen(s) : s}),
       signal: AbortSignal.timeout(4500),
-    }).then((r) => r.ok).catch(() => false);
+    }).then((r) => { if (r.ok) document.dispatchEvent(new CustomEvent('kc:stammdaten-gesendet')); return r.ok; }).catch(() => false);
   }
   async function zugaengeEinrichten({still = false} = {}) {
     const stand = (text, art) => { const f = document.getElementById('tcZugaengeStand'); if (f) { f.textContent = text; f.className = 'tc-status' + (art === 'warn' ? ' warn' : art === 'gut' ? ' ok' : ''); } };

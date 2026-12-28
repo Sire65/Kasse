@@ -1,4 +1,4 @@
-/* KC PC-Manager · Geprüfte Artikelinformationen aus Supabase übernehmen        Build 1.0.0
+/* KC PC-Manager · Geprüfte Artikelinformationen aus Supabase übernehmen        Build 1.0.1
  * KC-ARTIKELINFO-SUPABASE (14.10.2026, Betreiber: "Ja, Rum aus Supabase übernehmen").
  *
  * In Supabase liegen geprüfte Produktinformationen (kc_manager_articles + kc_manager_article_allergens), z. B.
@@ -58,7 +58,7 @@
     } catch (e) { return {uebernommen: 0, grund: 'Supabase nicht erreichbar'}; }
     let uebernommen = 0; const liste = [];
     (zeilen || []).forEach((z) => {
-      const artikel = global.articles.find((a) => a.id === ZUORDNUNG[z.article_code]);
+      const artikel = global.articles.find((a) => a.id === (global.KCNummernwechsel?.heutigeNummer?.(ZUORDNUNG[z.article_code]) ?? ZUORDNUNG[z.article_code])); // 1.0.1 (r197): auch nach einer Nummernänderung
       if (!artikel || hatEigeneInfo(artikel.info)) return;
       const neu = alsInfo(z, (allergene || []).filter((a) => a.article_id === z.article_id));
       if (artikel.info && artikel.info.supabaseStand === neu.supabaseStand) return;   // unverändert
@@ -80,5 +80,5 @@
     else if (versuche > 40) clearInterval(takt);
   }, 3000);
 
-  global.KCArtikelinfoSupabase = {version: '1.0.0', uebernehmen, alsInfo, ZUORDNUNG};
+  global.KCArtikelinfoSupabase = {version: '1.0.1', uebernehmen, alsInfo, ZUORDNUNG};
 })(window);
