@@ -10,7 +10,7 @@ const pr = H.pruefer(10);
   for (const d of ['pos', 'schulung/pos']) {
     const a = H.lies(d + '/app.js'), r = H.lies(d + '/kc-reklamation.js'), h = H.lies(d + '/index.html'), sw = H.lies(d + '/service-worker.js');
     pr(`${d}: Kennungen im Programm`, ['KC-ERSTATTUNG-NICHT-GRATIS', 'KC-REKLAMATION-NIE-MEHR-ALS-BEZAHLT'].every((k) => a.includes(k)));
-    pr(`${d}: Reklamation 0.4.2 im Modul, in Seite und Zwischenspeicher`, r.includes("version: '0.4.2'") && [h, sw].every((x) => x.includes('kc-reklamation.js?build=0.4.2')));
+    pr(`${d}: Reklamation 0.5.0 im Modul, in Seite und Zwischenspeicher`, r.includes("version: '0.5.0'") && [h, sw].every((x) => x.includes('kc-reklamation.js?build=0.5.0')));
   }
   pr('Schulungskasse hat denselben Programmtext (Reklamation)', H.lies('pos/kc-reklamation.js') === H.lies('schulung/pos/kc-reklamation.js'));
   pr('Test läuft in der Kassen-Prüfung (CI)', H.lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-zehn-kasse.test.cjs'));

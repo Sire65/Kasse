@@ -40,6 +40,7 @@ const NICHT_LADEN = Object.freeze([
   'dsfinvk-export-core.js',       // Finanzamt-Export-Kern, nur fuer die Vorgangsdaten der TSE
   'kc-gutschein.js',              // Gutscheine verkaufen/einloesen
   'kc-reklamation.js',            // Reklamation mit Auszahlung
+  'kc-reklamation-fremd.js',      // KC-REKLAMATION-ANDERE-KASSE: Bons der anderen Kasse
   'kc-erfassung-getrennt.js',     // Entnahme-/Reklamationsfenster
   'kc-vorfuehrdaten.js',          // legt Vorfuehr-Verkaeufe an
   'kc-verkaufskurve.js',          // Auswertung gespeicherter Verkaeufe

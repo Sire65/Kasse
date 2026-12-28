@@ -420,6 +420,8 @@ class ManagerCompanion {
     if (req.method === 'POST' && url.pathname === '/api/v1/feierabend') return this._feierabend(req, res, body);
     // KC-KASSE-AUSGABE-TABLET: Bon ans Ausgabe-Tablet, Abgleich, "ausgegeben" - nur angemeldete Kassen (Kasse aus der Kopplung).
     if (req.method === 'POST' && url.pathname === '/api/v1/ausgabe') return this._ausgabe(req, res, body);
+    // KC-REKLAMATION-ANDERE-KASSE (r197): Bons der anderen Kassen und Vormerkung einer Reklamation - nur angemeldete Kassen.
+    if (req.method === 'POST' && url.pathname === '/api/v1/bon-auskunft') return this._bonAuskunft(req, res, body);
     if (req.method === 'POST' && url.pathname === '/api/v1/cash-transfer/queue') return this._cashTransferQueue(req, res, body);
     if (req.method === 'GET' && url.pathname === '/api/v1/cash-transfer/pending') return this._cashTransferPending(req, res);
     if (req.method === 'POST' && url.pathname === '/api/v1/cash-transfer/ack') return this._cashTransferAck(req, res, body);
@@ -1868,6 +1870,19 @@ class ManagerCompanion {
     if (aktion === 'bon') return this._json(res, 200, this.ausgabe.bonMelden(kasse, { bon: body.bon, zeit: body.zeit, teile: body.teile, kasseName: body.kasseName }));
     if (aktion === 'erledigt') return this._json(res, 200, this.ausgabe.erledigtMelden(kasse, body.bon, 'kasse'));
     if (aktion === 'abgleich') return this._json(res, 200, this.ausgabe.abgleich(kasse, body.offen));
+    return this._json(res, 400, { error: 'aktion_unbekannt' });
+  }
+
+  // KC-REKLAMATION-ANDERE-KASSE (r197): Regeln und Rechnung in bon-auskunft.js. Welche Kasse fragt, sagt allein die Kopplung.
+  _bonAuskunft(req, res, body) {
+    const auth = this._authenticate(req);
+    if (!auth.ok) return this._json(res, 401, { error: auth.error });
+    const kasse = auth.row.register_label;
+    if (!kasse) return this._json(res, 403, { error: 'unknown_device' });
+    const B = require('./bon-auskunft'), aktion = String(body?.aktion || '');
+    if (aktion === 'liste') return this._json(res, 200, { ...B.liste(this.db, kasse, body), kassen: this._kassenLebenszeichen().kassen });
+    if (aktion === 'vormerken') return this._json(res, 200, B.vormerken(this.db, kasse, body));
+    if (aktion === 'freigeben') return this._json(res, 200, B.freigeben(this.db, kasse, body?.anspruchIds));
     return this._json(res, 400, { error: 'aktion_unbekannt' });
   }
 

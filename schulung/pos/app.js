@@ -2037,7 +2037,7 @@ function kcAlterHinweis(){const h=el("kcAlterHinweis");if(!h)return;const alter=
   h.hidden=!alter;h.className="kc-alter"+(alter?` kc-alter-${alter}`:"");h.textContent=alter===18?"18+ Ausweis?":alter===16?"16+":"";
   h.title=alter===18?"Im Bon ist ein Getränk ab 18 (Spirituose). Im Zweifel nach dem Ausweis fragen.":alter===16?"Im Bon ist ein Getränk ab 16 (Wein, Glühwein).":"";
   if(alter===18){const bon=state.cartStartedAt||"bon";if(kcAlterPulsBon!==bon){kcAlterPulsBon=bon;void h.offsetWidth;h.classList.add("puls")}}}
-function renderCart(){try{kcAlterHinweis()}catch(e){console.warn("Altershinweis",e)}gegebenBeiLeeremBon();rabattAlleNachziehen();if(state.cart.length)kcRueckgeldAus();else if(kcTrainingEndetJetzt())applyModes();if(state.discount.haendlerausweis){if(state.cart.length)state.discount.haendlerausweis.hatArtikel=true;else if(state.discount.haendlerausweis.hatArtikel)resetDiscount();}const list=el("cartList");if(state.cart.length)setCartNotice("Einkaufswagen geöffnet","info");if(!state.cart.length){state.selectedCartKey=null;if(!state.discount.haendlerausweis)resetDiscount();list.innerHTML='<div class="cart-empty">Artikel antippen oder Barcode scannen.</div>'}else{if(!selectedCartItem())state.selectedCartKey=state.cart[state.cart.length-1].key;list.innerHTML=state.cart.map((x,i)=>`<div class="cart-row ${x.key===state.selectedCartKey?"selected":""}" data-cart-index="${i}" tabindex="0" aria-label="${escapeHtml(x.name)}, Menge ${x.qty}"><img class="cart-thumb" src="${escapeHtml(x.image)}" alt=""><div class="cart-name"><strong>${Number(x.portionFactor||1)===0.5?"½ ":""}${escapeHtml(x.name)}</strong>${Number(x.portionFactor||1)===0.5?`<small class="cart-option">½ Portion</small>`:""}${x.option&&x.option.id!=="none"&&x.option.id!=="ohne"?`<small class="cart-option">+ ${escapeHtml(x.option.name)} (${money(x.option.price)})</small>`:""}${x.option&&(x.option.id==="kartoffeldip")?`<small class="cart-option">mit ${x.option.name}</small>`:""}${x.deposits.length?`<small class="cart-deposit">${x.deposits.map(d=>`${escapeHtml(d.name)} ${money(d.price)}`).join(" · ")} <span class="rule-chip">${state.master.depositRule==="automatic"?"extra":"inkl."}</span></small>`:""}<small>${money(lineUnit(x))} / Stk.</small>${x.positionDiscount?.percent?`<small class="cart-position-discount">Pos.-Rabatt ${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % · − ${money(positionDiscountAmount(x))}</small>`:""}</div><div class="half-portion-cell">${halbePortionMoeglich(x)?`<button type="button" class="half-portion-button ${Number(x.portionFactor||1)===0.5?"active":halbAktionsGrund(x)?"gesperrt":""}" ${halbAktionsGrund(x)?'aria-disabled="true"':""} data-a="half" data-i="${i}" title="${halbAktionsGrund(x)?escapeHtml(halbAktionsGrund(x)):Number(x.portionFactor||1)===0.5?`Zurück auf ganze Portion`:`½ Portion für ${escapeHtml(x.name)}`}" aria-label="Halbe Portion">½</button>`:""}</div><button class="position-discount-button ${x.positionDiscount?.percent?"active":""}" data-pos-discount="${i}" title="Positionsrabatt für ${escapeHtml(x.name)}">${x.positionDiscount?.percent?`${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % Pos.`:"POS. RABATT"}</button><div class="qty-box"><button data-a="minus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>−</button><span>${mengeAnzeige(x)}</span><button data-a="plus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>+</button></div><div class="row-total ${lineUnit(x)<0?"negative":""} cart-line-price ${x.positionDiscount?.percent?"has-discount":"no-discount"}">${x.positionDiscount?.percent?`<small class="original-price">${money((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</small><strong class="net-price">${signedMoney(fromCents(toCents((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)-toCents(positionDiscountAmount(x))))}</strong>`:`<strong class="net-price">${signedMoney((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</strong>`}</div><button class="delete-row" data-a="delete" data-i="${i}" title="Artikel stornieren">🗑</button></div>`).join("");list.querySelectorAll(".cart-row").forEach(row=>{row.onclick=()=>selectCartRow(+row.dataset.cartIndex);row.onkeydown=event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectCartRow(+row.dataset.cartIndex)}}});list.querySelectorAll("button").forEach(button=>button.onclick=event=>{
+function renderCart(){window.KCReklamationFremd?.korbGeaendert();try{kcAlterHinweis()}catch(e){console.warn("Altershinweis",e)}gegebenBeiLeeremBon();rabattAlleNachziehen();if(state.cart.length)kcRueckgeldAus();else if(kcTrainingEndetJetzt())applyModes();if(state.discount.haendlerausweis){if(state.cart.length)state.discount.haendlerausweis.hatArtikel=true;else if(state.discount.haendlerausweis.hatArtikel)resetDiscount();}const list=el("cartList");if(state.cart.length)setCartNotice("Einkaufswagen geöffnet","info");if(!state.cart.length){state.selectedCartKey=null;if(!state.discount.haendlerausweis)resetDiscount();list.innerHTML='<div class="cart-empty">Artikel antippen oder Barcode scannen.</div>'}else{if(!selectedCartItem())state.selectedCartKey=state.cart[state.cart.length-1].key;list.innerHTML=state.cart.map((x,i)=>`<div class="cart-row ${x.key===state.selectedCartKey?"selected":""}" data-cart-index="${i}" tabindex="0" aria-label="${escapeHtml(x.name)}, Menge ${x.qty}"><img class="cart-thumb" src="${escapeHtml(x.image)}" alt=""><div class="cart-name"><strong>${Number(x.portionFactor||1)===0.5?"½ ":""}${escapeHtml(x.name)}</strong>${Number(x.portionFactor||1)===0.5?`<small class="cart-option">½ Portion</small>`:""}${x.option&&x.option.id!=="none"&&x.option.id!=="ohne"?`<small class="cart-option">+ ${escapeHtml(x.option.name)} (${money(x.option.price)})</small>`:""}${x.option&&(x.option.id==="kartoffeldip")?`<small class="cart-option">mit ${x.option.name}</small>`:""}${x.deposits.length?`<small class="cart-deposit">${x.deposits.map(d=>`${escapeHtml(d.name)} ${money(d.price)}`).join(" · ")} <span class="rule-chip">${state.master.depositRule==="automatic"?"extra":"inkl."}</span></small>`:""}<small>${money(lineUnit(x))} / Stk.</small>${x.positionDiscount?.percent?`<small class="cart-position-discount">Pos.-Rabatt ${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % · − ${money(positionDiscountAmount(x))}</small>`:""}</div><div class="half-portion-cell">${halbePortionMoeglich(x)?`<button type="button" class="half-portion-button ${Number(x.portionFactor||1)===0.5?"active":halbAktionsGrund(x)?"gesperrt":""}" ${halbAktionsGrund(x)?'aria-disabled="true"':""} data-a="half" data-i="${i}" title="${halbAktionsGrund(x)?escapeHtml(halbAktionsGrund(x)):Number(x.portionFactor||1)===0.5?`Zurück auf ganze Portion`:`½ Portion für ${escapeHtml(x.name)}`}" aria-label="Halbe Portion">½</button>`:""}</div><button class="position-discount-button ${x.positionDiscount?.percent?"active":""}" data-pos-discount="${i}" title="Positionsrabatt für ${escapeHtml(x.name)}">${x.positionDiscount?.percent?`${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % Pos.`:"POS. RABATT"}</button><div class="qty-box"><button data-a="minus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>−</button><span>${mengeAnzeige(x)}</span><button data-a="plus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>+</button></div><div class="row-total ${lineUnit(x)<0?"negative":""} cart-line-price ${x.positionDiscount?.percent?"has-discount":"no-discount"}">${x.positionDiscount?.percent?`<small class="original-price">${money((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</small><strong class="net-price">${signedMoney(fromCents(toCents((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)-toCents(positionDiscountAmount(x))))}</strong>`:`<strong class="net-price">${signedMoney((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</strong>`}</div><button class="delete-row" data-a="delete" data-i="${i}" title="Artikel stornieren">🗑</button></div>`).join("");list.querySelectorAll(".cart-row").forEach(row=>{row.onclick=()=>selectCartRow(+row.dataset.cartIndex);row.onkeydown=event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectCartRow(+row.dataset.cartIndex)}}});list.querySelectorAll("button").forEach(button=>button.onclick=event=>{
   event.stopPropagation();
   if(button.dataset.posDiscount!==undefined){
     const index=Number(button.dataset.posDiscount);
@@ -2702,6 +2702,8 @@ async function completeSale(method,{type="sale",silent=false,changeTarget=null,d
     if(window.KCKasseFenster?.gesperrt?.())throw new Error("Diese Kasse ist in einem anderen Fenster geöffnet. Bitte dort weiterarbeiten oder hier „Hier weiterarbeiten“ wählen.");
     // KC-REKLAMATION-VOR-DEM-BUCHEN (r178, Prüfung 9, K1): Erstattungszeilen mit Bon-Bezug gelten nur, wenn der Original-Bon nicht
     // inzwischen storniert und die Menge noch offen ist. Sonst Klartext, nichts wird gebucht, der Warenkorb bleibt.
+    // KC-REKLAMATION-ANDERE-KASSE (r197): vorher den Kassen-PC fragen (nur wenn Erstattungen mit Bon-Bezug im Bon stehen).
+    {const f=state.cart.some(z=>z?.refund&&z.complaint?.bonTransactionId)&&await window.KCReklamationFremd?.vorDemBuchen(state.cart);if(f){showMessage("Reklamation","!",f);return false}}
     {const rekFehler=kcReklamationImBonPruefen();if(rekFehler){showMessage("Reklamation","!",rekFehler);return false}}
     const training=!!state.master.trainingMode,endTime=new Date().toISOString();
     const trainingCounter=Number(localStorage.getItem("kc_training_next_bon_v018")||1);
@@ -4419,7 +4421,7 @@ function kcMitSteuersatz(item){try{if(!item||item.discountLine||item.voucherCred
   delete item.satzBeimErfassen}catch(e){console.warn("Steuersatz am Bon",e)}return item}
 // KC-REKLAMATION-BEZUG-AM-BON (r178, Prüfung 9): Ein Bon mit Erstattungen über den Bon merkt sich, zu welchen Bons sie gehören
 // (höchstens 6). Der Bezug stand bisher nur an der Zeile und ging auf dem Weg in den PC-Manager und in den Finanzamt-Export verloren.
-function kcReklamationBezugAmBon(items){const ids=[],bons=[];(items||[]).forEach(i=>{const c=i?.complaint;if(c?.bonTransactionId&&!ids.includes(String(c.bonTransactionId))&&ids.length<6){ids.push(String(c.bonTransactionId));if(c.reference)bons.push(String(c.reference))}});return ids.length?{complaintOfIds:ids.join(","),complaintOfBons:bons.join(", ")}:{}}
+function kcReklamationBezugAmBon(items){const ids=[],bons=[];(items||[]).forEach(i=>{const c=i?.complaint;if(c?.bonTransactionId&&!ids.includes(String(c.bonTransactionId))&&ids.length<6){ids.push(String(c.bonTransactionId));if(c.reference)bons.push(String(c.reference)+(c.bonRegisterId?` (${c.bonRegisterId})`:""))}});return ids.length?{complaintOfIds:ids.join(","),complaintOfBons:bons.join(", ")}:{}}
 function kcSchlankerBon(rec){const o={kcSchlank:2};for(const k of ["transactionId","bon","bonNumber","time","endTime","startTime","registerId","registerName","operator","kasseBuild","type","training","method","payment","helperGroup","voucherCode","due","total","grossDue","originalTransactionId","originalBon","originalType","complaintOfIds","complaintOfBons"])if(rec[k]!==undefined&&rec[k]!==null)o[k]=rec[k];
   o.items=(Array.isArray(rec.items)?rec.items:[]).map(i=>{const x={id:i.id,name:i.name,qty:i.qty,price:i.price};if(i.category)x.category=i.category;const leih=Array.isArray(i.leihPfand)?i.leihPfand.length:Number(i.leih||0);if(leih)x.leih=leih;if(i.discountLine)x.discountLine=true;if(Number.isFinite(i.taxRate))x.taxRate=i.taxRate;
     // KC-STEUERSATZ-PFAND-KOMBI (19.12.2026, zweite Prüfung Paket 4): Zeilenbetrag, Pfand mit Steuersatz und das Kennzeichen
@@ -4428,6 +4430,8 @@ function kcSchlankerBon(rec){const o={kcSchlank:2};for(const k of ["transactionI
     // KC-SCHLANK-GUTSCHEIN-PFAND (r142, G6): Gutschein-Kennzeichen, Reklamation und die Kennung/den Namen des Pfandteils mitgeben.
     // Ohne sie zählte der PC-Manager eine Gutschein-Zeile als Ware (Umsatz 0, Export −6,00 Schlüssel 7) und Pfand unter „Sonstiges“.
     if(i.voucherCredit)x.voucherCredit={code:String(i.voucherCredit.code||"").slice(0,40)};if(i.gutschein)x.gutschein=true;if(i.refund)x.refund=true;
+    // KC-REKLAMATION-ANDERE-KASSE (r197): Bezug der Erstattung mitgeben, sonst weiß der Kassen-PC nicht, welche Bon-Zeile verbraucht ist.
+    if(i.refund&&i.complaint?.bonTransactionId)x.complaint={bonTransactionId:i.complaint.bonTransactionId,bonZeile:i.complaint.bonZeile,...(i.complaint.anspruchId?{anspruchId:i.complaint.anspruchId}:{})};
     if(Array.isArray(i.deposits)){const d=i.deposits.filter(e=>Number(e?.price)).map(e=>{const y={price:Number(e.price)};if(Number.isFinite(e.taxRate))y.taxRate=e.taxRate;if(e.id)y.id=String(e.id).slice(0,30);if(e.name)y.name=String(e.name).slice(0,30);return y});if(d.length)x.deposits=d}
     if(!Number.isFinite(i.taxRate)&&Array.isArray(i.components)&&i.components.length&&i.components.every(c=>Number.isFinite(c?.taxRate))&&new Set(i.components.map(c=>c.taxRate)).size>1)x.mischsatz=true;
     if(i.portionFactor===0.5)x.portionFactor=0.5;
@@ -4452,7 +4456,7 @@ function kcSicherMelden(rec){try{if(rec&&!rec.training&&window.KCSyncLiveEvent?.
 // (Grenze 8 KB je Meldung); "id" = eigene Kennung, damit die Warteschlange des Tablets sie nie mit einem Bon verwechselt.
 function kcSicherMeldenBeleg(art,record){try{if(!record||record.training)return;const p={...cloneData(record),kcArt:art};delete p.receiptAttachment;
   if(art==="entnahme")p.id=record.withdrawalId;if(!p.id)return;
-  if(JSON.stringify(p).length>7000){p.note=String(p.note||"").slice(0,80);if(p.complaint)p.complaint={...p.complaint,articles:(p.complaint.articles||[]).slice(0,10)};}
+  if(JSON.stringify(p).length>7000){p.note=String(p.note||"").slice(0,80);if(p.complaint)p.complaint={...p.complaint,articles:(p.complaint.articles||[]).slice(0,10),...((p.complaint.articles||[]).length>10?{artikelGekuerzt:true}:{})};}
   if(JSON.stringify(p).length>7800)return console.error("Nachreichen: Beleg zu groß",art,p.id);
   kcSicherMelden(p)}catch(err){console.error("Nachreichen",err)}finally{kcTseSignieren(record,art)}}
 // KC-KASSE-TSE-ALLE-VORGAENGE (r170): Storno, Reklamation, Trinkgeld und Entnahme bekommen wie der Verkauf eine TSE-Signatur. Ohne
@@ -4472,6 +4476,8 @@ async function reverseCompletedTransaction(original,reason){
 }
 async function kcStornoBuchen(original,reason){
   await _txHydrated;
+  // KC-REKLAMATION-ANDERE-KASSE (r197): Wurde über diesen Bon an einer anderen Kasse reklamiert? Kassen-PC weg = Storno geht, aber mit Hinweis.
+  const reklamationGeprueft=original?.training||original?.type!=="sale"||!window.KCReklamationFremd?true:await window.KCReklamationFremd.auffrischen([String(original.transactionId||"")]);
   // KC-KASSE-STORNO-TRAINING (18.12.2026): Ein Trainingsbon (T-Nummer) darf nie einen echten Gegenbon erzeugen - der stand sonst
   // mit echter Bonnummer als Minus-Umsatz im Abschluss. Trainingsbons zaehlen ohnehin nicht; sie werden nicht storniert.
   if(original?.training||/^T-/.test(String(original?.bon||original?.bonNumber||"")))throw new Error("Das ist ein Trainingsbon. Trainingsbons zählen nicht zum Umsatz und werden nicht storniert.");
@@ -4572,11 +4578,11 @@ async function kcStornoBuchen(original,reason){
   try{if(!original.training&&window.KCSyncLiveEvent)window.KCSyncLiveEvent.send("sale",{registerId:rec.registerId,registerName:rec.registerName,operator:rec.operator,bon:rec.bon,type:"reversal",method:rec.method,due:rec.due,originalBon:rec.originalBon,itemCount:rec.items.filter(i=>!i.discountLine).length,time:rec.time})}catch(err){console.error("Live-Monitor Storno",err)}
   still("Änderungsprotokoll",()=>recordAdminChange("transaction","reversal",rec.transactionId,original,rec));still("Anzeige",()=>renderHeader());if(!original.training)still("Nachreichen",()=>kcSicherMelden(rec));
   kcTseSignieren(rec,"bon");
-  kcStornoProbleme=probleme;
+  kcStornoProbleme=probleme;kcStornoHinweis=reklamationGeprueft?"":" Kassen-PC nicht erreichbar: Ob über diesen Bon an einer anderen Kasse reklamiert wurde, ist nicht geprüft.";
   if(probleme.length)kcSpeicherVollMelden(`Storno ${rec.bon} ist gebucht. ${probleme.join(", ")}:`);
   return rec;
 }
-let kcStornoProbleme=[];
+let kcStornoProbleme=[],kcStornoHinweis="";
 function requestCompletedReversal(no){
   if(state.role!=="superadmin"||!adminSession)return showMessage("Nicht erlaubt","!","Gebuchte Bons dürfen nur im Hauptverwalter-Bereich storniert werden.");
   const original=allTransactions().find(row=>String(row.bon||row.bonNumber)===String(no));if(!original)return showMessage("Bon nicht gefunden","!",String(no));
@@ -4585,7 +4591,7 @@ function requestCompletedReversal(no){
   {const rekSperre=kcStornoReklamationSperre(original);if(rekSperre)return showMessage("Storno nicht möglich","!",rekSperre)}
   const reason=prompt("Grund für die vollständige Stornierung:","Fehlbuchung");if(!reason)return;
   const gegenbetrag=-Number(original.due??original.total??0);
-  askConfirm("Gebuchten Bon stornieren",`Für Bon ${no} wird ein protokollierter Gegenbon über ${money(gegenbetrag)} erzeugt.`,async()=>{try{const rec=await reverseCompletedTransaction(original,reason);el("bonPrintDialog").close();if(!kcStornoProbleme.length)showMessage("Storno gebucht",money(rec.due),`Gegenbon ${rec.bon} wurde gespeichert.`)}catch(err){showMessage("Storno abgelehnt","!",err.message)}});
+  askConfirm("Gebuchten Bon stornieren",`Für Bon ${no} wird ein protokollierter Gegenbon über ${money(gegenbetrag)} erzeugt.`,async()=>{try{const rec=await reverseCompletedTransaction(original,reason);el("bonPrintDialog").close();if(!kcStornoProbleme.length)showMessage("Storno gebucht",money(rec.due),`Gegenbon ${rec.bon} wurde gespeichert.${kcStornoHinweis}`)}catch(err){showMessage("Storno abgelehnt","!",err.message)}});
 }
 function decodeCashPayload(text){if(!text.startsWith("KCASH1:"))throw new Error("Ungültiger Bargeld-QR-Code");return JSON.parse(decodeURIComponent(escape(atob(text.slice(7)))))}
 function localBusinessDate(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}`}
@@ -5545,6 +5551,8 @@ function kcReklamationReklamiertAlle(alle=allTransactions(),mitKorb=true){
   const ausZeilen=zeilen=>(zeilen||[]).forEach(i=>{const c=i?.complaint;if(i?.refund&&c&&c.bonTransactionId){dazu(c.bonTransactionId,c.bonZeile,Number(i.qty||0));centDazu(String(c.bonTransactionId),String(c.bonZeile),toCents(Math.abs(Number(i.price||0)))*Number(i.qty||0))}});
   alle.forEach(r=>{if(r.type!=="reversal"&&!storniert.has(r.transactionId))ausZeilen(r.items)});
   if(mitKorb)ausZeilen(state.cart);   // schon im offenen Bon vorgemerkt
+  // KC-REKLAMATION-ANDERE-KASSE (r197): was andere Kassen über diese Bons gebucht oder vorgemerkt haben (Stand des Kassen-PCs).
+  (window.KCReklamationFremd?.ansprueche()||[]).forEach(a=>{dazu(a.bonId,a.zeile,a.stueck);centDazu(a.bonId,a.zeile,a.cents)});
   // r179 (Prüfung 10): zusätzlich die schon bar erstatteten (oder vorgemerkten) Cent je Bon-Zeile, unter g.cents – siehe betragFuer.
   g.cents=centsMap;
   safeArray(WITHDRAWAL_KEY).forEach(w=>{const c=w?.complaint;if(c&&c.outcome==="ersatz"&&c.bonTransactionId&&!storniert.has(c.refundTransactionId))(c.articles||[]).forEach(a=>dazu(c.bonTransactionId,a.bonZeile,Number(a.qty||0)))});
@@ -5555,7 +5563,7 @@ function kcReklamationSchonReklamiert(t,alle){const id=kcReklamationBonId(t);ret
 // für das Buchen der Reklamation und für die Prüfung direkt vor dem Abrechnen. "" = erlaubt, sonst der Grund im Klartext.
 // Vorher prüfte nur die Auswahlliste; die Buchung selbst nahm auch stornierte Bons und Personal-/Helfer-Bons an.
 function kcReklamationBonSperre(t,storniert){
-  if(!t||!t.transactionId)return "Der Bon wurde an dieser Kasse nicht gefunden";
+  if(!t||!t.transactionId)return "Der Bon wurde nicht gefunden";
   const nr=String(t.bon||t.bonNumber||"");
   if(t.type==="reversal")return `Bon ${nr} ist ein Storno-Bon – darüber kann nicht reklamiert werden`;
   if(t.type==="personal"||t.type==="helfer")return `Bon ${nr} ist ein Personal-/Helfer-Bon (nichts bezahlt) – darüber kann nicht reklamiert werden`;
@@ -5563,8 +5571,10 @@ function kcReklamationBonSperre(t,storniert){
   if(storniert.has(t.transactionId))return `Bon ${nr} ist storniert – darüber kann nicht mehr reklamiert werden`;
   if(t.method==="ersatz-reklamation")return `Bon ${nr} ist ein Ersatz-Bon (nichts bezahlt) – darüber kann nicht reklamiert werden`;
   if(t.method==="account-charge")return `Bon ${nr} lief auf Konto (nichts bar bezahlt) – darüber kann nicht reklamiert werden`;
-  return "";
+  return window.KCReklamationFremd?.sperre(t)||"";
 }
+// Bon dieser Kasse oder – vom Kassen-PC geholt – der anderen Kasse (nur zum Lesen, zählt nie zu den Umsätzen hier).
+const kcReklamationOriginal=(id,alle)=>alle.find(r=>kcReklamationBonId(r)===String(id||""))||window.KCReklamationFremd?.bon(id)||null;
 const kcStornierteBons=alle=>new Set(alle.filter(r=>r.type==="reversal").map(r=>r.originalTransactionId));
 // KC-STORNO-NACH-REKLAMATION (r178, Prüfung 9, K1): Ein Bon, von dem über den Bon reklamiert wurde (Auszahlung oder Ersatz, nicht
 // storniert) oder für den eine Erstattung im offenen Bon vorgemerkt ist, wird nicht storniert – sonst ginge das Geld zweimal raus
@@ -5576,6 +5586,9 @@ function kcStornoReklamationSperre(original,alle=readTransactions()){
     const storniert=kcStornierteBons(alle),bons=new Set();
     alle.forEach(r=>{if(r.type!=="reversal"&&!storniert.has(r.transactionId)&&(r.items||[]).some(i=>i?.refund&&i.complaint?.bonTransactionId===id))bons.add(String(r.bon||r.bonNumber||""))});
     safeArray(WITHDRAWAL_KEY).forEach(w=>{const c=w?.complaint;if(c&&c.outcome==="ersatz"&&c.bonTransactionId===id&&!storniert.has(c.refundTransactionId)&&c.refundBon)bons.add(String(c.refundBon))});
+    const fremd=(window.KCReklamationFremd?.ansprueche()||[]).filter(a=>a.bonId===id);
+    fremd.forEach(a=>{if(a.bon)bons.add(`${a.bon} an ${window.KCReklamationFremd.name(a)}`)});
+    if(!bons.size&&fremd.length)return `Über Bon ${nr} wird gerade an ${window.KCReklamationFremd.name(fremd[0])} reklamiert (noch nicht abgerechnet). Erst dort abschließen oder die Zeile löschen, dann den Bon stornieren.`;
     const liste=[...bons].filter(Boolean);
     return `Von Bon ${nr} wurde schon reklamiert. Erst die Reklamation${liste.length?` (Bon ${liste.join(", ")})`:""} stornieren, dann den Bon.`;
   }
@@ -5588,8 +5601,8 @@ function kcReklamationImBonPruefen(){
   const zeilen=state.cart.filter(z=>z?.refund&&z.complaint?.bonTransactionId);if(!zeilen.length)return "";
   const alle=allTransactions(),storniert=kcStornierteBons(alle),schonAlle=kcReklamationReklamiertAlle(alle),ende=" Bitte die Reklamations-Zeile aus dem Bon löschen – es wurde nichts gebucht.";
   for(const z of zeilen){
-    const c=z.complaint,t=alle.find(r=>kcReklamationBonId(r)===String(c.bonTransactionId));
-    if(!t)return `Der Original-Bon ${c.reference||""} wurde an dieser Kasse nicht gefunden.${ende}`;
+    const c=z.complaint,t=kcReklamationOriginal(c.bonTransactionId,alle);
+    if(!t)return c.bonRegisterId?`Der Original-Bon ${c.reference||""} von ${c.bonRegisterId} ist gerade nicht abrufbar (Kassen-PC nicht erreichbar). Bitte gleich noch einmal versuchen oder die Reklamations-Zeile löschen – es wurde nichts gebucht.`:`Der Original-Bon ${c.reference||""} wurde an dieser Kasse nicht gefunden.${ende}`;
     const sperre=kcReklamationBonSperre(t,storniert);if(sperre)return `${sperre}.${ende}`;
     const o=(t.items||[]).find(i=>String(i?.key)===String(c.bonZeile)),gekauft=o&&kcReklamationBonWare(o)?Math.floor(Number(o.qty)||0):0,schon=(schonAlle.get(String(c.bonTransactionId))||new Map()).get(String(c.bonZeile))||0;
     if(schon>gekauft)return `Von „${String(z.name||"").replace(/^Reklamation · /,"")}“ auf Bon ${String(t.bon||t.bonNumber||"")} ist mehr reklamiert als gekauft (${schon} von ${gekauft}).${ende}`;
@@ -5660,10 +5673,12 @@ function kcReklamationBonZeilen(t,schonAlle){
 // Bons, die sich reklamieren lassen: echte Verkäufe dieser Kasse (im Übungsmodus die Übungsbons), nicht storniert, kein Ersatz-Bon,
 // nicht „auf Konto“ (dort wurde kein Geld bezahlt). Neueste zuerst. gutscheinCents = mit Gutschein bezahlter Anteil der reklamierbaren
 // Ware (wird nicht bar erstattet), erstattbarCents = was höchstens bar zurückgeht.
+// r197 KC-REKLAMATION-ANDERE-KASSE: dahinter die vom Kassen-PC geholten Bons der anderen Kassen (kasse = Name der Kasse).
 function kcReklamationBons(){
-  const alle=allTransactions(),storniert=kcStornierteBons(alle),schonAlle=kcReklamationReklamiertAlle(alle);
-  return alle.filter(t=>t&&!kcReklamationBonSperre(t,storniert))
-    .map(t=>{const zeilen=kcReklamationBonZeilen(t,schonAlle);return {id:kcReklamationBonId(t),bon:String(t.bon||t.bonNumber||""),time:t.time,due:Number(t.due??t.total??0),zeilen,gutscheinCents:zeilen.reduce((s,z)=>s+z.gutscheinCents,0),erstattbarCents:zeilen.reduce((s,z)=>s+z.erstattbarCents,0)}}).filter(b=>b.zeilen.length).reverse();
+  const fremd=window.KCReklamationFremd?.liste()||[],alle=allTransactions(),storniert=kcStornierteBons(alle),schonAlle=kcReklamationReklamiertAlle(alle);
+  const aufbereiten=liste=>liste.filter(t=>t&&!kcReklamationBonSperre(t,storniert))
+    .map(t=>{const zeilen=kcReklamationBonZeilen(t,schonAlle);return {id:kcReklamationBonId(t),bon:String(t.bon||t.bonNumber||""),time:t.time,due:Number(t.due??t.total??0),zeilen,gutscheinCents:zeilen.reduce((s,z)=>s+z.gutscheinCents,0),erstattbarCents:zeilen.reduce((s,z)=>s+z.erstattbarCents,0)}}).filter(b=>b.zeilen.length);
+  return [...aufbereiten(alle).reverse(),...aufbereiten(fremd).map(b=>({...b,kasse:window.KCReklamationFremd.name(window.KCReklamationFremd.bon(b.id))}))];
 }
 // Steuerangabe einer Erstattungszeile aus [[satz, cent], …]: ein Satz -> taxRate, mehrere -> satzGewichte (Cent je Satz, wie beim
 // Reklamationsausgleich seit r173). Ist ein Anteil ohne Satz dabei (alter Bon), bleibt die Angabe weg – es wird nichts geraten.
@@ -5674,14 +5689,14 @@ function kcReklamationStuecke(cents,qty){const unten=Math.floor(cents/qty),rest=
 function kcReklamationPostenAufloesen(posten){
   return (Array.isArray(posten)?posten:[]).map(x=>{
     if(x.bonZeile){
-      const alle=allTransactions(),t=alle.find(r=>kcReklamationBonId(r)===String(x.bonId||""));if(!t)throw new Error("Der Bon wurde an dieser Kasse nicht gefunden");
+      const alle=allTransactions(),t=kcReklamationOriginal(x.bonId,alle);if(!t)throw new Error("Der Bon wurde nicht gefunden");
       // KC-REKLAMATION-BON-GESPERRT (r178, Prüfung 9, K1): auch die Buchung lehnt stornierte Bons, Personal-/Helfer-, Ersatz- und Konto-Bons ab.
       {const sperre=kcReklamationBonSperre(t,kcStornierteBons(alle));if(sperre)throw new Error(sperre)}
       const bonText=String(t.bon||t.bonNumber||""),z=kcReklamationBonZeilen(t).find(y=>y.key===String(x.bonZeile));if(!z)throw new Error(`Der Artikel steht nicht auf Bon ${bonText}`);
       const qty=Math.max(1,Math.floor(Number(x.qty)||1));
       if(qty>z.offen)throw new Error(z.offen>0?`Von „${z.name}“ sind auf Bon ${bonText} nur noch ${z.offen} Stück reklamierbar`:`„${z.name}“ von Bon ${bonText} ist schon reklamiert`);
       const cents=z.betragFuer(qty),stamm=PRODUCTS.find(p=>p.id===z.id);
-      return {produkt:stamm||{id:z.id,name:z.name,image:z.image,category:z.category},opt:z.option,qty,preis:+(cents/100/qty).toFixed(2),cents,halb:z.halb,name:z.name,taxRate:z.taxRate,saetze:z.saetzeFuer(qty),gutscheinCents:z.gutscheinCents,bon:{transactionId:kcReklamationBonId(t),bon:bonText,zeile:z.key}};
+      return {produkt:stamm||{id:z.id,name:z.name,image:z.image,category:z.category},opt:z.option,qty,preis:+(cents/100/qty).toFixed(2),cents,halb:z.halb,name:z.name,taxRate:z.taxRate,saetze:z.saetzeFuer(qty),gutscheinCents:z.gutscheinCents,bon:{transactionId:kcReklamationBonId(t),bon:bonText,zeile:z.key,...(alle.includes(t)?{}:{kasse:String(t.registerId||"").slice(0,40)})}};
     }
     const produkt=PRODUCTS.find(p=>p.id===x.id);if(!produkt)throw new Error("Artikel nicht gefunden");
     const qty=Math.max(1,Math.floor(Number(x.qty)||1));
@@ -5693,10 +5708,16 @@ function kcReklamationPostenAufloesen(posten){
   });
 }
 async function kcReklamationBuchenPosten(posten,grund,ergebnis,bonReferenz){
+  // KC-REKLAMATION-ANDERE-KASSE (r197): erst den Stand am Kassen-PC holen, dann rechnen, dann dort vormerken. Lehnt er ab, wird nichts gebucht.
+  const fremdModul=window.KCReklamationFremd,mitBon=(Array.isArray(posten)?posten:[]).filter(x=>x.bonZeile&&x.bonId);
+  if(mitBon.length)await fremdModul?.auffrischen(mitBon.map(x=>x.bonId));
   const liste=kcReklamationPostenAufloesen(posten);
   if(!liste.length)throw new Error("Bitte mindestens einen Artikel antippen");
   if(!grund)throw new Error("Bitte einen Grund auswählen");
   let betrag=0,transactionId=null,bon=null;
+  const anspruchId=fremdModul&&!state.master.trainingMode&&ergebnis!=="nichts"&&liste.some(x=>x.bon)?crypto.randomUUID():null;
+  const bonAngaben=b=>({...(b.kasse?{bonRegisterId:b.kasse}:{}),...(anspruchId?{anspruchId}:{})});
+  const vormerken=async()=>{if(!anspruchId)return;const f=await fremdModul.vormerken(anspruchId,liste.filter(x=>x.bon).map(x=>({bonId:x.bon.transactionId,zeile:x.bon.zeile,stueck:x.qty,cents:ergebnis==="auszahlung"?x.cents:0})));if(f)throw new Error(f)};
   if(ergebnis==="auszahlung"){
     // r179 (Prüfung 10): Der Bon merkt sich höchstens 6 Original-Bons (KC-REKLAMATION-BEZUG-AM-BON). Ein siebter fehlte im Bezug
     // des Finanzamt-Exports. Deshalb: höchstens 6 verschiedene Bons je Erstattungs-Bon, sonst Klartext.
@@ -5705,16 +5726,18 @@ async function kcReklamationBuchenPosten(posten,grund,ergebnis,bonReferenz){
     // KC-REKLAMATION-BON-PREIS: mit Bon cent-genau zum bezahlten Preis (bei ungeradem Rabattanteil zwei Zeilen), mit Bezug auf Bon und Bon-Zeile.
     // KC-REKLAMATION-GUTSCHEIN-NICHT-BAR (r178, K3): ist nichts bar bezahlt (alles Gutschein), gibt es keine Auszahlung – Ersatz bleibt möglich.
     if(liste.some(x=>x.bon)&&liste.reduce((s,x)=>s+x.cents,0)<=0)throw new Error(liste.some(x=>x.gutscheinCents>0)?`Bon ${liste.find(x=>x.bon).bon.bon} wurde mit Gutschein bezahlt – keine Barerstattung. Ersatz ist möglich.`:"Für diese Artikel wurde nichts bezahlt – keine Auszahlung möglich.");
+    await vormerken();
     // KC-REKLAMATION-KOMBI-STEUERSATZ (r178, Prüfung 9, K2): Jede Erstattungszeile mit Bon-Bezug trägt die Steuersätze des Original-Bons –
     // ein Satz als taxRate, Kombi mit verschiedenen Sätzen als satzGewichte in Cent (Summe = Zeilenbetrag). Vorher hatte die Kombi-Zeile
     // gar keine Angabe und landete „ohne Steuersatz“.
     liste.forEach(({produkt,opt,qty,cents,name,bon,saetze})=>{const rest=new Map(saetze||[]),teile=kcReklamationStuecke(cents,qty);teile.forEach((teil,nr)=>{
       let mein;if(nr===teile.length-1)mein=[...rest.entries()];else{const m=(bon&&rest.size&&window.KCMwstCore?.verteilen?.(toCents(teil.preis)*teil.qty,[...rest.entries()]))||new Map();mein=[...m.entries()];m.forEach((v,satz)=>rest.set(satz,Math.max(0,(rest.get(satz)||0)-v)))}
-      state.cart.push({key:`reklamation:${produkt.id}:${opt?.id||"base"}:${crypto.randomUUID()}`,id:`REFUND-${produkt.id}`,name:`Reklamation · ${name}`,price:-Math.abs(teil.preis),category:"Reklamation",image:produkt.image,manualDeposit:false,qty:teil.qty,option:null,deposits:[],refund:true,lockedQuantity:true,...(bon?kcReklamationZeilenSteuer(mein):{}),complaint:{reason:grund,reference:bon?bon.bon:(bonReferenz||null),sourceProductId:produkt.id,optionId:opt?.id||null,...(bon?{bonTransactionId:bon.transactionId,bonZeile:bon.zeile,bezahlterPreis:true}:{})}})})});
+      state.cart.push({key:`reklamation:${produkt.id}:${opt?.id||"base"}:${crypto.randomUUID()}`,id:`REFUND-${produkt.id}`,name:`Reklamation · ${name}`,price:-Math.abs(teil.preis),category:"Reklamation",image:produkt.image,manualDeposit:false,qty:teil.qty,option:null,deposits:[],refund:true,lockedQuantity:true,...(bon?kcReklamationZeilenSteuer(mein):{}),complaint:{reason:grund,reference:bon?bon.bon:(bonReferenz||null),sourceProductId:produkt.id,optionId:opt?.id||null,...(bon?{bonTransactionId:bon.transactionId,bonZeile:bon.zeile,bezahlterPreis:true,...bonAngaben(bon)}:{})}})})});
     if(!state.cartStartedAt)state.cartStartedAt=new Date().toISOString();
     state.selectedCartKey=state.cart.at(-1)?.key||null;renderCart();
     betrag=fromCents(liste.reduce((s,x)=>s+x.cents,0));
   }else if(ergebnis==="ersatz"){
+    await vormerken();
     const gesichert={cart:state.cart,cartStartedAt:state.cartStartedAt,given:state.given,discount:state.discount,selectedCartKey:state.selectedCartKey,cashSelections:state.cashSelections};
     state.cart=liste.map(({produkt,opt,qty,name,halb})=>({key:`ersatz:${produkt.id}:${opt?.id||"base"}:${crypto.randomUUID()}`,id:produkt.id,name:`Ersatz – ${name}`,price:0,category:produkt.category,image:produkt.image,manualDeposit:false,qty,option:opt?{id:opt.id,name:opt.name,price:0}:null,deposits:[],halfAllowed:false,halfPrice:0,portionFactor:halb?0.5:1,offerId:null,offerName:"",offerType:""}));
     state.cartStartedAt=new Date().toISOString();state.given=0;state.discount={percent:0,reason:"",note:"",keys:[]};state.selectedCartKey=null;state.cashSelections=[];
@@ -5731,7 +5754,7 @@ async function kcReklamationBuchenPosten(posten,grund,ergebnis,bonReferenz){
   const bonBezug=liste.find(x=>x.bon)?.bon||null;
   const articleTotal=+articles.reduce((s,a)=>s+a.total,0).toFixed(2);
   const rows=safeArray(WITHDRAWAL_KEY);
-  const eintrag={withdrawalId:crypto.randomUUID(),time:new Date().toISOString(),registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,amount:0,amountCents:0,erstattungImBon:+betrag.toFixed(2),reason:"Reklamation",note:"",receiptAvailable:false,receiptAttachment:null,training:!!state.master.trainingMode,complaint:{reason:grund,outcome:ergebnis,reference:bonBezug?bonBezug.bon:(bonReferenz||null),...(bonBezug?{bonTransactionId:bonBezug.transactionId,bezahlterPreis:true}:{}),articles,articleTotal,adjustment:0,refundTransactionId:transactionId,refundBon:bon}};
+  const eintrag={withdrawalId:crypto.randomUUID(),time:new Date().toISOString(),registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,amount:0,amountCents:0,erstattungImBon:+betrag.toFixed(2),reason:"Reklamation",note:"",receiptAvailable:false,receiptAttachment:null,training:!!state.master.trainingMode,complaint:{reason:grund,outcome:ergebnis,reference:bonBezug?bonBezug.bon:(bonReferenz||null),...(bonBezug?{bonTransactionId:bonBezug.transactionId,bezahlterPreis:true,...bonAngaben(bonBezug)}:{}),articles,articleTotal,adjustment:0,refundTransactionId:transactionId,refundBon:bon}};
   // KC-REKLAMATION-PROTOKOLL-MIT-BON (19.12.2026, zweite Prüfung Paket 3):
   // Auszahlung: das Protokoll entsteht erst, wenn der Bon mit den Minus-Zeilen wirklich abgerechnet ist (completeSale).
   // Wird der Bon vorher verworfen, gab es keine Auszahlung – dann auch keinen Protokolleintrag.
