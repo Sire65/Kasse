@@ -1105,24 +1105,52 @@ let adminSession=null,adminNavigationInProgress=false,adminFailedAttempts=adminS
 function adminSperreMerken(){try{localStorage.setItem(ADMIN_SPERRE_KEY,JSON.stringify({versuche:adminFailedAttempts,bis:adminLockedUntil,stufe:adminSperrStufe}))}catch{}}
 function adminSperreZurueck(){adminFailedAttempts=0;adminLockedUntil=0;adminSperrStufe=0;try{localStorage.removeItem(ADMIN_SPERRE_KEY)}catch{}}
 const cloneData=value=>value==null?value:JSON.parse(JSON.stringify(value));
-function adminAudit(){return kcLagerLesen(ADMIN_AUDIT_KEY,"liste")||[]}
+// KC-PROTOKOLL-LUECKENLOS (M19, r197): Das Verwaltungsprotokoll führt nur noch der Audit-Core (fortlaufende Nummer und Prüfsumme je
+// Eintrag, IndexedDB, nichts fällt mehr weg). Die alte Liste (letzte 2.000) zieht einmal um. Im Protokoll steht nur eine Kennung, kein Name.
+function kcProtokollKennung(credentialId){
+  const k=window.KCAuditCore?.kennung;if(!k)return "unbekannt";
+  if(adminSession)return adminSession.credentialId?k(adminSession.credentialId):"HAUPTVERWALTER";
+  if(credentialId)return k(credentialId);
+  const p=(state.master.operatorProfiles||[]).find(x=>x&&x.name===state.master.operatorName);return p?k(p.id):"unbekannt";
+}
+function kcAltesVerwaltungsprotokoll(){
+  const rows=kcLagerLesen(ADMIN_AUDIT_KEY,"liste");if(!rows||!window.KCAuditCore?.alteEintraege)return;
+  window.KCAuditCore.alteEintraege(rows).then(()=>{try{localStorage.removeItem(ADMIN_AUDIT_KEY)}catch{}}).catch(err=>console.warn("Altes Verwaltungsprotokoll bleibt im Gerätespeicher",err));
+}
+setTimeout(kcAltesVerwaltungsprotokoll,4000);
 function adminChanges(){return kcLagerLesen(ADMIN_CHANGES_KEY,"liste")||[]}
 function appendAdminAudit(action,result,details={}){
-  const event={auditId:crypto.randomUUID(),time:new Date().toISOString(),registerId:state.master.registerId,registerName:state.master.registerName,sessionId:adminSession?.sessionId||null,actor:adminSession?.actor||details.actor||"Unbekannt",role:state.role||"cashier",loginMethod:adminSession?.loginMethod||details.loginMethod||null,action,result,credentialId:adminSession?.credentialId||details.credentialId||null,details:details.message||null};
-  const rows=adminAudit();rows.push(event);localStorage.setItem(ADMIN_AUDIT_KEY,JSON.stringify(rows.slice(-2000)));
-  window.KCAuditCore?.append({...event,deviceId:state.master.registerId,metadata:{loginMethod:event.loginMethod,details:event.details}});
+  try{
+    window.KCAuditCore.append({action,result,actorId:kcProtokollKennung(details.credentialId),role:state.role||"cashier",deviceId:state.master.registerId,registerId:state.master.registerId,sessionId:adminSession?.sessionId||null,
+      entity:details.entity,entityId:details.entityId,before:details.before,after:details.after,
+      metadata:{loginMethod:adminSession?.loginMethod||details.loginMethod||undefined,details:details.message||undefined,uebung:state.master.trainingMode===true||undefined}});
+  }catch(err){console.error("Protokolleintrag nicht gespeichert",action,err);kcSpeicherVollMelden("Verwaltungsprotokoll")}
+}
+// Konten (Namen) und Bons (haben ihre eigene Prüfkette) stehen im Protokoll nur mit der Kennung, nicht mit dem Inhalt.
+function kcProtokollInhalt(entity,before,after){
+  if(entity==="account"){const f=[...new Set([...Object.keys(before||{}),...Object.keys(after||{})])].filter(k=>JSON.stringify(before?.[k])!==JSON.stringify(after?.[k]));return {after:{felder:f}}}
+  if(entity==="transaction")return {before:{bon:before?.bon??null,due:before?.due??null},after:{bon:after?.bon??null,due:after?.due??null}};
+  return {before,after};
 }
 function recordAdminChange(entity,operation,entityId,before,after){
   const rows=adminChanges();rows.push({changeId:crypto.randomUUID(),time:new Date().toISOString(),registerId:state.master.registerId,registerName:state.master.registerName,sessionId:adminSession?.sessionId||null,actor:adminSession?.actor||state.master.operatorName||"Lokal",loginMethod:adminSession?.loginMethod||"local-ui",entity,operation,entityId,before:cloneData(before),after:cloneData(after)});
-  localStorage.setItem(ADMIN_CHANGES_KEY,JSON.stringify(rows.slice(-5000)));appendAdminAudit(`${entity}-${operation}`,"success",{message:String(entityId)});renderAdminChangeStatus();
+  appendAdminAudit(`${entity}-${operation}`,"success",{entity,entityId:String(entityId),...kcProtokollInhalt(entity,before,after)});localStorage.setItem(ADMIN_CHANGES_KEY,JSON.stringify(rows.slice(-5000)));renderAdminChangeStatus();   // Liste für den Export, das Protokoll steht im Audit-Core
 }
 function recordCollectionDiff(entity,before,after){
   const oldMap=new Map((before||[]).map(x=>[x.id,x])),newMap=new Map((after||[]).map(x=>[x.id,x]));
   newMap.forEach((value,id)=>{const old=oldMap.get(id);if(!old||JSON.stringify(old)!==JSON.stringify(value))recordAdminChange(entity,old?"update":"create",id,old||null,value)});
   oldMap.forEach((value,id)=>{if(!newMap.has(id))recordAdminChange(entity,"delete",id,value,null)});
 }
-function renderAdminChangeStatus(){const node=el("adminChangeCount");if(node)node.textContent=`${adminChanges().length} Änderung(en) · ${adminAudit().length} Protokolleintrag/-einträge`}
-function beginAdminSession(loginMethod,actor,credentialId=null){
+function renderAdminChangeStatus(){const node=el("adminChangeCount");if(node)node.textContent=`${adminChanges().length} Änderung(en) · Protokoll wird geprüft …`;kcProtokollStandZeigen(node)}
+async function kcProtokollStandZeigen(node){
+  if(!node||!window.KCAuditCore?.pruefen)return;
+  const zahl=`${adminChanges().length} Änderung(en)`;let text;
+  try{const s=await window.KCAuditCore.stand(),p=s.ok?await window.KCAuditCore.pruefen():null;
+    text=!s.ok?`Protokoll: Stand unbekannt (${s.fehler||"Speicher nicht lesbar"})`:p.ok===null?"Protokoll: noch kein Eintrag":p.ok?`Protokoll lückenlos: Nr. 1 bis ${p.anzahl}`:`⚠ Protokoll ab Nr. ${p.nr} ${p.grund==="fehlt"?"unvollständig":"verändert"}`;
+    if(s.wartend)text+=` · ${s.wartend} noch ohne Nummer`;
+  }catch(err){text="Protokoll: Stand unbekannt"}
+  if(node.isConnected)node.textContent=`${zahl} · ${text}`;
+}function beginAdminSession(loginMethod,actor,credentialId=null){
   adminSession={sessionId:crypto.randomUUID(),startedAt:new Date().toISOString(),loginMethod,actor,credentialId,valid:true};
   state.role="superadmin";
   document.body.classList.add("role-admin","role-superadmin","admin-open");
@@ -4000,6 +4028,8 @@ async function baueVollsicherung(){
   const pkg=await buildConfigPackage(true);
   pkg.master=kcMasterOhneSchulung({...pkg.master});delete pkg.master.superAdminAccess;pkg.ohneVerwalterFreigabe=true;
   const backup={format:"KCB_BACKUP_1",formatVersion:6,createdAt:new Date().toISOString(),geldAblagen:leseGeldAblagen(),config:pkg,transactions:readTransactions(),trainingTransactions:readTrainingTransactions(),voids:safeArray("kc_voids_v040"),withdrawals:await kcEntnahmenMitFotos(safeArray(WITHDRAWAL_KEY)),discountAudit:safeArray("kc_discount_audit_v020"),closings:safeArray(KC_ABSCHLUESSE_ECHT),trainingClosings:safeArray(KC_ABSCHLUESSE_UEBUNG)};
+  // M19 (r197): das ganze Protokoll liegt der Sicherung bei. Beim Zurückspielen bleibt das Protokoll des Geräts, wie es ist.
+  try{backup.protokoll=await window.KCAuditCore.exportJson()}catch(err){backup.protokoll={fehlt:String(err?.message||err)}}
   backup.checksum=await sha256Hex(JSON.stringify(backup));
   return backup;
 }

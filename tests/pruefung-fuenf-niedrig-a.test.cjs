@@ -14,11 +14,11 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (6 min) übersc
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pos', 'schulung/pos']) {
     const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r196-tse-befunde')));
+    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r197-protokoll')));
   }
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const h = lies(d + '/index.html');
-    pr(`${d}: Audit-Kern vor app.js geladen, app.js neu`, h.indexOf('../cores/audit-core/audit-core.js') > -1 && h.indexOf('../cores/audit-core/audit-core.js') < h.indexOf('src="app.js?build=20261227-erst-laden'));
+    pr(`${d}: Audit-Kern vor app.js geladen, app.js neu`, h.indexOf('../cores/audit-core/audit-core.js') > -1 && h.indexOf('../cores/audit-core/audit-core.js') < h.indexOf('src="app.js?build=20261228-protokoll'));
     pr(`${d}: kein Aufruf der nicht vorhandenen KCAuditCore.record mehr`, !/KCAuditCore\?*\.record/.test(lies(d + '/app.js')));
   }
   pr('Health-Core 1.1.0, Kasse und Schulung gleich', lies('cores/health-core/health-core.js').includes("VERSION='1.1.0'") && lies('cores/health-core/health-core.js') === lies('schulung/cores/health-core/health-core.js'));
@@ -121,11 +121,11 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (6 min) übersc
           el('yearChangeOwner').value = 'Kassenwart Test'; el('yearChangeReason').value = 'Jahreswechsel Test'; el('yearChangeConfirm').checked = true;
           el('runBusinessYearAssistant').click(); await warte(500);
           o.kern = !!window.KCAuditCore;
-          o.eintrag = (window.KCAuditCore?.read?.() || []).some((e) => e.action === 'business-year.change' && e.actor === 'Kassenwart Test' && e.reason === 'Jahreswechsel Test');
+          o.eintrag = (window.KCAuditCore?.read?.() || []).some((e) => e.action === 'business-year.change' && e.actor === 'PC-MANAGER' /* r197, M19: im Protokoll steht nur eine Kennung */ && e.reason === 'Jahreswechsel Test');
           o.meldungOk = !/⚠/.test(el('businessYearResult').textContent) && /Geschäftsjahr \d+ wurde gestartet/.test(el('businessYearResult').textContent);
           // Protokoll kann nicht geschrieben werden → sichtbar
           const orig = Storage.prototype.setItem;
-          Storage.prototype.setItem = function (k, v) { if (k === 'kc_audit_events_v021' || k === 'kcUebung:kc_audit_events_v021' /* r186: eigene Ablage der Schulung */) throw new Error('QuotaExceededError (Test)'); return orig.call(this, k, v); };
+          Storage.prototype.setItem = function (k, v) { if (/^(kcUebung:)?kc_audit_ein_v1:/.test(k) /* r186: eigene Ablage der Schulung; r197: Eingang des Protokolls */) throw new Error('QuotaExceededError (Test)'); return orig.call(this, k, v); };
           try {
             el('newBusinessYear').value = String(Number(by.year || 2026) + 2); el('yearChangeConfirm').checked = true;
             el('runBusinessYearAssistant').click(); await warte(500);

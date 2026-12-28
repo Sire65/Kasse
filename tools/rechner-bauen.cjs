@@ -50,6 +50,7 @@ const NICHT_LADEN = Object.freeze([
   'jsQR.js',                      // dazu: QR-Leser (nur fuer kc-kamera-scan.js)
   'kc-bon-retten.js',             // KC-KASSE-BON-RETTEN: der Rechner hat seinen eigenen Ablauf, kein Bon der Kasse
   'kc-kasse-fenster.js',          // KC-KASSE-EIN-FENSTER: Sperre gegen doppelte Bonnummern (Rechner vergibt keine Bons)
+  'kc-audit-senden.js',           // KC-PROTOKOLL-LUECKENLOS: Protokoll der Kasse senden (Rechner speichert keines)
   'kc-abschluss-fern.js',         // KC-KASSE-ABSCHLUSS-FERN: Tagesabschluss von zu Hause (Rechner speichert keine Verkaeufe)
   'kc-bon-zeile.js'               // KC-KASSE-BON-ZEILE: Bonnummer ueber dem Warenkorb (Rechner vergibt keine Bons)
 ]);

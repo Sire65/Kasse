@@ -1726,7 +1726,9 @@ function fullBackupObject(){
   };
 }
 function kcmKombiPaketeAnzahl(){try{const p=JSON.parse(localStorage.getItem("kc_packages_v100")||"null");return Array.isArray(p)?p.length:0}catch(e){return 0}} // KC-PRUEFUNG-ELF-REST
-el("oneClickBackup").onclick=async()=>{const backup=fullBackupObject();backup.checksum=await sha256Hex(JSON.stringify(backup));download(`KC_MarktKasse_Vollbackup_${new Date().toISOString().slice(0,10)}.kcfullbackup`,JSON.stringify(backup,null,2));window.KCSicherungErinnerung?.erstellt()};   // KC-PCM-SICHERUNG-ERINNERUNG
+// KC-PROTOKOLL-LUECKENLOS (M19, r197): Das Änderungsprotokoll der Kassen liegt beim Dienst am Stand-PC und kommt mit in die Vollsicherung.
+async function kcmMitProtokoll(b){if(window.KCAuditManager)b.auditProtokoll=await window.KCAuditManager.fuerSicherung();return b}
+el("oneClickBackup").onclick=async()=>{const backup=await kcmMitProtokoll(fullBackupObject());backup.checksum=await sha256Hex(JSON.stringify(backup));download(`KC_MarktKasse_Vollbackup_${new Date().toISOString().slice(0,10)}.kcfullbackup`,JSON.stringify(backup,null,2));if(backup.auditProtokoll?.fehlt)kcmMeldung(`Sicherung erstellt, aber ohne das Änderungsprotokoll der Kassen: ${backup.auditProtokoll.fehlt}`,"warning");window.KCSicherungErinnerung?.erstellt()};   // KC-PCM-SICHERUNG-ERINNERUNG
 el("restoreBackup").onclick=async()=>{
   const f=el("restoreFile").files[0];if(!f)return el("restoreStatus").textContent="Bitte Datei auswählen.";
   try{
@@ -1742,7 +1744,7 @@ el("restoreBackup").onclick=async()=>{
       if(![...kcListen,...kcObjekte].some(k=>b[k]!=null))throw new Error("Die Sicherung enthält keine Daten. Es wurde nichts geändert.");}
     if(!confirm(`Sicherung vom ${String(b.createdAt||"").slice(0,16).replace("T"," ")||"unbekannten Zeitpunkt"} wiederherstellen?\n\nAlle aktuellen Daten dieses PC-Managers (Artikel, Verkäufe, Abschlüsse, Konten, Bestand, Rezepte) werden durch den Stand der Sicherung ersetzt.${/* KC-PRUEFUNG-ELF-REST: die Kombi-Pakete wurden in der Rückfrage nicht genannt */Array.isArray(b.kombiPakete)?`\n\nDie Sicherung enthält ${b.kombiPakete.length===1?"1 Kombi-Paket":b.kombiPakete.length+" Kombi-Pakete"}: Sie ersetzt auch die Kombi-Pakete der Kasse auf diesem Gerät (jetzt ${kcmKombiPaketeAnzahl()}).`:""}\n\nJetzt im PC-Manager: ${sales.length} Verkäufe, ${closings.length} Abschlüsse.\nIn der Sicherung: ${Array.isArray(b.sales)?b.sales.length:"?"} Verkäufe, ${Array.isArray(b.closings)?b.closings.length:"?"} Abschlüsse.\n\nDer jetzige Stand wird vorher automatisch als Datei gesichert.`)){el("restoreStatus").textContent="Abgebrochen – nichts wurde geändert.";return}
     // KC-MANAGER-WIEDERHERSTELLEN-SICHER (19.12.2026): vor dem Überschreiben den jetzigen Stand als Datei sichern.
-    {const vorher=fullBackupObject();vorher.checksum=await sha256Hex(JSON.stringify(vorher));download(`KC_MarktKasse_Vollbackup_vor_Wiederherstellung_${new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")}.kcfullbackup`,JSON.stringify(vorher,null,2))}
+    {const vorher=await kcmMitProtokoll(fullBackupObject());vorher.checksum=await sha256Hex(JSON.stringify(vorher));download(`KC_MarktKasse_Vollbackup_vor_Wiederherstellung_${new Date().toISOString().slice(0,16).replace(/[:T]/g,"-")}.kcfullbackup`,JSON.stringify(vorher,null,2))}
     // KC-PRUEFUNG-ELF: scheitert das Einlesen trotz Prüfung, bleibt der bisherige Stand im Arbeitsspeicher (alles oder nichts).
     const kcVorher={groups,articles,settings,registers,sales,devices,receipt,closings,cashCounts,syncSettings,priceHistory,managerTips,cashWithdrawals,managerDiscountAudit,depositGroups,practiceState};
     try{
@@ -1770,7 +1772,7 @@ el("restoreBackup").onclick=async()=>{
     if(!saveAll())throw new Error("Speicher voll");
     schreibeZusatzAblagen(b.zusatzAblagen,b.zusatzAblagenUmfang);/* KC-PRUEFUNG-ELF: Kombi-Pakete zurückspielen; ältere Sicherungen ohne dieses Feld lassen vorhandene Pakete unberührt */if(Array.isArray(b.kombiPakete))localStorage.setItem("kc_packages_v100",JSON.stringify(b.kombiPakete));
     }catch(e){const zurueck=kcAllesZurueck(),text=zurueck?"Die Sicherung passt nicht in den Speicher dieses Browsers – sie wurde NICHT eingespielt. Es wurde nichts geändert: Der bisherige Stand ist vollständig wieder da (zusätzlich liegt er als Datei im Download-Ordner).":"Die Sicherung konnte nicht vollständig gespeichert werden (Speicher voll?) und der bisherige Stand ließ sich nicht vollständig zurückholen. Bitte dieses Fenster NICHT neu laden. Der vorherige Stand liegt als Datei im Download-Ordner – bitte den Kassenwart holen.";el("restoreStatus").textContent=text;kcmMeldung(text,"error");return}
-    el("restoreStatus").textContent="Sicherung erfolgreich wiederhergestellt.";location.reload();
+    {const text="Sicherung erfolgreich wiederhergestellt."+(await window.KCAuditManager?.ausSicherung(b.auditProtokoll)||"");el("restoreStatus").textContent=text;if(text.includes("⚠"))alert(text)}location.reload();
   }catch(err){el("restoreStatus").textContent="Fehler: "+err.message}
 };
 
@@ -2689,7 +2691,7 @@ el("runBusinessYearAssistant")?.addEventListener("click",()=>requireAuth(()=>{
   // nicht geladen. Der Jahreswechsel kam so NIE ins Protokoll, still. Jetzt geladen (index.html), richtig aufgerufen, und fehlt der
   // Eintrag doch, steht es in der Meldung (Regel 11). Der Jahreswechsel selbst bleibt wie bisher.
   let protokolliert=false;
-  try{protokolliert=!!window.KCAuditCore?.append?.({action:"business-year.change",entity:"business-year",entityId:String(year),actor:owner,role:"manager",result:"success",reason,oldValue:current,newValue:{year,nextBon:start}})}catch{protokolliert=false}
+  try{protokolliert=!!window.KCAuditCore?.append?.({action:"business-year.change",entity:"business-year",entityId:String(year),actorId:"PC-MANAGER",role:"manager",result:"success",reason,oldValue:current,newValue:{year,nextBon:start}})}catch{protokolliert=false}
   el("businessYearResult").textContent=`Geschäftsjahr ${year} wurde gestartet, der bisherige Stand ist archiviert und die Sicherungsdatei wurde erstellt. Die Bonnummern der Kassen laufen fortlaufend weiter – sie werden hier nicht zurückgesetzt.${protokolliert?"":" ⚠ Der Eintrag im Änderungsprotokoll konnte nicht geschrieben werden (Speicher voll?) – bitte Sicherung aufbewahren."}`;
   el("yearChangeConfirm").checked=false; renderBusinessYear();
 }));

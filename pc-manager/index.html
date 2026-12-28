@@ -89,6 +89,7 @@
     <div class="nav-submenu" id="nav-data" hidden>
       <button class="nav" type="button" data-view="reports">Auswertungen</button>
       <button class="nav" type="button" data-view="kassenprotokoll">Kassenprotokoll</button>
+      <button class="nav" type="button" data-view="auditprotokoll">Änderungsprotokoll</button>
       <button class="nav" type="button" data-view="dsfinvk">Finanzamt-Export (DSFinV-K)</button>
       <button class="nav" type="button" data-view="sales">Umsatzdaten importieren</button>
       <button class="nav" type="button" data-view="recovery">Datei entschlüsseln</button>
@@ -1214,6 +1215,20 @@
   <article class="panel"><table id="kpTabelle" hidden><thead><tr><th>Zeit</th><th>Kasse</th><th>Bediener</th><th>Art</th><th>Ereignis</th><th>Meldung</th></tr></thead><tbody id="kpZeilen"></tbody></table></article>
 </section>
 
+<!-- KC-PROTOKOLL-LUECKENLOS (M19, r197): nummeriertes Änderungsprotokoll der Kassen, siehe kc-audit-manager.js -->
+<section class="view" data-view-panel="auditprotokoll">
+  <div class="page-head"><div><h1>Änderungsprotokoll</h1><p>Anmeldungen und Änderungen an den Kassen, fortlaufend nummeriert. Fehlende oder nachträglich geänderte Einträge werden hier angezeigt.</p></div></div>
+  <div id="apStand"></div>
+  <div class="filters">
+    <label>Kasse<select id="apKasse"><option value="">Alle Kassen</option></select></label>
+    <label>Tag von<input id="apVon" type="date"></label><label>Tag bis<input id="apBis" type="date"></label>
+    <label>Suche im Text<input id="apSuche" type="search"></label>
+    <button type="button" id="apAktualisieren">↻ Aktualisieren</button>
+  </div>
+  <div id="apAnzahl"></div>
+  <article class="panel"><table id="apTabelle" hidden><thead><tr><th>Zeit</th><th>Kasse</th><th>Nr.</th><th>Wer</th><th>Was</th><th>Ergebnis</th><th>Inhalt</th></tr></thead><tbody id="apZeilen"></tbody></table></article>
+</section>
+
 <section class="view" data-view-panel="reports">
   <div class="page-head"><div><h1>Auswertungen</h1><p>Filterbare Berichte über einzelne oder mehrere Kassen.</p></div></div>
   <div class="filters">
@@ -1287,7 +1302,7 @@
 <script src="kc-demo-daten.js?build=0.1.0"></script>
 <script src="../shared/kc-artikelnummern-core.js?build=1.0.2"></script>
 <script src="../pos/images-v3.js?build=3-pfand"></script>
-<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="../cores/audit-core/audit-core.js"></script><!-- KC-F-N21: Protokoll Geschäftsjahr --><script src="kc-manager-fenster.js?build=1.0.0"></script><script src="app.js?build=20261227-erst-laden"></script>
+<script src="../shared/kc-wm2026-programm.js?build=2026-11-25-flyer"></script><script src="../shared/kc-abschluss-vermerk.js?build=1.0.0"></script><script src="../cores/audit-core/audit-core.js?build=0.3.0"></script><!-- KC-F-N21: Protokoll Geschäftsjahr --><script src="kc-manager-fenster.js?build=1.0.0"></script><script src="app.js?build=20261228-protokoll"></script>
 <script src="kc-sonderbuchungen.js?build=1.0.7"></script>
 <!-- 15.12.2026 KC-PCM-VERZEHRAUFSTELLUNG: Verzehraufstellung je Kundenkonto als druckfertige A4-Seite -->
 <script src="kc-verzehraufstellung.js?build=1.0.1"></script>
@@ -1305,6 +1320,7 @@
 <script src="kc-abschluesse-manager.js?build=0.4.4"></script>
 <script src="kc-persoenlich-manager.js?build=1.0.0"></script>
 <script src="kc-kassenprotokoll-manager.js?build=1.0.0"></script>
+<script src="kc-audit-manager.js?build=1.0.0"></script>
 <!-- 18.12.2026 KC-PCM-DSFINVK: Finanzamt-Export (amtliche Vorgabe, Rechen-Kern, Ansicht) -->
 <script src="../cores/mwst-core/mwst-core.js?build=1.0.2"></script><script src="../cores/dsfinvk-export-core/dsfinvk-vorgabe-2-4.js?build=2.4"></script><script src="../cores/dsfinvk-export-core/dsfinvk-export-core.js?build=1.5.4"></script><script src="kc-dsfinvk-export.js?build=1.2.3"></script>
 <!-- 23.12.2026 KC-PCM-TSE-ANBIETER: TSE-Anbieter beim TSE-Dienst eintragen -->
