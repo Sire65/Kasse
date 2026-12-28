@@ -4,6 +4,12 @@
   const LAST_KEY='kcm_cash_confirmation_push_last_v1';
   const SENT_KEY='kcm_cash_confirmation_push_sent_v1';
   const POLL_MS=15000;
+  // KC-WECHSELGELD-PUSH-EINMAL (r198): SENT_KEY/LAST_KEY gelten nur für diesen einen Browser. Auf einem anderen PC (z. B. zu Hause)
+  // oder in einem frischen Browser sind sie leer - dann gingen alle alten Bestätigungen noch einmal als Push raus.
+  // Deshalb: ältere Bestätigungen nur als erledigt merken, nie melden. Innerhalb der Frist verhindert der Communicator
+  // Wiederholungen über die feste correlationId (Migration 20261228_kc_wechselgeld_push_einmal.sql).
+  const HOECHSTALTER_MS=24*60*60*1000;
+  let laeuft=false;
 
   function syncSettings(){
     try{return JSON.parse(localStorage.getItem('kcm_sync')||'{}')||{};}catch{return {};}
@@ -60,7 +66,16 @@
     });
   }
 
+  // Maßgeblich ist der Eingang beim Kassen-PC: eine verspätet gemeldete Bestätigung ist für den Kassenwart neu.
+  // Ohne lesbare Zeit wird gemeldet - lieber eine Meldung zu viel als eine verlorene.
+  function zuAlt(b){
+    const zeit=Date.parse(b.receivedAt||b.confirmedAt||'');
+    return Number.isFinite(zeit)&&Date.now()-zeit>HOECHSTALTER_MS;
+  }
+
   async function pruefe(){
+    if(laeuft)return; // ein langer Versand darf nicht vom nächsten Takt überholt werden (sonst doppelt)
+    laeuft=true;
     try{
       const seit=lastSeen();
       const url='http://127.0.0.1:47392/cash-transfer-confirmations'+(seit?'?since='+encodeURIComponent(seit):'');
@@ -73,7 +88,7 @@
       for(const b of liste){
         const id=String(b.eventId||`${b.transferId||''}:${b.registerId||''}:${b.confirmedAt||b.receivedAt||''}`);
         if(sent.has(id)){saveLast(b.receivedAt);continue;}
-        if(b.confirmationRequested!==true){
+        if(b.confirmationRequested!==true||zuAlt(b)){
           sent.add(id);saveSent(sent);saveLast(b.receivedAt);continue;
         }
         await sendePush(b);
@@ -82,6 +97,8 @@
     }catch(e){
       // Bewusst still: Bestätigung bleibt beim nächsten Takt erneut versendbar.
       console.warn('KC Cash Confirmation Push noch nicht versendet:',e?.message||e);
+    }finally{
+      laeuft=false;
     }
   }
 

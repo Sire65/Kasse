@@ -14,10 +14,11 @@ function assert(v,msg){if(!v)throw new Error(msg);}
     removeItem:k=>store.delete(k)
   };
 
+  const jetzt=new Date().toISOString();
   const event={
     eventId:'evt-cash-1',transferId:'T-100',registerId:'KASSE-01',amount:12.34,
-    businessDate:'2026-09-20',confirmedAt:'2026-09-20T09:00:00Z',
-    receivedAt:'2026-09-20T09:00:01Z',confirmationRequested:true
+    businessDate:'2026-09-20',confirmedAt:jetzt,
+    receivedAt:jetzt,confirmationRequested:true
   };
 
   let fetchCount=0;
@@ -47,6 +48,36 @@ function assert(v,msg){if(!v)throw new Error(msg);}
 
   await window.KCCashConfirmationPush.pruefe();
   assert(sends===2,'Derselbe Push wurde doppelt gesendet');
+
+  // KC-WECHSELGELD-PUSH-EINMAL: frischer Browser (leere Merkliste) mit alten und einer neuen Bestätigung
+  const vor=(std)=>new Date(Date.now()-std*3600000).toISOString();
+  const neuerBrowser=(liste,emit)=>{
+    const s2=new Map([['kcm_sync',JSON.stringify({token:'TESTTOKEN'})]]);
+    const ls={getItem:k=>s2.has(k)?s2.get(k):null,setItem:(k,v)=>s2.set(k,String(v)),removeItem:k=>s2.delete(k)};
+    const w={KCCommunicationClient:class{emitEvent(t,b){return emit(b);}}};
+    const c={window:w,localStorage:ls,fetch:async()=>({ok:true,json:async()=>({bestaetigungen:liste})}),AbortSignal,Date,console,setInterval:()=>0,setTimeout:()=>0};
+    vm.createContext(c);vm.runInContext(code,c);
+    return {api:w.KCCashConfirmationPush,s2};
+  };
+  const b=(id,std)=>({...event,eventId:id,transferId:id,receivedAt:vor(std),confirmedAt:vor(std)});
+  let ids=[];
+  let n=neuerBrowser([b('alt1',360),b('alt2',25),b('neu',1)],async(x)=>{ids.push(x.variables.transferId);return {ok:true};});
+  await n.api.pruefe();
+  assert(ids.join()==='neu','Frischer Browser darf nur neue Bestätigungen melden, war: '+ids.join());
+  assert(JSON.parse(n.s2.get('kcm_cash_confirmation_push_sent_v1')).length===3,'Alte Bestätigungen müssen als erledigt gemerkt sein');
+
+  // spät eingegangen (Kasse war offline): zählt ab Eingang beim Kassen-PC
+  ids=[];
+  n=neuerBrowser([{...b('spaet',1),confirmedAt:vor(48)}],async(x)=>{ids.push(x.variables.transferId);return {ok:true};});
+  await n.api.pruefe();
+  assert(ids.length===1,'Verspätet eingegangene Bestätigung muss gemeldet werden');
+
+  // zwei Takte gleichzeitig: nur ein Versand; feste Kennung für den Doppelschutz im Communicator
+  const kennungen=[];let frei;const warte=new Promise(r=>{frei=r;});
+  n=neuerBrowser([b('langsam',1)],async(x)=>{kennungen.push(x.correlationId);await warte;return {ok:true};});
+  const erster=n.api.pruefe();await n.api.pruefe();frei();await erster;
+  assert(kennungen.length===1,'Überlappende Takte haben doppelt gesendet');
+  assert(kennungen[0]==='cash-confirmed-langsam-KASSE-01','Kennung muss je Übergabe und Kasse fest sein');
 
   console.log('Cash confirmation push: fail once -> retry -> exactly once successful delivery: OK');
 })().catch(e=>{console.error(e);process.exit(1);});
