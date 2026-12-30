@@ -14,6 +14,9 @@
 //   5. KC-UPDATE-OHNE-HAENGER (1.1.0, r190, 27.12.2026): Von der Bitte bis zum Wechsel hält die Kasse ihre eigenen Anfragen zurück
 //      (höchstens 3 Sekunden, keine geht verloren). Traf eine Anfrage genau in die rund 15 ms, in denen der Browser den alten
 //      Service-Worker beendet, startete er ihn neu und schaltete erst nach fünf Minuten um (UPDATE_UMSCHALTEN_URSACHE.md).
+//   6. KC-UPDATE-ALLE-FENSTER (1.2.0, r200, 30.12.2026): Das galt nur für das Fenster, das gerade bittet. Eine Anfrage aus einem
+//      zweiten Fenster derselben Kasse hielt den Wechsel genauso auf. Jetzt bittet der neue Service-Worker vor dem Umschalten alle
+//      Fenster (Nachricht KC_ANHALTEN); jedes hält seine Anfragen kurz zurück und bestätigt das.
 // Diese Datei ist zugleich das Kennzeichen im Programmspeicher: Fehlt sie im alten Speicher (Stand vor r176), kennt die
 // laufende Seite das Umschalten nicht – dann übernimmt der Service-Worker einmalig wie früher sofort.
 (function (global) {
@@ -53,6 +56,17 @@
     const t = setTimeout(() => frei(), HALT_MS);
     halt = frei;
     return frei;
+  }
+
+  // Ein anderes Fenster hat um das Umschalten gebeten: auch hier Anfragen anhalten, bis gewechselt ist (höchstens HALT_MS).
+  function aufAnhaltenHoeren() {
+    const s = sw(); if (!s) return;
+    s.addEventListener('message', (ev) => {
+      if (!ev.data || ev.data.type !== 'KC_ANHALTEN') return;
+      const frei = anfragenHalten();
+      s.addEventListener('controllerchange', () => frei(), { once: true });
+      try { ev.ports[0].postMessage({ ok: true }); } catch (e) { /* ohne Bestätigung schaltet der Service-Worker nach kurzer Frist um */ }
+    });
   }
 
   // Bittet den wartenden Service-Worker umzuschalten.
@@ -103,7 +117,8 @@
     pruefe(reg.installing);
     reg.addEventListener('updatefound', () => { gemeldet = false; pruefe(reg.installing); });
   }
-  global.KCUpdateAtomar = { version: '1.1.0', umschalten, wartend, installAbwarten, wechselAbwarten, status: () => ({ angefragt, letzteAntwort, gemeldet, haelt: !!halt }) };
+  global.KCUpdateAtomar = { version: '1.2.0', umschalten, wartend, installAbwarten, wechselAbwarten, status: () => ({ angefragt, letzteAntwort, gemeldet, haelt: !!halt }) };
+  aufAnhaltenHoeren();
   const los = () => { setTimeout(beobachten, 3000); };
   if (document.readyState === 'complete') los(); else global.addEventListener('load', los);
 })(window);

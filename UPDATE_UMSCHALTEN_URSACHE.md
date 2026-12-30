@@ -40,8 +40,25 @@ Anfragen, alle unter 0,5 Sekunden, keine Anfrage verloren. Die Gegenprobe ohne d
 
 - Der Wechsel **auf** r190 läuft noch mit dem alten Verfahren. Die Abhilfe wirkt ab dem nächsten Update.
 - Fall 2 (hängende Anfrage) bleibt: dort gilt weiter die Grenze von fünf Minuten.
-- Bei zwei offenen Fenstern hält nur das Fenster seine Anfragen zurück, das gerade bittet. Empfehlung bleibt: je Tablet ein Fenster.
+- Bei zwei offenen Fenstern hielt bis r199 nur das Fenster seine Anfragen zurück, das gerade bittet. Behoben mit r200, siehe unten.
 - Nicht geprüft: echte Tablets.
+
+## Zwei Fenster derselben Kasse (behoben mit r200, `KC-UPDATE-ALLE-FENSTER`)
+
+Auf GitHub war `tests/r176-update-atomar.test.cjs`, U4, am 28.12. und 30.12. je einmal rot: Beide Fenster hatten gebeten, umgeschaltet
+wurde nicht.
+
+- **Ursache:** derselbe Augenblick wie im Fall 1, nur kommt die Anfrage aus dem **anderen** Fenster. Die Abhilfe aus r190 hielt nur die
+  Anfragen des Fensters zurück, das zuletzt bittet.
+- **Nachweis** (30.12., Stand r199, Kasse `pos`): Schickt das andere Fenster jede Millisekunde eine Anfrage, blieben 6 von 6 Wechseln
+  hängen. Ist es ganz still oder normal in Betrieb, 0 von je 33. Der Lauf auf GitHub selbst wurde nicht aufgezeichnet.
+- **Abhilfe:** Der neue Service-Worker bittet vor dem Umschalten alle anderen Fenster (`KC_ANHALTEN`). Jedes hält seine Anfragen an,
+  höchstens 3 Sekunden, und bestätigt das. Antwortet eines nicht, wird nach einer halben Sekunde trotzdem umgeschaltet.
+- **Danach:** 0 von 39 Wechseln hängen unter denselben dichten Anfragen, jeder in höchstens 25 ms.
+- **Test:** Z1 bis Z3 in `tests/r190-update-ohne-haenger.test.cjs`.
+- **Wirksam ab dem ersten Update nach r200:** Beim Wechsel auf r200 läuft in den Fenstern noch der alte Stand.
+- **Bleibt:** Ein zweites Fenster im Hintergrund bittet nie selbst um das Umschalten; solange es offen ist, wartet das Update
+  (`PRUEFUNG_NEUN.md`). Empfehlung weiter: je Tablet ein Fenster.
 
 ## Weiterer Befund (behoben mit r195, `KC-UPDATE-DOPPELT`)
 
