@@ -1,8 +1,8 @@
 // KC-KASSE-KORB-ZOOM (r188, 26.12.2026, Betreiber: „Ich brauche eine Zoom-Funktion … eine Lupe … dann muss auch ein Button
 // sein für wieder normal“)
-// VERSION 1.0.0
+// VERSION 1.1.0 (r199: Schrift nach Bildschirmbreite, sichtbarer Rollbalken)
 //
-// Eine Lupe links in der GESAMT-Zeile macht den Warenkorb groß (fast volle Breite, Schrift etwa ein Drittel größer).
+// Eine Lupe links in der GESAMT-Zeile macht den Warenkorb groß (fast volle Breite, Schrift etwa doppelt so groß).
 // Dieselbe Taste heißt dann „NORMAL“ und führt zurück.
 //
 // NUR ANZEIGE: Es wird kein Warenkorb nachgebaut. Der vorhandene Bereich wird vergrößert, alle Tasten darin (Menge, ½, %,
@@ -16,7 +16,7 @@
 (function (global) {
   'use strict';
   if (global.KCKorbZoom) return;
-  const VERSION = '1.0.0', KLASSE = 'kc-korb-zoom', BREIT = 'kc-korb-zoom-breit', RAND = 6, BREIT_AB = 960;
+  const VERSION = '1.1.0', KLASSE = 'kc-korb-zoom', BREIT = 'kc-korb-zoom-breit', RAND = 6, BREIT_AB = 960;
   const doc = document;
   // Tasten außerhalb des Warenkorbs, bei denen er groß bleiben darf
   const BLEIBT = '.kc-bereich.bon, .kc-bereich.kopf, #payBtn, #accountChargeBtn, #printBonBtn, #kcMenge, dialog';
@@ -30,7 +30,11 @@
   const verdeckt = () => ['kcZahlenEbene', 'kcSammelEbene', 'kcReklamationEbene', 'kcParkEbene', 'kcAbschlussAlarm'].some((id) => zeigt(doc.getElementById(id)))
     || doc.body.classList.contains('kc-zahl-zoom');
 
-  function lageWeg(b) { ['left', 'top', 'width', 'height'].forEach((n) => b.style.removeProperty(n)); }
+  function lageWeg(b) { ['left', 'top', 'width', 'height', '--kc-kz-schrift'].forEach((n) => b.style.removeProperty(n)); }
+
+  // KC-KORB-ZOOM-SCHRIFT (r199, Betreiber 30.12.: „Die Schrift soll noch größer werden, damit man was lesen kann“): Größe des
+  // Artikelnamens in px. Kleine Bildschirme bekommen im Verhältnis mehr; schmale nutzen dafür zwei Zeilen je Artikel (CSS).
+  function schrift(breite) { return Math.round(breite >= BREIT_AB ? Math.min(46, Math.max(32, breite * 0.028)) : Math.min(38, Math.max(28, breite * 0.045))); }
 
   // Platz: unter der Kopfzeile bis über die Tasten RÜCKGELD/SONDER und BAR. Gemessen, nicht geraten – gilt für jede Ansicht.
   function legen() {
@@ -46,7 +50,7 @@
       if (k && k.height && k.top > oben + 200) unten = Math.min(unten, k.top - RAND);
     });
     const setze = (n, w) => b.style.setProperty(n, Math.round(w) + 'px', 'important');
-    setze('left', RAND); setze('top', oben); setze('width', breite - 2 * RAND); setze('height', unten - oben);
+    setze('left', RAND); setze('top', oben); setze('width', breite - 2 * RAND); setze('height', unten - oben); setze('--kc-kz-schrift', schrift(breite));
     doc.body.classList.add(KLASSE); doc.body.classList.toggle(BREIT, breite >= BREIT_AB);
     return true;
   }
