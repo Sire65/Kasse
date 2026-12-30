@@ -81,6 +81,8 @@ jobs:
           node tests/scanner-status.test.cjs
           node tests/bildschirm-reinigen.test.cjs
           node tests/zahlbetrag-vorwarnung-tippsperre.test.cjs
+      - name: Überzählige Kassenfenster räumen sich weg (r201)
+        run: node tests/kasse-fenster-parken.test.cjs
   betrieb-2:  # zuletzt etwa 11 Min. Testzeit
     runs-on: ubuntu-24.04  # fest: ubuntu-latest (26.04) hat die Schriftpakete fuer "playwright install --with-deps" nicht
     timeout-minutes: 30
