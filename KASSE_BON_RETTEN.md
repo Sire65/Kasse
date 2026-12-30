@@ -13,6 +13,9 @@ Oben steht „Offener Bon von … Uhr ist wieder da – bitte prüfen“. Zurüc
 - „Gegeben“ kommt nicht zurück, das Geld wird neu eingegeben.
 - Ein verworfener Bon bleibt verworfen.
 
+- Seit r201 (1.1.0): Ein Bon gilt auch dann als kassiert, wenn eine Buchung mit demselben Bon-Beginn im Umsatzspeicher steht. „Hier
+  weiterarbeiten“ in einem gesperrten Fenster nimmt dessen Bon mit, wenn das andere ihn nicht hat (`KASSE_FENSTER_PARKEN.md`).
+
 ## Grenzen
 
 - Ist der Speicher des Tablets voll, geht der offene Bon beim Neuladen wie bisher verloren.

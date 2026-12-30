@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kasse läuft im anderen Fenster</title>
+<!-- KC-KASSE-FENSTER-PARKEN (r201, 30.12.2026): Hierhin wechselt ein gesperrtes zweites Kassenfenster (kc-kasse-fenster.js). Auf dieser
+     Seite läuft keine Kasse, deshalb wartet auch kein Update auf sie (service-worker.js, kcFenster). Eine einzige Datei, liegt im
+     Programmspeicher und geht damit auch ohne Netz. Kennungen wie im Sperrhinweis der Kasse. -->
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:#0c1830;color:#12233f;font:18px/1.45 system-ui,'Segoe UI',Arial,sans-serif}
+  main{background:#fff;max-width:560px;width:100%;border-radius:18px;padding:28px 26px;text-align:center}
+  h1{margin:10px 0 8px;font-size:26px;line-height:1.25}
+  p{margin:0 0 18px}
+  button{font:inherit;font-weight:700;min-height:64px;width:100%;border-radius:14px;cursor:pointer;padding:12px 16px;border:2px solid #173765;background:#173765;color:#fff}
+  button.zweit{background:#fff;color:#173765;margin-top:12px}
+  #meldung{margin:14px 0 0;font-weight:700;color:#8a3b00}
+  #meldung:empty{display:none}
+  .klein{margin:14px 0 0;font-size:15px;color:#4a5a75}
+</style>
+</head>
+<body>
+<main id="kcFensterSperre" data-geparkt="1">
+  <h1>Die Kasse läuft im anderen Fenster</h1>
+  <p id="kcFensterSperreText">Dieses Fenster wird nicht gebraucht. Bitte schließen und im anderen Fenster weiterarbeiten.</p>
+  <button type="button" id="kcFensterSchliessen">Dieses Fenster schließen</button>
+  <button type="button" id="kcFensterUebernehmen" class="zweit">Hier weiterarbeiten</button>
+  <p id="meldung" role="status"></p>
+  <p class="klein">„Hier weiterarbeiten“ sperrt das andere Fenster. Fertige Verkäufe bleiben erhalten.</p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var KANAL = 'kc_kasse_fenster_v1', ABLAGE = 'kc_fenster_geparkt';
+  var ich = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10), start = Date.now();
+  var los = {}; try { los = JSON.parse(sessionStorage.getItem(ABLAGE) || '{}') || {}; } catch (e) { los = {}; }
+  // Zurück nur auf die eigene Kasse, nie auf eine fremde Adresse.
+  var ziel = './index.html'; try { var u = new URL(los.url, location.href); if (u.origin === location.origin && u.pathname.replace(/[^/]*$/, '') === location.pathname.replace(/[^/]*$/, '')) ziel = u.href; } catch (e) { /* Startseite der Kasse */ }
+  var pfad = location.pathname.replace(/[^/]*$/, ''), kasse = String(los.kasse || '');
+  var gesehen = 0, fragen = 0, schliessen = false, $ = function (id) { return document.getElementById(id); };
+  var funk = null; try { if (typeof BroadcastChannel === 'function') funk = new BroadcastChannel(KANAL); } catch (e) { funk = null; }
+  function sende(art) {
+    var n = { art: art, id: ich, start: start, pfad: pfad, kasse: kasse, n: Math.random() };
+    try { if (funk) funk.postMessage(n); } catch (e) { /* Speicherweg bleibt */ }
+    try { localStorage.setItem(KANAL, JSON.stringify(n)); } catch (e) { /* Speicher voll: nur über den Kanal */ }
+  }
+  function empfangen(m) {
+    if (!m || m.art !== 'besetzt' || m.an !== ich) return;
+    gesehen = Date.now(); fragen = 0;
+    $('kcFensterSperreText').textContent = 'Dieses Fenster wird nicht gebraucht. Bitte schließen und im anderen Fenster weiterarbeiten.';
+    // Von selbst schließen nur, wenn niemand hinsieht UND die Kasse im anderen Fenster gerade geantwortet hat.
+    if (schliessen && document.hidden) window.close();
+  }
+  if (funk) funk.onmessage = function (ev) { empfangen(ev.data); };
+  window.addEventListener('storage', function (ev) { if (ev.key === KANAL && ev.newValue) { try { empfangen(JSON.parse(ev.newValue)); } catch (e) { /* egal */ } } });
+  function fragenStellen() {
+    schliessen = document.hidden; sende('frage'); fragen++;
+    // Keine Antwort heißt nicht „alles gut“: Das andere Fenster schläft vielleicht oder ist zu.
+    if (fragen > 3) $('kcFensterSperreText').textContent = 'Das andere Fenster meldet sich gerade nicht. Es schläft im Hintergrund oder ist geschlossen. Ist es nicht mehr zu finden, bitte hier weiterarbeiten.';
+  }
+  document.addEventListener('visibilitychange', fragenStellen);
+  fragenStellen(); setInterval(fragenStellen, 4000);
+
+  $('kcFensterSchliessen').addEventListener('click', function () {
+    window.close();
+    setTimeout(function () { $('meldung').textContent = 'Der Browser erlaubt das hier nicht. Bitte den Tab selbst schließen (✕ in der Tab-Übersicht).'; }, 500);
+  });
+  $('kcFensterUebernehmen').addEventListener('click', function () {
+    var weiter = function () { sende('uebernahme'); setTimeout(function () { location.replace(ziel); }, 200); };
+    var k = null; try { k = navigator.serviceWorker && navigator.serviceWorker.controller; } catch (e) { k = null; }
+    if (k) { weiter(); return; }
+    // Ohne Programmspeicher lädt die Kasse nur, wenn der Kassen-PC da ist – sonst bliebe der Bildschirm leer.
+    var fertig = false, nein = function () { if (fertig) return; fertig = true; $('meldung').textContent = 'Der Kassen-PC ist nicht erreichbar. Bitte im anderen Fenster weiterarbeiten.'; };
+    setTimeout(nein, 4000);
+    fetch('./index.html', { cache: 'no-store' }).then(function (a) { if (fertig) return; if (!a.ok) { nein(); return; } fertig = true; weiter(); }).catch(nein);
+  });
+  window.KCKasseFenster = { version: '1.0.0', geparkt: true, gesperrt: function () { return true; }, inhaber: function () { return false; }, gesehen: function () { return gesehen; } };
+})();
+</script>
+</body>
+</html>

@@ -61,6 +61,8 @@ wurde nicht.
   bittende Fenster macht es genauso.
 - **Test:** Z1 bis Z4 in `tests/r190-update-ohne-haenger.test.cjs`.
 - **Wirksam ab dem ersten Update nach r200:** Beim Wechsel auf r200 läuft in den Fenstern noch der alte Stand.
+- **Seit r201:** Ein gesperrtes zweites Fenster ohne offenen Bon wechselt auf eine Seite ohne Kasse und zählt nicht mehr mit
+  (`KASSE_FENSTER_PARKEN.md`). Das Folgende gilt nur noch für ein Fenster, das noch einen ungeklärten Bon hält.
 - **Bleibt:** Ein zweites Fenster im Hintergrund bittet nie selbst um das Umschalten; solange es offen ist, wartet das Update
   (`PRUEFUNG_NEUN.md`). Empfehlung weiter: je Tablet ein Fenster.
 

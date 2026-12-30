@@ -6,12 +6,12 @@
   "displayVersion": "Rechner 1.0.0 · Kasse V0.31.3.6 Repair 12 · Bilderversion 3",
   "basisKasse": {
     "version": "0.31.3.6.12",
-    "betriebsBuild": "0.31.3.6-r200-update-fenster"
+    "betriebsBuild": "0.31.3.6-r201-fenster-parken"
   },
   "quellen": {
-    "pos/index.html": "5524ef7d0ac853f3",
-    "pos/service-worker.js": "41f942b0d1edc848",
+    "pos/index.html": "07a7a43ea645f10b",
+    "pos/service-worker.js": "07de2ad355771d1a",
     "pos/manifest.webmanifest": "767a46d347920e45",
-    "pos/version-manifest.json": "4e401406d7f951ba"
+    "pos/version-manifest.json": "a1a281606f304218"
   }
 }

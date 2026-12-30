@@ -13,8 +13,8 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (8 min) übersc
   console.log('— Quelltext und Einbindung —');
   for (const d of ['pos', 'schulung/pos']) {
     const h = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r200-update-fenster')));
-    pr(`${d}: Fenster-Schutz 1.2.0 und Meldemodul 0.9.7 geladen`, [h, sw].every((x) => x.includes('kc-kasse-fenster.js?build=1.2.0') && x.includes('kc-sync-live-event.js?build=0.9.7')));
+    pr(`${d}: Buildkennung r168 in Seite und Zwischenspeicher`, [h, sw].every((x) => x.includes('app.js?build=0.31.3.6-r201-fenster-parken')));
+    pr(`${d}: Fenster-Schutz 1.3.0 und Meldemodul 0.9.7 geladen`, [h, sw].every((x) => x.includes('kc-kasse-fenster.js?build=1.3.0') && x.includes('kc-sync-live-event.js?build=0.9.7')));
   }
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const h = lies(d + '/index.html');
@@ -90,7 +90,7 @@ const GRENZE = setTimeout(() => { console.log('FEHLER  Zeitlimit (8 min) übersc
         const p1 = await ctx.newPage(); await p1.goto(`http://127.0.0.1:${PORT}/${seite}/index.html`); await p1.waitForTimeout(2500);
         const p2 = await ctx.newPage(); await p2.goto(`http://127.0.0.1:${PORT}/${seite}/index.html`); await p2.waitForTimeout(2500);
         const z = await Promise.all([p1, p2].map((p) => p.evaluate(() => ({ v: window.KCKasseFenster && window.KCKasseFenster.version, gesperrt: window.KCKasseFenster && window.KCKasseFenster.gesperrt(), wand: !!document.getElementById('kcFensterSperre') }))));
-        pr(`${seite}: Version 1.2.0`, z[0].v === '1.2.0', z[0].v);
+        pr(`${seite}: Version 1.3.0`, z[0].v === '1.3.0', z[0].v);
         pr(`${seite}: Speicher voll → zweites Fenster trotzdem gesperrt, erstes frei`, z[0].gesperrt === false && z[1].gesperrt === true && z[1].wand === true, JSON.stringify(z));
         await ctx.close();
 
