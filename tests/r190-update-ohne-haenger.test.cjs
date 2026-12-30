@@ -7,6 +7,12 @@
    H3 Sagt der Service-Worker ab (zweites Fenster), geht es sofort weiter.
    H4 Bleibt der Wechsel aus (hängende Anfrage), geht es nach höchstens 3 Sekunden weiter.
    H5 Ein Wechsel vor wechselAbwarten() wird nicht verpasst.
+   Zwei Fenster (r200, KC-UPDATE-ALLE-FENSTER): Das andere Fenster schickt dicht an dicht Anfragen, während dieses bittet.
+   Z1 Sechs Wechsel, jeder in höchstens 5 Sekunden (vor r200 blieb jeder hängen).
+   Z2 Im anderen Fenster geht keine Anfrage verloren, danach ist fetch wieder das ursprüngliche.
+   Z3 Ein Fenster, das nicht antwortet (alter Stand, eingeschlafen), hält das Umschalten nicht auf.
+   Z4 Das andere Fenster schickt genau dann noch eine Anfrage ab, wenn die Bitte um Stillhalten eintrifft: 12 Wechsel ohne Hänger,
+      und es bestätigt erst, wenn diese Anfrage angekommen ist.
    Gegenprobe (nur Anzeige, kein Fehler): dieselben Wechsel ohne das Anhalten – dort bleibt in der Regel einer hängen. */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
@@ -36,6 +42,8 @@ async function umgebung(b, seite, ohneHalten) {
   const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, timezoneId: 'Europe/Berlin' });
   await ctx.route('**/*', (q) => (q.request().url().startsWith(basis) ? q.continue() : q.abort())); await ctx.routeWebSocket(/.*/, (ws) => ws.close());
   await ctx.addInitScript(() => { if (!localStorage.getItem('kc_master_v040')) localStorage.setItem('kc_master_v040', JSON.stringify({ registerId: 'KASSE-01', pinLockEnabled: false })); });
+  // Für Z3: ein Fenster, das die Bitte um Stillhalten nicht kennt.
+  await ctx.addInitScript(() => navigator.serviceWorker.addEventListener('message', (e) => { if (window.__taub) e.stopImmediatePropagation(); else if (window.__spaet && e.data && e.data.type === 'KC_ANHALTEN') window.__spaet.push(fetch('echo?spaet').then((a) => a.text())); }));
   const oeffnen = async () => {
     const p = await ctx.newPage(); p.on('dialog', (d) => d.accept().catch(() => {}));
     await p.goto(`${basis}${seite}/index.html`);
@@ -82,12 +90,23 @@ const wechsel = (p, grenze) => p.evaluate(async (grenze) => {
   return { antwort, ms: da ? Math.round(da - t0) : null, gesendet: nr, ok, fetchZurueck: window.fetch === echt };
 }, grenze);
 
+// Zwei Fenster: „anderes“ hat schon gebeten und schickt jede Millisekunde eine Anfrage, „p“ bittet als letztes.
+const wechselZwei = async (p, anderes, dicht) => {
+  await anderes.evaluate(() => KCUpdateAtomar.umschalten());
+  await anderes.evaluate((dicht) => { const echt = window.fetch, z = window.__z = { nr: 0, laeuft: dicht, antworten: [], echt }; (async () => { while (z.laeuft && z.nr < 1500) { const i = ++z.nr; z.antworten.push(fetch('echo?' + i).then((a) => a.text()).then((t) => t === String(i), () => false)); await new Promise((r) => setTimeout(r, 1)); } })(); }, dicht);
+  await p.waitForTimeout(50);
+  const r = await p.evaluate(async () => { const t = performance.now(); let da = 0; navigator.serviceWorker.addEventListener('controllerchange', () => { da = performance.now(); }, { once: true }); const antwort = await KCUpdateAtomar.umschalten(); while (!da && performance.now() - t < 5000) await new Promise((x) => setTimeout(x, 10)); return { antwort, ms: da ? Math.round(da - t) : null }; });
+  const a = await anderes.evaluate(async (gewechselt) => { const z = window.__z; await new Promise((r) => setTimeout(r, 100)); z.laeuft = false; await new Promise((r) => setTimeout(r, 20)); return { gesendet: z.nr, ok: gewechselt ? (await Promise.all(z.antworten)).filter(Boolean).length : -1, zurueck: window.fetch === z.echt }; }, r.ms !== null);
+  return { ...r, ...a };
+};
+
 (async () => {
   for (const d of ['pos', 'schulung/pos']) {
+    pr(`${d}: Service-Worker bittet vor dem Umschalten alle Fenster stillzuhalten (KC-UPDATE-ALLE-FENSTER)`, /await kcAlleAnhalten\(e\.source&&e\.source\.id\);\s*await self\.skipWaiting\(\);/.test(lies(d + '/service-worker.js')) && lies(d + '/kc-update-atomar.js').includes("'KC_ANHALTEN'") && (lies(d + '/kc-update-atomar.js').match(/frei\.angekommen\.then\(/g) || []).length === 2);
     const u = lies(d + '/kc-update-atomar.js');
-    pr(`${d}: kc-update-atomar.js 1.1.0 hält Anfragen beim Umschalten an (KC-UPDATE-OHNE-HAENGER)`, u.includes("version: '1.1.0'") && u.includes(HALTEN) && u.includes('KC-UPDATE-OHNE-HAENGER') && ['index.html', 'service-worker.js'].every((x) => lies(`${d}/${x}`).includes('kc-update-atomar.js?build=1.1.0')));
+    pr(`${d}: kc-update-atomar.js 1.2.0 hält Anfragen beim Umschalten an (KC-UPDATE-OHNE-HAENGER)`, u.includes("version: '1.2.0'") && u.includes(HALTEN) && u.includes('KC-UPDATE-OHNE-HAENGER') && ['index.html', 'service-worker.js'].every((x) => lies(`${d}/${x}`).includes('kc-update-atomar.js?build=1.2.0')));
   }
-  pr('Bilderrechner lädt dieselbe Fassung', ['index.html', 'service-worker.js'].every((x) => lies('rechner/' + x).includes('kc-update-atomar.js?build=1.1.0')));
+  pr('Bilderrechner lädt dieselbe Fassung', ['index.html', 'service-worker.js'].every((x) => lies('rechner/' + x).includes('kc-update-atomar.js?build=1.2.0')));
   pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/r190-update-ohne-haenger.test.cjs'));
   let pw; try { pw = require('playwright'); } catch (e) { console.log('  Browser-Teil übersprungen: Playwright fehlt'); return ende(); }
   const b = await pw.chromium.launch({ args: ['--no-proxy-server'] });
@@ -106,7 +125,16 @@ const wechsel = (p, grenze) => p.evaluate(async (grenze) => {
       const p2 = await u.oeffnen(); await u.bereit(p);
       const h3 = await p.evaluate(async () => { const echt = window.fetch, a = await KCUpdateAtomar.umschalten(); return { a, zurueck: window.fetch === echt, haelt: KCUpdateAtomar.status().haelt }; });
       pr(`${seite}: H3 Absage wegen zweitem Fenster – Anfragen laufen sofort weiter`, h3.a === 'wartet' && h3.zurueck && !h3.haelt, JSON.stringify(h3));
-      await p2.close();
+      const zw = []; for (let i = 0; i < 6; i++) { await u.bereit(p); const r = await wechselZwei(p, p2, true); zw.push(r); if (r.ms === null) break; }
+      pr(`${seite}: Z1 zwei Fenster, das andere fragt dicht an dicht: 6 Wechsel, jeder in höchstens 5 Sekunden`, zw.length === 6 && zw.every((r) => r.antwort === 'umgeschaltet' && r.ms !== null), zw.map((r) => r.ms).join(', ') + ' ms');
+      pr(`${seite}: Z2 im anderen Fenster keine Anfrage verloren, fetch danach wieder das ursprüngliche`, zw.every((r) => r.gesendet > 20 && r.ok === r.gesendet && r.zurueck), zw.map((r) => `${r.ok}/${r.gesendet}`).join(', '));
+      await p2.evaluate(() => { window.__taub = true; }); await u.bereit(p); const z3 = await wechselZwei(p, p2, false);
+      pr(`${seite}: Z3 ein Fenster ohne Antwort hält das Umschalten nicht auf`, z3.antwort === 'umgeschaltet' && z3.ms !== null && z3.ms < 3000, JSON.stringify(z3));
+      await p2.evaluate(() => { window.__taub = false; window.__spaet = []; }); const z4 = [];
+      for (let i = 0; i < 12; i++) { await u.bereit(p); const r = await wechselZwei(p, p2, false); z4.push(r); if (r.ms === null) break; }
+      const spaet = await p2.evaluate(async (alle) => (alle ? (await Promise.all(window.__spaet)).filter((t) => t === 'spaet').length : -1), z4.every((r) => r.ms !== null));
+      pr(`${seite}: Z4 Anfrage im letzten Augenblick: 12 Wechsel ohne Hänger, keine Anfrage verloren`, z4.length === 12 && z4.every((r) => r.ms !== null) && spaet === 12, `${z4.map((r) => r.ms).join(', ')} ms, ${spaet} Anfragen`);
+      await p2.close(); await u.bereit(p);
 
       const h4 = await p.evaluate(async () => {
         const echt = window.fetch; echt('haengt').catch(() => {}); await new Promise((r) => setTimeout(r, 300));

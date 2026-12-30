@@ -23,10 +23,10 @@ const warte = (ms) => new Promise((r) => setTimeout(r, ms));
   for (const d of ['pos', 'schulung/pos']) {
     const sw = lies(d + '/service-worker.js'), h = lies(d + '/index.html');
     pr(`${d}: Service-Worker übernimmt nicht mehr bedingungslos (skipWaiting nur nach Prüfung oder auf Bitte)`, sw.includes('if(await kcSofortUmschalten())await self.skipWaiting();') && (sw.match(/skipWaiting\(\)/g) || []).length === 2 && sw.includes('KC_UMSCHALTEN'));
-    pr(`${d}: kc-update-atomar.js 1.1.0 und kc-programm-version.js 1.3.0 in Seite und Zwischenspeicher`, ['kc-update-atomar.js?build=1.1.0', 'kc-programm-version.js?build=1.3.0'].every((k) => h.includes(k) && sw.includes(k)));
+    pr(`${d}: kc-update-atomar.js 1.2.0 und kc-programm-version.js 1.3.0 in Seite und Zwischenspeicher`, ['kc-update-atomar.js?build=1.2.0', 'kc-programm-version.js?build=1.3.0'].every((k) => h.includes(k) && sw.includes(k)));
     pr(`${d}: Versions-Modul lädt nicht mehr nach festen 8 Sekunden neu, sondern wartet auf das vollständige Update`, lies(d + '/kc-programm-version.js').includes('A.installAbwarten(60000)') && lies(d + '/kc-programm-version.js').includes("e === 'laedt' || e === 'wartet'"));
   }
-  pr('Bilderrechner baut auf demselben Service-Worker auf', lies('rechner/service-worker.js').includes('kcSofortUmschalten') && lies('rechner/index.html').includes('kc-update-atomar.js?build=1.1.0'));
+  pr('Bilderrechner baut auf demselben Service-Worker auf', lies('rechner/service-worker.js').includes('kcSofortUmschalten') && lies('rechner/index.html').includes('kc-update-atomar.js?build=1.2.0'));
   pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/r176-update-atomar.test.cjs'));
   pr('Beschreibung vorhanden', lies('ENTSCHEIDUNGEN_23_12.md').includes('KC-KASSE-UPDATE-ATOMAR'));
 
@@ -38,7 +38,7 @@ const warte = (ms) => new Promise((r) => setTimeout(r, ms));
     if (/\/kc-sync-master-data$/.test(url)) { r.writeHead(200, { 'Content-Type': 'application/json' }); return r.end('{"vorhanden":false}'); }
     if (/\/service-worker\.js$/.test(url)) {
       let s = fs.readFileSync(p, 'utf8');
-      const marke = /"\.\/kc-update-atomar\.js\?build=1\.1\.0", ?/;
+      const marke = /"\.\/kc-update-atomar\.js\?build=1\.2\.0", ?/;
       if (lage.stand === 'ALT') s = s.replace(marke, '').replace('./styles.css?', './styles.css?alt=1&');                      // Stand vor r176: Kennzeichen fehlt
       else if (lage.stand !== 'A') s = s.replace('./styles.css?', `./styles.css?test=${lage.stand}&`);
       r.writeHead(200, { 'Content-Type': 'text/javascript', 'Cache-Control': 'no-store' }); return r.end(s);
