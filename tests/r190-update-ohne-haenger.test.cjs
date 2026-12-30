@@ -122,7 +122,12 @@ const wechselZwei = async (p, anderes, dicht) => {
       const h5 = await p.evaluate(async () => { const a = await KCUpdateAtomar.umschalten(); await new Promise((r) => setTimeout(r, 2500)); const t = performance.now(); return { a, w: await KCUpdateAtomar.wechselAbwarten(1500), ms: Math.round(performance.now() - t) }; });
       pr(`${seite}: H5 ein schon geschehener Wechsel wird nicht verpasst`, h5.a === 'umgeschaltet' && h5.w === true && h5.ms < 500, JSON.stringify(h5));
 
-      const p2 = await u.oeffnen(); await u.bereit(p);
+      // Seit r201 räumt sich ein leeres zweites Fenster weg (KC-KASSE-FENSTER-PARKEN). Zwei volle Kassenfenster gibt es nur noch, wenn im
+      // zweiten ein Bon liegt, den das erste nicht hat – genau so ein Fenster steht hier.
+      const p2 = await u.oeffnen();
+      const haelt = await p2.evaluate(() => { addConfiguredProduct(PRODUCTS.find((x) => x.active !== false && x.price > 0 && x.category === 'Speisen'), null); return KCKasseFenster.haelt(); });
+      pr(`${seite}: zweites Fenster ist gesperrt und hält einen eigenen Bon`, haelt === 'bon', haelt);
+      await u.bereit(p);
       const h3 = await p.evaluate(async () => { const echt = window.fetch, a = await KCUpdateAtomar.umschalten(); return { a, zurueck: window.fetch === echt, haelt: KCUpdateAtomar.status().haelt }; });
       pr(`${seite}: H3 Absage wegen zweitem Fenster – Anfragen laufen sofort weiter`, h3.a === 'wartet' && h3.zurueck && !h3.haelt, JSON.stringify(h3));
       const zw = []; for (let i = 0; i < 6; i++) { await u.bereit(p); const r = await wechselZwei(p, p2, true); zw.push(r); if (r.ms === null) break; }
