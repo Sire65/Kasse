@@ -2,7 +2,7 @@
 
 /* 1) Die Lupe: links in der GESAMT-Zeile. Nur im heutigen Aufbau (Bereich „bon“). */
 #kcKorbZoomBtn { display: none; }
-.kc-bereich.bon #kcKorbZoomBtn { display: flex; align-items: center; justify-content: center; flex: 0 0 auto; box-sizing: border-box; min-width: 48px; width: auto; height: 46px; min-height: 46px; margin: 0 10px 0 0; padding: 0 8px; border: 2px solid #0b5cab; border-radius: 11px; background: #fff; color: #0b5cab; font: 800 17px/1 system-ui, "Segoe UI", Arial, sans-serif; cursor: pointer; touch-action: manipulation; order: -1; }
+.kc-bereich.bon #kcKorbZoomBtn { display: flex; align-items: center; justify-content: center; flex: 0 0 auto; box-sizing: border-box; min-width: 48px; width: auto; height: 44px; min-height: 44px; margin: 0 10px 0 0; padding: 0 8px; border: 2px solid #0b5cab; border-radius: 11px; background: #fff; color: #0b5cab; font: 800 17px/1 system-ui, "Segoe UI", Arial, sans-serif; cursor: pointer; touch-action: manipulation; order: -1; }
 .kc-bereich.bon #kcKorbZoomBtn svg { width: 28px; height: 28px; display: block; flex: none; pointer-events: none; }
 .kc-bereich.bon #kcKorbZoomBtn b { display: none; margin-left: 6px; pointer-events: none; }
 .kc-bereich.bon #kcKorbZoomBtn:disabled { opacity: .35; cursor: default; }
@@ -15,16 +15,38 @@ body.kc-korb-zoom .kc-bereich.bon { position: fixed !important; z-index: 48 !imp
 body.kc-korb-zoom.kc-training .kc-bereich.bon { box-shadow: inset 0 0 0 4px #f97316, 0 6px 26px rgba(7, 17, 31, .5) !important; }
 body.kc-korb-zoom .kc-bereich.gruppen, body.kc-korb-zoom .kc-bereich.artikel { visibility: hidden; }
 /* zoom an den Zeilen, nicht an der Liste: Zeitbalken und Mengenfenster messen die Liste */
-body.kc-korb-zoom .kc-bereich.bon #cartList > .cart-row { zoom: 1.35; grid-template-columns: minmax(0, 1fr) 40px 44px 108px 78px 36px !important; }
-body.kc-korb-zoom .kc-bereich.bon #cartList .qty-box { grid-template-columns: 36px 32px 36px !important; }
-body.kc-korb-zoom .kc-bereich.bon #cartList .qty-box button { width: 36px !important; height: 34px !important; min-height: 34px !important; }
+/* KC-KORB-ZOOM-SCHRIFT (r199): Die Tasten bleiben 1,35-fach (gut 48 px), Name, Menge und Preis richten sich nach dem Bildschirm.
+   --kc-kz-schrift kommt aus kc-korb-zoom.js (echte px); in der Zeile wird durch den Zoom geteilt. */
+body.kc-korb-zoom .kc-bereich.bon #cartList > .cart-row { zoom: 1.35; --s: calc(var(--kc-kz-schrift, 32px) / 1.35); --k: calc(var(--s) * .62); grid-template-columns: minmax(0, 1fr) 40px 44px calc(76px + var(--s) * 1.7) calc(var(--s) * 4.9) 36px !important; }
+body.kc-korb-zoom .kc-bereich.bon #cartList .qty-box { grid-template-columns: 36px minmax(0, 1fr) 36px !important; }
+body.kc-korb-zoom .kc-bereich.bon #cartList .qty-box button { width: 36px !important; height: 36px !important; min-height: 36px !important; font-size: 20px !important; }
+body.kc-korb-zoom .kc-bereich.bon #cartList .qty-box > span { font-size: calc(var(--s) * .9) !important; line-height: 1 !important; }
 body.kc-korb-zoom .kc-bereich.bon #cartList .delete-row { width: 34px !important; height: 34px !important; min-height: 34px !important; }
-body.kc-korb-zoom .kc-bereich.bon #cartList .cart-name > strong { white-space: normal !important; }
-/* Breiter Bildschirm: Preis je Stück und Pfand neben dem Namen, dadurch passen mehr Zeilen */
+body.kc-korb-zoom .kc-bereich.bon #cartList .cart-name > strong { white-space: normal !important; overflow-wrap: break-word; font-size: var(--s) !important; line-height: 1.12 !important; }
+body.kc-korb-zoom .kc-bereich.bon #cartList .cart-name > small { font-size: var(--k) !important; line-height: 1.2 !important; white-space: normal !important; overflow: visible !important; }
+body.kc-korb-zoom .kc-bereich.bon #cartList .cart-deposit .rule-chip { font-size: calc(var(--k) * .9) !important; }
+body.kc-korb-zoom .kc-bereich.bon #cartList .net-price { font-size: calc(var(--s) * .95) !important; line-height: 1.1 !important; }
+body.kc-korb-zoom .kc-bereich.bon #cartList .original-price { font-size: var(--k) !important; }
+/* Breiter Bildschirm: alles in einer Zeile, Preis je Stück und Pfand neben dem Namen oder darunter */
 body.kc-korb-zoom-breit .kc-bereich.bon #cartList > .cart-row { min-height: 45px !important; padding-top: 2px !important; padding-bottom: 2px !important; grid-template-rows: auto !important; align-items: center !important; }
 body.kc-korb-zoom-breit .kc-bereich.bon #cartList > .cart-row > * { grid-row: 1 !important; align-self: center !important; margin-top: 0 !important; margin-bottom: 0 !important; }
 body.kc-korb-zoom-breit .kc-bereich.bon #cartList .half-portion-button { height: 38px !important; min-height: 0 !important; }
 body.kc-korb-zoom-breit .kc-bereich.bon #cartList .cart-row > .cart-name { display: flex !important; flex-wrap: wrap; align-items: baseline; column-gap: 14px; position: static !important; height: auto !important; }
+/* Schmaler Bildschirm: Name und Preis oben über die ganze Breite, darunter die Angaben und die Tasten */
+body.kc-korb-zoom:not(.kc-korb-zoom-breit) .kc-bereich.bon #cartList > .cart-row { grid-template-columns: minmax(0, 1fr) 40px 44px calc(76px + var(--s) * 1.7) 36px !important; grid-template-rows: auto !important; row-gap: 0 !important; padding-top: 4px !important; padding-bottom: 4px !important; }
+body.kc-korb-zoom:not(.kc-korb-zoom-breit) .kc-bereich.bon #cartList .cart-name > strong { grid-column: 1 / 4 !important; grid-row: 1 !important; align-self: center; }
+body.kc-korb-zoom:not(.kc-korb-zoom-breit) .kc-bereich.bon #cartList .row-total { grid-column: 4 / 6 !important; grid-row: 1 !important; align-self: center !important; margin: 0 !important; }
+body.kc-korb-zoom:not(.kc-korb-zoom-breit) .kc-bereich.bon #cartList .cart-name > small { grid-column: 1 !important; grid-row: auto !important; max-width: 100% !important; white-space: normal !important; justify-self: start !important; text-align: left !important; }
+body.kc-korb-zoom:not(.kc-korb-zoom-breit) .kc-bereich.bon #cartList > .cart-row > :is(.half-portion-cell, .position-discount-button, .qty-box, .delete-row) { grid-row: 2 / span 6 !important; align-self: center !important; margin-top: 2px !important; margin-bottom: 0 !important; }
+body.kc-korb-zoom:not(.kc-korb-zoom-breit) .kc-bereich.bon #cartList .half-portion-cell { grid-column: 2 !important; }
+body.kc-korb-zoom:not(.kc-korb-zoom-breit) .kc-bereich.bon #cartList .position-discount-button { grid-column: 3 !important; }
+body.kc-korb-zoom:not(.kc-korb-zoom-breit) .kc-bereich.bon #cartList .qty-box { grid-column: 4 !important; }
+body.kc-korb-zoom:not(.kc-korb-zoom-breit) .kc-bereich.bon #cartList .delete-row { grid-column: 5 !important; }
+/* Mehr Artikel als Platz: nur die Liste rollt (wischen oder am Balken), GESAMT und die Tasten bleiben stehen */
+body.kc-korb-zoom .kc-bereich.bon #cartList { overflow-x: hidden !important; overflow-y: auto !important; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+body.kc-korb-zoom .kc-bereich.bon #cartList::-webkit-scrollbar { width: 16px; }
+body.kc-korb-zoom .kc-bereich.bon #cartList::-webkit-scrollbar-track { background: #e2e8f0; border-radius: 8px; }
+body.kc-korb-zoom .kc-bereich.bon #cartList::-webkit-scrollbar-thumb { background: #0b5cab; border-radius: 8px; border: 2px solid #e2e8f0; min-height: 48px; }
 
 /* 3) Schmale GESAMT-Zeile: Der Betrag muss immer ganz zu lesen sein. Stufen setzt kc-korb-zoom.js nach Messung. */
 .cart-summary.kc-gt-eng1 #kcAlterHinweis.kc-alter-18 { font-size: 0; margin-left: 4px; padding: 2px 6px; border-radius: 8px; line-height: 1; }
