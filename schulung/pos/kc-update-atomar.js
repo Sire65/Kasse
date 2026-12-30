@@ -16,13 +16,15 @@
 //      Service-Worker beendet, startete er ihn neu und schaltete erst nach fünf Minuten um (UPDATE_UMSCHALTEN_URSACHE.md).
 //   6. KC-UPDATE-ALLE-FENSTER (1.2.0, r200, 30.12.2026): Das galt nur für das Fenster, das gerade bittet. Eine Anfrage aus einem
 //      zweiten Fenster derselben Kasse hielt den Wechsel genauso auf. Jetzt bittet der neue Service-Worker vor dem Umschalten alle
-//      Fenster (Nachricht KC_ANHALTEN); jedes hält seine Anfragen kurz zurück und bestätigt das.
+//      Fenster (Nachricht KC_ANHALTEN); jedes hält seine Anfragen kurz zurück und bestätigt das – erst, wenn auch die kurz vorher
+//      abgeschickten angekommen sind.
 // Diese Datei ist zugleich das Kennzeichen im Programmspeicher: Fehlt sie im alten Speicher (Stand vor r176), kennt die
 // laufende Seite das Umschalten nicht – dann übernimmt der Service-Worker einmalig wie früher sofort.
 (function (global) {
   'use strict';
   if (global.KCUpdateAtomar) return;
-  const HALT_MS = 3000;
+  const HALT_MS = 3000, NACHZUG_MS = 400;
+  const EIGENE_DATEI = (document.currentScript && document.currentScript.src) || '';   // liegt immer im Programmspeicher
   let halt = null, gewechselt = false;
   let angefragt = 0, letzteAntwort = null, gemeldet = false;
   const sw = () => { try { return navigator.serviceWorker || null; } catch (e) { return null; } };
@@ -47,6 +49,9 @@
     const tor = new Promise((r) => { oeffnen = r; });
     const angehalten = function (...a) { return tor.then(() => echt.apply(global, a)); };
     global.fetch = angehalten;
+    // Was vor dem Anhalten abgeschickt wurde, kann noch unterwegs sein und käme erst an, wenn der alte Service-Worker schon beendet
+    // wird. Eine letzte eigene Anfrage geht hinterher: Ist sie beantwortet, sind auch alle davor angekommen.
+    const angekommen = () => Promise.race([new Promise((r) => setTimeout(r, NACHZUG_MS)), Promise.resolve().then(() => echt.call(global, EIGENE_DATEI)).then((a) => a.text()).catch(() => {})]);
     const frei = () => {
       if (halt !== frei) return;
       halt = null; clearTimeout(t);
@@ -54,6 +59,7 @@
       oeffnen();
     };
     const t = setTimeout(() => frei(), HALT_MS);
+    frei.angekommen = angekommen();
     halt = frei;
     return frei;
   }
@@ -65,7 +71,7 @@
       if (!ev.data || ev.data.type !== 'KC_ANHALTEN') return;
       const frei = anfragenHalten();
       s.addEventListener('controllerchange', () => frei(), { once: true });
-      try { ev.ports[0].postMessage({ ok: true }); } catch (e) { /* ohne Bestätigung schaltet der Service-Worker nach kurzer Frist um */ }
+      frei.angekommen.then(() => { try { ev.ports[0].postMessage({ ok: true }); } catch (e) { /* ohne Bestätigung schaltet der Service-Worker nach kurzer Frist um */ } });
     });
   }
 
@@ -87,7 +93,7 @@
       const fertig = (e) => { if (e !== 'umgeschaltet') frei(); loesen(e); };
       const t = setTimeout(() => fertig('wartet'), 5000);
       kanal.port1.onmessage = (ev) => { clearTimeout(t); letzteAntwort = ev.data || null; fertig(ev.data && ev.data.ok ? 'umgeschaltet' : 'wartet'); };
-      try { w.postMessage({ type: 'KC_UMSCHALTEN' }, [kanal.port2]); } catch (e) { clearTimeout(t); fertig('wartet'); }
+      frei.angekommen.then(() => { try { w.postMessage({ type: 'KC_UMSCHALTEN' }, [kanal.port2]); } catch (e) { clearTimeout(t); fertig('wartet'); } });
     });
   }
   // Nach 'umgeschaltet': warten, bis der neue Service-Worker diese Seite führt (höchstens ms).

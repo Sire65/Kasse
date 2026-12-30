@@ -73,7 +73,7 @@ const kcBereit=new Map();
 // KC-UPDATE-ALLE-FENSTER (r200): Eine Anfrage aus irgendeinem Fenster startet den alten Service-Worker neu, während der Browser ihn beendet –
 // dann kommt der Wechsel erst nach fünf Minuten. Deshalb hält vor dem Umschalten jedes andere Fenster seine Anfragen kurz an und bestätigt.
 // Antwortet eines nicht (alter Stand, eingeschlafen), wird nach KC_ANHALTEN_MS trotzdem umgeschaltet.
-const KC_ANHALTEN_MS=500;
+const KC_ANHALTEN_MS=1000;
 async function kcAlleAnhalten(ausser){
   await Promise.all((await kcFenster()).filter(c=>c.id!==ausser).map(c=>new Promise(fertig=>{
     const t=setTimeout(fertig,KC_ANHALTEN_MS);

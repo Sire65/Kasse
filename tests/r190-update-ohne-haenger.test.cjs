@@ -11,6 +11,8 @@
    Z1 Sechs Wechsel, jeder in höchstens 5 Sekunden (vor r200 blieb jeder hängen).
    Z2 Im anderen Fenster geht keine Anfrage verloren, danach ist fetch wieder das ursprüngliche.
    Z3 Ein Fenster, das nicht antwortet (alter Stand, eingeschlafen), hält das Umschalten nicht auf.
+   Z4 Das andere Fenster schickt genau dann noch eine Anfrage ab, wenn die Bitte um Stillhalten eintrifft: 12 Wechsel ohne Hänger,
+      und es bestätigt erst, wenn diese Anfrage angekommen ist.
    Gegenprobe (nur Anzeige, kein Fehler): dieselben Wechsel ohne das Anhalten – dort bleibt in der Regel einer hängen. */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
@@ -41,7 +43,7 @@ async function umgebung(b, seite, ohneHalten) {
   await ctx.route('**/*', (q) => (q.request().url().startsWith(basis) ? q.continue() : q.abort())); await ctx.routeWebSocket(/.*/, (ws) => ws.close());
   await ctx.addInitScript(() => { if (!localStorage.getItem('kc_master_v040')) localStorage.setItem('kc_master_v040', JSON.stringify({ registerId: 'KASSE-01', pinLockEnabled: false })); });
   // Für Z3: ein Fenster, das die Bitte um Stillhalten nicht kennt.
-  await ctx.addInitScript(() => navigator.serviceWorker.addEventListener('message', (e) => { if (window.__taub) e.stopImmediatePropagation(); }));
+  await ctx.addInitScript(() => navigator.serviceWorker.addEventListener('message', (e) => { if (window.__taub) e.stopImmediatePropagation(); else if (window.__spaet && e.data && e.data.type === 'KC_ANHALTEN') window.__spaet.push(fetch('echo?spaet').then((a) => a.text())); }));
   const oeffnen = async () => {
     const p = await ctx.newPage(); p.on('dialog', (d) => d.accept().catch(() => {}));
     await p.goto(`${basis}${seite}/index.html`);
@@ -100,7 +102,7 @@ const wechselZwei = async (p, anderes, dicht) => {
 
 (async () => {
   for (const d of ['pos', 'schulung/pos']) {
-    pr(`${d}: Service-Worker bittet vor dem Umschalten alle Fenster stillzuhalten (KC-UPDATE-ALLE-FENSTER)`, /await kcAlleAnhalten\(e\.source&&e\.source\.id\);\s*await self\.skipWaiting\(\);/.test(lies(d + '/service-worker.js')) && lies(d + '/kc-update-atomar.js').includes("'KC_ANHALTEN'"));
+    pr(`${d}: Service-Worker bittet vor dem Umschalten alle Fenster stillzuhalten (KC-UPDATE-ALLE-FENSTER)`, /await kcAlleAnhalten\(e\.source&&e\.source\.id\);\s*await self\.skipWaiting\(\);/.test(lies(d + '/service-worker.js')) && lies(d + '/kc-update-atomar.js').includes("'KC_ANHALTEN'") && (lies(d + '/kc-update-atomar.js').match(/frei\.angekommen\.then\(/g) || []).length === 2);
     const u = lies(d + '/kc-update-atomar.js');
     pr(`${d}: kc-update-atomar.js 1.2.0 hält Anfragen beim Umschalten an (KC-UPDATE-OHNE-HAENGER)`, u.includes("version: '1.2.0'") && u.includes(HALTEN) && u.includes('KC-UPDATE-OHNE-HAENGER') && ['index.html', 'service-worker.js'].every((x) => lies(`${d}/${x}`).includes('kc-update-atomar.js?build=1.2.0')));
   }
@@ -128,6 +130,10 @@ const wechselZwei = async (p, anderes, dicht) => {
       pr(`${seite}: Z2 im anderen Fenster keine Anfrage verloren, fetch danach wieder das ursprüngliche`, zw.every((r) => r.gesendet > 20 && r.ok === r.gesendet && r.zurueck), zw.map((r) => `${r.ok}/${r.gesendet}`).join(', '));
       await p2.evaluate(() => { window.__taub = true; }); await u.bereit(p); const z3 = await wechselZwei(p, p2, false);
       pr(`${seite}: Z3 ein Fenster ohne Antwort hält das Umschalten nicht auf`, z3.antwort === 'umgeschaltet' && z3.ms !== null && z3.ms < 3000, JSON.stringify(z3));
+      await p2.evaluate(() => { window.__taub = false; window.__spaet = []; }); const z4 = [];
+      for (let i = 0; i < 12; i++) { await u.bereit(p); const r = await wechselZwei(p, p2, false); z4.push(r); if (r.ms === null) break; }
+      const spaet = await p2.evaluate(async (alle) => (alle ? (await Promise.all(window.__spaet)).filter((t) => t === 'spaet').length : -1), z4.every((r) => r.ms !== null));
+      pr(`${seite}: Z4 Anfrage im letzten Augenblick: 12 Wechsel ohne Hänger, keine Anfrage verloren`, z4.length === 12 && z4.every((r) => r.ms !== null) && spaet === 12, `${z4.map((r) => r.ms).join(', ')} ms, ${spaet} Anfragen`);
       await p2.close(); await u.bereit(p);
 
       const h4 = await p.evaluate(async () => {

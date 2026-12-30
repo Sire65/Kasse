@@ -53,9 +53,13 @@ wurde nicht.
 - **Nachweis** (30.12., Stand r199, Kasse `pos`): Schickt das andere Fenster jede Millisekunde eine Anfrage, blieben 6 von 6 Wechseln
   hängen. Ist es ganz still oder normal in Betrieb, 0 von je 33. Der Lauf auf GitHub selbst wurde nicht aufgezeichnet.
 - **Abhilfe:** Der neue Service-Worker bittet vor dem Umschalten alle anderen Fenster (`KC_ANHALTEN`). Jedes hält seine Anfragen an,
-  höchstens 3 Sekunden, und bestätigt das. Antwortet eines nicht, wird nach einer halben Sekunde trotzdem umgeschaltet.
+  höchstens 3 Sekunden, und bestätigt das. Antwortet eines nicht, wird nach einer Sekunde trotzdem umgeschaltet.
 - **Danach:** 0 von 39 Wechseln hängen unter denselben dichten Anfragen, jeder in höchstens 25 ms.
-- **Test:** Z1 bis Z3 in `tests/r190-update-ohne-haenger.test.cjs`.
+- **Nachzügler:** Die erste Fassung bestätigte sofort. Eine kurz vorher abgeschickte Anfrage konnte dann noch unterwegs sein und den
+  alten Service-Worker doch noch starten (im Volltest einmal rot). Gezielt nachgestellt: 6 von 315 Wechseln hingen. Jetzt schickt jedes
+  Fenster eine letzte eigene Anfrage hinterher und bestätigt erst nach deren Antwort, höchstens 0,4 Sekunden später: 0 von 855. Das
+  bittende Fenster macht es genauso.
+- **Test:** Z1 bis Z4 in `tests/r190-update-ohne-haenger.test.cjs`.
 - **Wirksam ab dem ersten Update nach r200:** Beim Wechsel auf r200 läuft in den Fenstern noch der alte Stand.
 - **Bleibt:** Ein zweites Fenster im Hintergrund bittet nie selbst um das Umschalten; solange es offen ist, wartet das Update
   (`PRUEFUNG_NEUN.md`). Empfehlung weiter: je Tablet ein Fenster.
