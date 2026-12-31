@@ -45,7 +45,7 @@ Gespeichert werden nur Technik und der Name der Warengruppe (Freigabe des Betrei
 - [x] Test `tests/manager-wechsel-analyse.test.cjs`: Tablet, Mini-PC, Brücke, Ursachen, echte Kasse und echter PC-Manager im Browser
 - [x] Migration in einer Test-Datenbank (PostgreSQL 16) ausgeführt: Rechte, falsches Geheimnis, fremder Verein, doppelte Meldung
 - [x] Tempovergleich r201 gegen r202 (Rechenleistung ein Sechstel, je 90 Wechsel): Klick 38,2 / 37,7 ms, bis gezeichnet 58,6 / 57,5 ms – kein messbarer Unterschied
-- [ ] Migration in Supabase eingespielt
+- [x] Migration in Supabase eingespielt (31.12.2026, Rechte und RLS geprüft)
 - [ ] Werte vom echten Tablet am Markttag gesehen
 
 ## Rückweg
