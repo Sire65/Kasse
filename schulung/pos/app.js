@@ -1863,12 +1863,44 @@ function globalDiscountAmount(){const percent=Math.max(0,Math.min(100,Number(sta
 function discountAmount(){return fromCents(toCents(globalDiscountAmount())+toCents(totalPositionDiscountAmount()))}
 function total(){return fromCents(toCents(grossTotal())-toCents(discountAmount()))}
 function resetDiscount(){state.discount={percent:0,reason:"",note:"",keys:[]}}
+/* KC-KASSE-EINE-RABATTART (r206, Betreiber 31.12.2026: "keine doppelte Rabattierung"): Ein Bon hat entweder Positionsrabatt oder
+   Gesamtrabatt (dazu zählt der Händler-Ausweis). Die andere Art ist grau; ein Tipp darauf fragt nach und wechselt auf Wunsch. Alle Wege
+   (Zeile, RABATT, SONDER, Zahlenblock, Ausweis, geparkte Bons) prüfen hier. */
+function positionsrabattZeilen(){return state.cart.filter(item=>Number(item.positionDiscount?.percent||0)>0)}
+function rabattArt(){return positionsrabattZeilen().length?"position":Number(state.discount?.percent||0)>0?"gesamt":null}
+function rabattArtGrund(){
+  const prozent=n=>`${Number(n).toLocaleString("de-DE")} %`,zeilen=positionsrabattZeilen();
+  if(zeilen.length)return `Dieser Bon hat schon Positionsrabatt (${zeilen[0].name} ${prozent(zeilen[0].positionDiscount.percent)}${zeilen.length>1?` und ${zeilen.length-1} weitere`:""}). Es geht nur eine Rabattart.`;
+  const ausweis=state.discount?.haendlerausweis;
+  return `Dieser Bon hat schon Gesamtrabatt (${ausweis?`Händler-Ausweis Nr. ${ausweis.nr}, `:""}${prozent(state.discount?.percent||0)}). Es geht nur eine Rabattart.`;
+}
+function gesamtrabattEntfernen(){if(globalDiscountAmount()>0||state.discount?.haendlerausweis)recordDiscountAudit("remove");resetDiscount()}
+// true = Weg frei. Sonst Rückfrage; "Wechseln" entfernt den alten Rabatt und führt weiter() aus.
+function rabattArtFrei(ziel,weiter,name=ziel==="position"?"Positionsrabatt":"Gesamtrabatt"){
+  const art=rabattArt();if(!art||art===ziel)return true;
+  const alt=art==="position"?"der Positionsrabatt":state.discount.haendlerausweis?"der Händler-Ausweis mit seinem Rabatt":"der Gesamtrabatt";
+  askConfirm("Nur eine Rabattart",`${rabattArtGrund()} Beim Wechseln wird entfernt: ${alt}.`,()=>{
+    if(art==="position")positionsrabattZeilen().forEach(item=>{delete item.positionDiscount});else gesamtrabattEntfernen();
+    renderCart();weiter();
+  },{nein:"Behalten",ja:`Zum ${name} wechseln`});
+  return false;
+}
+// Beim Anhängen geparkter Bons können beide Arten zusammenkommen: Der Positionsrabatt bleibt, der Gesamtrabatt geht (true = entfernt).
+function rabattArtBereinigen(){if(!positionsrabattZeilen().length||!(Number(state.discount?.percent||0)>0))return false;gesamtrabattEntfernen();return true}
+function rabattOhneWirkung(percent){showMessage("Kein Rabatt gesetzt","!",`${Number(percent).toLocaleString("de-DE")} % ergibt hier keinen Nachlass, weil der Preis auf volle 20 Cent aufgerundet wird. Bitte einen höheren Prozentsatz wählen.`)}
+function positionsrabattSetzen(item,percent,reason,note){
+  item.positionDiscount={percent,reason,note};const value=positionDiscountAmount(item);
+  if(!(value>0))delete item.positionDiscount;
+  renderCart();
+  if(value>0)setSystemHint(`${percent.toLocaleString("de-DE")} % Positionsrabatt für ${item.name} · − ${money(value)}`,"ok");else rabattOhneWirkung(percent);
+}
 function renderDiscountSummary(){
   haendlerHinweis();
   const amount=discountAmount(),button=el("discountBtn"),banner=el("discountBannerText"),display=el("discountDisplay");
-  if(banner)banner.textContent=amount>0?`${Number(state.discount.percent).toLocaleString("de-DE")} % Rabatt · − ${money(amount)}`:"Rabatt aktiv";
-  if(display)display.textContent=amount?`− ${money(amount)} (${Number(state.discount.percent).toLocaleString("de-DE")} %)`:"0,00 € Rabatt";
-  if(button){button.disabled=(!state.cart.length||discountBase()<=0)&&!state.discount.haendlerausweis;button.classList.toggle("active",amount>0);button.title=amount?`${state.discount.percent} % Rabatt${state.discount.reason?` · ${state.discount.reason}`:""}`:"Rabatt festlegen"}
+  const anteil=positionsrabattZeilen().length?"":Number(state.discount.percent).toLocaleString("de-DE");   // KC-KASSE-EINE-RABATTART: bei Positionsrabatt stand hier "0 %"
+  if(banner)banner.textContent=amount>0?`${anteil?`${anteil} % Rabatt`:"Positionsrabatt"} · − ${money(amount)}`:"Rabatt aktiv";
+  if(display)display.textContent=amount?`− ${money(amount)}${anteil?` (${anteil} %)`:""}`:"0,00 € Rabatt";
+  if(button){button.disabled=(!state.cart.length||(discountBase()<=0&&rabattArt()!=="position"))&&!state.discount.haendlerausweis;button.classList.toggle("active",amount>0);button.title=amount&&!anteil?"Positionsrabatt im Bon – antippen, um zum Gesamtrabatt zu wechseln":amount?`${state.discount.percent} % Rabatt${state.discount.reason?` · ${state.discount.reason}`:""}`:"Rabatt festlegen"}
   renderWorkspaceModePanel()
 }
 const quantityUndoStack=[];
@@ -2049,7 +2081,7 @@ function kcAlterHinweis(){const h=el("kcAlterHinweis");if(!h)return;const alter=
   h.hidden=!alter;h.className="kc-alter"+(alter?` kc-alter-${alter}`:"");h.textContent=alter===18?"18+ Ausweis?":alter===16?"16+":"";
   h.title=alter===18?"Im Bon ist ein Getränk ab 18 (Spirituose). Im Zweifel nach dem Ausweis fragen.":alter===16?"Im Bon ist ein Getränk ab 16 (Wein, Glühwein).":"";
   if(alter===18){const bon=state.cartStartedAt||"bon";if(kcAlterPulsBon!==bon){kcAlterPulsBon=bon;void h.offsetWidth;h.classList.add("puls")}}}
-function renderCart(){window.KCReklamationFremd?.korbGeaendert();try{kcAlterHinweis()}catch(e){console.warn("Altershinweis",e)}gegebenBeiLeeremBon();rabattAlleNachziehen();if(state.cart.length)kcRueckgeldAus();else if(kcTrainingEndetJetzt())applyModes();if(state.discount.haendlerausweis){if(state.cart.length)state.discount.haendlerausweis.hatArtikel=true;else if(state.discount.haendlerausweis.hatArtikel)resetDiscount();}const list=el("cartList");if(state.cart.length)setCartNotice("Einkaufswagen geöffnet","info");if(!state.cart.length){state.selectedCartKey=null;if(!state.discount.haendlerausweis)resetDiscount();list.innerHTML='<div class="cart-empty">Artikel antippen oder Barcode scannen.</div>'}else{if(!selectedCartItem())state.selectedCartKey=state.cart[state.cart.length-1].key;list.innerHTML=state.cart.map((x,i)=>`<div class="cart-row ${x.key===state.selectedCartKey?"selected":""}" data-cart-index="${i}" tabindex="0" aria-label="${escapeHtml(x.name)}, Menge ${x.qty}"><img class="cart-thumb" src="${escapeHtml(x.image)}" alt=""><div class="cart-name"><strong>${Number(x.portionFactor||1)===0.5?"½ ":""}${escapeHtml(x.name)}</strong>${Number(x.portionFactor||1)===0.5?`<small class="cart-option">½ Portion</small>`:""}${x.option&&x.option.id!=="none"&&x.option.id!=="ohne"?`<small class="cart-option">+ ${escapeHtml(x.option.name)} (${money(x.option.price)})</small>`:""}${x.option&&(x.option.id==="kartoffeldip")?`<small class="cart-option">mit ${x.option.name}</small>`:""}${x.deposits.length?`<small class="cart-deposit">${x.deposits.map(d=>`${escapeHtml(d.name)} ${money(d.price)}`).join(" · ")} <span class="rule-chip">${state.master.depositRule==="automatic"?"extra":"inkl."}</span></small>`:""}<small>${money(lineUnit(x))} / Stk.</small>${x.positionDiscount?.percent?`<small class="cart-position-discount">Pos.-Rabatt ${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % · − ${money(positionDiscountAmount(x))}</small>`:""}</div><div class="half-portion-cell">${halbePortionMoeglich(x)?`<button type="button" class="half-portion-button ${Number(x.portionFactor||1)===0.5?"active":halbAktionsGrund(x)?"gesperrt":""}" ${halbAktionsGrund(x)?'aria-disabled="true"':""} data-a="half" data-i="${i}" title="${halbAktionsGrund(x)?escapeHtml(halbAktionsGrund(x)):Number(x.portionFactor||1)===0.5?`Zurück auf ganze Portion`:`½ Portion für ${escapeHtml(x.name)}`}" aria-label="Halbe Portion">½</button>`:""}</div><button class="position-discount-button ${x.positionDiscount?.percent?"active":""}" data-pos-discount="${i}" title="Positionsrabatt für ${escapeHtml(x.name)}">${x.positionDiscount?.percent?`${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % Pos.`:"POS. RABATT"}</button><div class="qty-box"><button data-a="minus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>−</button><span>${mengeAnzeige(x)}</span><button data-a="plus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>+</button></div><div class="row-total ${lineUnit(x)<0?"negative":""} cart-line-price ${x.positionDiscount?.percent?"has-discount":"no-discount"}">${x.positionDiscount?.percent?`<small class="original-price">${money((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</small><strong class="net-price">${signedMoney(fromCents(toCents((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)-toCents(positionDiscountAmount(x))))}</strong>`:`<strong class="net-price">${signedMoney((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</strong>`}</div><button class="delete-row" data-a="delete" data-i="${i}" title="Artikel stornieren">🗑</button></div>`).join("");list.querySelectorAll(".cart-row").forEach(row=>{row.onclick=()=>selectCartRow(+row.dataset.cartIndex);row.onkeydown=event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectCartRow(+row.dataset.cartIndex)}}});list.querySelectorAll("button").forEach(button=>button.onclick=event=>{
+function renderCart(){window.KCReklamationFremd?.korbGeaendert();try{kcAlterHinweis()}catch(e){console.warn("Altershinweis",e)}gegebenBeiLeeremBon();rabattAlleNachziehen();if(state.cart.length)kcRueckgeldAus();else if(kcTrainingEndetJetzt())applyModes();if(state.discount.haendlerausweis){if(state.cart.length)state.discount.haendlerausweis.hatArtikel=true;else if(state.discount.haendlerausweis.hatArtikel)resetDiscount();}const list=el("cartList");if(state.cart.length)setCartNotice("Einkaufswagen geöffnet","info");if(!state.cart.length){state.selectedCartKey=null;if(!state.discount.haendlerausweis)resetDiscount();list.innerHTML='<div class="cart-empty">Artikel antippen oder Barcode scannen.</div>'}else{if(!selectedCartItem())state.selectedCartKey=state.cart[state.cart.length-1].key;list.innerHTML=state.cart.map((x,i)=>`<div class="cart-row ${x.key===state.selectedCartKey?"selected":""}" data-cart-index="${i}" tabindex="0" aria-label="${escapeHtml(x.name)}, Menge ${x.qty}"><img class="cart-thumb" src="${escapeHtml(x.image)}" alt=""><div class="cart-name"><strong>${Number(x.portionFactor||1)===0.5?"½ ":""}${escapeHtml(x.name)}</strong>${Number(x.portionFactor||1)===0.5?`<small class="cart-option">½ Portion</small>`:""}${x.option&&x.option.id!=="none"&&x.option.id!=="ohne"?`<small class="cart-option">+ ${escapeHtml(x.option.name)} (${money(x.option.price)})</small>`:""}${x.option&&(x.option.id==="kartoffeldip")?`<small class="cart-option">mit ${x.option.name}</small>`:""}${x.deposits.length?`<small class="cart-deposit">${x.deposits.map(d=>`${escapeHtml(d.name)} ${money(d.price)}`).join(" · ")} <span class="rule-chip">${state.master.depositRule==="automatic"?"extra":"inkl."}</span></small>`:""}<small>${money(lineUnit(x))} / Stk.</small>${x.positionDiscount?.percent?`<small class="cart-position-discount">Pos.-Rabatt ${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % · − ${money(positionDiscountAmount(x))}</small>`:""}</div><div class="half-portion-cell">${halbePortionMoeglich(x)?`<button type="button" class="half-portion-button ${Number(x.portionFactor||1)===0.5?"active":halbAktionsGrund(x)?"gesperrt":""}" ${halbAktionsGrund(x)?'aria-disabled="true"':""} data-a="half" data-i="${i}" title="${halbAktionsGrund(x)?escapeHtml(halbAktionsGrund(x)):Number(x.portionFactor||1)===0.5?`Zurück auf ganze Portion`:`½ Portion für ${escapeHtml(x.name)}`}" aria-label="Halbe Portion">½</button>`:""}</div><button class="position-discount-button ${x.positionDiscount?.percent?"active":rabattArt()==="gesamt"?"gesperrt":""}" ${rabattArt()==="gesamt"?'aria-disabled="true"':""} data-pos-discount="${i}" title="${rabattArt()==="gesamt"?escapeHtml(rabattArtGrund()):`Positionsrabatt für ${escapeHtml(x.name)}`}">${x.positionDiscount?.percent?`${Number(x.positionDiscount.percent).toLocaleString("de-DE")} % Pos.`:"POS. RABATT"}</button><div class="qty-box"><button data-a="minus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>−</button><span>${mengeAnzeige(x)}</span><button data-a="plus" data-i="${i}" ${x.lockedQuantity||istHalbeZeile(x)?"disabled":""}>+</button></div><div class="row-total ${lineUnit(x)<0?"negative":""} cart-line-price ${x.positionDiscount?.percent?"has-discount":"no-discount"}">${x.positionDiscount?.percent?`<small class="original-price">${money((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</small><strong class="net-price">${signedMoney(fromCents(toCents((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)-toCents(positionDiscountAmount(x))))}</strong>`:`<strong class="net-price">${signedMoney((lineUnit(x)+(state.master.depositRule==="automatic"?x.deposits.reduce((a,d)=>a+d.price,0):0))*x.qty)}</strong>`}</div><button class="delete-row" data-a="delete" data-i="${i}" title="Artikel stornieren">🗑</button></div>`).join("");list.querySelectorAll(".cart-row").forEach(row=>{row.onclick=()=>selectCartRow(+row.dataset.cartIndex);row.onkeydown=event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();selectCartRow(+row.dataset.cartIndex)}}});list.querySelectorAll("button").forEach(button=>button.onclick=event=>{
   event.stopPropagation();
   if(button.dataset.posDiscount!==undefined){
     const index=Number(button.dataset.posDiscount);
@@ -2131,7 +2163,7 @@ function cartAction(a,i){
   if(state.cart[i]&&state.cart[i].qty===0){const removed=state.cart.splice(i,1)[0];if(Array.isArray(state.discount?.keys)&&state.discount.keys.includes(removed.key)){state.discount.keys=state.discount.keys.filter(key=>key!==removed.key);if(!state.discount.keys.length)resetDiscount()}if(state.selectedCartKey===removed.key)state.selectedCartKey=state.cart[Math.min(i,state.cart.length-1)]?.key||null;if(!state.cart.length)bonGeloeschtMelden()}
   renderCart()
 }
-function askConfirm(t,txt,act){el("confirmTitle").textContent=t;el("confirmText").textContent=txt;el("confirmAction").onclick=e=>{e.preventDefault();el("confirmDialog").close();act()};el("confirmDialog").showModal()}
+function askConfirm(t,txt,act,{ja="Bestätigen",nein="Abbrechen"}={}){el("confirmTitle").textContent=t;el("confirmText").textContent=txt;el("confirmAction").textContent=ja;el("confirmDialog").querySelector('button[value="cancel"]').textContent=nein;el("confirmAction").onclick=e=>{e.preventDefault();el("confirmDialog").close();act()};el("confirmDialog").showModal()}
 function zahlungsPfeilePflegen({due,isPayout,hasDue,sufficient}={}){
   const gesamt=el("grandTotal")?.closest(".grand-total");
   if(gesamt){
@@ -2316,6 +2348,7 @@ function prepareDiscountDialog(){
 }
 function openDiscountDialog(){
   positionDiscountTargetKey=null;
+  if(!rabattArtFrei("gesamt",openDiscountDialog))return;
   if((!state.cart.length||eligibleDiscountItems().length===0)&&!state.discount.haendlerausweis)return setSystemHint("Für diesen Einkaufswagen ist kein Rabatt möglich","warn");
   // 26.09.2026: keine Artikel-Auswahl mehr - der ganze Warenkorb wird rabattiert, immer alle
   // rabattfaehigen Positionen (Pfand/Rueckgabe bleiben wie bisher automatisch aussen vor). Ein
@@ -2334,6 +2367,7 @@ function openPositionDiscount(index){
   const item=state.cart[index];
   const unit=Number(item?.price||0)+Number(item?.option?.price||0);
   if(!item||item.category==="Pfand"||item.manualDeposit||unit<=0)return setSystemHint("Für diese Position ist kein Rabatt möglich","warn");
+  if(!rabattArtFrei("position",()=>openPositionDiscount(state.cart.indexOf(item))))return;
   positionDiscountTargetKey=item.key;
   discountDraftKeys=[item.key];
   discountDraftPercent=Number(item.positionDiscount?.percent||0);
@@ -2348,7 +2382,7 @@ function recordDiscountAudit(operation){const entry={haendlerausweis:haendlerBel
   kcKettenProtokoll("kc_discount_audit_v020",entry,"discountId",`Rabattprotokoll (${entry.operation})`,2000)}
 // KC-KASSE-SONDER (15.12.2026): RABATT im Warenkorb oeffnet dasselbe Sonder-Fenster. Ausnahme:
 // mit gescanntem Haendler-Ausweis bleibt es beim Rabattfenster (Prozentsatz aendern/entfernen).
-el("discountBtn").onclick=()=>{positionDiscountTargetKey=null;if(state.discount.haendlerausweis||!state.cart.length)return openDiscountDialog();openSonder()};
+el("discountBtn").onclick=()=>{positionDiscountTargetKey=null;if(state.discount.haendlerausweis||!state.cart.length)return openDiscountDialog();if(!rabattArtFrei("gesamt",openSonder))return;openSonder()};
 el("discountDialog").addEventListener("close",()=>{positionDiscountTargetKey=null;el("discountDialog").querySelector(".discount-card")?.classList.remove("position-discount-mode")});
 document.querySelectorAll("[data-discount-percent]").forEach(button=>button.onclick=()=>{discountDraftPercent=Number(button.dataset.discountPercent);el("discountCustomPercent").value=String(discountDraftPercent).replace(".",",");renderDiscountDraft()});
 // 26.09.2026 (Betreiber: "voreingestellte Werte, die aber geändert werden können"): Empfänger
@@ -2384,7 +2418,7 @@ el("discountMiniKeypadOk").onclick=()=>{
   schliesseDiscountKeypad();
   renderDiscountDraft();
 };
-el("applyDiscountBtn").onclick=()=>{const percent=Number(discountDraftPercent);if(!Number.isFinite(percent)||percent<=0||percent>100)return setSystemHint("Rabatt muss größer als 0 und höchstens 100 Prozent sein","warn");if(positionDiscountTargetKey){const item=state.cart.find(row=>row.key===positionDiscountTargetKey);if(!item)return setSystemHint("Die gewählte Position ist nicht mehr vorhanden","warn");item.positionDiscount={percent:+percent.toFixed(1),reason:safeText(discountDraftReason,80),note:safeText(el("discountReasonNote").value,160)};const name=item.name,value=positionDiscountAmount(item);positionDiscountTargetKey=null;el("discountDialog").close();renderCart();setSystemHint(`${percent.toLocaleString("de-DE")} % Positionsrabatt für ${name} · − ${money(value)}`,"ok");return}if(!discountDraftKeys.length&&!state.discount.haendlerausweis)return setSystemHint("Mindestens einen Artikel für den Rabatt auswählen","warn");state.discount={percent:+percent.toFixed(1),reason:safeText(discountDraftReason,80),note:safeText(el("discountReasonNote").value,160),keys:state.discount.haendlerausweis?[]:[...discountDraftKeys],alle:!state.discount.haendlerausweis&&eligibleDiscountItems().every(item=>discountDraftKeys.includes(item.key)),...(state.discount.haendlerausweis?{haendlerausweis:state.discount.haendlerausweis}:{})};recordDiscountAudit("apply");el("discountDialog").close();renderCart();setSystemHint(`${state.discount.percent.toLocaleString("de-DE")} % Rabatt · − ${money(globalDiscountAmount())}`,"ok")};
+el("applyDiscountBtn").onclick=()=>{const percent=Number(discountDraftPercent);if(!Number.isFinite(percent)||percent<=0||percent>100)return setSystemHint("Rabatt muss größer als 0 und höchstens 100 Prozent sein","warn");if(positionDiscountTargetKey){const item=state.cart.find(row=>row.key===positionDiscountTargetKey);if(!item)return setSystemHint("Die gewählte Position ist nicht mehr vorhanden","warn");if(!rabattArtFrei("position",()=>{positionDiscountTargetKey=item.key;el("applyDiscountBtn").onclick()}))return;const note=safeText(el("discountReasonNote").value,160);positionDiscountTargetKey=null;el("discountDialog").close();positionsrabattSetzen(item,+percent.toFixed(1),safeText(discountDraftReason,80),note);return}if(!discountDraftKeys.length&&!state.discount.haendlerausweis)return setSystemHint("Mindestens einen Artikel für den Rabatt auswählen","warn");if(!rabattArtFrei("gesamt",()=>el("applyDiscountBtn").onclick()))return;const vorher=state.discount;state.discount={percent:+percent.toFixed(1),reason:safeText(discountDraftReason,80),note:safeText(el("discountReasonNote").value,160),keys:state.discount.haendlerausweis?[]:[...discountDraftKeys],alle:!state.discount.haendlerausweis&&eligibleDiscountItems().every(item=>discountDraftKeys.includes(item.key)),...(state.discount.haendlerausweis?{haendlerausweis:state.discount.haendlerausweis}:{})};if(!state.discount.haendlerausweis&&!(globalDiscountAmount()>0)){state.discount=vorher;gesamtrabattEntfernen();el("discountDialog").close();renderCart();return rabattOhneWirkung(percent)}recordDiscountAudit("apply");el("discountDialog").close();renderCart();setSystemHint(`${state.discount.percent.toLocaleString("de-DE")} % Rabatt · − ${money(globalDiscountAmount())}`,"ok")};
 el("clearDiscountBtn").onclick=()=>{if(positionDiscountTargetKey){const item=state.cart.find(row=>row.key===positionDiscountTargetKey);if(item)delete item.positionDiscount;positionDiscountTargetKey=null;el("discountDialog").close();renderCart();setSystemHint("Positionsrabatt entfernt","ok");return}const hadDiscount=globalDiscountAmount()>0;if(hadDiscount)recordDiscountAudit("remove");resetDiscount();el("discountDialog").close();renderCart();setSystemHint("Rabatt entfernt","ok")};
 el("exitDiscountModeBtn")?.addEventListener("click",()=>{const hadDiscount=discountAmount()>0;if(hadDiscount)recordDiscountAudit("remove");resetDiscount();renderCart();setSystemHint("Rabattmodus beendet")});
 
@@ -6689,7 +6723,8 @@ function applyKeypadValue(){
     const item=selectedCartItem(),percent=Math.max(0,Math.min(100,value));
     if(!item)return setSystemHint("Bitte zuerst eine Bonposition markieren","warn");
     if(item.category==="Pfand"||item.manualDeposit)return setSystemHint("Auf Pfand ist kein Rabatt möglich","warn");
-    item.positionDiscount=percent>0?{percent,reason:"Zahlenblock",note:""}:null;renderCart();setSystemHint(`${item.name}: ${percent} % Positionsrabatt`);
+    if(percent>0){const setzen=()=>positionsrabattSetzen(item,percent,"Zahlenblock","");if(rabattArtFrei("position",setzen))setzen()}   // KC-KASSE-EINE-RABATTART
+    else{item.positionDiscount=null;renderCart();setSystemHint(`${item.name}: 0 % Positionsrabatt`)}
   }else if(mode==="article"){
     const query=String(state.keypadBuffer).replace(/[,.]/g,"");
     // Zahlenblock und Scanner benutzen bewusst dieselbe Suchfunktion, damit eine Nummer nicht
@@ -6921,11 +6956,13 @@ function openSonder(){
   el("sonderGratisHinweis").hidden=!gesperrt.length;
   el("sonderGratisHinweis").textContent=gesperrt.length?`Nicht gratis buchbar: ${gesperrt.join(", ")}. Bitte diese Position${gesperrt.length>1?"en":""} entfernen oder normal abrechnen.`:"";
   el("helferGruppen").innerHTML=helferGruppen().map(g=>`<button type="button" data-helfer-gruppe="${escapeHtml(g)}">${escapeHtml(g)}</button>`).join(""); // r141 (F5): Gruppenname kommt aus den Stammdaten
-  const rabattMoeglich=eligibleDiscountItems().length>0,rabattAktiv=globalDiscountAmount()>0;
+  const rabattMoeglich=eligibleDiscountItems().length>0,rabattAktiv=globalDiscountAmount()>0,andereArt=rabattArt()==="position";   // KC-KASSE-EINE-RABATTART
   el("sonderRabatt").disabled=!rabattMoeglich;
-  el("sonderRabattHinweis").hidden=rabattMoeglich&&!rabattAktiv;
-  el("sonderRabattHinweis").textContent=!rabattMoeglich?"Für diesen Einkaufswagen ist kein Rabatt möglich.":rabattAktiv?`Aktuell: ${Number(state.discount.percent).toLocaleString("de-DE")} % Rabatt${state.discount.reason?` · ${state.discount.reason}`:""} · − ${money(globalDiscountAmount())}`:"";
+  el("sonderRabattHinweis").hidden=rabattMoeglich&&!rabattAktiv&&!andereArt;
+  el("sonderRabatt").classList.toggle("andere-rabattart",andereArt);
+  el("sonderRabattHinweis").textContent=!rabattMoeglich?"Für diesen Einkaufswagen ist kein Rabatt möglich.":andereArt?rabattArtGrund():rabattAktiv?`Aktuell: ${Number(state.discount.percent).toLocaleString("de-DE")} % Rabatt${state.discount.reason?` · ${state.discount.reason}`:""} · − ${money(globalDiscountAmount())}`:"";
   el("sonderRabattKnoepfe").innerHTML=sonderRabattTasten();
+  if(andereArt)el("sonderRabattKnoepfe").querySelectorAll("button").forEach(taste=>taste.setAttribute("aria-disabled","true"));
   el("sonderRabattEntfernen").hidden=!rabattAktiv;
   el("sonderDialog").showModal();
 }
@@ -7587,9 +7624,7 @@ function haendlerScan(code){
   const master=haendlerMaster();
   const r=window.KCHaendlerausweis.pruefen(code,master,!!state.master.trainingMode);
   if(!r.ok){showMessage('Händler-Ausweis','!',r.grund);return false;}
-  if(state.cart.some(i=>Number(i.positionDiscount?.percent)>0)){
-    showMessage('Händlerrabatt','!','Bitte zuerst den vorhandenen Positionsrabatt entfernen. Der Händlerrabatt gilt für den gesamten Einkauf.');return false;
-  }
+  if(!rabattArtFrei('gesamt',()=>haendlerScan(code),'Händlerrabatt'))return true;   // KC-KASSE-EINE-RABATTART
   if(state.discount.haendlerausweis?.jahr===r.jahr&&state.discount.haendlerausweis?.nr===r.nr){
     haendlerWagenOeffnen();renderCart();
     setSystemHint('Händler-Ausweis bereits übernommen – eingestellter Rabatt bleibt erhalten','ok');return true;

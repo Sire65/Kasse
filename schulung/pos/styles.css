@@ -3901,3 +3901,7 @@ html body #withdrawDialog.kc-modus-entnahme #withdrawReasonButtons>button{height
 .kc-alter-ecke{display:inline-block;margin-left:.35em;min-width:1.5em;padding:0 .3em;border-radius:.4em;font-size:.72em;font-weight:800;line-height:1.35;text-align:center;vertical-align:.12em;pointer-events:none}
 .kc-alter-ecke-16{background:rgba(229,231,235,.92);color:#374151}
 .kc-alter-ecke-18{background:rgba(254,215,170,.95);color:#9a3412}
+/* KC-KASSE-EINE-RABATTART (r206): Rabattart, die in diesem Bon nicht geht – grau, aber antippbar (fragt nach) */
+.position-discount-button.gesperrt{background:#e5e7eb!important;border-color:#cbd5e1!important;color:#64748b!important;box-shadow:none!important}
+#sonderRabatt.andere-rabattart #sonderRabattKnoepfe button{background:#e5e7eb!important;background-image:none!important;border-color:#cbd5e1!important;color:#64748b!important;box-shadow:none!important}
+#sonderRabatt.andere-rabattart #sonderRabattKnoepfe button *{color:inherit!important}
