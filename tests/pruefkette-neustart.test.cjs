@@ -30,7 +30,40 @@ let fehler=0;const pruefe=(n,b,z='')=>{console.log(`${b?'  OK  ':'FEHLER'}  ${n}
 }
 
 // --- 2. Echt im Browser ---------------------------------------------------------------------
-async function verkaufen(p,n){for(let i=0;i<n;i++){await p.evaluate(()=>{addConfiguredProduct(productsForSale().find(x=>x.id==='grot'),null)});await p.evaluate(()=>completeSale('cash',{silent:true}))}}
+async function verkaufen(p,n){for(let i=0;i<n;i++){
+  await p.evaluate(()=>{addConfiguredProduct(productsForSale().find(x=>x.id==='grot'),null)});
+  const vorher=await p.evaluate(()=>readTransactions().map(x=>x.transactionId));
+  // Der Merker hält nur das Ergebnis fest, nicht das Versprechen selbst - sonst könnte er den gesuchten Fehler verdecken.
+  let uhr;const zuLange=new Promise((_,x)=>{uhr=setTimeout(()=>x(new Error('Verkauf nach 30 s nicht fertig')),30000)});
+  try{await Promise.race([zuLange,p.evaluate(()=>{const m=window.__kcTestVerkauf={ende:null};const v=completeSale('cash',{silent:true});
+    v.then(r=>{m.ende=r?'gebucht, Bon '+r.bon:'nicht gebucht (Rückgabe '+r+')'},e=>{m.ende='Fehler: '+(e&&e.message||e)});return v})])}
+  catch(err){await abbruchMelden(p,`Verkauf ${i+1} von ${n}`,vorher).catch(e=>console.log('FEHLER  Diagnose nicht möglich, Bon gespeichert: UNBEKANNT ['+String(e.message).split('\n')[0]+']'));throw err}
+  finally{clearTimeout(uhr)}
+}}
+// KC-TEST-ABBRUCH-DIAGNOSE (31.12.2026, PR #300: "Resulting promise was garbage collected"): bricht ein Verkauf ab, schreibt der Test
+// mit, ob der Bon gespeichert wurde. Der Test bleibt rot. Kurz halten: scripts/supergau-audit.mjs zeigt nur FEHLER-Zeilen und die
+// letzten 15 Zeilen. In der Seite wird auf kein Versprechen gewartet (es könnte ebenso verschwinden), sondern nachgefragt.
+async function abbruchMelden(p,wo,vorher){
+  const frage=(f,a)=>{let uhr;return Promise.race([p.evaluate(f,a),new Promise((_,x)=>{uhr=setTimeout(()=>x(new Error('Seite antwortet nicht')),5000)})]).finally(()=>clearTimeout(uhr))};
+  const lage=()=>frage(vorher=>{const m=window.__kcTestVerkauf;return {neuGeladen:!m,ende:m?m.ende:null,laeuft:state.saleInProgress,korb:state.cart.length,naechster:state.master.nextBon,
+    imSpeicher:readTransactions().filter(x=>!vorher.includes(x.transactionId)).map(x=>x.bon)}},vorher);
+  // Wurde die Seite neu geladen, erst warten, bis die Kasse wieder da ist.
+  await p.waitForFunction(()=>window.__kcTxHydrated&&typeof state!=='undefined',null,{timeout:15000});
+  await frage(()=>{window.__kcTxHydrated.then(()=>{window.__kcTestGeladen=true})});await p.waitForFunction(()=>window.__kcTestGeladen,null,{timeout:15000});
+  const sofort=await lage();let spaeter=sofort;
+  for(let i=0;i<20&&spaeter.laeuft;i++){await new Promise(r=>setTimeout(r,250));spaeter=await lage()}
+  await frage(()=>{const e=window.__kcTestDb={fertig:false,fehler:null,zeilen:[]},q=indexedDB.open('kc_pos_transactions_v1');
+    q.onerror=()=>{e.fehler=String(q.error);e.fertig=true};
+    q.onsuccess=()=>{try{const db=q.result,tx=db.transaction(['transactions','trainingTransactions'],'readonly');
+      for(const s of ['transactions','trainingTransactions']){const g=tx.objectStore(s).getAll();g.onsuccess=()=>g.result.forEach(x=>e.zeilen.push({id:x.transactionId,bon:x.bon||'verschlüsselt',uebung:s!=='transactions'}))}
+      tx.oncomplete=()=>{db.close();e.fertig=true};tx.onabort=()=>{db.close();e.fehler=String(tx.error);e.fertig=true}}catch(x){e.fehler=String(x);e.fertig=true}}});
+  let db=null;for(let i=0;i<20&&!(db&&db.fertig);i++){db=await frage(()=>window.__kcTestDb);if(!db.fertig)await new Promise(r=>setTimeout(r,250))}
+  const neu=db.zeilen.filter(z=>!vorher.includes(z.id)),lesbar=db.fertig&&!db.fehler;
+  const liste=a=>a.length?a.join(','):'keiner';
+  console.log(`FEHLER  Abbruch bei ${wo} - Bon dauerhaft gespeichert: ${!lesbar?'UNBEKANNT ('+(db.fehler||'Datenbank antwortet nicht')+')':neu.length?'JA ('+neu.map(z=>z.bon+(z.uebung?' Übung':'')).join(',')+')':'NEIN'}`);
+  console.log(`        Verkauf: ${spaeter.neuGeladen?'Seite wurde neu geladen, Ausgang unbekannt':spaeter.ende||(spaeter.laeuft?'hängt noch (nach 5 s nicht fertig)':'ohne Ergebnis beendet')}${sofort.laeuft&&!spaeter.laeuft?' (erst nach dem Abbruch fertig)':''}`);
+  console.log(`        Kasse: neu im Arbeitsspeicher ${liste(spaeter.imSpeicher)} · Warenkorb ${spaeter.korb} Zeile(n) · nächste Bonnummer ${spaeter.naechster} · vorher ${vorher.length} Bons`);
+}
 const kettePruefen=p=>p.evaluate(async()=>{const r=readTransactions();return {n:r.length,erg:await inspectLedger(r,'Umsatz'),bons:r.map(x=>x.bon).join(',')}});
 (async()=>{await new Promise(r=>s.listen(8881,r));const b=await chromium.launch();
 try{
