@@ -273,6 +273,19 @@ grant execute on function public.kc_stand_anlegen(text), public.kc_stand_liste()
 grant execute on function public.kc_stand_melden(uuid, text, jsonb, jsonb, jsonb),
   public.kc_stand_auftrag_erledigt(uuid, text, bigint, integer, jsonb) to anon, authenticated;
 
+-- Spiegelung und Sicherung nach Neon (Freigabe 17.11.2026, Hauptlauf seit 31.12.2026) – Stand der Datenbank nachgezogen.
+-- geheimnis_hash ist nur ein SHA-256-Fingerabdruck. Nur dort, wo es die Spiegel-Verwaltung gibt (fehlt im Test-Nachbau).
+do $$
+begin
+  if to_regclass('public.kc_db_mirror_table_rules') is not null and to_regclass('public.kc_neon_resume_tables') is not null then
+    insert into public.kc_db_mirror_table_rules (table_name, area, sensitivity, realtime_allowed, mirror_enabled, backup_enabled, note)
+    values ('kc_stand', 'Kasse / Stand-Brücke', 'sensitive', false, true, true,
+            'FREIGABE Hansi 17.11.2026: gespiegelt und gesichert. geheimnis_hash ist nur der SHA-256-Fingerabdruck eines 256-Bit-Zufallsgeheimnisses (nicht umkehrbar, wie token_hash in kc_club_zugang); Sicherungen sind verschlüsselt. Nötig, damit Stände nach einer Wiederherstellung weiter melden können.')
+    on conflict (table_name) do nothing;
+    insert into public.kc_neon_resume_tables (table_name) values ('kc_stand') on conflict (table_name) do nothing;
+  end if;
+end $$;
+
 -- Rückweg:
 --   drop function if exists public.kc_stand_melden(uuid, text, jsonb, jsonb, jsonb), public.kc_stand_auftrag_erledigt(uuid, text, bigint, integer, jsonb),
 --     public.kc_stand_anlegen(text), public.kc_stand_liste(), public.kc_stand_abmelden(uuid), public.kc_stand_ereignisse(uuid, bigint, integer),
