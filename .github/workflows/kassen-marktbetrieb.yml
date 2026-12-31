@@ -8,6 +8,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+
+# KC-TEST-PORTS (31.12.2026, PR #303): Die Tests benutzen feste Ports von 47000 bis 47999 (z. B. 47392, 47500). Linux vergibt Ports aus
+# diesem Bereich auch selbst an ausgehende Verbindungen; dann bricht ein Test mit EADDRINUSE ab. Darum reserviert jeder Job sie zuerst.
+
 jobs:
   # KC-KASSE-TESTS-PARALLEL (26.12.2026): "betrieb" und "pruefung" liefen bis 60 Minuten. Jetzt mehrere Jobs, die gleichzeitig laufen, jeder auf
   # eigenem Rechner. Innerhalb eines Jobs laufen die Tests nacheinander (feste Ports). Neue Tests in den kuerzesten Job eintragen (Zeit steht am Job);
@@ -16,6 +20,8 @@ jobs:
     runs-on: ubuntu-24.04  # fest: ubuntu-latest (26.04) hat die Schriftpakete fuer "playwright install --with-deps" nicht
     timeout-minutes: 30
     steps:
+      - name: Feste Test-Ports reservieren (KC-TEST-PORTS)
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-47999
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -87,6 +93,8 @@ jobs:
     runs-on: ubuntu-24.04  # fest: ubuntu-latest (26.04) hat die Schriftpakete fuer "playwright install --with-deps" nicht
     timeout-minutes: 30
     steps:
+      - name: Feste Test-Ports reservieren (KC-TEST-PORTS)
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-47999
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -117,6 +125,8 @@ jobs:
     runs-on: ubuntu-24.04  # fest: ubuntu-latest (26.04) hat die Schriftpakete fuer "playwright install --with-deps" nicht
     timeout-minutes: 30
     steps:
+      - name: Feste Test-Ports reservieren (KC-TEST-PORTS)
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-47999
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -183,6 +193,8 @@ jobs:
     runs-on: ubuntu-24.04  # fest: ubuntu-latest (26.04) hat die Schriftpakete fuer "playwright install --with-deps" nicht
     timeout-minutes: 30
     steps:
+      - name: Feste Test-Ports reservieren (KC-TEST-PORTS)
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-47999
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -253,6 +265,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - name: Feste Test-Ports reservieren (KC-TEST-PORTS)
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-47999
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -297,6 +311,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - name: Feste Test-Ports reservieren (KC-TEST-PORTS)
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-47999
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -345,6 +361,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - name: Feste Test-Ports reservieren (KC-TEST-PORTS)
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-47999
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -367,6 +385,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - name: Feste Test-Ports reservieren (KC-TEST-PORTS)
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-47999
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -402,6 +422,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      - name: Feste Test-Ports reservieren (KC-TEST-PORTS)
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-47999
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
@@ -445,6 +467,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      - name: Feste Test-Ports reservieren (KC-TEST-PORTS)
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-47999
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false

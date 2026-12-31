@@ -97,6 +97,7 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] (r197) Update-Test `r176-update-atomar` wartet auf Ereignisse statt auf feste Zeiten
 - [ ] Am Stand prüfen (r179): Bon mit Erstattungszeile über SONDER → PERSONAL buchen (muss abgelehnt werden)
 - [x] Tests mit festem Port 47502: bleiben so. Die Tests prüfen den Port, den Kasse und PC-Manager fest benutzen; auf GitHub laufen sie nacheinander
+- [x] Test `verbindungsdiagnose` brach auf GitHub einmal ab (31.12., PR #303, `EADDRINUSE` Port 47500). Wahrscheinliche Ursache: Linux hatte den Port selbst für eine kurze Verbindung vergeben (nachgestellt). Der Prüfablauf reserviert jetzt 47000 bis 47999 in jedem Job (KC-TEST-PORTS); Tests und Ports unverändert
 - [ ] Am Stand prüfen (r178): Bon mit Gutschein-Anteil reklamieren; reklamierten Bon stornieren (muss abgelehnt werden); Artikel einer Kombi löschen – Kombi fehlt an der Kasse
 - [ ] Update-Verfahren (r176): zweites Fenster blockiert, Wechsel bis zu fünf Minuten, kein Update über http (`PRUEFUNG_NEUN.md`, „Nicht behoben“)
 - [x] (r196) TSE über Cloud: Befunde T1 bis T11 aus `PRUEFUNG_ACHT.md` behoben, nur mit Nachbau geprüft (der Schalter bleibt aus). Entnahmen ohne steuerliche Einordnung (M12) bleiben unsigniert und sichtbar offen
