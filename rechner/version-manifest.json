@@ -6,12 +6,12 @@
   "displayVersion": "Rechner 1.0.0 · Kasse V0.31.3.6 Repair 12 · Bilderversion 3",
   "basisKasse": {
     "version": "0.31.3.6.12",
-    "betriebsBuild": "0.31.3.6-r204-diagnose-zuhause"
+    "betriebsBuild": "0.31.3.6-r205-einzelbuchung"
   },
   "quellen": {
-    "pos/index.html": "2f73c3e6a4a77d6c",
-    "pos/service-worker.js": "4541fc135cab40ca",
+    "pos/index.html": "dd8c3b5f8182e616",
+    "pos/service-worker.js": "09c74f8bf26a169f",
     "pos/manifest.webmanifest": "767a46d347920e45",
-    "pos/version-manifest.json": "f71151e95b146460"
+    "pos/version-manifest.json": "1cda5d16e6fcb96a"
   }
 }

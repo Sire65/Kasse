@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 31.12.2026, Programmstand in diesem Repo: r204** (`0.31.3.6-r204-diagnose-zuhause`, mit PR #300 eingespielt; r203 mit PR #299, r202 mit PR #298, r201 mit PR #296 und r200 mit PR #295 eingespielt; r199 mit PR #294 eingespielt; r198 mit PR #292 eingespielt; r197 mit PR #291 eingespielt; r196 mit PR #290 eingespielt; r195 mit PR #289 eingespielt; r194 mit PR #288 eingespielt; r193 mit PR #287 eingespielt; r192 mit PR #286 eingespielt; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 31.12.2026, Programmstand in diesem Repo: r205** (`0.31.3.6-r205-einzelbuchung`, noch nicht eingespielt; r204 mit PR #300 eingespielt; r203 mit PR #299, r202 mit PR #298, r201 mit PR #296 und r200 mit PR #295 eingespielt; r199 mit PR #294 eingespielt; r198 mit PR #292 eingespielt; r197 mit PR #291 eingespielt; r196 mit PR #290 eingespielt; r195 mit PR #289 eingespielt; r194 mit PR #288 eingespielt; r193 mit PR #287 eingespielt; r192 mit PR #286 eingespielt; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -125,6 +125,9 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r203 eingespielt (PR #299, 31.12.)
 - [x] r204 (Betreiber 31.12.: einbauen): „Verbindungen prüfen“ sagt zu Hause verständlich, wann der Stand sich zuletzt gemeldet hat und was zu tun ist (KC-DIAGNOSE-ZUHAUSE); nach dem Anmelden wird der einzige Stand sofort gewählt (vorher bis zu 20 Sekunden „HTTP 503“). Dauertest: `tests/r204-diagnose-zuhause.test.cjs`
 - [x] r204 eingespielt (PR #300, 31.12.)
+- [x] r205 (H7, Betreiber 31.12.: vor der Antwort des Steuerberaters bauen, Beleg immer): Gutscheinverkauf und Wechselgeld-Einlage einzeln gebucht, Kaufbeleg für den Kunden (KC-KASSE-EINZELBUCHUNG). Einzelheiten: `R205_AENDERUNGEN.md`
+- [ ] r205 einspielen (Kasse und PC-Manager)
+- [ ] Am Stand prüfen (r205): die zwei Punkte am Ende von `R205_AENDERUNGEN.md`
 - [x] Zu Hause angesehen (r204, Betreiber 31.12.): „Verbindungen prüfen“ zeigt bei ausgeschaltetem Stand „offline“ mit Datum, die Kassen „derzeit unbekannt“
 - [ ] Test `pruefkette-neustart` (Prüfung „audit“) brach auf GitHub einmal ab (31.12., PR #300): in der Schulungskasse mitten im Verkaufen, „Resulting promise was garbage collected“. Beim nächsten Lauf ohne Programmänderung grün, bei 1.006 Verkäufen unter Last nicht nachstellbar. Auch 560 Verkäufe mit erzwungener Speicherbereinigung im Browser brachen nicht ab. Seit 31.12. schreibt der Test bei einem Abbruch mit, ob der Bon gespeichert wurde (KC-TEST-ABBRUCH-DIAGNOSE, Zeile „Bon dauerhaft gespeichert: JA/NEIN/UNBEKANNT“); er bleibt dabei rot. Ursache offen: beim nächsten Auftreten diese Zeile im GitHub-Protokoll ansehen
 - [ ] Am Stand-PC ansehen (r203): Der Knopf „Verbindungen prüfen“ oben bleibt stehen
@@ -173,19 +176,19 @@ Mit dem Steuerberater ist noch nichts geklärt. Die folgenden Punkte stammen aus
 - [ ] K2: Anschrift, Beginn, Ende und Kassen-ID druckt die Kasse ab r170. Offen: Anschrift im PC-Manager eintragen (Abschnitt 3), TSE-Angaben kommen mit K1
 - [ ] M12: Entnahmegründe steuerlich einordnen. „Bank / Tresor“ ist ab r170 `Geldtransit`, alle anderen Gründe sind offen
 - [ ] Pfandspende
+- [ ] H7: Sind die Gutscheine Mehrzweckgutscheine? Wie wird eingelegtes Wechselgeld eingeordnet? Der Export nennt es bis dahin als Befund `EINORDNUNG-OFFEN` (r205)
 
 ## 5. Noch zu bauen
 
-- [ ] H7: Gutscheinverkauf und Wechselgeld-Einlage als eigene Buchung – Betreiber 22.12.: bauen, zuerst kurzes Konzept. Konzept liegt vor (`KONZEPT_H7_M19.md`), Fragen 1 und 2 offen
+- [x] H7: Gutscheinverkauf und Wechselgeld-Einlage als eigene Buchung (r205). Offen ist nur die steuerliche Einordnung (Abschnitt 4)
 - [x] M19: lückenlose Protokolle (r197). Nur die Aufbewahrungsfrist ist offen (Abschnitt 1)
 - [x] Signierung von Storno, Reklamation, Trinkgeld und Entnahme vorbereitet (r170). Nur mit Nachbau geprüft, nicht mit echter TSE
 - [x] (r197) Signaturliste der TSE vom localStorage in die IndexedDB
 - [x] (r195) Artikelseite im PC-Manager bei 1280 px Fensterbreite 25 px zu breit
 - [x] (r197) Kurzanleitung als PDF neu gebaut
 - [x] (r197) Reklamation mit Bons der anderen Kasse (KC-REKLAMATION-ANDERE-KASSE)
-- [ ] N20, Teil Regel 3: Ausgabegefäß-Modul umhüllt den Rezept-Kern (Architekturentscheidung)
 - [x] Statistik im PC-Manager: Bedienung am Tablet – Wechsel der Warengruppe, Hänger, Bon-Speicherung (r171, `KASSE_HAENGER_MESSUNG.md`)
-- [ ] Club-App zeigt die Bedienung am Tablet noch nicht (anderes Repo)
+- [ ] Club-App: Bedienung am Tablet als Ampel je Kasse, grün/gelb/rot, ohne Zahlenliste (Betreiber 31.12., anderes Repo)
 - [x] Handbuch: Kapitel 8 Artikel, Etiketten, Sicherung; Rest-Texte „Admin“ im PC-Manager ersetzt (aus r169, PR #260)
 - [x] Geplanter Preis: Steht ein Artikel in der Preishistorie, überschreibt sie beim nächsten Öffnen einen im Reiter „Verkauf“ geänderten Preis (`applyScheduledPrices`, gefunden mit r169; im Handbuch 8.2 beschrieben) – behoben mit r178
 
@@ -198,6 +201,7 @@ Mit dem Steuerberater ist noch nichts geklärt. Die folgenden Punkte stammen aus
 - Akku-Anzeige bleibt, wie sie ist (22.12.2026)
 - Tablet-Neustart ohne Kassen-PC bleibt so (22.12.2026). Am Stand: Ist der Mini-PC aus, Tablets anlassen und nicht neu laden
 - N24: Tippflächen bleiben, wie sie sind
+- N20, Teil Regel 3: Das Ausgabegefäß-Modul umhüllt weiter den Rezept-Kern (31.12.2026)
 - PIN vierstellig, `KCManagerAppVersion` „V0.31.2.5“
 - Becher 7 %, Pfand 19 %, Trinkgeld = TrinkgeldAN mit Schlüssel 5
 - Reklamation: Der Gutschein-Anteil eines Bons wird nicht bar erstattet (Betreiber 23.12., r178, KC-REKLAMATION-GUTSCHEIN-NICHT-BAR).

@@ -12,7 +12,7 @@
       sondern gezählt und gemeldet. */
 (function(global){
   "use strict";
-  const VERSION="1.5.4",TAXONOMIE="2.4",WAEHRUNG="EUR";
+  const VERSION="1.6.0",TAXONOMIE="2.4",WAEHRUNG="EUR";
   // 1.5.0 (KC-KASSE-BON-PFLICHTANGABEN, r170): Entnahme „Bank / Tresor“ = GV_TYP Geldtransit, Schlüssel 5 (DSFinV-K 2.4: „hat aus
   //   umsatzsteuerlicher Sicht keine Relevanz“). Alle anderen Gründe bleiben Auszahlung (Steuer je Sachverhalt, Steuerberater).
   //   Neu: vorgangsdaten() = processData nach Anhang I aus derselben Aufbereitung - Signatur und Export nennen dieselben Beträge.
@@ -188,13 +188,30 @@
       hinweise:{stammdaten:0,unbekannt:0,rest:false,gekuerzt:false},referenz:null,notiz:w.note||""};
   }
 
+  // 1.6.0 (KC-KASSE-EINZELBUCHUNG, H7, r205): Gutscheinverkauf (Storno negativ) und Wechselgeld-Einlage als eigene Vorgänge. Kein Umsatz.
+  // Die steuerliche Einordnung ist nicht bestätigt (Befund EINORDNUNG-OFFEN); die Einlage steht deshalb wie die Entnahme auf Schlüssel 7.
+  // BON_ID fasst 40 Zeichen: Längere Kennungen werden gekürzt und mit einer Prüfzahl eindeutig gehalten, nie nur abgeschnitten.
+  function kurzeId(v){
+    const s=String(v);if(s.length<=40)return s;
+    let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}
+    return s.slice(0,31)+"-"+(h>>>0).toString(16).padStart(8,"0");
+  }
+  function belegAusEinzel(x,pos,name,notiz){
+    const b=r2(x.amount);
+    return {id:String(x.id),bonId:kurzeId(x.id),einzel:x.kcArt==="einlage"?"einlage":"gutschein",nr:null,bonText:"",bonTyp:"Beleg",name,start:zeit(x.time),ende:zeit(x.time),t:ms(x.time),registerId:String(x.registerId||""),bediener:"",kunde:"",kundeId:"",
+      pos:[{artNr:"",text:name,gruppe:"",menge:b<0?-1:1,brutto:b,...pos}],brutto:b,zahlTyp:"Bar",zahlName:"Bargeld",zahlBetrag:b,unbekannteZahlart:null,
+      hinweise:{stammdaten:0,unbekannt:0,rest:false,gekuerzt:false},referenz:null,notiz};
+  }
+  const belegAusGutschein=g=>belegAusEinzel(g,{gv:"MehrzweckgutscheinKauf",schluessel:5,gutscheinNr:String(g.code||"")},num(g.amount)<0?"Gutschein-Storno":"Gutscheinverkauf",g.code?`Gutschein ${g.code}`:"");
+  const belegAusEinlage=w=>belegAusEinzel(w,{gv:w.vorgang==="anfangsbestand"?"Anfangsbestand":"Einzahlung",schluessel:7,ohneSteuerbezug:true},w.vorgang==="anfangsbestand"?"Wechselgeld Anfangsbestand":"Wechselgeld Nachfüllung","");
+
   // ---- processData der TSE (Anhang I): <Vorgangstyp>^<Brutto 19 %>_<7 %>_<10,7 %>_<5,5 %>_<0 %>^<Zahlungen> ------------
   // null = Zuordnung nicht bestimmbar (Schlüssel 7). Dann wird nichts geraten, der Vorgang geht ohne Vorgangsdaten an den Dienst.
   const STEUER_PLATZ={1:0,11:0,2:1,12:1,3:2,4:3,5:4,6:4};
   function vorgangsdaten(art,satz){
     const vorher=fremdeSaetze;fremdeSaetze=new Map();
     try{
-      const b=art==="trinkgeld"?belegAusTrinkgeld(satz):art==="entnahme"?belegAusEntnahme(satz):bonAufbereiten(satz,new Map());
+      const b=art==="trinkgeld"?belegAusTrinkgeld(satz):art==="entnahme"?belegAusEntnahme(satz):art==="gutschein"?belegAusGutschein(satz):art==="einlage"?belegAusEinlage(satz):bonAufbereiten(satz,new Map());
       const c=[0,0,0,0,0];
       for(const p of b.pos){const i=STEUER_PLATZ[p.schluessel];if(i===undefined)return null;c[i]+=Math.round(p.brutto*100)}
       const zahl=v=>(v/100).toFixed(2),z=Math.round(b.zahlBetrag*100);
@@ -241,9 +258,13 @@
     for(const t of e.trinkgeld||[]){if(!t||!t.id||t.training||gesehen.has(t.id)||Math.abs(num(t.amount))<0.005)continue;gesehen.add(t.id);belege.push(belegAusTrinkgeld(t))}
     // 1.5.0: Eine Reklamationsauszahlung mit eigenem Rückerstattungs-Bon steht schon als Bon im Export - das Protokoll dazu nicht noch einmal zählen.
     for(const w of e.entnahmen||[]){if(!w||!w.withdrawalId||w.training||gesehen.has(w.withdrawalId)||Math.abs(num(w.amount))<0.005||(w.complaint?.refundTransactionId&&gesehen.has(w.complaint.refundTransactionId)))continue;gesehen.add(w.withdrawalId);belege.push(belegAusEntnahme(w))}
+    for(const [liste,machen] of [[e.gutscheine,belegAusGutschein],[e.einlagen,belegAusEinlage]])
+      for(const x of liste||[]){if(!x||typeof x.id!=="string"||!x.id||x.training||gesehen.has(x.id)||Math.abs(num(x.amount))<0.005)continue;gesehen.add(x.id);belege.push(machen(x))}
     const ort=new Map();const ohneAbschluss=[];
     for(const b of belege){
       const liste=jeKasse.get(b.registerId)||[],a=liste.find(x=>b.t>x.ab&&b.t<=x.bisMs);
+      // 1.6.0: Abschlüsse ohne die Angabe einzelBuchungen (Kasse vor r205) bleiben, wie sie sind: nur als Summe, mit dem Befund dazu.
+      if(a&&b.einzel&&!a.c.einzelBuchungen)continue;
       if(a){a.belege.push(b);ort.set(b.id,a)}
       else if(Number.isFinite(b.t)){const tag=new Date(b.t).toLocaleDateString("sv-SE",{timeZone:"Europe/Berlin"});if((!kassenFilter||kassenFilter.has(b.registerId))&&imZeitraum(tag))ohneAbschluss.push(b)}
       else ohneAbschluss.push(b);
@@ -252,7 +273,7 @@
     // Zeilen der Dateien
     const Z={};for(const d of T.keys())Z[d]=[];
     const zaehler={belege:0,positionen:0,stammdaten:0,unbekannt:0,rest:0,gekuerzt:0,ohneNr:0,umsatz:0,bar:0},unbekannteZahlarten=new Map(),abschlussInfo=[];
-    let nurSummen=0;
+    let nurSummen=0,einzelBelege=0;const einzelAbweichung=[];
     for(const a of gewaehlt){
       const k={Z_KASSE_ID:a.kasse,Z_ERSTELLUNG:a.erstellt,Z_NR:a.zNr};
       a.belege.sort((x,y)=>x.t-y.t||x.id.localeCompare(y.id));
@@ -261,7 +282,7 @@
       for(const b of a.belege){
         zaehler.belege++;if(b.hinweise.gekuerzt)zaehler.gekuerzt++;if(b.hinweise.rest)zaehler.rest++;zaehler.stammdaten+=b.hinweise.stammdaten;zaehler.unbekannt+=b.hinweise.unbekannt;if(b.nr===null&&b.bonText)zaehler.ohneNr++;
         if(b.unbekannteZahlart)unbekannteZahlarten.set(b.unbekannteZahlart,(unbekannteZahlarten.get(b.unbekannteZahlart)||0)+1);
-        const kb={...k,BON_ID:b.id};
+        const kb={...k,BON_ID:b.bonId||b.id};
         Z["transactions.csv"].push({...kb,BON_NR:b.nr,BON_TYP:b.bonTyp,BON_NAME:b.name,TERMINAL_ID:"",BON_STORNO:"0",BON_START:b.start,BON_ENDE:b.ende,BEDIENER_ID:b.bediener,BEDIENER_NAME:b.bediener,UMS_BRUTTO:b.brutto,KUNDE_NAME:b.kunde,KUNDE_ID:b.kundeId,KUNDE_TYP:b.kunde?"Kunde":"",BON_NOTIZ:b.notiz});
         const jeSchluessel=new Map();
         b.pos.forEach((p,i)=>{
@@ -286,7 +307,7 @@
           Z["transactions_tse.csv"].push({...kb,TSE_ID:null,TSE_TANR:null,TSE_TA_START:"",TSE_TA_ENDE:"",TSE_TA_VORGANGSART:"",TSE_TA_SIGZ:null,TSE_TA_SIG:"",TSE_TA_FEHLER:"Keine TSE-Signatur vorhanden",TSE_VORGANGSDATEN:""});
         }
       }
-      Z["cashpointclosing.csv"].push({...k,Z_BUCHUNGSTAG:a.tag,TAXONOMIE_VERSION:TAXONOMIE,Z_START_ID:a.belege[0]?.id||"",Z_ENDE_ID:a.belege[a.belege.length-1]?.id||"",NAME:u.name||"",STRASSE:u.strasse||"",PLZ:u.plz||"",ORT:u.ort||"",LAND:u.land||"DEU",STNR:u.steuernummer||"",USTID:u.ustId||"",Z_SE_ZAHLUNGEN:zahlSumme,Z_SE_BARZAHLUNGEN:barSumme});
+      Z["cashpointclosing.csv"].push({...k,Z_BUCHUNGSTAG:a.tag,TAXONOMIE_VERSION:TAXONOMIE,Z_START_ID:a.belege[0]?.bonId||a.belege[0]?.id||"",Z_ENDE_ID:a.belege[a.belege.length-1]?.bonId||a.belege[a.belege.length-1]?.id||"",NAME:u.name||"",STRASSE:u.strasse||"",PLZ:u.plz||"",ORT:u.ort||"",LAND:u.land||"DEU",STNR:u.steuernummer||"",USTID:u.ustId||"",Z_SE_ZAHLUNGEN:zahlSumme,Z_SE_BARZAHLUNGEN:barSumme});
       Z["location.csv"].push({...k,LOC_NAME:u.standort||u.name||"",LOC_STRASSE:u.strasse||"",LOC_PLZ:u.plz||"",LOC_ORT:u.ort||"",LOC_LAND:u.land||"DEU",LOC_USTID:u.ustId||""});
       Z["cashregister.csv"].push({...k,KASSE_BRAND:e.software?.marke||"KC MarktKasse",KASSE_MODELL:a.c.registerName||a.kasse,KASSE_SERIENNR:a.kasse,KASSE_SW_BRAND:e.software?.marke||"KC MarktKasse",KASSE_SW_VERSION:kassenStand(a.belege),KASSE_BASISWAEH_CODE:WAEHRUNG,KEINE_UST_ZUORDNUNG:ohneZuordnung?"1":"0"});
       for(const [serie,id] of tseIds){
@@ -300,7 +321,11 @@
       const umsatz=r2([...gv.values()].filter(g=>g.gv==="Umsatz"||g.gv==="Rabatt").reduce((s,g)=>s+g.brutto,0));
       zaehler.umsatz=r2(zaehler.umsatz+umsatz);zaehler.bar=r2(zaehler.bar+barSumme);
       const bons=a.belege.filter(b=>b.bonText).length,gemeldet=istZahl(a.c.transactionCount)?Number(a.c.transactionCount):null;
-      const nurSumme=r2(num(a.c.cashIn))||r2(num(a.c.voucherSalesCash));if(nurSumme)nurSummen++;
+      const nurSumme=!a.c.einzelBuchungen&&(r2(num(a.c.cashIn))||r2(num(a.c.voucherSalesCash)));if(nurSumme)nurSummen++;
+      if(a.c.einzelBuchungen)for(const [art,titel,summe,anzahl] of [["einlage","Wechselgeld-Einlagen",a.c.cashIn,a.c.einzelBuchungen.einlagen],["gutschein","Gutschein-Verkäufe",a.c.voucherSalesCash,a.c.einzelBuchungen.gutscheine]]){
+        const l=a.belege.filter(b=>b.einzel===art),da=r2(l.reduce((s,b)=>s+b.brutto,0));einzelBelege+=l.length;
+        if(da!==r2(num(summe))||l.length!==num(anzahl))einzelAbweichung.push(`${a.c.registerName||a.kasse} ${tagDe(a.tag)} ${titel} (Abschluss ${num(anzahl)}× / ${geld(summe)}, Export ${l.length}× / ${geld(da)})`);
+      }
       abschlussInfo.push({kasse:a.kasse,name:a.c.registerName||a.kasse,zNr:a.zNr,tag:a.tag,erstellt:a.erstellt,belege:a.belege.length,bons,gemeldet,zahlungen:r2(zahlSumme),bar:r2(barSumme),umsatz,einlage:r2(num(a.c.cashIn)),gutscheinVerkauf:r2(num(a.c.voucherSalesCash)),stimmt:gemeldet===null?null:gemeldet===bons});
     }
 
@@ -331,6 +356,8 @@
     {const ohne=gewaehlt.reduce((n,a)=>n+a.belege.filter(b=>b.bonText&&b.build==="unbekannt").length,0),mehrere=gewaehlt.filter(a=>new Set(a.belege.filter(b=>b.bonText).map(b=>b.build)).size>1).length;
      if(ohne)befund("warnung","KASSENSTAND-UNBEKANNT","Bons ohne Angabe des Programmstands der Kasse (gebucht vor Stand r166). In cashregister.csv steht dafür „unbekannt“.",ohne);
      if(mehrere)befund("hinweis","KASSENSTAND-MEHRERE","Tagesabschlüsse mit Bons aus mehreren Programmständen (Update während des Markttags). KASSE_SW_VERSION nennt alle.",mehrere);}
+    if(einzelAbweichung.length)befund("fehler","EINZELBUCHUNG-ABWEICHUNG",`Einzelne Vorgänge passen nicht zum Tagesabschluss: ${einzelAbweichung.join("; ")}. Die einzelnen Vorgänge liegen nur am Stand-PC – bitte dort exportieren.`,einzelAbweichung.length);
+    if(einzelBelege)befund("warnung","EINORDNUNG-OFFEN","Gutschein-Verkäufe (als MehrzweckgutscheinKauf, Schlüssel 5) und Wechselgeld-Einlagen (als Anfangsbestand bzw. Einzahlung, Schlüssel 7) stehen als eigene Vorgänge im Export. Die steuerliche Einordnung ist noch nicht vom Steuerberater bestätigt.",einzelBelege);
     if(nurSummen)befund("warnung","NUR-ALS-SUMME","Wechselgeld-Einlagen und Gutschein-Verkäufe stehen nur als Summe im Tagesabschluss der Kasse, nicht als einzelner Vorgang. Sie fehlen im Export.",nurSummen);
     if(zaehler.ohneNr)befund("warnung","BON-NR","Bons ohne Zahl in der Bon-Nummer (BON_NR bleibt leer).",zaehler.ohneNr);
     if(gewaehlt.length){

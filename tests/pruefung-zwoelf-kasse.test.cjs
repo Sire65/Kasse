@@ -94,7 +94,7 @@ const SEITEN = ['pos', 'schulung/pos'];
     pr(`${seite}: keine Skriptfehler (K3)`, js.length === 0, js.slice(0, 2).join(' | '));
   });
   // K4
-  for (const d of SEITEN) pr(`${d}: K4 Kennung KC-GELDABLAGE-BESCHAEDIGT, Gutschein-Modul 0.3.2`, H.lies(d + '/app.js').includes('KC-GELDABLAGE-BESCHAEDIGT') && H.lies(d + '/kc-gutschein.js').includes('KC-GELDABLAGE-BESCHAEDIGT') && [d + '/index.html', d + '/service-worker.js'].every((x) => H.lies(x).includes('kc-gutschein.js?build=0.3.3')));
+  for (const d of SEITEN) pr(`${d}: K4 Kennung KC-GELDABLAGE-BESCHAEDIGT, Gutschein-Modul 0.3.2`, H.lies(d + '/app.js').includes('KC-GELDABLAGE-BESCHAEDIGT') && H.lies(d + '/kc-gutschein.js').includes('KC-GELDABLAGE-BESCHAEDIGT') && [d + '/index.html', d + '/service-worker.js'].every((x) => H.lies(x).includes('kc-gutschein.js?build=0.4.0')));
   for (const [schluessel, wert, wort] of [['kc_tip_records', '[{"amount":5.5', 'Trinkgeld'], ['kc_vouchers_v1', '{}', 'Gutscheine'], ['kc_vouchers_v1', '"text"', 'Gutscheine'], ['kc_closings', '{kaputt', 'Tagesabschlüsse'], ['kc_cash_movements', '7', 'Wechselgeld']]) {
     await H.mitKasse(['pos'], async (p, seite, js) => {
       const r = await p.evaluate(([k]) => { const m = document.getElementById('messageDialog'); const offen = !!(m && m.open), text = document.getElementById('messageText').textContent; document.querySelectorAll('dialog[open]').forEach((d) => d.close());

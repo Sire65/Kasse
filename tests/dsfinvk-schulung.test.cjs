@@ -32,7 +32,7 @@ const server = http.createServer((q, r) => { const p = path.join(W, decodeURICom
           return { ansicht: document.querySelector('.view.active')?.dataset.viewPanel, version: KCDsfinvkExport.VERSION, name: KCDsfinvkExport.dateiname({ unternehmen: { name: 'KC' }, von: '2026-12-01', bis: '2026-12-02' }),
             hinweis: !!document.querySelector('#kcDsfBericht .kc-dsf-schulung'), dateien: e ? e.dateien.length : -1, quelle: e?.bericht?.quelle || '' };
         });
-        pr(`${seite}: Ansicht „Finanzamt-Export“ öffnet, Modul 1.2.3`, r.ansicht === 'dsfinvk' && r.version === '1.2.3', JSON.stringify(r));
+        pr(`${seite}: Ansicht „Finanzamt-Export“ öffnet, Modul 1.3.0`, r.ansicht === 'dsfinvk' && r.version === '1.3.0', JSON.stringify(r));
         if (schulung) {
           // Die regelmäßigen Abfragen im Hintergrund laufen weiter und können in die Prüfung fallen - der Export selbst darf keinen neuen Weg abfragen.
           const weg = (u) => new URL(u).pathname, hintergrund = new Set(dienst.slice(0, vorPruefung).map(weg)), neu = dienst.slice(vorPruefung).map(weg);

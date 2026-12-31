@@ -4904,6 +4904,7 @@ function applyCashPayload(text,source="unknown",{weiteresGeld=false}={}){
     importedAt:new Date().toISOString()
   });
   speichern("kc_cash_movements",movements);
+  setTimeout(()=>window.KCEinzelbuchung?.pruefen?.(),100);   // KC-KASSE-EINZELBUCHUNG (H7, r205)
 
   kcNachtragSchritt(`Wechselgeld-Kennung ${key}`,()=>{const jetzt=safeArray("kc_cash_used_transfers");if(!jetzt.includes(key)){jetzt.push(key);localStorage.setItem("kc_cash_used_transfers",JSON.stringify(jetzt))}});
 
@@ -5298,7 +5299,7 @@ function createClosing(opts={}){
   try{cashCount=window.KCClosingCountUI?.buildPayload?.({registerId:state.master.registerId,businessDate,closingId})||null}
   catch(err){letzterAbschlussFehler=err.message||String(err);setSystemHint(letzterAbschlussFehler,"warn");return null}
   if(cashCount)cashCount.checksum=checksumObject(cashCount);
-  const payload={format:"KC_CASH_CLOSING",version:4,closingId,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,businessDate,createdAt,periodStart:s.startAt,periodEnd:bisZeit||createdAt,cashIn:s.cashIn,cashSales:s.cashSales,cashTips:s.cashTips,cashOut:s.cashOut,expectedCash:s.expectedCash,voucherSalesCash:s.voucherSalesCash,voucherRedeemed:s.voucherRedeemed,...(window.KCMwstCore?{mwst:(({saetze,ohneSteuersatz,brutto,netto,steuer})=>({saetze,ohneSteuersatz,brutto,netto,steuer}))(window.KCMwstCore.bons(s.tx))}:{}),staffTotal:s.staffTotal,staffCount:s.staffCount,helperTotal:s.helperTotal,helperCount:s.helperCount,helperBreakdown:s.helperBreakdown,accountSales:s.accountSales,accountBreakdown:s.accountBreakdown,totalSales:s.totalSales,transactionCount:s.tx.length,receiptExpected:s.receiptExpected,firstTransactionId:s.tx[0]?.transactionId||null,lastTransactionId:s.tx[s.tx.length-1]?.transactionId||null,note:el("closingNote").value.trim(),cashCount};
+  const payload={format:"KC_CASH_CLOSING",version:4,closingId,registerId:state.master.registerId,registerName:state.master.registerName,operator:state.master.operatorName,businessDate,createdAt,periodStart:s.startAt,periodEnd:bisZeit||createdAt,cashIn:s.cashIn,cashSales:s.cashSales,cashTips:s.cashTips,cashOut:s.cashOut,expectedCash:s.expectedCash,voucherSalesCash:s.voucherSalesCash,voucherRedeemed:s.voucherRedeemed,...(window.KCEinzelbuchung?.fuerAbschluss?.(s)||{}),...(window.KCMwstCore?{mwst:(({saetze,ohneSteuersatz,brutto,netto,steuer})=>({saetze,ohneSteuersatz,brutto,netto,steuer}))(window.KCMwstCore.bons(s.tx))}:{}),staffTotal:s.staffTotal,staffCount:s.staffCount,helperTotal:s.helperTotal,helperCount:s.helperCount,helperBreakdown:s.helperBreakdown,accountSales:s.accountSales,accountBreakdown:s.accountBreakdown,totalSales:s.totalSales,transactionCount:s.tx.length,receiptExpected:s.receiptExpected,firstTransactionId:s.tx[0]?.transactionId||null,lastTransactionId:s.tx[s.tx.length-1]?.transactionId||null,note:el("closingNote").value.trim(),cashCount};
   if(businessDate!==heute){payload.closedOn=heute;payload.businessDateSource="markttag-wahl"}
   // KC-KASSE-ABSCHLUSS-PRUEFUNG: nur bei Auffälligkeiten zusätzlich vermerkt (sonst Feld für Feld wie bisher)
   if(bisZeit)payload.bisMarkttagwechsel=true;

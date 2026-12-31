@@ -1,6 +1,6 @@
 # Kurzkonzepte H7 und M19 (r196, 27.12.2026)
 
-Status 28.12.2026: **M19 ist gebaut (r197, `R197_AENDERUNGEN.md`).** H7 ist ein Vorschlag und wartet auf den Steuerberater.
+Status 28.12.2026: **M19 ist gebaut (r197, `R197_AENDERUNGEN.md`).** **H7 ist gebaut (r205, `R205_AENDERUNGEN.md`)**, Betreiber 31.12.2026: vor der Antwort des Steuerberaters bauen, die Einordnung bleibt sichtbar offen.
 
 ## H7: Gutscheinverkauf und Wechselgeld-Einlage als eigene Buchung
 
@@ -16,7 +16,9 @@ Status 28.12.2026: **M19 ist gebaut (r197, `R197_AENDERUNGEN.md`).** H7 ist ein 
 
 **Zu klären**
 1. Steuerberater: Sind die Gutscheine Mehrzweckgutscheine (so rechnet der Export die Einlösung heute)? Welche Art bekommt die Wechselgeld-Einlage?
-2. Betreiber: Soll der Kunde beim Gutscheinkauf einen Beleg bekommen?
+2. Betreiber: Soll der Kunde beim Gutscheinkauf einen Beleg bekommen? → Ja, immer (31.12.2026).
+
+**Abweichung vom Vorschlag:** Der Abschluss nennt die Anzahl statt der Kennungen, sonst wird der Abschluss-QR-Code zu groß.
 
 ## M19: Lückenlose Protokolle
 
@@ -39,4 +41,4 @@ Status 28.12.2026: **M19 ist gebaut (r197, `R197_AENDERUNGEN.md`).** H7 ist ein 
 
 ## Reihenfolge
 
-M19 ist erledigt. H7 folgt nach der Antwort des Steuerberaters.
+M19 und H7 sind gebaut. Offen ist Frage 1 (Steuerberater).
