@@ -10,6 +10,7 @@ Ausweis scannen, auch vor dem ersten Artikel. Die Kasse zeigt die Ausweisnummer 
 Scannen desselben Ausweises überschreibt eine manuelle Änderung nicht. Der Bon erhält eine
 Gesamtrabattzeile mit der Ausweisnummer. Abschluss, Bon-Abbruch, Trainingswechsel und
 Trainingsreset löschen den Rabatt. Beim Parken gehört er zum geparkten Bon.
+Hat der Bon schon Positionsrabatt, fragt die Kasse vor dem Wechseln nach (r206, `R206_AENDERUNGEN.md`).
 
 ## Ausweisliste
 

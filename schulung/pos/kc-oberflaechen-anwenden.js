@@ -21,7 +21,7 @@
  */
 'use strict';
 (function (global) {
-  const VERSION = '0.9.29'; // r186: verbundene geparkte Bons nach Betriebsart getrennt; r152 (PRUEFUNG_FUENF M10): verworfener geparkter Bon über kcKettenProtokoll
+  const VERSION = '0.9.30'; // r186: verbundene geparkte Bons nach Betriebsart getrennt; r152 (PRUEFUNG_FUENF M10): verworfener geparkter Bon über kcKettenProtokoll
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 
@@ -527,6 +527,7 @@
     }
     st.cart = anhaengen ? st.cart.concat(e.cart) : e.cart;
     if (!anhaengen && e.discount) st.discount = e.discount;
+    try { if (rabattArtBereinigen()) rabattHinweis = true; } catch (e2) { /* egal */ } // KC-KASSE-EINE-RABATTART (r206)
     if (!st.cart.length) { /* nichts */ } else if (!st.cartStartedAt) st.cartStartedAt = e.zeit;
     parkMarkiert.delete(id); // r143 (M2): aus der Liste ausgetragen ist er schon (oben, mit Pruefung)
     neuZeichnen(); parkSeite(false);
@@ -645,6 +646,7 @@
     const rab = teil.map((e) => JSON.stringify(e.discount || {}));
     let rabattHinweis = false;
     if (!anhaengen) { if (rab.every((r) => r === rab[0])) { if (teil[0].discount) st.discount = teil[0].discount; } else { try { resetDiscount(); } catch (e) { /* egal */ } rabattHinweis = true; } }
+    try { if (rabattArtBereinigen()) rabattHinweis = true; } catch (e) { /* egal */ } // KC-KASSE-EINE-RABATTART (r206)
     if (st.cart.length && !st.cartStartedAt) st.cartStartedAt = teil.map((e) => e.zeit).sort()[0];
     parkMarkiert.clear();
     neuZeichnen(); parkSeite(false);
