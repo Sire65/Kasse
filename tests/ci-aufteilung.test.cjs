@@ -14,5 +14,13 @@ pr('jeder Test der Laufliste ist als Datei vorhanden', laeufe.filter((t) => !fs.
 pr('jeder Test aus den paths-Listen wird auch ausgeführt', [...new Set(listen.flat())].filter((t) => !laeufe.includes(t)));
 pr('jeder Job hat eine Zeitgrenze von höchstens 30 Minuten', jobs.filter((j) => !(Number((j.match(/timeout-minutes: (\d+)/) || [])[1]) <= 30)).map((j) => j.trim().split(':')[0]));
 pr('jeder Job reserviert zuerst die festen Test-Ports (KC-TEST-PORTS)', jobs.filter((j) => !/\n    steps:\n\s+- name: [^\n]*KC-TEST-PORTS[^\n]*\n\s+run: sudo sysctl -w net\.ipv4\.ip_local_reserved_ports=47000-47999\n/.test(j)).map((j) => j.trim().split(':')[0]));
+// Auch die übrigen Abläufe: PR #306 war rot, weil die Port-Sperre im SuperGAU-Audit fehlte (Port 47500 belegt).
+const ABLAEUFE = path.join(W, '.github', 'workflows');
+const ohneSperre = fs.readdirSync(ABLAEUFE).filter((d) => d.endsWith('.yml')).filter((d) => {
+  const y = fs.readFileSync(path.join(ABLAEUFE, d), 'utf8');
+  const dateien = [...new Set(y.match(/tests\/[\w-]+\.test\.cjs|scripts\/[\w-]+\.mjs/g) || [])].filter((t) => fs.existsSync(path.join(W, t)));
+  return dateien.some((t) => /\b47\d{3}\b/.test(fs.readFileSync(path.join(W, t), 'utf8'))) && !y.includes('ip_local_reserved_ports=47000-47999');
+});
+pr('jeder Ablauf mit festen Test-Ports reserviert sie (KC-TEST-PORTS)', ohneSperre);
 console.log(f ? `\n${f} von ${n} Prüfungen FEHLGESCHLAGEN` : `\nALLES OK (${n} Prüfungen, ${laeufe.length} Tests in ${jobs.length} Jobs)`);
 process.exit(f ? 1 : 0);

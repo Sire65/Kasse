@@ -39,6 +39,9 @@ jobs:
   transfer-regression:
     runs-on: ubuntu-latest
     steps:
+      - name: Feste Test-Ports reservieren (KC-TEST-PORTS)
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-47999
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false

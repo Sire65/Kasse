@@ -44,6 +44,9 @@ jobs:
   tagesabschluss-tuev:
     runs-on: ubuntu-24.04  # fest: ubuntu-latest (26.04) hat die Schriftpakete fuer "playwright install --with-deps" nicht
     steps:
+      - name: Feste Test-Ports reservieren (KC-TEST-PORTS)
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=47000-47999
+
       - name: Kasse auschecken
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
