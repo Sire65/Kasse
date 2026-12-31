@@ -141,7 +141,7 @@ async function manager(b, bons, bild) {
   await m.evaluate(() => { window.managerUnlocked = true; document.body.classList.remove('manager-locked'); document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.getElementById('kcKasseninfoOverlay')?.remove(); });
   await m.evaluate(() => document.querySelector('[data-view="dashboard"]')?.click()); await m.waitForTimeout(300);
   const reiter = await m.evaluate(() => [...document.querySelectorAll('[data-view-panel="dashboard"] .kc-dashboard-tabs button')].map((x) => x.textContent));
-  pr('PC-Manager: Reiter „📋 Verkaufstafel“ steht hinter den vorhandenen Dashboard-Reitern', reiter.join('|') === 'Übersicht|Umsatz- und Kundenanalyse|Mengen und Bestand|📋 Verkaufstafel', reiter.join('|'));
+  pr('PC-Manager: Reiter „📋 Verkaufstafel“ steht hinter den vorhandenen Dashboard-Reitern, danach der Warengruppen-Wechsel', reiter.join('|') === 'Übersicht|Umsatz- und Kundenanalyse|Mengen und Bestand|📋 Verkaufstafel|⏱️ Warengruppen-Wechsel', reiter.join('|'));
   const vorOeffnen = await m.evaluate(() => window.KCVerkaufstafel._zustand.vollstaendig);
   pr('PC-Manager: vor dem Öffnen holt die Tafel nichts (nur wenn der Reiter offen ist)', vorOeffnen === false);
   await m.click('[data-kc-dashboard="verkaufstafel"]'); await m.waitForTimeout(1500);

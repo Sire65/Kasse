@@ -1669,6 +1669,16 @@ class ManagerCompanion {
         res.end(JSON.stringify({ abgefragtUm: new Date().toISOString(), ...st.lesen({ seit: url.searchParams.get('seit'), limit: url.searchParams.get('limit') }) }));
         return;
       }
+      // KC-PCM-WECHSEL-ANALYSE: einzelne Wechsel der Warengruppe (nur technische Werte), ?seit= wie bei /kassen-statistik.
+      if (req.method === 'GET' && url.pathname === '/kassen-wechsel') {
+        if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
+        const st = this._statistik();
+        if (!st) { res.writeHead(503, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: 'keine_datenbank' })); return; }
+        st.tick(Date.now(), { erzwingen: true });
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ abgefragtUm: new Date().toISOString(), ...st.lesenWechsel({ seit: url.searchParams.get('seit'), limit: url.searchParams.get('limit') }) }));
+        return;
+      }
       if (req.method === 'GET' && url.pathname === '/verbindungsqualitaet') {
         if (req.headers.origin) res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
         const limit = Math.min(1000, Math.max(1, parseInt(url.searchParams.get('limit'), 10) || 300));

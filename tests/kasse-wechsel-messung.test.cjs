@@ -5,7 +5,7 @@
 //     dunkler Bildschirm zählen nicht; nimm() gibt einmal heraus; Fehler brechen nichts.
 //  2. Mini-PC: Summe je Fenster, alte Kasse ohne g bleibt „unbekannt“ (null, nie 0), Stand-Brücke bekommt die Felder.
 //  3. Migration: zwei Spalten, nur kc_stand_statistik_melden ersetzt, Rechte wie vorher, coalesce.
-//  4. Einbau: Kasse, Schulung, Rechner laden 1.1.0; app.js unverändert genutzt.
+//  4. Einbau: Kasse, Schulung, Rechner laden 1.2.0; app.js unverändert genutzt.
 //  5. Echte Kasse im Browser: Gruppenknopf antippen -> gezählt, Dauer gemessen, Kasse wechselt wie bisher.
 const fs = require('fs');
 const path = require('path');
@@ -48,7 +48,7 @@ function tablet(opt = {}) {
   {
     const t = tablet();
     const M = t.w.KCHaengerMessung;
-    p('Tablet: Fassung 1.1.0, hört nur zu (Klick in der Einfangphase)', M && M.version === '1.1.0' && (t.lauscher.click || []).length === 1 && t.lauscher.click[0].einfang === true);
+    p('Tablet: Fassung 1.2.0, hört nur zu (Klick: Anfang in der Einfangphase, 1.2.0 auch am Ende)', M && M.version === '1.2.0' && (t.lauscher.click || []).length === 2 && t.lauscher.click[0].einfang === true && t.lauscher.click[1].einfang === false);
     let r = M.nimm();
     p('Tablet: ohne Wechsel -> 0 Wechsel (gemessen, nicht unbekannt)', r && r.g === 0 && r.gMax === null, JSON.stringify(r));
     t.tippe(t.knopf(false), 120); t.tippe(t.knopf(false), 1850); t.tippe(t.knopf(false), 60);
@@ -83,7 +83,7 @@ function tablet(opt = {}) {
     try { wirft.tippe({ get tagName() { throw new Error('kaputt'); } }, 10); } catch (e) { geworfen = e; }
     p('Tablet: Fehler in der Messung bricht den Klick nicht ab', geworfen === null && wirft.w.KCHaengerMessung.nimm().g === 0);
     const src = lies('pos/kc-haenger-messung.js').replace(/\/\/.*$/gm, '');
-    p('Tablet: nur Zahlen – keine Gruppe, Beträge, Bons, Artikel, Namen', !/state\.|cart|operator|betrag|amount|items|dataset|textContent|innerText|\.title/i.test(src));
+    p('Tablet: nur Technik (ab 1.2.0 mit Name der Warengruppe) – keine Beträge, Bons, Artikel, Namen', !/state\.|cart|operator|betrag|amount|items|dataset|textContent|innerText|\.title/i.test(src));
     p('Tablet: Klick wird nur beobachtet (kein preventDefault / stopPropagation)', !/preventDefault|stopPropagation|stopImmediatePropagation/.test(src));
     p('Tablet: alter Browser – kein ?. / ?? / => / let/const im Ablauf', !/\?\.|\?\?|=>|\blet\b|\bconst\b/.test(src));
   }
@@ -160,11 +160,11 @@ function tablet(opt = {}) {
   // ---------- 4. Einbau ----------
   for (const d of ['pos', 'schulung/pos']) {
     const html = lies(d + '/index.html'), sw = lies(d + '/service-worker.js');
-    p(`${d}: Seite und Zwischenspeicher laden kc-haenger-messung.js 1.1.0 (atomar, kein 1.0.0 mehr)`, html.includes('kc-haenger-messung.js?build=1.1.0') && sw.includes('"./kc-haenger-messung.js?build=1.1.0"') && !html.includes('kc-haenger-messung.js?build=1.0.0') && !sw.includes('kc-haenger-messung.js?build=1.0.0'));
+    p(`${d}: Seite und Zwischenspeicher laden kc-haenger-messung.js 1.2.0 (atomar, kein 1.0.0 mehr)`, html.includes('kc-haenger-messung.js?build=1.2.0') && sw.includes('"./kc-haenger-messung.js?build=1.2.0"') && !html.includes('kc-haenger-messung.js?build=1.0.0') && !sw.includes('kc-haenger-messung.js?build=1.0.0'));
     p(`${d}: app.js – Gruppenknöpfe liegen direkt in #categories, gewählte Gruppe trägt „active“`, /el\("categories"\)\.innerHTML=categories\(\)\.map/.test(lies(d + '/app.js')) && /<button class="\$\{c===state\.activeCategory\?"active":""\}" data-cat=/.test(lies(d + '/app.js')));
   }
   p('Schulung: identische Fassung', lies('pos/kc-haenger-messung.js') === lies('schulung/pos/kc-haenger-messung.js'));
-  p('Rechner neu gebaut (1.1.0)', lies('rechner/index.html').includes('kc-haenger-messung.js?build=1.1.0') && lies('rechner/service-worker.js').includes('kc-haenger-messung.js?build=1.1.0'));
+  p('Rechner neu gebaut (1.2.0)', lies('rechner/index.html').includes('kc-haenger-messung.js?build=1.2.0') && lies('rechner/service-worker.js').includes('kc-haenger-messung.js?build=1.2.0'));
   p('Lebenszeichen reicht die Zahlen unverändert durch (kein Umbau am Sender nötig)', /tempo: nimmTempo\(\)/.test(lies('pos/kc-sync-live-event.js')) && /KCHaengerMessung\?\.nimm\?\.\(\) \|\| undefined/.test(lies('pos/kc-sync-live-event.js')));
 
   // ---------- 5. Echte Kasse im Browser ----------
@@ -190,7 +190,7 @@ function tablet(opt = {}) {
         const tippen = (t) => (touch ? s.touchscreen.tap(t.x, t.y) : s.mouse.click(t.x, t.y));
         const werte = () => s.evaluate(() => { const w = window.KCHaengerMessung._werte(); return { g: w.g, gMax: w.gMax }; });
         const aktiv = () => s.evaluate(() => document.querySelector('#categories button.active')?.dataset.cat || null);
-        p(`${wie}: Messung 1.1.0 geladen`, await s.evaluate(() => window.KCHaengerMessung?.version) === '1.1.0');
+        p(`${wie}: Messung 1.2.0 geladen`, await s.evaluate(() => window.KCHaengerMessung?.version) === '1.2.0');
         const vorher = await werte();
         const ziel = await mitte('andere');
         if (!ziel) { p(`${wie}: zweite Warengruppe vorhanden`, false); await ctx.close(); continue; }

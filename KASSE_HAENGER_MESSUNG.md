@@ -44,6 +44,8 @@ Keine Bons, Beträge, Artikel oder Namen. `null` = unbekannt (Kasse oder Mini-PC
 - **Anzeige (r171, KC-PCM-STATISTIK-BEDIENTEMPO und KC-KASSE-WECHSEL-ANZEIGE):** PC-Manager → Live-Monitor → 📈 Statistik → „Bedienung am Tablet“. Je Kasse Anzahl und längster Wert für Wechsel, Hänger und Bon-Speicherung, dazu Uhrzeit des längsten Wechsels, Messdauer und die Zeiten mit langsamer Bedienung. Ohne Messung steht „unbekannt“, nie 0, und fehlt sie ganz, ein roter Hinweis. Zu Hause braucht es die Migration `20261222_kc_kassen_statistik_tempo_lesen.sql`. Tests: `tests/kasse-statistik-bedientempo.test.cjs`, `tests/kasse-wechsel-anzeige.test.cjs`. Die Club-App zeigt die Werte noch nicht.
 - **Test:** `tests/kasse-wechsel-messung.test.cjs` (in „Kassen-Marktbetrieb“), mit echter Kasse im Browser (Finger und Maus, Kasse und Schulung).
 
+- **Seit 1.2.0 (r202):** zusätzlich jeder einzelne Wechsel mit Abschnitten, Bildern und Name der Warengruppe, siehe `WARENGRUPPEN_WECHSEL_ANALYSE.md`. `g` / `gMax` bleiben unverändert.
+
 ### Definition of Done
 - [x] Messung an der Quelle (bestehendes Mess-Skript erweitert, kein zweiter Weg)
 - [x] Tests grün, bestehende Hänger-/Statistik-Tests unverändert grün
