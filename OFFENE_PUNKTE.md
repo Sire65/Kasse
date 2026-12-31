@@ -1,6 +1,6 @@
 # Offene Punkte – Kasse und PC-Manager
 
-**Stand: 31.12.2026, Programmstand in diesem Repo: r203** (`0.31.3.6-r203-pruefung-21`, noch nicht eingespielt; r202 mit PR #298, r201 mit PR #296 und r200 mit PR #295 eingespielt; r199 mit PR #294 eingespielt; r198 mit PR #292 eingespielt; r197 mit PR #291 eingespielt; r196 mit PR #290 eingespielt; r195 mit PR #289 eingespielt; r194 mit PR #288 eingespielt; r193 mit PR #287 eingespielt; r192 mit PR #286 eingespielt; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
+**Stand: 31.12.2026, Programmstand in diesem Repo: r203** (`0.31.3.6-r203-pruefung-21`, mit PR #299 eingespielt; r202 mit PR #298, r201 mit PR #296 und r200 mit PR #295 eingespielt; r199 mit PR #294 eingespielt; r198 mit PR #292 eingespielt; r197 mit PR #291 eingespielt; r196 mit PR #290 eingespielt; r195 mit PR #289 eingespielt; r194 mit PR #288 eingespielt; r193 mit PR #287 eingespielt; r192 mit PR #286 eingespielt; r191 mit PR #285 eingespielt; r190 mit PR #283 eingespielt; r189 mit PR #282 eingespielt; r187 und r188 mit PR #280 eingespielt; r186 mit PR #279 eingespielt; r185 mit PR #278, r184 mit PR #277, r183 mit PR #276, r182 mit PR #275, r181 mit PR #274 und r180 mit PR #273 eingespielt; r179 mit PR #271, r178 mit PR #270 und r177 mit PR #269 eingespielt; r176 mit PR #268, r175 mit PR #267; r173 mit PR #265 und r174 mit PR #266 eingespielt; PR #260 (r169) ist in r171 enthalten und kann geschlossen werden). Grundlage: Durchsicht der Chats seit 08.12. und Prüfung des Programms.
 
 **Regel für jeden Chat:** Am Anfang hier nachsehen. Am Ende erledigte Punkte abhaken (mit Build und PR), neue eintragen und den Stand oben anpassen.
 Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederdaten eintragen.
@@ -121,7 +121,7 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r202 eingespielt (PR #298, 31.12.), Migration `20261231_kc_kassen_wechsel.sql` in Supabase eingespielt und nachgeprüft
 - [ ] Am Markttag ansehen (r202): Werte im neuen Register, Kasse fühlt sich unverändert an
 - [x] r203: 3 Korrekturen aus der einundzwanzigsten Prüfung (Stand-Wechsel zu Hause, Kopfzeile des PC-Managers zu breit, Knopf „Verbindungen prüfen“ verschwand), mit Dauertest. Einzelheiten: `PRUEFUNG_EINUNDZWANZIG.md`
-- [ ] r203 einspielen
+- [x] r203 eingespielt (PR #299, 31.12.)
 - [ ] Am Stand-PC ansehen (r203): Der Knopf „Verbindungen prüfen“ oben bleibt stehen
 - [ ] Am Stand-Tablet ansehen (r199): Lupe mit mehr als fünf Artikeln – Schrift aus normalem Abstand lesbar, Liste rollt mit dem Finger
 

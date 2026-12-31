@@ -13,7 +13,7 @@ Dieses Repo ist öffentlich: keine Namen, Schlüssel, Beträge oder Mitgliederda
 | Register „Warengruppen-Wechsel“ mit eigener Rechnung verglichen | 6.216 Werte, 60 zufällige Filter | richtig |
 | PC-Manager bei 900 bis 1920 px | Dashboard-Register und Kopfzeile | Funde 2 und 3 |
 | Vereinsdatenbank, nur gelesen | Migration von r202, Zugriffsschutz der Tabellen | Migration ist eingespielt, keine Tabelle ohne Zugriffsschutz |
-| Alle Dauertests, Stand r203 | 398 Testdateien, auch die drei mit Test-Datenbank | siehe „Dauertests“ |
+| Alle Dauertests, Stand r203 | 398 Testdateien, auch die drei mit Test-Datenbank | alle grün; zwei zuerst rot (alte Versionsnummer im Test, Paketliste noch nicht erneuert), berichtigt und wiederholt |
 
 ## Funde und Korrekturen
 
