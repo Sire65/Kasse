@@ -107,6 +107,14 @@
     } catch (e) { letzterFehler = e.message; }
   }
 
+  // Kurz nach dem Anmelden kam bis zu 20 Sekunden lang „kein Stand“ (503), obwohl es nur einen gibt: jetzt gleich auswählen.
+  // Höchstens alle 5 Sekunden nachfragen, gleichzeitige Abrufe warten auf dieselbe Antwort.
+  let auswahlLauf = null, auswahlZeit = 0;
+  function standAuswahlNachholen() {
+    if (!auswahlLauf || Date.now() - auswahlZeit > 5000) { auswahlZeit = Date.now(); auswahlLauf = standAuswaehlenFallsNoetig(); }
+    return auswahlLauf;
+  }
+
   // ---------- lesen: Spiegel ----------
   // Zwischenspeicher je Stand+Pfad: { zeit, versprechen }. Der Stand erneuert den Spiegel höchstens
   // alle 30 s - öfter nachzufragen bringt nichts Neues, kostet aber je Aufruf eine Supabase-Abfrage.
@@ -274,6 +282,7 @@
     const pfad = m[2] || '/', query = (m[3] || '').slice(1);
     const methode = String((optionen && optionen.method) || (eingabe && eingabe.method) || 'GET').toUpperCase();
     if (!angemeldet()) return jsonAntwort(401, { error: 'fernmodus_nicht_angemeldet', hinweis: 'Zu Hause bitte im PC-Manager bei Supabase anmelden.' });
+    if (!gewaehlterStand()) await standAuswahlNachholen();
     if (!gewaehlterStand()) return jsonAntwort(503, { error: 'fernmodus_kein_stand', hinweis: 'Unten rechts den Stand auswählen.' });
     try {
       if (methode === 'OPTIONS') return new Response(null, { status: 204 });
@@ -426,7 +435,7 @@
     el.style.bottom = sichtbar ? (hinweis.offsetHeight + 14 + 10) + 'px' : '12px';
   }
   if (global.document && global.document.addEventListener) global.document.addEventListener('kc-hinweis-unten-rechts', bannerPlatz);
-  function dauer(sek) { return sek < 120 ? `${sek} s` : sek < 7200 ? `${Math.round(sek / 60)} min` : `${Math.round(sek / 3600)} h`; }
+  function dauer(sek) { return sek < 120 ? `${sek} s` : sek < 7200 ? `${Math.round(sek / 60)} min` : sek < 172800 ? `${Math.round(sek / 3600)} h` : `${Math.floor(sek / 86400)} Tagen`; }
 
   // ---------- Signale der direkten Leitung (kc-direkte-leitung-manager.js ruft das auf) ----------
   // Sichtbare Seite: Live-Monitor höchstens alle 5 s auf Signal (ein voller Stand meldet alle 5 s). Verborgene Seite:
