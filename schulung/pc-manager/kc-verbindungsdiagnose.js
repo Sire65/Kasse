@@ -132,6 +132,55 @@
     }
   }
 
+  // Zeitangaben für Menschen: „vor 3 s“, „vor 12 Min.“, „vor 13 Tagen“ statt „vor 1129934 s“.
+  function vor(sek) {
+    const s = Math.max(0, Math.round(sek));
+    if (s < 120) return `vor ${s} s`;
+    if (s < 7200) return `vor ${Math.round(s / 60)} Min.`;
+    if (s < 172800) return `vor ${Math.round(s / 3600)} Std.`;
+    return `vor ${Math.floor(s / 86400)} Tagen`;
+  }
+  const zeitpunkt = (sek) => new Date(Date.now() - sek * 1000).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+
+  // ------------------------------------------------------------------ zu Hause (KC-DIAGNOSE-ZUHAUSE)
+  // Zu Hause gibt es keinen Manager-Dienst und kein schwarzes Fenster mit Kassen: der Fernmodus (kc-fernmodus.js) liest,
+  // was der Stand zuletzt in die Datenbank gemeldet hat. Die Zeilen sagen deshalb, WIE ALT das ist - nie „in Ordnung“ für
+  // alte Werte - und nennen nur, was man zu Hause wirklich tun kann.
+  const STAND_FRISCH_SEK = 90, STAND_ALT_SEK = 600;
+  async function pruefeStandVonZuhause() {
+    const grund = { titel: 'Stand', erklaerung: 'Was der Stand-PC zuletzt über das Internet gemeldet hat.', art: 'internet', nichtMessbar: true };
+    const zeile = (schluessel, wort, ...zusatzzeilen) => ({ ...grund, ms: null, ueberschrieben: { schluessel, wort }, zusatzzeilen });
+    let a, d = null;
+    try { a = await fetch(`${DIENST}/kassen-verbindungen`, { cache: 'no-store' }); d = await a.json().catch(() => null); }
+    catch (e) {
+      return { zeile: zeile('schlimm', 'nicht abrufbar', 'Die Datenbank im Internet antwortet nicht.', '→ Internet an diesem Rechner prüfen, dann „Alles neu messen“.', `Wortlaut: ${e.message}`), daten: null };
+    }
+    if (a.status === 401) return { zeile: zeile('warnung', 'nicht angemeldet', '→ Oben im PC-Manager auf „Supabase“ tippen und anmelden. Danach erscheinen die Werte vom Stand.'), daten: null };
+    if (d && d.error === 'fernmodus_kein_stand') return { zeile: zeile('warnung', 'kein Stand ausgewählt', '→ Unten rechts im grünen oder gelben Feld den Stand auswählen, dann „Alles neu messen“.'), daten: null };
+    if (d && d.error === 'stand_hat_noch_nichts_gemeldet') return { zeile: zeile('warnung', 'noch nichts gemeldet', 'Der Stand-PC hat noch nie Werte hochgeladen.', '→ Am Stand-PC nachsehen, ob er als Stand angemeldet ist.'), daten: null };
+    if (!a.ok) return { zeile: zeile('schlimm', 'nicht abrufbar', (d && d.hinweis) || 'Die Werte vom Stand ließen sich nicht lesen.', `Wortlaut: HTTP ${a.status}`), daten: null };
+    const sek = d && d.fernmodus ? d.fernmodus.sekundenSeitMeldung : null;
+    if (sek === null || sek === undefined) return { zeile: zeile('unklar', 'Alter unbekannt', 'Wann der Stand sich zuletzt gemeldet hat, ist nicht bekannt.'), daten: d, sek: null };
+    const wann = `Zuletzt gemeldet: ${zeitpunkt(sek)} (${vor(sek)})`;
+    if (sek < STAND_FRISCH_SEK) return { zeile: zeile('gut', 'online', wann), daten: d, sek };
+    if (sek < STAND_ALT_SEK) return { zeile: zeile('warnung', 'meldet sich verzögert', wann, 'Meist nur eine kurze Lücke im Internet am Stand.'), daten: d, sek };
+    return { zeile: zeile('warnung', 'offline', wann,
+      'Der Stand-PC ist aus oder hat kein Internet. Außerhalb der Marktzeiten ist das normal. Alle Werte vom Stand sind so alt.',
+      '→ Für neue Werte den Stand-PC einschalten und sein Internet prüfen. Hier zu Hause ist nichts zu tun.'), daten: d, sek };
+  }
+  function kasseVonZuhause(register, verbindung, stand) {
+    const kopf = { titel: register.name || register.id, erklaerung: 'Von zu Hause ist nur zu sehen, was der Stand zuletzt gemeldet hat.', art: 'lokal', ms: null, nichtMessbar: true };
+    const zeile = (schluessel, wort, ...zusatzzeilen) => ({ ...kopf, ueberschrieben: { schluessel, wort }, zusatzzeilen });
+    if (!stand.daten) return zeile('unklar', 'unbekannt', 'Zuerst die Zeile „Stand“ oben klären.');
+    if (!verbindung) return zeile('unklar', 'nicht gemeldet', 'Der Stand kennt diese Kasse nicht.');
+    const sek = verbindung.zuletztGemeldetVorSek, nie = sek === null || sek === undefined;
+    const wann = nie ? 'Seit dem letzten Start am Stand hat sich diese Kasse nicht gemeldet.' : `Zuletzt gemeldet: ${zeitpunkt(sek)} (${vor(sek)})`;
+    if (!verbindung.gekoppelt) return zeile('schlimm', 'nicht gekoppelt', wann, '→ Am Stand-PC die Kasse neu koppeln.');
+    if (stand.sek === null || stand.sek >= STAND_ALT_SEK) return zeile('unklar', 'derzeit unbekannt', wann, 'Der Stand ist offline. Ob die Kasse gerade läuft, ist von hier nicht zu sehen.');
+    if (!nie && sek < STAND_FRISCH_SEK + stand.sek) return zeile('gut', 'online', wann);
+    return zeile('unklar', 'meldet sich nicht', wann, 'Das Tablet ist aus oder hat kein WLAN. Ist gerade kein Betrieb, ist das normal.');
+  }
+
   // ------------------------------------------------------------------ die einzelnen Prüfungen
 
   async function pruefeManagerDienst(kassenDatei) {
@@ -180,7 +229,7 @@
     };
   }
 
-  async function pruefeWebserver() {
+  async function pruefeWebserver(zuhause) {
     // Bewusst eine Datei, die neben dieser hier liegt und garantiert vorhanden ist - eine
     // Pruefung, die an einem fehlenden Manifest scheitert, misst den Webserver nicht, sondern
     // das Manifest.
@@ -194,6 +243,7 @@
       erklaerung: `Liefert Kasse und Manager aus (${global.location ? global.location.host : ''}). `
         + 'Ist er langsam, ruckelt die Bedienung überall.',
       art: 'lokal', ...r,
+      ...(zuhause ? { titel: 'PC-Manager auf diesem Rechner', erklaerung: 'Das Programm hier zu Hause. Mit dem Stand hat diese Zeile nichts zu tun.' } : {}),
     };
   }
 
@@ -228,7 +278,7 @@
       if (verbindung.gekoppeltSeit) zeilen.push(`Gekoppelt seit ${new Date(verbindung.gekoppeltSeit).toLocaleString('de-DE')}`);
       zeilen.push(verbindung.zuletztGemeldetVorSek === null || verbindung.zuletztGemeldetVorSek === undefined
         ? 'Noch keine Meldung von dieser Kasse'
-        : `Letzte Meldung vor ${verbindung.zuletztGemeldetVorSek} s`);
+        : `Letzte Meldung ${vor(verbindung.zuletztGemeldetVorSek)}`);
     } else if (dienstErreichbar === false) {
       ueberschrieben = { schluessel: 'unklar', wort: 'Kopplung unbekannt' };
       // WICHTIG: "steht nicht in der Liste" waere hier gelogen - es gibt gerade gar keine Liste.
@@ -248,7 +298,7 @@
     };
   }
 
-  async function pruefeZentraleDatenbank() {
+  async function pruefeZentraleDatenbank(zuhause) {
     const url = global.KC_SUPABASE_URL || 'https://ptblnpiroqftcvlsrhac.supabase.co';
     const key = global.KC_SUPABASE_ANON_KEY || 'sb_publishable_SqXIeGN-clcZ4gjmpLdSww_4DLfyy24';
     const r = await miss('db', async () => {
@@ -272,6 +322,8 @@
         + 'Kassieren, Bons und Abschlüsse laufen ohne sie.',
       art: 'internet', ...r,
       harmlosWennWeg: true,
+      ...(zuhause ? { erklaerung: 'Der gemeinsame Datenbestand im Internet. Zu Hause kommen alle Werte vom Stand von hier.', harmlosWennWeg: false,
+        fehler: r.fehler && { ...r.fehler, tun: 'Internet an diesem Rechner prüfen. Am Stand wird davon unabhängig weiter kassiert.' } } : {}),
     };
   }
 
@@ -306,12 +358,27 @@
     return [];
   }
 
-  let letzterBericht = [];
+  let letzterBericht = [], letzterKopf = '';
 
   async function pruefeAlles(nurZeile) {
     const bereich = document.getElementById('kcdiagListe');
     if (!bereich) return;
     if (!nurZeile) bereich.innerHTML = '<div class="kcdiag-laeuft">Wird gemessen …</div>';
+
+    // KC-DIAGNOSE-ZUHAUSE: eigene Zeilen, eigene Sätze
+    const fern = global.KCFernmodus;
+    if (fern && await fern.bestimmeModus() === 'fern') {
+      const stand = await pruefeStandVonZuhause();
+      const liste = new Map(((stand.daten && stand.daten.kassen) || []).map((k) => [String(k.kasse).toLowerCase(), k]));
+      const name = fern.gewaehlterStand() && fern.gewaehlterStand().name;
+      if (name) stand.zeile.titel = `Stand „${name}“`;
+      letzterKopf = '🏠 Dieser PC-Manager läuft zu Hause. Er zeigt, was der Stand zuletzt gemeldet hat.';
+      letzterBericht = [stand.zeile, ...leseKassen().filter((x) => x.active !== false).map((r) => kasseVonZuhause(r, liste.get(String(r.id).toLowerCase()), stand)),
+        await pruefeZentraleDatenbank(true), await pruefeWebserver(true), await pruefeOertlicherSpeicher()];
+      zeichne(letzterBericht);
+      return;
+    }
+    letzterKopf = '';
 
     // Kopplungsliste einmal holen - sie speist die Kassenzeilen.
     let kopplung = null;
@@ -358,11 +425,11 @@
   function zeichne(zeilen) {
     const bereich = document.getElementById('kcdiagListe');
     if (!bereich) return;
-    bereich.innerHTML = zeilen.map((z) => {
+    bereich.innerHTML = (letzterKopf ? `<div class="kcdiag-zuhause">${escape(letzterKopf)}</div>` : '') + zeilen.map((z) => {
       let schluessel = z.fehler ? 'schlimm' : (z.nichtMessbar ? 'unklar' : bewerte(z.ms, z.art));
       if (z.fehler && z.harmlosWennWeg) schluessel = 'warnung';
       let wort = z.fehler ? (z.harmlosWennWeg ? 'nicht erreichbar' : 'gestört')
-        : (z.nichtMessbar ? 'nicht messbar' : ZUSTAND[schluessel].wort);
+        : (z.nichtMessbar ? 'nicht messbar' : schluessel === 'schlimm' ? 'sehr langsam' : ZUSTAND[schluessel].wort); // geantwortet hat er ja
       // Eine Kopplungsauskunft schlaegt die reine Antwortzeit - siehe pruefeKasse.
       if (z.ueberschrieben && !z.fehler) { schluessel = z.ueberschrieben.schluessel; wort = z.ueberschrieben.wort; }
       const zu = ZUSTAND[schluessel];
@@ -386,9 +453,9 @@
   function escape(s) { return String(s == null ? '' : s).replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])); }
 
   function berichtAlsText() {
-    const kopf = [`KC MarktKasse - Verbindungsbericht`, new Date().toLocaleString('de-DE'), ''];
+    const kopf = [`KC MarktKasse - Verbindungsbericht`, new Date().toLocaleString('de-DE'), ...(letzterKopf ? [letzterKopf] : []), ''];
     const zeilen = letzterBericht.map((z) => {
-      const teile = [`${z.titel}: ${z.fehler ? 'GESTOERT' : (z.nichtMessbar ? 'nicht messbar' : (z.ms + ' ms'))}`];
+      const teile = [`${z.titel}: ${z.fehler ? 'GESTOERT' : (z.nichtMessbar ? ((z.ueberschrieben && z.ueberschrieben.wort) || 'nicht messbar') : (z.ms + ' ms'))}`];
       (z.zusatzzeilen || []).forEach((t) => teile.push('  ' + t));
       if (z.fehler) { teile.push('  ' + z.fehler.text); teile.push('  -> ' + z.fehler.tun); teile.push('  (' + z.fehler.roh + ')'); }
       return teile.join('\n');
@@ -410,6 +477,7 @@
       .kcdiag-knopfleiste button{padding:10px 16px;border-radius:8px;border:1px solid #c9d2dc;background:#fff;font-weight:700;font-size:.9rem}
       .kcdiag-knopfleiste button.haupt{background:#166534;color:#fff;border-color:#166534}
       #kcdiagListe{padding:6px 22px 18px;max-height:56vh;overflow:auto}
+      .kcdiag-zuhause{margin:12px 0 4px;padding:10px 12px;border-radius:8px;background:#eaf2fb;color:#17324a;font-weight:700;font-size:.9rem}
       .kcdiag-laeuft{padding:24px 0;color:#5b6572}
       .kcdiag-zeile{padding:14px 0;border-bottom:1px solid #eef2f6}
       .kcdiag-zeile:last-child{border-bottom:none}
