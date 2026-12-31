@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="kc-geraete-info.css?build=1.2.0">
 <link rel="stylesheet" href="kc-kassen-statistik.css?build=1.0.0">
 <link rel="stylesheet" href="kc-verkaufstafel.css?build=1.0.0">
+<link rel="stylesheet" href="kc-wechsel-analyse.css?build=1.0.0">
 <link rel="stylesheet" href="manager-import-progress-core.css">
 </head>
 <body>
@@ -1280,7 +1281,7 @@
 
 <!-- KS-04: muss als ERSTES Skript laden - verlängert den Kanal zum Manager-Dienst zu Hause über Supabase -->
 <script src="kc-lokaler-dienst-kopf.js?build=1.0.0"></script>
-<script src="kc-fernmodus.js?build=1.0.7"></script>
+<script src="kc-fernmodus.js?build=1.0.8"></script>
 <script src="vendor/qrcode-generator.js"></script>
 <!-- Ein QR-Zeichner fuer die ganze Suite (siehe shared/kc-qr.js). -->
 <script src="../shared/kc-qr.js?build=0.1.0"></script>
@@ -1356,6 +1357,8 @@
 <!-- KASSE-STATISTIK Stufe 4: Reiter „📈 Statistik“ im Live-Monitor, Darstellung wie Club-App (shared/kc-kassen-statistik.js) -->
 <script src="../shared/kc-kassen-statistik.js?build=1.3.0"></script>
 <script src="kc-kassen-statistik-manager.js?build=1.0.0"></script>
+<!-- KC-PCM-WECHSEL-ANALYSE: Dashboard-Reiter „⏱️ Warengruppen-Wechsel“ -->
+<script src="kc-wechsel-analyse.js?build=1.0.0"></script>
 <script src="kc-verbindungsdiagnose.js"></script>
 <script src="kc-stand-bruecke-manager.js?build=1.3.2"></script>
 <script src="kc-feierabend-manager.js?build=1.0.0"></script>

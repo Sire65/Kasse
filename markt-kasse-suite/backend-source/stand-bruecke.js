@@ -489,6 +489,7 @@ class StandBruecke {
     await this._kassenQrMelden(z);
     this._nochAktuell(nr);
     await this._statistikMelden(z, merk);
+    await this._wechselMelden(z, merk);
     this.zustand.letzterErfolg = new Date().toISOString();
     return { ok: true, mehr: zeilen.length === 300 || ausgefuehrt > 0 };
   }
@@ -539,6 +540,29 @@ class StandBruecke {
       // Fehlt die Funktion (Migration noch nicht eingespielt): erst nach einer Stunde wieder versuchen. Sonst naechste Runde.
       if (e && e.status === 404) this._statistikZuletzt = Date.now() + 55 * 60 * 1000;
       else this._statistikZuletzt = 0;
+    }
+  }
+
+  // KC-PCM-WECHSEL-ANALYSE (31.12.2026): einzelne Wechsel der Warengruppe nach Hause, gleicher Takt, eigener Merker wechselBis und
+  // eigene Funktion - geht hier etwas schief, laeuft die Statistik oben unveraendert weiter.
+  async _wechselMelden(z, merk) {
+    if (Date.now() - (this._wechselZuletzt || 0) < FUENF_MINUTEN) return;
+    let st = null;
+    try { st = this.manager && typeof this.manager._statistik === 'function' ? this.manager._statistik() : null; } catch (e) { st = null; }
+    if (!st || typeof st.lesenWechsel !== 'function') return;
+    this._wechselZuletzt = Date.now();
+    try {
+      for (let runde = 0; runde < 5; runde++) {
+        const d = st.lesenWechsel({ seit: merk.wechselBis || null, limit: 1000 });
+        if (!d.wechsel.length) break;
+        await this._rpc(z, 'kc_stand_wechsel_melden', { p_stand: z.standId, p_geheimnis: z.geheimnis, p_wechsel: d.wechsel });
+        merk.wechselBis = d.bis;
+        schreibeAtomar(this.merkDatei, JSON.stringify(merk));
+        if (d.vollstaendig) break;
+      }
+    } catch (e) {
+      if (e && e.status === 404) this._wechselZuletzt = Date.now() + 55 * 60 * 1000; // Migration fehlt noch
+      else this._wechselZuletzt = 0;
     }
   }
 }

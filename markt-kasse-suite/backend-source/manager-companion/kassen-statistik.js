@@ -56,6 +56,29 @@ function gueltigesTempo(t) {
 }
 const TEMPO_SPALTEN = ['haenger_anzahl', 'haenger_ms_max', 'speichern_anzahl', 'speichern_ms_max', 'wechsel_anzahl', 'wechsel_ms_max'];
 
+// KC-PCM-WECHSEL-ANALYSE (31.12.2026): tempo.w = { jetzt: Tablet-Uhr, l: [[Zeit, Warengruppe, Kacheln, Warten, Rechnen, Zeichnen, Bilder,
+// vorher, unvollständig], …] } - die einzelnen Wechsel, damit der PC-Manager zeigen kann, WARUM einer lange dauerte. Eigene Tabelle
+// kassen_wechsel (beim ersten Gebrauch angelegt, 90 Tage). Jeder Wechsel kommt mehrfach an (das Tablet wiederholt ihn, falls ein
+// Lebenszeichen verloren geht) - Schlüssel ist Kasse + Zeit auf der Tablet-Uhr, die erste Meldung gilt. Dazu die Länge der
+// Warteschlange (queueDepth aus dem Lebenszeichen). Nur Technik und der Name der Warengruppe: keine Bons, Beträge, Artikel, Namen.
+const WECHSEL_VORHER = new Set(['bon', 'wach', 'start']);
+const WECHSEL_JE_MELDUNG = 40, WECHSEL_WARTEND = 500, WECHSEL_ALT_MS = 15 * 60 * 1000, SCHLANGE_GILT_MS = 90 * 1000, UHR_TOLERANZ_MS = 60 * 1000;
+function gueltigeWechsel(w, empfangenMs) {
+  if (!w || typeof w !== 'object' || !Array.isArray(w.l) || typeof w.jetzt !== 'number' || !Number.isFinite(w.jetzt)) return [];
+  const versatz = empfangenMs - w.jetzt, falsch = Math.abs(versatz) > UHR_TOLERANZ_MS; // Tablet-Uhr geht falsch: auf die Mini-PC-Uhr umrechnen
+  const aus = [];
+  for (const z of w.l.slice(0, WECHSEL_JE_MELDUNG)) {
+    if (!Array.isArray(z) || typeof z[0] !== 'number' || !Number.isFinite(z[0])) continue;
+    const alter = w.jetzt - z[0];
+    if (alter < -1000 || alter > WECHSEL_ALT_MS) continue;
+    const [warten, rechnen, zeichnen, bilder] = [z[3], z[4], z[5], z[6]].map((v) => gueltigeZahl(v, TEMPO_HOECHSTENS_MS));
+    if (warten === null || rechnen === null || zeichnen === null) continue;
+    aus.push({ kennung: Math.round(z[0]), zeitMs: Math.round(z[0] + (falsch ? versatz : 0)), gruppe: typeof z[1] === 'string' && z[1] ? z[1].slice(0, 40) : null,
+      artikel: gueltigeZahl(z[2], 1000), warten, rechnen, zeichnen, bilder, vorher: WECHSEL_VORHER.has(z[7]) ? z[7] : null, unvollstaendig: z[8] ? 1 : 0 });
+  }
+  return aus;
+}
+
 const FENSTER_MS = 5 * 60 * 1000;
 const SCHREIBEN_ALLE_MS = 60 * 1000;
 const WEG_HOECHSTENS_MS = 30 * 60 * 1000;
@@ -100,6 +123,61 @@ class KassenStatistik {
     this._tempoSpalten = null;   // KC-KASSE-HAENGER-MESSUNG, wie _buchungsSpalte
     this._bonTabelle = null;     // KC-BON-EINMAL (r141), wie _buchungsSpalte
     this._bonAufgeraeumtMs = 0;
+    this._wechselTabelle = null; // KC-PCM-WECHSEL-ANALYSE, wie _buchungsSpalte
+    this._wechselNeu = new Map(); // `${registerId}|${kennung}` -> Wechsel, bis zum naechsten Schreiben (jede Minute)
+    this._schlange = new Map();   // registerId -> { n, ms }
+  }
+
+  _wechselBereit() {
+    if (this._wechselTabelle !== null || !this.db) return !!this._wechselTabelle;
+    try {
+      this.db.exec(`CREATE TABLE IF NOT EXISTS kassen_wechsel (register_id TEXT NOT NULL, kennung INTEGER NOT NULL, zeit TEXT NOT NULL, tag TEXT NOT NULL,
+        gruppe TEXT, artikel INTEGER, warten_ms INTEGER NOT NULL, rechnen_ms INTEGER NOT NULL, zeichnen_ms INTEGER NOT NULL, bilder_ms INTEGER,
+        unvollstaendig INTEGER NOT NULL DEFAULT 0, vorher TEXT, warteschlange INTEGER, geaendert_um TEXT NOT NULL, PRIMARY KEY (register_id, kennung))`);
+      this.db.exec('CREATE INDEX IF NOT EXISTS kassen_wechsel_geaendert ON kassen_wechsel (geaendert_um)');
+      this._wechselTabelle = true;
+    } catch (e) { this._wechselTabelle = false; }
+    return this._wechselTabelle;
+  }
+
+  _wechselMerken(registerId, payload, zeitMs) {
+    try {
+      const q = gueltigeZahl(payload && payload.queueDepth, 100000);
+      if (q !== null) this._schlange.set(registerId, { n: q, ms: zeitMs });
+      const s = this._schlange.get(registerId), schlange = s && zeitMs - s.ms <= SCHLANGE_GILT_MS ? s.n : null;
+      for (const w of gueltigeWechsel(payload && payload.tempo && payload.tempo.w, zeitMs)) {
+        const k = `${registerId}|${w.kennung}`;
+        if (!this._wechselNeu.has(k) && this._wechselNeu.size < WECHSEL_WARTEND) this._wechselNeu.set(k, { registerId, ...w, schlange });
+      }
+    } catch (e) { /* nachrangig */ }
+  }
+
+  _wechselSchreiben(jetztIso) {
+    if (!this._wechselNeu.size || !this._wechselBereit()) return;
+    const neu = [...this._wechselNeu.values()];
+    try {
+      const sql = this.db.prepare(`INSERT OR IGNORE INTO kassen_wechsel (register_id, kennung, zeit, tag, gruppe, artikel, warten_ms, rechnen_ms, zeichnen_ms, bilder_ms,
+        unvollstaendig, vorher, warteschlange, geaendert_um) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+      this.db.exec('BEGIN');
+      try {
+        for (const w of neu) sql.run(w.registerId, w.kennung, new Date(w.zeitMs).toISOString(), tagBerlin(w.zeitMs), w.gruppe, w.artikel, w.warten, w.rechnen, w.zeichnen, w.bilder,
+          w.unvollstaendig, w.vorher, w.schlange, jetztIso);
+        this.db.exec('COMMIT');
+        this._wechselNeu.clear();
+      } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+    } catch (e) { /* nachrangig: bleibt gemerkt, naechste Minute wieder (Obergrenze WECHSEL_WARTEND) */ }
+  }
+
+  // Fuer PC-Manager (GET /kassen-wechsel) und Stand-Bruecke: nur Neues seit `seit`, nie mitten in einem Zeitstempel abgeschnitten (wie lesen()).
+  lesenWechsel({ seit = null, limit = 2000 } = {}) {
+    const lim = Math.min(5000, Math.max(1, Number(limit) || 2000)), ab = typeof seit === 'string' && seit ? seit : '';
+    if (!this._wechselBereit()) return { wechsel: [], bis: ab || null, vollstaendig: true };
+    const S = `SELECT register_id AS kasse, kennung, zeit, tag, gruppe, artikel, warten_ms AS wartenMs, rechnen_ms AS rechnenMs, zeichnen_ms AS zeichnenMs,
+      bilder_ms AS bilderMs, unvollstaendig, vorher, warteschlange, geaendert_um AS geaendertUm FROM kassen_wechsel`;
+    let l = this.db.prepare(`${S} WHERE geaendert_um > ? ORDER BY geaendert_um, register_id, kennung LIMIT ?`).all(ab, lim);
+    const voll = l.length >= lim, bis = l.length ? l[l.length - 1].geaendertUm : ab || null;
+    if (voll) l = l.filter((z) => z.geaendertUm !== bis).concat(this.db.prepare(`${S} WHERE geaendert_um = ? ORDER BY register_id, kennung`).all(bis));
+    return { wechsel: l, bis, vollstaendig: !voll };
   }
 
   // KC-BON-EINMAL (r141, Paket F7): Kam die Bestaetigung eines Bons nicht bei der Kasse an, reicht sie ihn nach - im
@@ -205,6 +283,7 @@ class KassenStatistik {
     else neu = 'verbunden';
     if (type === 'heartbeat') {
       f.lebenszeichen++;
+      this._wechselMerken(registerId, payload, zeitMs);
       const ms = gueltigeAntwortMs(payload && payload.antwortMs);
       if (ms !== null) { f.antworten.push(ms); f.antwortMax = f.antwortMax === null ? ms : Math.max(f.antwortMax, ms); }
       const tp = gueltigesTempo(payload && payload.tempo);
@@ -309,6 +388,7 @@ class KassenStatistik {
       if (abgeschlossen && f.alsAbgeschlossen && !f.geaendert) this.fenster.delete(schluessel);
     }
     for (const t of tage) { const [id, tag] = t.split('|'); this._tagZusammenfassen(id, tag, jetztIso); }
+    this._wechselSchreiben(jetztIso);
     return n;
   }
 
@@ -370,8 +450,9 @@ class KassenStatistik {
 
   aufraeumen(tage = AUFBEWAHRUNG_FENSTER_TAGE, zeitMs = this.jetzt()) {
     const grenze = new Date(zeitMs - tage * 24 * 3600 * 1000).toISOString();
+    if (this._wechselBereit()) this.db.prepare('DELETE FROM kassen_wechsel WHERE zeit < ?').run(grenze);
     return this.db.prepare('DELETE FROM kassen_statistik_fenster WHERE fenster_start < ?').run(grenze).changes;
   }
 }
 
-module.exports = { KassenStatistik, gueltigesTempo, FENSTER_MS, WEG_HOECHSTENS_MS, STANDBY_HOECHSTENS_MS, AUFBEWAHRUNG_FENSTER_TAGE, median, istBuchung, bonZeitMs };
+module.exports = { KassenStatistik, gueltigesTempo, gueltigeWechsel, FENSTER_MS, WEG_HOECHSTENS_MS, STANDBY_HOECHSTENS_MS, AUFBEWAHRUNG_FENSTER_TAGE, median, istBuchung, bonZeitMs };

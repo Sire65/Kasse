@@ -198,6 +198,20 @@
     return jsonAntwort(200, { ...rest, fernmodus: { sekundenAlt, sekundenSeitMeldung, zuletztHochgeladen, standName: stand.name || null } });
   }
 
+  // KC-PCM-WECHSEL-ANALYSE: einzelne Wechsel der Warengruppe, gleiche Regeln wie statistikLesen (Fehler nie als leere Liste).
+  async function wechselLesen(query) {
+    const stand = gewaehlterStand(), q = new URLSearchParams(query || '');
+    let r;
+    try { r = await rpc('kc_stand_wechsel', { p_stand: stand.standId, p_seit: q.get('seit') || null, p_limit: Math.min(5000, Math.max(1, parseInt(q.get('limit'), 10) || 5000)) }); }
+    catch (e) {
+      const fehlt = /could not find the function|schema cache|kc_stand_wechsel/i.test(e.message || '');
+      return jsonAntwort(503, { error: fehlt ? 'wechsel_fehlt_in_supabase' : 'wechsel_nicht_lesbar',
+        hinweis: fehlt ? 'Einzelne Wechsel zu Hause noch nicht eingerichtet (Supabase-Migration kc_stand_wechsel fehlt)' : `Wechsel aus Supabase nicht lesbar (${e.message})` });
+    }
+    if (!r || !Array.isArray(r.wechsel)) return jsonAntwort(503, { error: 'wechsel_nicht_lesbar', hinweis: 'Wechsel aus Supabase nicht lesbar (leere Antwort)' });
+    return jsonAntwort(200, r);
+  }
+
   // ---------- senden: Auftrag ----------
   async function auftragSenden(pfad, koerper) {
     let daten = {};
@@ -257,6 +271,7 @@
     try {
       if (methode === 'OPTIONS') return new Response(null, { status: 204 });
       if (methode === 'GET' && pfad === STATISTIK) return await statistikLesen(query);
+      if (methode === 'GET' && pfad === '/kassen-wechsel') return await wechselLesen(query);
       if ((methode === 'GET' || methode === 'HEAD') && SPIEGEL.includes(pfad)) return await spiegelLesen(pfad, query);
       if (methode === 'POST' && AUFTRAG.includes(pfad)) return await auftragSenden(pfad, optionen && optionen.body);
       return jsonAntwort(503, { error: 'nur_am_stand', hinweis: 'Diese Funktion gibt es nur direkt am Stand-PC.' });
