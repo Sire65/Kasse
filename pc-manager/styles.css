@@ -786,3 +786,5 @@ tr:has(.tc-teilnahme select option[value="nein"]:checked){background:#fffbeb}
 .umsatz-zusammensetzung tr.offen td{color:#8a5a00;background:#fff7e0}
 /* KC-ARTIKELSEITE-BREITE (r195): Reiter und Knöpfe brechen um, statt die Seite breiter als das Fenster zu machen. */
 .article-editor .tabs{flex-wrap:wrap}.article-editor .form-grid>*{min-width:0}
+/* KC-PCM-KOPFZEILE-BREITE (r203): Mit Lämpchen und „Verbindungen prüfen“ war die Kopfzeile bis etwa 1340 px breiter als das Fenster (Schulung bis etwa 1580 px). Passt nicht alles in eine Zeile, bricht sie um; ab 1600 px unverändert. */
+@media(max-width:1599px){.header{height:auto;min-height:84px;padding:6px 24px}.header-meta{flex-wrap:wrap;justify-content:flex-end;min-width:0;gap:4px 24px}}

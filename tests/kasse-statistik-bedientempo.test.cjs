@@ -29,9 +29,9 @@ const p = (name, bed, info = '') => { if (bed) { ok++; console.log('OK      ' + 
 
     // ---------- 1. Modul: Felder, Summen, Anzeige ----------
     let S = neu();
-    p('Modul Build 1.3.0, Kasse und Schulung gleich', S.version === '1.3.0' && lies('shared/kc-kassen-statistik.js') === lies('schulung/shared/kc-kassen-statistik.js'));
+    p('Modul Build 1.3.1, Kasse und Schulung gleich', S.version === '1.3.1' && lies('shared/kc-kassen-statistik.js') === lies('schulung/shared/kc-kassen-statistik.js'));
     for (const d of ['pc-manager/index.html', 'schulung/pc-manager/index.html'])
-      p(`${d} lädt das Modul 1.3.0`, lies(d).includes('../shared/kc-kassen-statistik.js?build=1.3.0') && !lies(d).includes('kc-kassen-statistik.js?build=1.1.0'));
+      p(`${d} lädt das Modul 1.3.1`, lies(d).includes('../shared/kc-kassen-statistik.js?build=1.3.1') && !lies(d).includes('kc-kassen-statistik.js?build=1.1.0'));
     const x = S.ausDienst(fen('KASSE-01', '2026-12-22T14:00:00+00:00', { wechselAnzahl: 7, wechselMaxMs: 420, haengerAnzahl: 0, haengerMaxMs: null, speichernAnzahl: 3, speichernMaxMs: 90 }));
     p('ausDienst übernimmt die sechs Felder', x.wechsel_anzahl === 7 && x.wechsel_ms_max === 420 && x.haenger_anzahl === 0 && x.haenger_ms_max === null && x.speichern_anzahl === 3 && x.speichern_ms_max === 90);
     const leer = S.ausDienst(fen('KASSE-01', '2026-12-22T14:00:00+00:00'));

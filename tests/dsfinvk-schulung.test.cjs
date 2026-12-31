@@ -34,7 +34,9 @@ const server = http.createServer((q, r) => { const p = path.join(W, decodeURICom
         });
         pr(`${seite}: Ansicht „Finanzamt-Export“ öffnet, Modul 1.2.3`, r.ansicht === 'dsfinvk' && r.version === '1.2.3', JSON.stringify(r));
         if (schulung) {
-          pr(`${seite}: fragt den Manager-Dienst nie (keine echten Verkäufe)`, dienst.length === vorPruefung && !dienst.some((u) => /verkaeufe-abholen/.test(u)), dienst.join(' '));
+          // Die regelmäßigen Abfragen im Hintergrund laufen weiter und können in die Prüfung fallen - der Export selbst darf keinen neuen Weg abfragen.
+          const weg = (u) => new URL(u).pathname, hintergrund = new Set(dienst.slice(0, vorPruefung).map(weg)), neu = dienst.slice(vorPruefung).map(weg);
+          pr(`${seite}: fragt den Manager-Dienst nie (keine echten Verkäufe)`, neu.every((w) => hintergrund.has(w)) && !dienst.some((u) => /verkaeufe-abholen/.test(u)), dienst.join(' '));
           pr(`${seite}: Dateiname beginnt mit SCHULUNG_`, /^SCHULUNG_DSFinV-K_KC_/.test(r.name), r.name);
           pr(`${seite}: Hinweis „SCHULUNG – nicht für das Finanzamt“ über der Prüfung`, r.hinweis);
           if (r.dateien > 0) {

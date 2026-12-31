@@ -65,6 +65,7 @@
       if (ev.target.matches('[data-ksdatum]') && /^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { tag = ev.target.value; zeichnen(); }
     });
     takt = setInterval(() => { if (sichtbar()) laden(); }, TAKT_MS);
+    global.addEventListener('kc-stand-gewechselt', () => { if (sichtbar()) laden(); });
     document.addEventListener('visibilitychange', () => { if (sichtbar() && Date.now() - stat.zustand.geholt > TAKT_MS) laden(); });
     return true;
   }
@@ -76,5 +77,5 @@
     einhaengen();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  global.KCKassenStatistikManager = { version: '1.0.0', reiterWechseln: (r) => reiterWechseln(r), laden };
+  global.KCKassenStatistikManager = { version: '1.0.1', reiterWechseln: (r) => reiterWechseln(r), laden };
 })(window);
