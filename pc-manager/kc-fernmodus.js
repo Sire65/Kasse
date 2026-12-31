@@ -59,7 +59,14 @@
 
   const jsonAntwort = (status, daten) => new Response(JSON.stringify(daten), { status, headers: { 'Content-Type': 'application/json' } });
   function gewaehlterStand() { try { return JSON.parse(localStorage.getItem(STAND_KEY) || 'null'); } catch (e) { return null; } }
-  function waehleStand(s) { try { localStorage.setItem(STAND_KEY, JSON.stringify(s)); } catch (e) { /* */ } modusZeit = 0; zeichneBanner(); }
+  function waehleStand(s) {
+    try { localStorage.setItem(STAND_KEY, JSON.stringify(s)); } catch (e) { /* */ }
+    modusZeit = 0; zeichneBanner();
+    if (global.dispatchEvent && global.Event) global.dispatchEvent(new global.Event('kc-stand-gewechselt'));
+  }
+  // KC-FERNMODUS-QUELLE: woher die Werte gerade kommen. Wer Werte sammelt (?seit=), beginnt bei einer anderen Quelle von vorn.
+  // Leer, solange es noch nicht feststeht.
+  function quelle() { return modus === 'lokal' ? 'lokal' : modus === 'fern' ? `fern:${gewaehlterStand()?.standId || ''}` : ''; }
   function angemeldet() { return !!(global.KCSupabase && global.KCSupabase.istAngemeldet && global.KCSupabase.istAngemeldet()); }
   async function rpc(name, args) {
     if (!global.KCSupabase || !global.KCSupabase.rufeFunktionAuf) throw new Error('supabase_modul_fehlt');
@@ -439,7 +446,7 @@
     global.document.addEventListener('visibilitychange', () => { if (!global.document.hidden && spiegelVeraltet) { spiegelVeraltet = false; spiegelLeeren(); } });
   }
 
-  global.KCFernmodus = { modus: () => modus, bestimmeModus, gewaehlterStand, waehleStand, standInfo: () => standInfo, signal,
+  global.KCFernmodus = { modus: () => modus, bestimmeModus, gewaehlterStand, waehleStand, quelle, standInfo: () => standInfo, signal,
     // Auftrag an den Stand ohne Umweg über fetch (z. B. Präsentation an den Fernseher)
     auftrag: (pfad, daten) => auftragMitDaten(pfad, daten) };
   bestimmeModus();

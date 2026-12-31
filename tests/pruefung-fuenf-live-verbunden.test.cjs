@@ -14,7 +14,7 @@ const lies = (f) => fs.readFileSync(path.join(W, f), 'utf8');
 console.log('— Quelltext und Einbindung —');
 const lm = lies('pc-manager/kc-live-monitor.js');
 pr('Schulung und PC-Manager gleich', lm === lies('schulung/pc-manager/kc-live-monitor.js'));
-pr('Version 0.9.1, in beiden Seiten eingebunden', lm.includes("version: '0.9.1'") && ['pc-manager', 'schulung/pc-manager'].every((d) => lies(d + '/index.html').includes('kc-live-monitor.js?build=0.9.1')));
+pr('Version 0.9.2, in beiden Seiten eingebunden', lm.includes("version: '0.9.2'") && ['pc-manager', 'schulung/pc-manager'].every((d) => lies(d + '/index.html').includes('kc-live-monitor.js?build=0.9.2')));
 pr('Bewertung über KCGeraeteLeiste.kasseZustand (kein zweiter Maßstab)', lm.includes('global.KCGeraeteLeiste?.kasseZustand?.({ dienst: true, fernmodus: kopplung.fernmodus, gekoppelt: true, lebenszeichen: lz })'));
 pr('Test läuft in der Kassen-Prüfung (CI)', lies('.github/workflows/kassen-marktbetrieb.yml').includes('node tests/pruefung-fuenf-live-verbunden.test.cjs'));
 

@@ -211,8 +211,8 @@ function kasseLaufen() {
         && lies('pc-manager/kc-kassen-statistik.css') === lies('schulung/pc-manager/kc-kassen-statistik.css'));
       for (const d of ['pc-manager', 'schulung/pc-manager']) {
         const h = lies(d + '/index.html');
-        const iLive = h.indexOf('<script src="kc-live-monitor.js'), iMod = h.indexOf('../shared/kc-kassen-statistik.js?build=1.3.0'), iMgr = h.indexOf('kc-kassen-statistik-manager.js?build=1.0.0');
-        p(`${d}: laedt Modul 1.3.0 und Reiter 1.0.0 nach dem Live-Monitor, Stil dazu`, iLive > 0 && iMod > iLive && iMgr > iMod && h.includes('kc-kassen-statistik.css?build=1.0.0'));
+        const iLive = h.indexOf('<script src="kc-live-monitor.js'), iMod = h.indexOf('../shared/kc-kassen-statistik.js?build=1.3.1'), iMgr = h.indexOf('kc-kassen-statistik-manager.js?build=1.0.1');
+        p(`${d}: laedt Modul 1.3.1 und Reiter 1.0.1 nach dem Live-Monitor, Stil dazu`, iLive > 0 && iMod > iLive && iMgr > iMod && h.includes('kc-kassen-statistik.css?build=1.0.0'));
       }
       p('Stufe 4: kc-live-monitor.js unveraendert (Reiter kommt von aussen)', !/kassen-statistik|KCKassenStatistik/.test(lies('pc-manager/kc-live-monitor.js')));
 
@@ -414,7 +414,7 @@ function kasseLaufen() {
         p('Am Stand (ohne fernmodus): Kopfzeile wie bisher „vom Mini-PC-Dienst“', /vom Mini-PC-Dienst · Stand/.test(S.html('2026-12-05')) && !/data-ksfern/.test(S.html('2026-12-05')));
       } finally { Date.now = echteJetzt; }
       p('Schulungs-Manager hat dasselbe Modul', lies('shared/kc-kassen-statistik.js') === lies('schulung/shared/kc-kassen-statistik.js'));
-      p('PC-Manager laedt Fernmodus 1.0.3', lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.8'));
+      p('PC-Manager laedt Fernmodus 1.0.9', lies('pc-manager/index.html').includes('kc-fernmodus.js?build=1.0.9'));
     }
 
     // ---------- 8. KICC-F-118 Auslastung: Buchungen je 5-Minuten-Fenster (12.12.2026, Wunsch Hansi nach dem 11.12.) ----------
@@ -510,7 +510,7 @@ function kasseLaufen() {
       fz.window = fz;
       vm.runInContext(lies('shared/kc-kassen-statistik.js'), vm.createContext(fz), { filename: 'kc-kassen-statistik.js' });
       const S = fz.KCKassenStatistik, C = club.k, M = S.kst, sw = S.SCHWELLEN;
-      p('Auslastung: Modul Build 1.3.0', S.version === '1.3.0');
+      p('Auslastung: Modul Build 1.3.1', S.version === '1.3.1');
       const d = (kasse, utc, x = {}) => ({ kasse, start: `2026-12-11T${utc}:00.000Z`, tag: '2026-12-11', lebenszeichen: 20, antwortTypischMs: 180, antwortMaxMs: 600, antwortAnzahl: 19,
         sekVerbunden: 300, sekStandby: 0, sekWeg: 0, abbrueche: 0, standbyWechsel: 0, akkuMin: 70, abgeschlossen: 1, geaendertUm: 'x', buchungen: 5, ...x });
       const dienst = [d('KASSE-01', '11:00', { antwortMaxMs: 90000, buchungen: 1 }), d('KASSE-02', '16:00', { antwortMaxMs: 105000, buchungen: 2 }),

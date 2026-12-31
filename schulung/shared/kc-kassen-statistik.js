@@ -265,7 +265,17 @@ function kstFazitHtml(fz) {
 
   // Zustand: alles, was der Dienst geliefert hat, nach Schlüssel. Danach nur noch Neues (?seit=<bis>).
   // fern: null am Stand; zu Hause { sekundenAlt, sekundenSeitMeldung, standName } der letzten Antwort (Fernmodus).
-  const Z = { fenster: new Map(), tage: new Map(), bis: null, geholt: 0, abgefragtUm: null, erreichbar: null, fehler: '', laedt: false, tag: '', fern: null };
+  const Z = { fenster: new Map(), tage: new Map(), bis: null, geholt: 0, abgefragtUm: null, erreichbar: null, fehler: '', laedt: false, tag: '', fern: null, quelle: '' };
+  // KC-FERNMODUS-QUELLE: Wählt man zu Hause einen anderen Stand, gehören die gesammelten Werte nicht mehr hierher -
+  // sonst stünden zwei Stände gemischt da und die älteren Werte des neuen kämen nie (?seit=).
+  function quellePruefen() {
+    const q = global.KCFernmodus?.quelle?.() || '';
+    if (!q || q === Z.quelle) return false;
+    const gewechselt = !!Z.quelle;
+    Z.quelle = q;
+    if (gewechselt) { Z.fenster.clear(); Z.tage.clear(); Object.assign(Z, { bis: null, geholt: 0, abgefragtUm: null, erreichbar: null, fehler: '', fern: null }); }
+    return gewechselt;
+  }
 
   // Liest den Dienst; blättert, solange er „nicht vollständig“ meldet. holen ist austauschbar (Test).
   async function laden(holen = global.fetch.bind(global)) {
@@ -273,6 +283,7 @@ function kstFazitHtml(fz) {
     Z.laedt = true;
     try {
       for (let seite = 0; seite < SEITEN_MAX; seite++) {
+        quellePruefen();
         const antwort = await holen(`${DIENST}/kassen-statistik?limit=5000${Z.bis ? `&seit=${encodeURIComponent(Z.bis)}` : ''}`,
           { cache: 'no-store', signal: global.AbortSignal?.timeout ? AbortSignal.timeout(8000) : undefined });
         if (!antwort.ok) {
@@ -281,6 +292,7 @@ function kstFazitHtml(fz) {
           throw Object.assign(new Error(antwort.status === 503 ? 'Datenbank des Mini-PC-Dienstes nicht bereit' : `Antwort ${antwort.status}`), { hinweis });
         }
         const d = await antwort.json();
+        if (quellePruefen()) continue; // Antwort gehört noch zum vorigen Stand
         Z.fern = d.fernmodus && typeof d.fernmodus === 'object' ? { ...d.fernmodus } : null;
         for (const f of d.fenster || []) Z.fenster.set(`${f.kasse}|${f.start}`, ausDienst(f));
         for (const t of d.tage || []) Z.tage.set(`${t.kasse}|${t.tag}`, ausDienst(t));
@@ -412,7 +424,7 @@ function kstFazitHtml(fz) {
   }
 
   global.KCKassenStatistik = {
-    version: '1.3.0', DIENST, SCHWELLEN, ausDienst, laden, html, tagesDaten, tagPlus, berlinTag, tempoSumme, tempoHtml, zustand: Z,
+    version: '1.3.1', DIENST, SCHWELLEN, ausDienst, laden, html, tagesDaten, tagPlus, berlinTag, tempoSumme, tempoHtml, zustand: Z,
     // für den Gleichheitstest
     kst: { kstSumme, kstAchse, kstLeisteSvg, kstAntwortSvg, kstAkkuSvg, kstBalkenHtml, kstTabelleHtml, kstTageHtml, kstVerfuegbar, kstAntwortStufe, kstMs, kstDauer,
       kstBuchMax, kstVielGrenze, kstLangsamHtml, kstFazit, kstFazitHtml },

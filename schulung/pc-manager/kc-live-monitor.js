@@ -407,7 +407,8 @@
     const existingIds = new Set([...container.children].map((c) => c.dataset.registerId));
     const wantedIds = new Set(all.map((r) => r.id));
     // Verwaiste Gruppen entfernen (Kasse wurde tatsächlich GELÖSCHT, nicht nur deaktiviert).
-    [...container.children].forEach((c) => { if (!wantedIds.has(c.dataset.registerId)) c.remove(); });
+    // KC-KOPFZEILE-KNOPF-BLEIBT: nur Kassen-Gruppen - der Knopf „Verbindungen prüfen“ liegt im selben Behälter und verschwand sonst alle paar Sekunden.
+    [...container.children].forEach((c) => { if (c.dataset.registerId && !wantedIds.has(c.dataset.registerId)) c.remove(); });
     all.forEach((r) => {
       let group = container.querySelector(`.kc-live-led-group[data-register-id="${cssEscape(r.id)}"]`);
       if (!group) {
@@ -416,7 +417,7 @@
         group.dataset.registerId = r.id;
         group.style.cursor = 'pointer';
         group.addEventListener('click', () => zeigeKasseninfo(r.id));
-        container.appendChild(group);
+        container.insertBefore(group, [...container.children].find((c) => !c.dataset.registerId) || null); // Knopf bleibt hinten
       }
       group.title = r.name || r.id;
       group.classList.toggle('kc-live-led-group-inactive', !r.active);
@@ -783,7 +784,7 @@
     return neueste;
   }
   global.KCLiveMonitor = {
-    version: '0.9.1',
+    version: '0.9.2',
     // KC-PCM-LIVE-LEDS: nur lesen - dieselben Daten, die auch die Kopfzeilen-LEDs benutzen
     zustand: () => ({ dienstErreichbar: kopplung.dienstErreichbar, kassen: kopplung.kassen, lebenszeichen: kopplung.lebenszeichen,
       fernmodus: kopplung.fernmodus, abgefragtUm: kopplung.abgefragtUm, perRegister, standGeraete, abschluesse, bargeld, wechselgeld }),

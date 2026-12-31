@@ -12,7 +12,7 @@
 // Regel 11: Was nicht gemessen wurde, heißt „unbekannt“, nie 0 und nie grün.
 (function (global) {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   const DIENST = 'http://127.0.0.1:47392';
   const TAKT_MS = 60000, SEITEN_MAX = 40, JE_SEITE = 20, PUNKTE_MAX = 2500, FENSTER_MIN = 5;
   const LANGSAM = 1000, SEHR_LANGSAM = 3000, SCHLANGE_VIEL = 20, ANTWORT_LANGSAM = 1000;
@@ -84,12 +84,22 @@
   }
 
   // ---------- Laden ----------
-  const Z = { wechsel: new Map(), bis: null, geholt: 0, fehler: '', laedt: false };
+  const Z = { wechsel: new Map(), bis: null, geholt: 0, fehler: '', laedt: false, quelle: '' };
+  // KC-FERNMODUS-QUELLE: anderer Stand gewählt -> von vorn, keine Werte zweier Stände mischen.
+  function quellePruefen() {
+    const q = global.KCFernmodus?.quelle?.() || '';
+    if (!q || q === Z.quelle) return false;
+    const gewechselt = !!Z.quelle;
+    Z.quelle = q;
+    if (gewechselt) { Z.wechsel.clear(); Object.assign(Z, { bis: null, geholt: 0, fehler: '' }); }
+    return gewechselt;
+  }
   async function laden(holen = global.fetch.bind(global)) {
     if (Z.laedt) return Z;
     Z.laedt = true;
     try {
       for (let seite = 0; seite < SEITEN_MAX; seite++) {
+        quellePruefen();
         const r = await holen(`${DIENST}/kassen-wechsel?limit=5000${Z.bis ? `&seit=${encodeURIComponent(Z.bis)}` : ''}`,
           { cache: 'no-store', signal: global.AbortSignal?.timeout ? AbortSignal.timeout(8000) : undefined });
         if (!r.ok) {
@@ -97,6 +107,7 @@
           throw Object.assign(new Error('antwort'), { hinweis: hinweis || (r.status === 404 ? 'Das Programm auf dem Mini-PC ist noch zu alt für einzelne Wechsel' : `Mini-PC-Dienst antwortet mit Fehler ${r.status}`) });
         }
         const d = await r.json();
+        if (quellePruefen()) continue; // Antwort gehört noch zum vorigen Stand
         if (!Array.isArray(d.wechsel)) throw Object.assign(new Error('leer'), { hinweis: 'Antwort des Mini-PC-Dienstes nicht lesbar' });
         for (const w of d.wechsel) Z.wechsel.set(`${w.kasse}|${w.kennung}`, w);
         const weiter = d.vollstaendig === false && d.bis && d.bis !== Z.bis;
@@ -281,6 +292,7 @@
       t.hidden = false; t.style.left = `${Math.min(global.innerWidth - 310, e.clientX + 14)}px`; t.style.top = `${e.clientY + 14}px`;
     });
     flaeche.addEventListener('mouseleave', () => { $('tip').hidden = true; });
+    global.addEventListener('kc-stand-gewechselt', () => { if (sichtbar()) auffrischen(); });
     document.addEventListener('visibilitychange', () => { if (sichtbar() && Date.now() - Z.geholt > TAKT_MS) auffrischen(); });
     return true;
   }
