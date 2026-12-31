@@ -18,9 +18,46 @@ const WURZEL = path.join(__dirname, '..');
 const BACKEND = path.join(WURZEL, 'markt-kasse-suite', 'backend-source');
 const lies = (p) => fs.readFileSync(path.join(WURZEL, p), 'utf8');
 let rot = 0;
-const p = (n, b, z = '') => { if (!b) rot++; console.log(`${b ? '  OK  ' : 'FEHLER'}  ${n}${z !== '' ? '   [' + z + ']' : ''}`); };
+const p = (n, b, z = '') => { if (!b) { rot++; notiere('TEST', 'FEHLER: ' + n); } console.log(`${b ? '  OK  ' : 'FEHLER'}  ${n}${z !== '' ? '   [' + z + ']' : ''}`); };
 const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 async function bis(fn, ms = 15000, takt = 250) { const ende = Date.now() + ms; let w; while (Date.now() < ende) { w = await fn(); if (w) return w; await warte(takt); } return w; }
+
+// ---------------- KC-TEST-AUSGABE-VERLAUF (31.12.2026) ----------------
+// Am 27.12. (PR #283) kam auf GitHub etwa 25 s nichts am Ausgabe-Tablet an, und im Protokoll stand nur „null“. Deshalb schreibt der
+// Test mit, wer wann was gefragt und welche Antwort er bekommen hat - ausgegeben wird das nur, wenn etwas rot ist. So lässt sich
+// unterscheiden: Tablet fragt nicht / Stand-PC antwortet langsam / Kassen-Dienst erreicht den Stand-PC nicht.
+// Das Repo ist öffentlich: keine Schlüssel, keine Bon-Inhalte - nur Aktion, Status, Dauer und Anzahl.
+const verlauf = [], START = Date.now();
+function notiere(wer, was, dauer = null) { verlauf.push({ t: Date.now() - START, wer, was, dauer }); }
+const ohneSchluessel = (z) => String(z).replace(/([?&#][\w-]+=)[^\s&"']+/g, '$1***').replace(/[A-Za-z0-9_+=-]{20,}/g, (w) => (/\d/.test(w) ? '***' : w)).slice(0, 200);
+function beobachte(seite, wer, pfad) {
+  const start = new Map();
+  const aktion = (q) => { let a = ''; try { a = q.postDataJSON().aktion || ''; } catch (e) { /* ohne Inhalt */ } return a || new URL(q.url()).pathname.split('/').pop(); };
+  seite.on('request', (q) => { if (q.url().includes(pfad)) start.set(q, Date.now()); });
+  const ende = (q, was) => { if (!start.has(q)) return; notiere(wer, `${aktion(q)} -> ${was}`, Date.now() - start.get(q)); start.delete(q); };
+  seite.on('requestfailed', (q) => ende(q, `keine Antwort (${(q.failure() || {}).errorText || 'unbekannt'})`));
+  seite.on('requestfinished', async (q) => {
+    if (!start.has(q)) return;
+    const dauer = Date.now() - start.get(q), a = aktion(q); start.delete(q);
+    let was = '?';
+    try { const r = await q.response(); was = String(r.status()); const j = await r.json().catch(() => null);
+      if (j) was += (Array.isArray(j.bons) ? `, ${j.bons.length} Bons` : '') + ('verbunden' in j ? `, Tablet verbunden: ${j.verbunden ? 'ja' : 'nein'}` : '') + (Array.isArray(j.fehlend) && j.fehlend.length ? `, ${j.fehlend.length} fehlend` : '') + (j.error || j.fehler ? `, ${j.error || j.fehler}` : '');
+    } catch (e) { was += ' (Antwort nicht lesbar)'; }
+    notiere(wer, `${a} -> ${was}`, dauer);
+  });
+  return () => { for (const [q, s] of start) notiere(wer, `${aktion(q)} -> noch offen`, Date.now() - s); };
+}
+function verlaufAusgeben() {
+  console.log('\n--- Verlauf (Sekunden seit Teststart; gleiche Zeilen zusammengefasst; nur bei Rot) ---');
+  const zeilen = [];
+  for (const e of verlauf.slice().sort((a, b) => a.t - b.t)) {
+    const v = [...zeilen].reverse().find((x) => x.wer === e.wer);
+    if (v && v.was === e.was) { v.n++; v.bis = e.t; v.max = Math.max(v.max, e.dauer || 0); } else zeilen.push({ ...e, n: 1, bis: e.t, max: e.dauer || 0 });
+  }
+  const s = (ms) => (ms / 1000).toFixed(1);
+  zeilen.slice(0, 150).forEach((z) => console.log(`${s(z.t).padStart(6)}${z.n > 1 ? `–${s(z.bis)}` : ''}  ${z.wer}: ${z.was}${z.n > 1 ? `  ×${z.n}` : ''}${z.dauer !== null ? `  (${z.n > 1 ? 'höchstens ' : ''}${z.max} ms)` : ''}`));
+  if (zeilen.length > 150) console.log(`… ${zeilen.length - 150} weitere Zeilen weggelassen`);
+}
 
 // ---------------- Teil 1: Sammelstelle ----------------
 function teil1() {
@@ -89,7 +126,11 @@ async function teil2() {
   const kind = spawn(process.execPath, [path.join(BACKEND, 'run-manager-service.js'), '--db', path.join(ARBEIT, 'manager.sqlite'), '--port', String(MGR_PORT), '--webserver-port', String(WEB_PORT)], {
     cwd: BACKEND, env: { ...process.env, KC_KASSEN_DATEN: path.join(ARBEIT, 'tablet-kassen'), KC_KASSEN_LISTE: LISTE, KICC_PROGRAM_HEARTBEAT_ENDPOINT: '', KICC_PROGRAM_FLOW_ENDPOINT: '' }, stdio: ['ignore', 'pipe', 'pipe'],
   });
-  let log = ''; kind.stdout.on('data', (d) => { log += d; }); kind.stderr.on('data', (d) => { log += d; });
+  let log = ''; const mit = (d) => { log += d; String(d).split('\n').filter((z) => /\w/.test(z)).forEach((z) => notiere('Stand-PC', ohneSchluessel(z.trim()))); };
+  kind.stdout.on('data', mit); kind.stderr.on('data', mit); kind.on('exit', (c) => notiere('Stand-PC', `beendet (Code ${c})`));
+  // Stockt der Rechner selbst (GitHub unter Last), ist das an diesen Zeilen zu sehen.
+  let letzterTakt = Date.now(); const stockt = setInterval(() => { const zuSpaet = Date.now() - letzterTakt - 500; letzterTakt = Date.now(); if (zuSpaet > 500) notiere('Rechner', `Test stand ${zuSpaet} ms still (Last ${os.loadavg()[0].toFixed(1)}, ${os.cpus().length} Kerne)`); }, 500);
+  const offeneAnfragen = [];
   const browser = await chromium.launch();
   try {
     const bereit = await bis(() => /\[Marktag-Start\] (ALLES BEREIT|BEREIT MIT WARNUNGEN)/.test(log) || kind.exitCode !== null, 70000);
@@ -120,7 +161,7 @@ async function teil2() {
 
     // Kassen-Tablet (Adresse vom QR-Zettel) – zuerst OHNE Ausgabe-Tablet
     const ctxK = await browser.newContext({ viewport: { width: 1024, height: 768 }, serviceWorkers: 'block', hasTouch: true });
-    const kasse = await ctxK.newPage(); const jsK = []; kasse.on('pageerror', (e) => jsK.push(e.message));
+    const kasse = await ctxK.newPage(); offeneAnfragen.push(beobachte(kasse, 'Kasse 1', '/kc-sync-ausgabe')); const jsK = []; kasse.on('pageerror', (e) => jsK.push(e.message));
     await kasse.addInitScript(() => { if (!localStorage.getItem('kc_master_v040')) localStorage.setItem('kc_master_v040', JSON.stringify({ registerId: 'KASSE-01', pinLockEnabled: false })); });
     await kasse.goto(zettel['KASSE-01'], { waitUntil: 'domcontentloaded' });
     await kasse.waitForTimeout(4000);
@@ -155,7 +196,7 @@ async function teil2() {
 
     // Ausgabe-Tablet öffnet die Adresse vom Ausgabe-Zettel
     const ctxA = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: true });
-    const aus = await ctxA.newPage(); const jsA = []; aus.on('pageerror', (e) => jsA.push(e.message));
+    const aus = await ctxA.newPage(); offeneAnfragen.push(beobachte(aus, 'Ausgabe-Tablet', '/kc-ausgabe/')); const jsA = []; aus.on('pageerror', (e) => jsA.push(e.message));
     await aus.goto(ausgabeUrl);
     const ansicht = () => aus.evaluate(() => {
       const k = document.querySelector('.kasten'), v = document.getElementById('verbindung');
@@ -164,7 +205,10 @@ async function teil2() {
         zaehler: document.getElementById('zaehler').textContent, text: document.getElementById('inhalt').innerText, url: location.href, wahl: document.getElementById('kasseWahl').textContent };
     });
     const a1 = await bis(async () => { const a = await ansicht(); return a.bon ? a : null; }, 10000);
-    p('Ausgabe-Tablet zeigt den Bon von Kasse 1 (älterer Bon kam beim Abgleich nach)', a1 && a1.bon === bon1 && a1.kasse === 'KASSE-01', JSON.stringify(a1));
+    p('Ausgabe-Tablet zeigt den Bon von Kasse 1 (älterer Bon kam beim Abgleich nach)', a1 && a1.bon === bon1 && a1.kasse === 'KASSE-01', JSON.stringify(a1 || await ansicht()));
+    if (!a1) { // Antwortet der Stand-PC überhaupt? Mit falschem Schlüssel (403), damit die Probe nicht selbst als Tablet zählt.
+      const ab = Date.now(), r = await roh('POST', '/kc-ausgabe/abfrage', { schluessel: 'falsch', tabletId: 'probe' }); notiere('Probe', `Stand-PC antwortet mit ${r.status} (erwartet 403)`, Date.now() - ab);
+    }
     p('Ausgabe-Tablet: links Getränke, rechts Speisen', a1 && a1.links.some((t) => t.includes(art1.getraenk)) && a1.rechts.some((t) => t.includes(art1.speise)), JSON.stringify(a1 && [a1.links, a1.rechts]));
     p('Ausgabe-Tablet: grün „Verbunden“, Schlüssel nicht mehr in der Adresszeile', a1 && a1.verbindung === 'gut' && !/kcAusgabe/.test(a1.url), JSON.stringify(a1 && [a1.verbindung, a1.url]));
     const k2 = await bis(async () => { const k = await knopf(); return k.ausgabe ? k : null; }, 10000);
@@ -187,6 +231,8 @@ async function teil2() {
     p('Antippen des grünen Knopfs zeigt die Bons trotzdem an der Kasse', await (async () => { await kasse.evaluate(() => document.getElementById('accountChargeBtn').click()); await kasse.waitForTimeout(300); const auf = await grossAuf(); await kasse.evaluate(() => window.KCFertigmachen.grossSchliessen()); return auf; })());
 
     // Am Ausgabe-Tablet ausgegeben -> nächster kommt von selbst, an der Kasse verschwindet er
+    // Erschien der Bon gerade erst, greift am Tablet noch die Doppeltipp-Sperre (0,8 s) - so schnell tippt niemand.
+    await aus.waitForTimeout(1000);
     const btn = await aus.evaluate(() => { const r = document.getElementById('ausgegeben').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
     await aus.touchscreen.tap(btn.x, btn.y); await aus.touchscreen.tap(btn.x, btn.y); // Doppeltipp
     await aus.waitForTimeout(400);
@@ -224,7 +270,7 @@ async function teil2() {
     await aus.evaluate(() => document.querySelector('#wahl [data-filter="ALLE"]').click());
     const k6 = await bis(async () => { const k = await knopf(); return k.ausgabe ? k : null; }, 10000);
     p('Wieder „alle“: Kasse 1 wieder „AN AUSGABE“', !!k6, JSON.stringify(await knopf()));
-    await ctxA.close();
+    offeneAnfragen.pop()(); await ctxA.close();
     const k7 = await bis(async () => { const k = await knopf(); return k.modus && !k.ausgabe ? k : null; }, 30000, 1000);
     p('Ausgabe-Tablet aus -> Kasse nach spätestens ~20 s wieder „🍽️ FERTIGMACHEN“', !!k7, JSON.stringify(await knopf()));
     p('Offener Bon bleibt an der Kasse erhalten', (await offeneKasse()).includes(bon3));
@@ -243,6 +289,7 @@ async function teil2() {
     void art2; void art3;
   } catch (e) { p('Teil 2 Abbruch', false, e.stack); }
   finally {
+    clearInterval(stockt); offeneAnfragen.forEach((f) => f());
     await browser.close();
     if (kind.exitCode === null) { const w = new Promise((r) => kind.once('exit', r)); kind.kill('SIGINT'); await Promise.race([w, warte(15000)]); if (kind.exitCode === null) kind.kill('SIGKILL'); }
     if (vorher) fs.writeFileSync(VERBINDUNGSDATEI, vorher); else { try { fs.unlinkSync(VERBINDUNGSDATEI); } catch (e) { /* nie da */ } }
@@ -252,6 +299,7 @@ async function teil2() {
 
 (async () => {
   try { teil1(); quelltext(); await teil2(); } catch (e) { p('Abbruch', false, e.stack); }
+  if (rot) verlaufAusgeben();
   console.log(rot ? `\n${rot} FEHLER` : '\nAlle Prüfungen bestanden');
   process.exit(rot ? 1 : 0);
 })();

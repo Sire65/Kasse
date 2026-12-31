@@ -13,5 +13,6 @@ pr('kein Test steht doppelt in der Laufliste', laeufe.filter((t, i) => laeufe.in
 pr('jeder Test der Laufliste ist als Datei vorhanden', laeufe.filter((t) => !fs.existsSync(path.join(W, t))));
 pr('jeder Test aus den paths-Listen wird auch ausgeführt', [...new Set(listen.flat())].filter((t) => !laeufe.includes(t)));
 pr('jeder Job hat eine Zeitgrenze von höchstens 30 Minuten', jobs.filter((j) => !(Number((j.match(/timeout-minutes: (\d+)/) || [])[1]) <= 30)).map((j) => j.trim().split(':')[0]));
+pr('jeder Job reserviert zuerst die festen Test-Ports (KC-TEST-PORTS)', jobs.filter((j) => !/\n    steps:\n\s+- name: [^\n]*KC-TEST-PORTS[^\n]*\n\s+run: sudo sysctl -w net\.ipv4\.ip_local_reserved_ports=47000-47999\n/.test(j)).map((j) => j.trim().split(':')[0]));
 console.log(f ? `\n${f} von ${n} Prüfungen FEHLGESCHLAGEN` : `\nALLES OK (${n} Prüfungen, ${laeufe.length} Tests in ${jobs.length} Jobs)`);
 process.exit(f ? 1 : 0);

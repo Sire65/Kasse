@@ -79,7 +79,7 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [ ] Am Stand ansehen (r193): fünftes Kästchen „Nr.“ beim Kurzcode an der Kasse, Übergabe-Nummer auf dem QR-Beleg und dem Übergabeprotokoll
 - [ ] Am Stand ansehen (r192): Rückfrage „Ist das dasselbe Geld?“ an der Kasse, Knopf „Gleicher Betrag, aber weiteres Geld“ im PC-Manager
 - [x] Money Butler: „Übergabe vorbereiten“ behält die Übergabe-Kennung, bis die Eingabe geändert wird (r193)
-- [ ] Test `ausgabe-tablet` war auf GitHub einmal rot (27.12., PR #283), nach einem Neustart ohne Änderung grün: Der Stand-PC-Dienst startete langsam, danach kam etwa 25 Sekunden nichts am Ausgabe-Tablet an. Ursache offen, hier nicht nachstellbar
+- [ ] Test `ausgabe-tablet` war auf GitHub einmal rot (27.12., PR #283), nach einem Neustart ohne Änderung grün: Der Stand-PC-Dienst startete langsam, danach kam etwa 25 Sekunden nichts am Ausgabe-Tablet an. Ursache offen, hier nicht nachstellbar. Das alte Protokoll passt zu zwei Fällen: Das Ausgabe-Tablet bekam keine Antwort, oder der Kassen-Dienst erreichte den Stand-PC nicht. Seit 31.12. gibt der Test bei Rot einen „Verlauf“ aus, der beides unterscheidet (KC-TEST-AUSGABE-VERLAUF); er bleibt dabei rot. Beim nächsten Auftreten dort die Zeilen „Kasse 1“ und „Ausgabe-Tablet“ ansehen. Der Folgefehler „✓ AUSGEGEBEN“ kam vom Test: Er tippte in die Doppeltipp-Sperre (0,8 s), behoben
 - [x] (r195) Update-Verfahren: Kommen zwei Updates im Abstand von etwa einer Sekunde, löscht das erste den Speicher des zweiten (sehr selten; `UPDATE_UMSCHALTEN_URSACHE.md`, „Weiterer Befund“)
 - [ ] Am Stand beobachten (r190): erst das Update NACH r190 läuft mit dem neuen Verfahren – es soll in der Ruhepause ohne lange Wartezeit umschalten
 - [ ] Am Stand prüfen (r184): in der Schulungskasse einen Artikel auf „Ausverkauft“ setzen (echte Kasse verkauft ihn weiter) und Kommen/Gehen üben (erscheint nicht in der Zeiterfassung)
@@ -97,6 +97,7 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] (r197) Update-Test `r176-update-atomar` wartet auf Ereignisse statt auf feste Zeiten
 - [ ] Am Stand prüfen (r179): Bon mit Erstattungszeile über SONDER → PERSONAL buchen (muss abgelehnt werden)
 - [x] Tests mit festem Port 47502: bleiben so. Die Tests prüfen den Port, den Kasse und PC-Manager fest benutzen; auf GitHub laufen sie nacheinander
+- [x] Test `verbindungsdiagnose` brach auf GitHub einmal ab (31.12., PR #303, `EADDRINUSE` Port 47500). Wahrscheinliche Ursache: Linux hatte den Port selbst für eine kurze Verbindung vergeben (nachgestellt). Der Prüfablauf reserviert jetzt 47000 bis 47999 in jedem Job (KC-TEST-PORTS); Tests und Ports unverändert
 - [ ] Am Stand prüfen (r178): Bon mit Gutschein-Anteil reklamieren; reklamierten Bon stornieren (muss abgelehnt werden); Artikel einer Kombi löschen – Kombi fehlt an der Kasse
 - [ ] Update-Verfahren (r176): zweites Fenster blockiert, Wechsel bis zu fünf Minuten, kein Update über http (`PRUEFUNG_NEUN.md`, „Nicht behoben“)
 - [x] (r196) TSE über Cloud: Befunde T1 bis T11 aus `PRUEFUNG_ACHT.md` behoben, nur mit Nachbau geprüft (der Schalter bleibt aus). Entnahmen ohne steuerliche Einordnung (M12) bleiben unsigniert und sichtbar offen
