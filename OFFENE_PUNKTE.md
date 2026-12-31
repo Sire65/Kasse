@@ -124,7 +124,8 @@ Einzelheiten zu den Kürzeln (K, H, M, N): `PRUEFUNG_FUENF_KORREKTUR.md`.
 - [x] r203 eingespielt (PR #299, 31.12.)
 - [x] r204 (Betreiber 31.12.: einbauen): „Verbindungen prüfen“ sagt zu Hause verständlich, wann der Stand sich zuletzt gemeldet hat und was zu tun ist (KC-DIAGNOSE-ZUHAUSE); nach dem Anmelden wird der einzige Stand sofort gewählt (vorher bis zu 20 Sekunden „HTTP 503“). Dauertest: `tests/r204-diagnose-zuhause.test.cjs`
 - [x] r204 eingespielt (PR #300, 31.12.)
-- [ ] Zu Hause ansehen (r204): „Verbindungen prüfen“ bei ausgeschaltetem Stand – „offline“ mit Datum
+- [x] Zu Hause angesehen (r204, Betreiber 31.12.): „Verbindungen prüfen“ zeigt bei ausgeschaltetem Stand „offline“ mit Datum, die Kassen „derzeit unbekannt“
+- [ ] Test `pruefkette-neustart` (Prüfung „audit“) brach auf GitHub einmal ab (31.12., PR #300): in der Schulungskasse mitten im Verkaufen, „Resulting promise was garbage collected“. Beim nächsten Lauf ohne Programmänderung grün, bei 1.006 Verkäufen unter Last nicht nachstellbar. Ursache offen; tritt es wieder auf, soll der Test mitschreiben, ob der Bon gespeichert wurde
 - [ ] Am Stand-PC ansehen (r203): Der Knopf „Verbindungen prüfen“ oben bleibt stehen
 - [ ] Am Stand-Tablet ansehen (r199): Lupe mit mehr als fünf Artikeln – Schrift aus normalem Abstand lesbar, Liste rollt mit dem Finger
 
