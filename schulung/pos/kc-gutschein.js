@@ -131,7 +131,7 @@
     const liste = lies(); liste.push(gutschein);
     // r142 (G4): nicht gespeichert = nicht ausgestellt. Der Aufrufer zeigt das an und druckt/kassiert nicht.
     if (!schreib(liste)) return {...gutschein, gespeichert: false};
-    setTimeout(() => global.KCGutschein?.melden?.(), 200);
+    setTimeout(() => { global.KCGutschein?.melden?.(); global.KCEinzelbuchung?.pruefen?.(); }, 200);
     return gutschein;
   }
 
@@ -253,7 +253,7 @@
     // Der Vermerk steht zusätzlich bei den Einlösungen: nur die werden an die Sammelstelle im PC-Manager übertragen.
     g.redemptions = [{id: neueId(), at: g.cancelledAt, amount: g.amount, stornoAusstellung: true, registerId: hier, bon: ''}];
     if (!schreib(liste)) return {ok: false, nichtGespeichert: true, grund: NICHT_GESPEICHERT + ' Der Gutschein ist NICHT storniert – kein Geld zurückgeben.'};
-    setTimeout(() => global.KCGutschein?.melden?.(), 200);
+    setTimeout(() => { global.KCGutschein?.melden?.(); global.KCEinzelbuchung?.pruefen?.(); }, 200);
     return {ok: true, betrag: g.amount, gutschein: g};
   }
 
@@ -440,6 +440,7 @@
         .kc-bon-zurueck{position:fixed;top:8px;left:8px;padding:10px 16px;font-size:14px;font-weight:800;border:2px solid #334155;border-radius:8px;background:#fff;color:#111;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.3);font-family:Arial,sans-serif}
         .kc-bon-hinweis{position:fixed;top:58px;left:8px;right:8px;padding:8px 12px;border-radius:8px;background:#fef3c7;color:#78350f;font:700 13px Arial,sans-serif}
         @media print{body{padding-top:6px}.kc-bon-zurueck,.kc-bon-hinweis{display:none!important}}
+        ${BELEG_STIL}
       </style></head><body>
       <button type="button" class="kc-bon-zurueck" onclick="kcBonZurueck()">\u2190 Zurück zur Kasse</button>
       <div class="kc-bon-hinweis" id="kcBonHinweis" hidden>Bitte dieses Fenster schließen (oben \u2715), dann ist die Kasse wieder da.</div>
@@ -472,7 +473,49 @@
       <div class="dank">Viel Freude beim Genießen!</div>
 
       <div class="fuss klein">${esc(verein)}${kasse ? ` · ${esc(kasse)}` : ''}<br>${esc(g.code)}</div>
+      ${kaufbeleg(g)}
       </body></html>`;
+  }
+
+  // KC-GUTSCHEIN-KAUFBELEG (H7, r205, Betreiber 31.12.: „immer“): Der Kunde bekommt zum Gutschein einen eigenen Kaufbeleg. Er steht im
+  // selben Druck auf einer eigenen Seite - so bleibt es bei einem Fenster, und der Gutschein lässt sich ohne Beleg verschenken.
+  // Kein Umsatz und keine Bonnummer. Ohne QR-Code, damit ihn niemand für den Gutschein hält. Steuer weist er nicht aus; die
+  // steuerliche Einordnung der Gutscheine bestätigt noch der Steuerberater.
+  function kaufbeleg(g, {kopie = false} = {}) {
+    let m = {};
+    try { m = state.master; } catch (e) { try { m = JSON.parse(localStorage.getItem('kc_master_v040') || '{}'); } catch (x) { m = {}; } }
+    const t = {transactionId: 'gs:' + g.code, registerId: g.registerId || m.registerId || '', time: g.issuedAt, training: g.training === true};
+    const anschrift = typeof kcBonAnschrift === 'function' ? kcBonAnschrift() : [];
+    const tse = typeof kcBonTse === 'function' ? kcBonTse(t, esc) : '';
+    const wann = new Date(g.issuedAt);
+    return `<section class="kaufbeleg">
+        <div class="kopf"><div class="verein">${esc(m.clubName || 'Köcheclub Werne')}</div>
+          ${m.eventName ? `<div class="anlass">${esc(m.eventName)}</div>` : ''}${anschrift.map((z) => `<div class="klein">${esc(z)}</div>`).join('')}</div>
+        ${g.training === true ? '<div class="gueltig">ÜBUNG – kein gültiger Beleg</div>' : ''}${kopie ? '<div class="gueltig">KOPIE – Nachdruck</div>' : ''}
+        <div class="belegtitel">Beleg Gutscheinkauf</div>
+        <div class="zeile"><span>Datum</span><span>${wann.toLocaleDateString('de-DE')} ${wann.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})}</span></div>
+        <div class="zeile"><span>Kasse</span><span>${esc(m.registerName || '')} (${esc(t.registerId)})</span></div>
+        <div class="zeile"><span>Bediener</span><span>${esc(global.KCBelegBediener || 'Team')}</span></div>
+        <div class="zeile"><span>Gutschein-Nr.</span><span>${esc(g.code)}</span></div>
+        <div class="zeile belegsumme"><span>1× Gutschein</span><span>${geld(g.amount)}</span></div>
+        <div class="zeile"><span>Zahlart</span><span>Bar</span></div>
+        <div class="klein">Keine Umsatzsteuer ausgewiesen.<br><b>Dieser Beleg ist kein Gutschein</b> und kann nicht eingelöst werden.</div>
+        ${tse}
+      </section>`;
+  }
+  const BELEG_STIL = `.kaufbeleg{border-top:2px dashed #94a3b8;margin-top:22px;padding-top:12px}
+        .belegtitel{text-align:center;font-size:1.05rem;font-weight:900;margin:8px 0}
+        .belegsumme{font-size:1rem;font-weight:900;border-top:1px solid #000;padding-top:4px;margin-top:6px}
+        .rule{border-top:1px dashed #000;margin:6px 0}.tse{font-size:.62rem;overflow-wrap:anywhere}.tse-qr{display:block;width:48mm;margin:6px auto 0}
+        @media print{.kaufbeleg{break-before:page;border-top:0;margin-top:0;padding-top:0}.nur-beleg .kaufbeleg{break-before:auto}}`;
+  // Nachdruck des Belegs aus der Gutschein-Liste (Popup blockiert, Papier leer) - nur der Beleg, nie ein zweiter Gutschein.
+  function druckeBeleg(g) {
+    const fenster = global.open('', '_blank', 'width=400,height=680');
+    if (!fenster) { alert('Der Druck wurde vom Browser blockiert. Bitte Pop-ups für diese Seite erlauben.'); return; }
+    const seite = bonInhalt(g), kopf = seite.slice(0, seite.indexOf('<div class="kopf">'));
+    fenster.document.write(kopf.replace('<body>', '<body class="nur-beleg">') + kaufbeleg(g, {kopie: true}) + '</body></html>');
+    fenster.document.close();
+    setTimeout(() => { try { fenster.print(); } catch (e) {} }, 400);
   }
 
   // Betrag in Worten - erschwert nachträgliches Verändern des Zahlenbetrags auf dem Beleg.
@@ -522,11 +565,14 @@
     } catch (fehler) { return null; }
   }
 
-  function druckeBon(g) {
+  const tseAn = () => { try { return state.master.tseEntwicklungAktiv === true && !!global.KCTseRelay?.warteAufSignatur; } catch (e) { return false; } };
+  async function druckeBon(g) {
     // QR-Code VOR dem Öffnen erzeugen: im Druckfenster gibt es die Bibliothek nicht.
     const qr = qrBild(g.code, 200);
     const fenster = global.open('', '_blank', 'width=400,height=680');
     if (!fenster) { alert('Der Druck wurde vom Browser blockiert. Bitte Pop-ups für diese Seite erlauben.'); return; }
+    // Fenster ist schon offen (sonst blockiert der Browser). Mit TSE kurz auf die Signatur warten, ohne TSE geht es sofort weiter.
+    if (tseAn()) { global.KCEinzelbuchung?.pruefen?.(); try { await global.KCTseRelay.warteAufSignatur('gs:' + g.code); } catch (e) { /* der Beleg nennt den Ausfall */ } }
     let inhalt = bonInhalt(g);
     inhalt = qr
       ? inhalt.replace('<img id="qr" alt="">', `<img id="qr" src="${qr}" alt="" style="width:190px;height:190px">`)
@@ -671,11 +717,13 @@
         <span class="kc-gs-rest">${geld(g.balance)}</span>
         <span class="kc-gs-zustand">${K.ZUSTAND_TEXT[z]}</span>
         <span class="kc-gs-datum">bis ${datum(g.expiresAt)}${z !== 'storniert' && g.redemptions.length ? ` \u00b7 ${g.redemptions.length}\u00d7 eingelöst` : ''}</span>
+        ${!g.fremd && g.training !== true ? `<button type="button" class="kc-gs-beleg" data-gs-beleg="${esc(g.code)}" style="grid-column:1/-1;justify-self:end;min-height:44px;padding:6px 14px;border:1px solid #334155;border-radius:8px;background:#fff;color:#111;font-weight:800">Beleg nachdrucken</button>` : ''}
         ${g.fremd ? '<small class="kc-gs-fremd" style="grid-column:1/-1">an einer anderen Kasse ausgestellt</small>' : ''}
         ${z === 'offen' && !g.redemptions.length && !g.fremd && !K.stornoSperre(g) ? `<button type="button" class="kc-gs-storno" data-gs-storno="${esc(g.code)}" style="grid-column:1/-1;justify-self:end;min-height:44px;padding:6px 14px;border:1px solid #b91c1c;border-radius:8px;background:#fff;color:#b91c1c;font-weight:800">Stornieren</button>` : ''}
       </div>`;
     }).join('') : '<p class="kc-gs-leer">Keine Gutscheine für diese Auswahl.</p>';
     el('gsSumme').textContent = `Offenes Guthaben insgesamt: ${geld(K.offeneVerpflichtung())}`;
+    ziel.querySelectorAll('[data-gs-beleg]').forEach((b) => b.onclick = () => { const g = K.finde(b.dataset.gsBeleg); if (g) druckeBeleg(g); });
     ziel.querySelectorAll('[data-gs-storno]').forEach((b) => b.onclick = () => stornoFragen(b.dataset.gsStorno));
   }
   async function stornoFragen(code) {

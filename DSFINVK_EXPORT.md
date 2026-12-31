@@ -1,9 +1,9 @@
 # Finanzamt-Export (DSFinV-K) im PC-Manager
 
-Feature-ID: **KC-PCM-DSFINVK** · Stand 27.12.2026 · Programmstand r196 (`0.31.3.6-r196-tse-befunde`)
-Kern `cores/dsfinvk-export-core/dsfinvk-export-core.js` 1.5.4 · amtliche Vorgabe `dsfinvk-vorgabe-2-4.js` (DSFinV-K 2.4) ·
-PC-Manager `kc-dsfinvk-export.js` 1.2.3 · Status: **DEV** – nicht steuerlich geprüft, keine Aussage zur Ordnungsmäßigkeit
-(1.5.4, r196: Signaturen aus der Testumgebung der TSE zählen nicht als Signatur, eigener Befund `TSE-TEST`; 1.5.3, r180: ein Rabatt über Ware mit verschiedenen Steuersätzen wird genau so aufgeteilt wie im MwSt-Kern – vorher konnte ein Cent anders zwischen 19 % und 7 % liegen; 1.5.2, r178: ein Bon mit Erstattungen über den Bon verweist in `references.csv` auf die Original-Bons, `REF_NAME` „Reklamation“, und trägt die Notiz „Reklamation zu Bon …“ – KC-REKLAMATION-BEZUG-AM-BON; 1.5.1, r173: Bon-Rabatt nur auf bestimmte Artikel wird bei diesen Artikeln abgezogen; Gutscheinnummer auch aus dem Manager-Speicher; Pfandregel „enthalten“ wie „automatisch“.)
+Feature-ID: **KC-PCM-DSFINVK** · Stand 31.12.2026 · Programmstand r205 (`0.31.3.6-r205-einzelbuchung`)
+Kern `cores/dsfinvk-export-core/dsfinvk-export-core.js` 1.6.0 · amtliche Vorgabe `dsfinvk-vorgabe-2-4.js` (DSFinV-K 2.4) ·
+PC-Manager `kc-dsfinvk-export.js` 1.3.0 · Status: **DEV** – nicht steuerlich geprüft, keine Aussage zur Ordnungsmäßigkeit
+(1.6.0, r205: Gutscheinverkauf und Wechselgeld-Einlage als eigene Vorgänge, KC-KASSE-EINZELBUCHUNG; 1.5.4, r196: Signaturen aus der Testumgebung der TSE zählen nicht als Signatur, eigener Befund `TSE-TEST`; 1.5.3, r180: ein Rabatt über Ware mit verschiedenen Steuersätzen wird genau so aufgeteilt wie im MwSt-Kern – vorher konnte ein Cent anders zwischen 19 % und 7 % liegen; 1.5.2, r178: ein Bon mit Erstattungen über den Bon verweist in `references.csv` auf die Original-Bons, `REF_NAME` „Reklamation“, und trägt die Notiz „Reklamation zu Bon …“ – KC-REKLAMATION-BEZUG-AM-BON; 1.5.1, r173: Bon-Rabatt nur auf bestimmte Artikel wird bei diesen Artikeln abgezogen; Gutscheinnummer auch aus dem Manager-Speicher; Pfandregel „enthalten“ wie „automatisch“.)
 (Kopf nachgeführt mit KC-F-N26, Prüfung fünf: vorher standen hier Kern 1.0.0/1.2.0, r122 und „Schulung ohne Export“.)
 
 ## Wozu
@@ -68,7 +68,9 @@ Der Export ist formal richtig aufgebaut, aber **inhaltlich nicht vollständig**.
 | `UNTERNEHMEN-UNVOLLSTAENDIG` | Fehler | Name, Anschrift oder Steuernummer fehlen | Einstellungen |
 | `BON-GEKUERZT` | Warnung | Bons über 7,5 KB meldet die Kasse nur „schlank“; zu Hause gibt es nur den gekürzten Speicher | am Stand-PC exportieren |
 | `BON-OHNE-EINZELBETRAG` | Warnung | schlanker Bon ohne Pfand/Zeilenbetrag – der Rest steht als eigene Position | – |
-| `NUR-ALS-SUMME` | Warnung | Wechselgeld-Einlagen und Gutschein-Verkäufe gibt es nur als Summe im Tagesabschluss, nicht als Vorgang | Kasse: als eigenen Vorgang melden |
+| `NUR-ALS-SUMME` | Warnung | Abschluss von vor r205: Wechselgeld-Einlagen und Gutschein-Verkäufe gibt es nur als Summe, nicht als Vorgang | bleibt so; ab r205 meldet die Kasse jeden Vorgang |
+| `EINZELBUCHUNG-ABWEICHUNG` | Fehler | Anzahl oder Summe der einzelnen Vorgänge passt nicht zum Tagesabschluss | am Stand-PC exportieren, Meldungen der Kasse abwarten |
+| `EINORDNUNG-OFFEN` | Warnung | Steuerliche Einordnung von Gutscheinverkauf und Wechselgeld-Einlage ist nicht bestätigt | Steuerberater |
 | `Z-NR` | Hinweis | Die Kasse führt keine Abschluss-Nummer; der Export zählt je Kasse durch | Kasse: Nummer im Abschluss führen |
 | `TRAINING` | Hinweis | Übungsbons bleiben auf der Kasse (DSFinV-K: `AVTraining`) | – |
 
@@ -121,6 +123,8 @@ Was dafür noch außerhalb des Exports fehlt (jeweils als Befund sichtbar, solan
 | Pfand-/Glasrückgabe | `PfandRueckzahlung` |
 | Rabatt (Bon oder Position) | eigene Position `Rabatt`; Steuerschlüssel der rabattierten Ware |
 | Gutschein eingelöst | `MehrzweckgutscheinEinloesung` mit `GUTSCHEIN_NR`. Teilzahlung: Gutscheinzeile im Bon, Rest normal bezahlt. Vollzahlung (Zahlart `voucher`, ab r148 / Kern 1.4.6): eigene Zeile, Nummer aus `voucherCode` im Bon, keine Zahlung. Bons von vor r148 haben keine Nummer, `GUTSCHEIN_NR` bleibt dann leer. |
+| Gutschein verkauft (ab r205) | eigener Vorgang `MehrzweckgutscheinKauf`, Schlüssel 5, mit `GUTSCHEIN_NR`; Storno mit negativem Betrag. Einordnung nicht bestätigt |
+| Wechselgeld-Einlage (ab r205) | eigener Vorgang `Anfangsbestand` bzw. `Einzahlung` (Nachfüllung), Schlüssel 7. Einordnung nicht bestätigt |
 | Auf Kundenkonto | Gegenposition `Forderungsentstehung`, Zahlart `Keine` |
 | Personal / Helfer | `AVSachbezug`, Zahlart `Keine`, nicht im Kassenabschluss |
 | Storno | negative Gegenbuchung mit Verweis in `references.csv` (`BON_STORNO` bleibt 0, wie für Gegenbuchungen vorgesehen) |
@@ -170,5 +174,5 @@ Was dafür noch außerhalb des Exports fehlt (jeweils als Befund sichtbar, solan
 - [ ] Einlesen in ein Prüfprogramm (z. B. IDEA) – offen
 - [ ] Steuerliche Prüfung der Zuordnung – offen
 - [x] Steuersatz am Bon (r122)
-- [ ] Folgeschritte an der Kasse: Einlagen/Gutschein-Verkauf als Vorgang, Storno/Reklamation/Trinkgeld/Entnahme signieren
+- [x] Folgeschritte an der Kasse: Einlagen/Gutschein-Verkauf als Vorgang (r205), Storno/Reklamation/Trinkgeld/Entnahme signieren (r170)
 - [ ] TSE-Probelauf mit echter TSE und echtem Mini-PC-Dienst – offen

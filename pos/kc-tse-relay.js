@@ -41,7 +41,7 @@
  */
 'use strict';
 (function (global) {
-  const VERSION = '0.5.0';
+  const VERSION = '0.6.0';
   const LAGER_SIGNATUREN = 'kc_tse_signaturen_v1'; // bis 0.4.0, wird beim Start uebernommen
   const DB_NAME = 'kc_tse_v1', ABLAGE = 'signaturen';
   const LAGER_MARKE = 'kc_tse_ablage_v1';            // es gibt eine Signaturliste in der IndexedDB (ohne TSE wird keine angelegt)
@@ -266,7 +266,7 @@
   function signiereVorgang(rec, art = 'bon') {
     try {
       if (!aktiv() || !rec || rec.training) return;
-      const id = art === 'entnahme' ? rec.withdrawalId : art === 'trinkgeld' ? rec.id : rec.transactionId;
+      const id = art === 'entnahme' ? rec.withdrawalId : art === 'bon' ? rec.transactionId : rec.id; // Trinkgeld, Gutschein, Einlage (0.6.0, KC-KASSE-EINZELBUCHUNG)
       if (!id || status(id)) return;
       if (art === 'entnahme' && rec.complaint && rec.complaint.refundTransactionId) return; // der Rueckerstattungs-Bon ist schon signiert
       let cent = Number.isFinite(Number(rec.dueCents)) && art === 'bon' ? Number(rec.dueCents) : Math.round(Number((art === 'bon' ? rec.due : rec.amount) || 0) * 100);

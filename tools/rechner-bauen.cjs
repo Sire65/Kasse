@@ -39,6 +39,7 @@ const NICHT_LADEN = Object.freeze([
   'kc-tse-relay.js',              // TSE-Signatur von Verkaeufen
   'dsfinvk-export-core.js',       // Finanzamt-Export-Kern, nur fuer die Vorgangsdaten der TSE
   'kc-gutschein.js',              // Gutscheine verkaufen/einloesen
+  'kc-einzelbuchung.js',          // KC-KASSE-EINZELBUCHUNG: Gutscheine und Wechselgeld einzeln melden (Rechner hat keines davon)
   'kc-reklamation.js',            // Reklamation mit Auszahlung
   'kc-reklamation-fremd.js',      // KC-REKLAMATION-ANDERE-KASSE: Bons der anderen Kasse
   'kc-erfassung-getrennt.js',     // Entnahme-/Reklamationsfenster

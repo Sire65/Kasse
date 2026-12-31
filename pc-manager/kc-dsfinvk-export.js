@@ -11,7 +11,8 @@
 // „Unvollständig exportieren“ und der Prüfbericht liegt als KC_Pruefbericht.txt im ZIP.
 (function (global) {
   'use strict';
-  const VERSION = '1.2.3';   // 1.2.3 (r176, KC-PCM-UMSATZ-ERKLAERT): „Umsatz ohne Pfand“ mit „i“-Erklärung
+  const VERSION = '1.3.0';   // 1.3.0 (r205, KC-KASSE-EINZELBUCHUNG): Gutscheinverkauf und Wechselgeld-Einlage als einzelne Vorgänge vom Manager-Dienst
+  // 1.2.3 (r176, KC-PCM-UMSATZ-ERKLAERT): „Umsatz ohne Pfand“ mit „i“-Erklärung
   const DIENST = 'http://127.0.0.1:47392';
   // 1.2.0 KC-DSFINVK-SCHULUNG (19.12.2026, zweite Prüfung): auch im Schulungs-Manager – dort zum Üben. Die Schulung fragt den
   // Manager-Dienst NIE (der liefert die echten Verkäufe), nimmt nur ihren eigenen Speicher, und jede Datei ist als SCHULUNG
@@ -55,6 +56,7 @@
       const liste = daten.verkaeufe.filter((r) => r && typeof r === 'object');
       return {
         bons: liste.filter((r) => !r.kcArt), trinkgeld: liste.filter((r) => r.kcArt === 'trinkgeld'), entnahmen: liste.filter((r) => r.kcArt === 'entnahme'),
+        gutscheine: liste.filter((r) => r.kcArt === 'gutschein'), einlagen: liste.filter((r) => r.kcArt === 'einlage'),
         // 1.1.0: TSE-Signaturen und TSE-Stammdaten, die die Kasse meldet (kc-tse-relay.js ab 0.2.0). Ohne TSE: leere Listen.
         tse: { signaturen: liste.filter((r) => r.kcArt === 'tse'), stamm: liste.filter((r) => r.kcArt === 'tse-stamm') }
       };
@@ -67,7 +69,7 @@
     const voll = !!dienst;
     demoWeg = 0;
     m = { ...m, sales: ohneDemo(m.sales), closings: ohneDemo(m.closings), trinkgeld: ohneDemo(m.trinkgeld), entnahmen: ohneDemo(m.entnahmen) };
-    if (dienst) dienst = { ...dienst, bons: ohneDemo(dienst.bons), trinkgeld: ohneDemo(dienst.trinkgeld), entnahmen: ohneDemo(dienst.entnahmen) };
+    if (dienst) dienst = { ...dienst, bons: ohneDemo(dienst.bons), trinkgeld: ohneDemo(dienst.trinkgeld), entnahmen: ohneDemo(dienst.entnahmen), gutscheine: ohneDemo(dienst.gutscheine), einlagen: ohneDemo(dienst.einlagen) };
     const demoText = demoWeg ? ` · ${demoWeg} Demodatensatz/-sätze nicht exportiert` : '';
     return {
       vorgabe: global.KCDsfinvkVorgabe,
@@ -75,6 +77,7 @@
       bons: voll ? nachId(dienst.bons, m.sales, 'transactionId') : m.sales,
       trinkgeld: voll ? nachId(dienst.trinkgeld, m.trinkgeld, 'id') : m.trinkgeld,
       entnahmen: voll ? nachId(dienst.entnahmen, m.entnahmen, 'withdrawalId') : m.entnahmen,
+      gutscheine: voll ? dienst.gutscheine : [], einlagen: voll ? dienst.einlagen : [],   // liegen nur am Stand-PC vor (wie die TSE-Signaturen)
       tse: voll ? dienst.tse : null,
       abschluesse: m.closings, artikel: m.articles, unternehmen: unternehmen(m.settings), von, bis,
       software: { marke: 'KC MarktKasse', version: lies(() => global.KC_CENTRAL_RELEASE_MANIFEST.stand.kasseBuild, '') },
