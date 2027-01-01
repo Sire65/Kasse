@@ -47,6 +47,7 @@ const GROESSEN = [[1280, 800], [1024, 768], [800, 1280]];
 
     const taste = await p.evaluate(() => { const r = document.getElementById('kcSucheTaste').getBoundingClientRect(), c = el('categories'), k = c.getBoundingClientRect(); return { b: r.width, h: r.height, drin: r.right <= k.right + 1, kein: c.scrollWidth <= c.clientWidth + 1 }; });
     t('Taste SUCHE ist ganz sichtbar und mindestens 44 px groß', taste.b >= 44 && taste.h >= 44 && taste.drin && taste.kein, JSON.stringify(taste));
+    t('Taste SUCHE hat eine eigene Grafik, kein Emoji', await p.evaluate(() => { const b = document.getElementById('kcSucheTaste'); return !!b.querySelector('svg') && !/[\u{1F300}-\u{1FAFF}]/u.test(b.textContent); }));
     const vorher = (await namen()).length;
     await p.click('#kcSucheTaste'); await tippe('mara');
     t('Nur passende Kacheln bleiben', (await namen()).length === 8, (await namen()).join());

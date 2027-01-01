@@ -4,7 +4,7 @@ Feature-ID: **KC-KASSE-ARTIKELSUCHE** · Programmstand r207 (`0.31.3.6-r207-arti
 
 ## Was sich ändert
 
-- **Taste 🔎 SUCHE:** Sie steht am Ende der Warengruppen. Darunter öffnet sich eine eigene Tastatur mit Buchstaben und Ziffern. Kacheln, Warenkorb, GESAMT, BAR und KONTO bleiben frei.
+- **Taste SUCHE (Lupe):** Sie steht am Ende der Warengruppen. Darunter öffnet sich eine eigene Tastatur mit Buchstaben und Ziffern. Kacheln, Warenkorb, GESAMT, BAR und KONTO bleiben frei.
 - **Live:** Mit jedem Zeichen bleiben nur passende Kacheln, über alle Warengruppen. Antippen bucht wie immer (Pfand, Varianten, Mengenfenster, Ausverkauft).
 - **Wortteile:** „smo mar“ und „mar smo“ finden beide „Smoothie Maracuja“.
 - **Nachsichtig:** Umlaute, Großschreibung und gleich klingende Schreibweisen zählen nicht („gluh“, „marakuja“). Gibt es sonst keinen Treffer, sind ab 4 Buchstaben ein Tippfehler und ab 8 Buchstaben zwei erlaubt.

@@ -1,5 +1,5 @@
 /* KC-KASSE-ARTIKELSUCHE (r207, Betreiber 01.01.2027): „Smoothie Maracuja mit ‚mara‘ schnell finden, egal ob Nummer oder Text“, für
-   Kassen mit vielen Artikeln. Taste 🔎 am Ende der Warengruppen; Feld über den Warengruppen, eigene Tastatur unter den Kacheln.
+   Kassen mit vielen Artikeln. Taste SUCHE am Ende der Warengruppen; Feld über den Warengruppen, eigene Tastatur unter den Kacheln.
    Warenkorb, GESAMT und BAR bleiben frei. Gefiltert wird in app.js (allProductsForCategory) über finden(), gebucht wie immer über die
    Kachel. Den Suchtext hält das vorhandene Feld #productSearchInput.
    Nach dem Antippen bleibt das Ergebnis stehen (mehrmals tippen = mehr Stück), der nächste Buchstabe beginnt eine neue Suche. Würden
@@ -67,7 +67,9 @@
   const offen = () => !!feld && !feld.hidden;
   const eingabe = () => el('productSearchInput');
   const text = () => (eingabe() ? eingabe().value : '');
-  const knopf = () => '<span class="kc-suche-halter"><button type="button" id="kcSucheTaste" title="Artikel suchen (Name oder Nummer)" aria-label="Artikel suchen, Name oder Nummer"><span aria-hidden="true">🔎</span><b>SUCHE</b></button></span>';
+  // Eigene Grafik statt Emoji: ältere Tablets zeichnen das Emoji grau.
+  const LUPE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M15 15l6 6" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></svg>';
+  const knopf = () => '<span class="kc-suche-halter"><button type="button" id="kcSucheTaste" title="Artikel suchen (Name oder Nummer)" aria-label="Artikel suchen, Name oder Nummer">' + LUPE + '<b>SUCHE</b></button></span>';
 
   function bauen() {
     if (feld) return;
@@ -77,7 +79,7 @@
 #categories #kcSucheTaste{display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:2px!important;flex:1 1 0!important;width:100%!important;min-width:0!important;
   height:100%!important;min-height:0!important;max-height:none!important;margin:0!important;padding:2px!important;border:2px solid #0f766e!important;border-radius:10px!important;background:#0f766e!important;color:#fff!important;touch-action:manipulation}
 #categories #kcSucheTaste::before,#categories #kcSucheTaste::after{display:none!important}
-#kcSucheTaste span{font-size:24px;line-height:1}#kcSucheTaste b{font-size:11px;line-height:1;letter-spacing:.02em}
+#categories #kcSucheTaste svg{width:28px!important;height:28px!important;flex:0 0 auto}#kcSucheText svg{width:28px;height:28px;flex:0 0 auto;color:#0f766e}#kcSucheTaste b{font-size:11px;line-height:1;letter-spacing:.02em}
 @media(max-width:900px){.kc-bereich.gruppen.leiste > #categories > button{min-width:44px!important}}
 #kcSucheFeld,#kcSucheTastatur{position:fixed;z-index:40;box-sizing:border-box;background:#e8eef4}
 #kcSucheFeld[hidden],#kcSucheTastatur[hidden]{display:none!important}
@@ -93,7 +95,7 @@
 #kcSucheTastatur .weg{background:#fecaca}#kcSucheTastatur .leertaste,#kcSucheTastatur .alles{font-size:14px;grid-column:span 3}`;
     doc.head.appendChild(stil);
     feld = doc.createElement('div'); feld.id = 'kcSucheFeld'; feld.hidden = true; feld.setAttribute('role', 'search');
-    feld.innerHTML = '<div id="kcSucheText" role="status" aria-live="polite"><span aria-hidden="true">🔎</span><span class="wort"></span><span id="kcSucheZahl"></span></div><button type="button" id="kcSucheFertig">FERTIG</button>';
+    feld.innerHTML = '<div id="kcSucheText" role="status" aria-live="polite">' + LUPE + '<span class="wort"></span><span id="kcSucheZahl"></span></div><button type="button" id="kcSucheFertig">FERTIG</button>';
     tastatur = doc.createElement('div'); tastatur.id = 'kcSucheTastatur'; tastatur.hidden = true; tastatur.setAttribute('aria-label', 'Tastatur für die Artikelsuche');
     const taste = (w, k = '', name = w.toUpperCase(), lang = '') => `<button type="button" data-suche="${w}"${k ? ` class="${k}"` : ''}${lang ? ` aria-label="${lang}"` : ''}>${name}</button>`;
     tastatur.innerHTML = REIHEN.map((r, i) => `<div>${[...r].map((z) => taste(z, i ? '' : 'ziffer')).join('')}${i === 2 ? taste('zurueck', 'weg', '⌫', 'Letztes Zeichen löschen') : ''}${i === 3 ? taste('leer', 'leertaste', 'LEER', 'Leerzeichen') + taste('alles', 'alles', 'NEU', 'Suche leeren') : ''}</div>`).join('');

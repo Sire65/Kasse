@@ -41,7 +41,7 @@ const pruefe=(name,bedingung,zusatz='')=>{console.log(`${bedingung?'  OK  ':'FEH
     const daten=await p.evaluate(()=>{
       // Helligkeit nach derselben Gewichtung wie im Programm.
       const hell=(farbe)=>{const t=farbe.match(/\d+/g);return t?0.299*t[0]+0.587*t[1]+0.114*t[2]:null};
-      return [...document.querySelectorAll('#categories button')].map(n=>{
+      return [...document.querySelectorAll('#categories button[data-cat]')].map(n=>{
         const st=getComputedStyle(n),r=n.getBoundingClientRect();
         const bild=n.querySelector('.kategorie-bild'),name=n.querySelector('.kategorie-name'),zahl=n.querySelector('.category-count');
         const zr=zahl?zahl.getBoundingClientRect():null;
