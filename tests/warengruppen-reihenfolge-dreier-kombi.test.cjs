@@ -31,7 +31,7 @@ for(const seite of ['pos','schulung/pos'])for(const fall of ['frisch','alte Reih
   localStorage.setItem('kc_master_v040',JSON.stringify(m))},fall);
  await p.goto(`http://127.0.0.1:${PORT}/Kasse/${seite}/index.html`);await p.waitForTimeout(3000);
  const n=`${ENGINE} ${seite} ${fall}`;
- const r=await p.evaluate(()=>[...document.querySelectorAll('#categories button')].map(b=>b.dataset.cat).join(' | '));
+ const r=await p.evaluate(()=>[...document.querySelectorAll('#categories button[data-cat]')].map(b=>b.dataset.cat).join(' | '));
  pr(`${n}: Warengruppen ${SOLL}`,r===SOLL,r);
  if(fall==='frisch'){
   // 10.10.2026 (Betreiber): "jede Kombi nur einmal - Getraenk und Essen" - die Dreier-Kombis vom 07.10. sind weg.
