@@ -38,7 +38,7 @@ const frei=async pg=>pg.evaluate(()=>{["fullscreenGate","kcStartupSummary","kcPi
  await pg.goto('http://127.0.0.1:8763/pos/index.html'); await pg.waitForTimeout(6500); await frei(pg);
  p('Kasse startet ohne Skriptfehler', fehler.length===0, fehler[0]||'keine');
 
- const knopf=await pg.evaluate(()=>[...document.querySelectorAll('#categories button')].map(x=>x.dataset.cat));
+ const knopf=await pg.evaluate(()=>[...document.querySelectorAll('#categories button[data-cat]')].map(x=>x.dataset.cat));
  p('der Warengruppenknopf heisst "Kombi"', knopf.includes('Kombi')&&!knopf.includes('Packages'), JSON.stringify(knopf));
 
  await pg.evaluate(()=>{state.activeCategory="Kombi";state.productPage=0;renderCategories();renderProducts()});

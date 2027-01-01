@@ -289,7 +289,7 @@ const p = (name, gut, zusatz = '') => { gut ? ok++ : rot++; console.log(`${gut ?
 
   // Kassieren wie am Stand: Artikel antippen, halbieren, Schein geben, BAR kassieren.
   const bon = await kasse.evaluate(() => { state.cart.length = 0; state.selectedCartKey = null; renderCart(); return true; });
-  await kasse.evaluate(() => { const g = [...document.querySelectorAll('#categories button')].find(x => /Speisen/i.test(x.innerText)); g?.click(); });
+  await kasse.evaluate(() => { const g = [...document.querySelectorAll('#categories button[data-cat]')].find(x => /Speisen/i.test(x.innerText)); g?.click(); });
   await kasse.waitForTimeout(500);
   // 28.09.2026 (949592f, Bilderversion 3): der Name ist ins Bild eingebrannt, der Text per CSS
   // ausgeblendet - innerText ist leer. Kachel deshalb ueber data-id waehlen.

@@ -47,7 +47,7 @@ for(const [mgr,kasse] of [['pc-manager','pos'],['schulung/pc-manager','schulung/
  await p.goto(`http://127.0.0.1:${PORT}/Kasse/${kasse}/index.html`);await p.waitForTimeout(3500);
  const n=`${ENGINE} ${mgr} -> ${kasse}`;if(process.env.DEBUG)console.log('JS:',js.join('\n'),'\nKonsole:',konsole.join('\n').slice(0,3000));
  const liste=async g=>{await p.evaluate(g=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());const b=document.querySelector(`#categories button[data-cat="${g}"]`);b&&b.click()},g);await p.waitForTimeout(300);return p.evaluate(()=>[...document.querySelectorAll('#productGrid .product-tile-wrap')].map(w=>w.querySelector('.product-label strong').textContent+(w.querySelector('.product-variant-button')?' [+]':'')))};
- const reihe=await p.evaluate(()=>[...document.querySelectorAll('#categories button')].map(b=>b.dataset.cat).join(' | '));
+ const reihe=await p.evaluate(()=>[...document.querySelectorAll('#categories button[data-cat]')].map(b=>b.dataset.cat).join(' | '));
  pr(`${n}: Warengruppen in der gewünschten Reihenfolge (Happy Hour aus dem Manager dahinter)`,reihe.startsWith('Getränke | Speisen | Pfand | Favoriten | Kombi | Sonstiges'),reihe);
  const g=await liste('Getränke'),pf=await liste('Pfand'),so=await liste('Sonstiges'),ko=await liste('Kombi');
  pr(`${n}: Getränke enden mit den drei Pfand-Rückgaben`,g.slice(-3).join('|')==='Glasrückgabe|Feuerzange Rückgabe|Glas + Feuerzange Rückgabe',g.join(' | '));

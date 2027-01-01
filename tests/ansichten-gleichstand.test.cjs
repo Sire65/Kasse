@@ -28,7 +28,7 @@ const pruefe = (n, b, z = '') => { console.log(`${b ? '  OK  ' : 'FEHLER'}  ${n}
 // Alles, was in einer Ansicht gemessen wird - fuer beide identisch.
 const aufnehmen = (seite) => seite.evaluate(() => {
   const sichtbar = (n) => { if (!n) return false; const s = getComputedStyle(n), r = n.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; };
-  const gruppen = [...document.querySelectorAll('#categories button')].map((n) => ({
+  const gruppen = [...document.querySelectorAll('#categories button[data-cat]')].map((n) => ({
     name: !!n.querySelector('.kategorie-name'),
     symbol: !!n.querySelector('.kategorie-bild'),
     anzahl: !!n.querySelector('.category-count'),

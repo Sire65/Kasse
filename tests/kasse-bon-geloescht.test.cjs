@@ -64,7 +64,7 @@ const srv = http.createServer((q, r) => { const f = path.join(W, decodeURICompon
     p(`${kasse}: bezahlter Verkauf – Bon leer, aber keine Löschmeldung`, await s.evaluate(() => state.cart.length) === 0 && !/Bon wurde gelöscht/.test(await zeile()), await zeile());
 
     // --- 2) Happy-Hour-Reiter ---
-    const reiter = () => s.evaluate(() => { const box = document.getElementById('categories').getBoundingClientRect(); const k = [...document.querySelectorAll('#categories button')].filter((x) => getComputedStyle(x).display !== 'none'); return { namen: k.map((x) => x.dataset.cat), breite: Math.round(k[0].getBoundingClientRect().width), zeilen: new Set(k.map((x) => Math.round(x.getBoundingClientRect().top))).size, gefuellt: Math.round(k.reduce((a, x) => a + x.getBoundingClientRect().width, 0)), platz: Math.round(box.width) }; });
+    const reiter = () => s.evaluate(() => { const box = document.getElementById('categories').getBoundingClientRect(); const k = [...document.querySelectorAll('#categories button[data-cat]')].filter((x) => getComputedStyle(x).display !== 'none'); return { namen: k.map((x) => x.dataset.cat), breite: Math.round(k[0].getBoundingClientRect().width), zeilen: new Set(k.map((x) => Math.round(x.getBoundingClientRect().top))).size, gefuellt: Math.round(k.reduce((a, x) => a + x.getBoundingClientRect().width, 0)), platz: Math.round(box.width) }; });
     const ohne = await reiter();
     p(`${kasse}: ohne Happy Hour kein Reiter „Happy Hour“`, !ohne.namen.includes('Happy Hour'), ohne.namen.join(','));
     // Eine im PC-Manager angelegte Warengruppe „Happy Hour“ mit einem Artikel darin.
