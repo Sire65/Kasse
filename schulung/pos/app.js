@@ -1500,7 +1500,7 @@ function renderCategories(){
       c==="Angebote"?dynamicOfferProducts("offer").length:c==="Happy Hour"?dynamicOfferProducts("happyhour").length:productsForSale().filter(p=>productInCategory(p,c)).length;
     const f=gruppenFarben(g?.color||"#173765");
     return `<button class="${c===state.activeCategory?"active":""}" data-cat="${c}" title="${c}" style="--group-color:${f.kraeftig};--group-flaeche:${f.flaeche};--group-vorder:${f.vordergrund};--group-aktiv-vorder:${f.aktivVorder}"><span class="kategorie-symbol" aria-hidden="true">${kategorieSymbol(c)}</span><span class="kategorie-name">${escapeHtml(c)}</span><b class="category-count" aria-label="${count} Artikel">${count}</b></button>`;
-  }).join("");el("categories").querySelectorAll("button").forEach(b=>b.onclick=()=>{state.activeCategory=b.dataset.cat;state.productPage=0;el("productSearchInput").value="";renderCategories();renderProducts();window.__kcRenderExpandedProducts?.()})}
+  }).join("")+(window.KCArtikelSuche?.knopf()||"");el("categories").querySelectorAll("button[data-cat]").forEach(b=>b.onclick=()=>{state.activeCategory=b.dataset.cat;state.productPage=0;el("productSearchInput").value="";renderCategories();renderProducts();window.__kcRenderExpandedProducts?.()})}
 function allProductsForCategory(){
   let list=state.activeCategory==="Favoriten"
     ? productsForSale().filter(p=>istFavorit(p))
@@ -1510,19 +1510,9 @@ function allProductsForCategory(){
   // Feste Bedienreihenfolge: sortOrder bestimmt die Position, nicht die Kachelgroesse.
   list=list.map((p,i)=>({p,i})).sort((a,b)=>{const oa=a.p.sortOrder>0?a.p.sortOrder:1000+a.i,ob=b.p.sortOrder>0?b.p.sortOrder:1000+b.i;return oa-ob}).map(x=>x.p);
   const q=(el("productSearchInput")?.value||"").trim().toLowerCase();
-  // Das Suchfeld durchsucht auch die Artikelnummer. Zwei Gruende: am Zapfhahn wird die Nummer
-  // vom Etikett abgelesen und getippt, und ein Bluetooth-Scanner tippt seinen Code genau dorthin,
-  // wenn der Cursor im Suchfeld steht (der Scanner verhaelt sich wie eine Tastatur). Ohne diese
-  // Zeile blieb die Liste dann leer, obwohl der Artikel da ist.
-  if(q){
-    const nurZiffern=q.replace(/\D/g,"");
-    list=productsForSale().filter(p=>{
-      if(`${p.name} ${p.shortName||""} ${p.receiptText||""}`.toLowerCase().includes(q))return true;
-      const bc=String(p.barcode||"").toLowerCase();
-      if(bc&&bc.includes(q))return true;
-      return !!nurZiffern&&!!bc&&bc.replace(/\D/g,"")===nurZiffern;
-    });
-  }
+  // KC-KASSE-ARTIKELSUCHE (r207): Name oder Nummer, über alle Warengruppen. Die Regeln stehen in kc-artikel-suche.js. Die Nummer gehört
+  // dazu, weil sie vom Etikett abgelesen wird und ein Bluetooth-Scanner seinen Code ins Suchfeld tippt, wenn der Cursor dort steht.
+  if(q&&window.KCArtikelSuche)list=window.KCArtikelSuche.finden(productsForSale(),q,autoFavoriteIds());
   return list;
 }
 function productsPerPage(){
