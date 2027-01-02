@@ -32,7 +32,7 @@ const echt = lesen();
 const marke = 'kc-schulung-sperre-config.js?build=' + echt.build;
 pruefe('Fassung der Einstellungen steht gleich in index.html, Sperrseite und Service Worker', ['index.html', 'schulung-gesperrt.html', 'service-worker.js'].every((n) => lies('schulung/pos/' + n).includes(marke)), marke);
 const sw = lies('schulung/pos/service-worker.js');
-pruefe('Sperrseite und Sperrskript sind ohne Netz verfügbar (Offline-Liste)', sw.includes('"./schulung-gesperrt.html"') && sw.includes('"./kc-schulung-sperre.js?build=1.0.0"') && sw.includes('"../shared/kc-krypto.js?build=1.1.0"'));
+pruefe('Sperrseite und Sperrskript sind ohne Netz verfügbar (Offline-Liste)', sw.includes('"./schulung-gesperrt.html"') && sw.includes('"./kc-schulung-sperre.js?build=1.1.0"') && sw.includes('"../shared/kc-krypto.js?build=1.1.0"'));
 const html = lies('schulung/pos/index.html');
 pruefe('Sperrskript lädt vor dem Programm', html.indexOf('kc-schulung-sperre.js') > 0 && html.indexOf('kc-schulung-sperre.js') < html.indexOf('ladeNacheinander(['));
 pruefe('Einstellungen: PIN nur als Prüfsumme, Stichtag lesbar', /^[0-9a-f]{64}$/.test(echt.pinHash) && echt.pinSalz.length >= 16 && !('pin' in echt) && !isNaN(Date.parse(echt.ab)));
@@ -78,7 +78,7 @@ const warte = (p) => p.clock.runFor(1500).then(() => p.waitForLoadState('load'))
       const text = await p.locator('main').innerText();
       pruefe('Meldung des Betreibers steht da', /Der Weihnachtsmarkt ist vorbei/.test(text) && /Schulungsversion nicht mehr/.test(text) && /neueste Version freigeschaltet/.test(text) && /schöne Zeit/.test(text));
       pruefe('PIN-Feld erst nach Antippen', !(await p.locator('#pinForm').isVisible()));
-      await p.click('#pinOeffnen'); await p.fill('#pinFeld', '0000'); await p.click('#pinOk'); await p.waitForFunction(() => document.getElementById('pinMeldung').textContent !== '');
+      await p.click('#pinOeffnen'); await p.fill('#pinFeld', '0000'); await p.click('#pinOk'); await p.waitForFunction(() => !/^(|Wird geprüft …)$/.test(document.getElementById('pinMeldung').textContent));
       pruefe('falsche PIN: bleibt gesperrt, Meldung „PIN falsch“', ort(p) === 'schulung-gesperrt.html' && /PIN falsch/.test(await p.locator('#pinMeldung').innerText()));
       await p.goto(NETZ + '/schulung/index.html'); await p.waitForURL(/schulung-gesperrt\.html$/, { timeout: 5000 }).catch(() => {});
       pruefe('auch der Einstieg über schulung/ landet auf der Sperrseite', ort(p) === 'schulung-gesperrt.html');
