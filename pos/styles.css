@@ -2310,7 +2310,7 @@ body.public-beta.admin-open #sharedCashControlDialog[open]{display:block!importa
 .fullscreen-gate{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:99999;display:grid;place-items:center;padding:24px;background:linear-gradient(145deg,#07111f,#15314f);color:#fff}
 .fullscreen-gate[hidden]{display:none!important}
 .fullscreen-gate>div{width:min(620px,92vw);display:grid;justify-items:center;gap:13px;text-align:center;padding:34px;border:2px solid #5f7f9c;border-radius:18px;background:#0c1c2ddd;box-shadow:0 20px 60px #0008}
-.fullscreen-gate span{font-size:4.5rem;line-height:1}.fullscreen-gate h1{margin:0;font-size:2rem}.fullscreen-gate p{margin:0;color:#dce8f2;font-size:1.08rem}.fullscreen-gate small{color:#aec2d3;line-height:1.4}
+.fullscreen-gate span{font-size:4.5rem;line-height:1}.fullscreen-gate h1{margin:0;font-size:2rem}.fullscreen-gate p{margin:0;color:#dce8f2;font-size:1.08rem}.fullscreen-gate small{color:#aec2d3;line-height:1.4}.fullscreen-gate .start-stand{font-size:1.15rem;color:#fff}
 .fullscreen-gate button{min-width:min(360px,80vw);min-height:64px;border:0;border-radius:12px;background:#168346;color:#fff;font-size:1.25rem;font-weight:1000;box-shadow:0 4px 14px #0007}
 
 .cart-list::-webkit-scrollbar{width:30px!important;height:24px!important}

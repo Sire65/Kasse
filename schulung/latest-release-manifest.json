@@ -9,9 +9,9 @@
   "releaseDate": "2026-07-24",
   "status": "Candidate",
   "stand": {
-    "nummer": 208,
-    "kasseBuild": "0.31.3.6-r208-suche-direkt",
-    "datum": "2027-01-01"
+    "nummer": 209,
+    "kasseBuild": "0.31.3.6-r209-standanzeige",
+    "datum": "2027-01-02"
   },
   "releaseName": "Frei positionierte Symbole auf Bau- und TV-Bildschirm sowie eindeutige Auftragscodes",
   "priority": {
@@ -155,7 +155,7 @@
   "abgeglichenAm": "2026-09-02",
   "update": {
     "schema": "KC_UPDATE_V1",
-    "buildId": 2027010102,
+    "buildId": 2027010201,
     "channel": "candidate",
     "source": "github-main",
     "checkUrl": "https://raw.githubusercontent.com/Sire65/Kasse/main/latest-release-manifest.json"

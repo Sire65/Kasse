@@ -47,6 +47,20 @@ const srv = http.createServer((q, r) => { const f = path.join(W, decodeURICompon
   p('Kasse: keine Seitenfehler', kf.length === 0, kf.join(' | '));
   await k.close();
 
+  // 2b. KC-STAND-SICHTBAR (r209): ohne PIN sichtbar – Startbild, Ziffernblock und Sperrseite der Schulung
+  for (const [name, pfad, breite, hoehe] of [['Kasse', 'pos/index.html', 1180, 820], ['Kasse hochkant', 'pos/index.html', 768, 1024], ['Kasse am Handy', 'pos/index.html', 390, 700], ['Schulung', 'schulung/pos/index.html?schulung=1', 1180, 820]]) {
+    const kx = await b.newContext({ viewport: { width: breite, height: hoehe }, serviceWorkers: 'block' }), s = await kx.newPage();
+    await s.goto(`${basis}/${pfad}`);
+    const sicht = (id) => s.evaluate((i) => { const e = document.getElementById(i); if (!e) return 'fehlt'; const r = e.getBoundingClientRect(), o = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e === o && r.bottom <= innerHeight ? e.textContent : 'verdeckt'; }, id);
+    await s.waitForFunction(() => document.getElementById('startStand')?.textContent, null, { timeout: 20000 }).catch(() => {});
+    const start = await sicht('startStand'); p(`${name}: Startbild zeigt „${kurz}“`, start === kurz, start);
+    await s.getByText('KASSE STARTEN').click(); await s.waitForSelector('#kcPinStand', { timeout: 20000 }).catch(() => {});
+    const block = await sicht('kcPinStand'); p(`${name}: Ziffernblock zeigt „${kurz}“`, block === kurz, block);
+    await kx.close();
+  }
+  // Über http (Stand-Netz, hier im Test) leitet die Sperrseite gleich weiter; sichtbar geprüft wird sie in schulung-sperre.test.cjs.
+  p(`Sperrseite der Schulung nennt „${kurz}“`, lies('schulung/pos/schulung-gesperrt.html').includes(`<p class="klein" id="stand">${kurz}</p>`));
+
   // 3. PC-Manager
   for (const d of ['pc-manager', 'schulung/pc-manager']) {
     const s = await c.newPage(); const f = []; s.on('pageerror', (e) => f.push(e.message));

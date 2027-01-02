@@ -26,6 +26,10 @@ const KC_BON_BUILD=BUILD==="?"?"unbekannt":BUILD;
 window.__kcBuild=BUILD;
 // KC-VERSIONSSTAND: dieselbe Kurzangabe wie im PC-Manager-Kopf ("Stand r115"); die volle Kennung steht im Hinweistext.
 function kcStandText(){const m=String(BUILD).match(/^(\d[\d.]*)-r(\d+)-/);return m?`V${m[1]} · Stand r${m[2]}`:`${VERSION} · Build ${BUILD}`}
+// KC-STAND-SICHTBAR (r209, Betreiber 02.01.2027: „Woran erkenne ich die neueste Version“): kurze Angabe für Startbild und Ziffernblock.
+// Ist die Kennung nicht lesbar, steht „Stand unbekannt“ da – nie ein geratener Stand.
+function kcStandKurz(){const m=String(BUILD).match(/^\d[\d.]*-r(\d+)-/);return m?`Stand r${m[1]}`:"Stand unbekannt"}
+window.kcStandKurz=kcStandKurz;
 const DEV_ADMIN_ACCESS=window.KC_RUNTIME_FLAGS?.developerAdminAccess===true;   // r173: eigener Schalter, nicht mehr candidateTestAccess===true
 // Bedienerstamm der Kasse: NUR Pseudonyme, niemals Klarnamen. Die Zuordnung
 // Klarname <-> Pseudonym liegt ausschliesslich im PC-Manager bzw. im Verwaltungsprogramm.
@@ -7316,6 +7320,7 @@ window.addEventListener("resize",syncViewportHeight);window.visualViewport?.addE
 // nichts.
 window.addEventListener("orientationchange",syncViewportHeight);
 el("headerExitBtn")?.addEventListener("click",confirmHeaderExit);
+if(el("startStand"))el("startStand").textContent=kcStandKurz();
 el("fullscreenGateBtn")?.addEventListener("click",enterKioskFullscreen);
 el("exitButton")?.addEventListener("click",openExitMenu);el("enterFullscreenBtn")?.addEventListener("click",()=>{el("exitDialog")?.close();enterKioskFullscreen()});el("leaveFullscreenBtn")?.addEventListener("click",()=>{el("exitDialog")?.close();leaveKioskFullscreen()});el("goStartBtn")?.addEventListener("click",()=>{if(state.cart.length)return askConfirm("Zur Startseite","Der offene Bon bleibt gespeichert, wird aber nicht abgerechnet. Zur Startseite wechseln?",()=>location.href="../index.html");location.href="../index.html"});el("finishAppBtn")?.addEventListener("click",finishApplicationSession);el("resumeAppBtn")?.addEventListener("click",()=>{document.body.classList.remove("application-ended");el("endedScreen")?.setAttribute("hidden","");enterKioskFullscreen()});
 if(KC_EMBEDDED_TRAINING){

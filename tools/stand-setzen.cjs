@@ -40,6 +40,11 @@ function setzen(datum) {
     s = s.replace(/buildId: \d+/, 'buildId: ' + buildId);
     fs.writeFileSync(path.join(W, sd), s);
   }
+  // KC-STAND-SICHTBAR (r209): Die Sperrseite der Schulung lädt app.js nicht und nennt deshalb den Stand, mit dem sie ausgeliefert wurde.
+  const gd = 'schulung/pos/schulung-gesperrt.html', g = lies(gd), muster = /(<p class="klein" id="stand">)[^<]*(<\/p>)/;
+  if (!muster.test(g)) throw new Error(gd + ': Zeile mit dem Stand nicht gefunden');
+  const gNeu = g.replace(muster, `$1Stand r${nummer}$2`);
+  if (gNeu !== g) fs.writeFileSync(path.join(W, gd), gNeu);
   return { stand, buildId };
 }
 
