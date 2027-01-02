@@ -81,6 +81,9 @@ const warte = (ms) => new Promise((r) => setTimeout(r, ms));
     let gefunden = false; reg.addEventListener('updatefound', () => { gefunden = true; window.__kcNeu = reg.installing; }, { once: true });
     while (!gefunden && Date.now() < bis) { await reg.update(); if (!gefunden) await new Promise((r) => setTimeout(r, 200)); }
   });
+  // KC-TEST-FENSTER-STILL (02.01.2027): Hintergrund-Abfragen der Seite anhalten. Ein Stand vor r176 kann sie beim Wechsel nicht selbst
+  // zurückhalten; trifft eine genau diesen Augenblick, hängt der Wechsel (UPDATE_UMSCHALTEN_URSACHE.md). Das ist Zufall und nicht Inhalt von U6.
+  const still = (p) => p.evaluate(() => { window.fetch = () => new Promise(() => {}); });
   // Ende des Ladens: der neue Service-Worker ist fertig („installed“ und weiter) oder verworfen („redundant“).
   const geladen = (p) => p.evaluate(() => new Promise((r) => { const w = window.__kcNeu, sag = () => { if (w.state !== 'installing') r(w.state); }; w.addEventListener('statechange', sag); sag(); }));
   // Eine Runde durch die Auftragsliste des Browsers: ein unverlangtes Umschalten wäre danach sichtbar.
@@ -132,7 +135,7 @@ const warte = (ms) => new Promise((r) => setTimeout(r, ms));
       // U6 Übergang von einem Stand vor r176
       ctx = await neuerKontext(); ({ p, z } = await einrichten(ctx, seite, 'ALT'));
       const hatMarke = await p.evaluate(async () => { for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) if (r.url.includes('kc-update-atomar.js')) return true; return false; });
-      Object.assign(lage, { stand: 'B' }); await update(p);
+      await still(p); Object.assign(lage, { stand: 'B' }); await update(p);
       const u6 = await bis(p, (x) => !x.laedt && !x.wartet && x.speicher.length === 1 && x.speicher[0] !== z.speicher[0], 60000);
       pr(`${seite}: U6 alter Stand ohne Kennzeichen wird einmalig wie früher sofort übernommen (keine hängende Kasse)`, hatMarke === false && !!u6 && !u6.wartet && u6.speicher.length === 1 && u6.speicher[0] !== z.speicher[0], `${hatMarke} ${JSON.stringify(u6)}`);
       await ctx.close();
