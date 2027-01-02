@@ -152,13 +152,16 @@ function tablet() {
       await s.addInitScript(() => localStorage.setItem('kc_master_v040', JSON.stringify({ registerId: 'KASSE-01', pinLockEnabled: false })));
       await s.goto(`${B}/pos/index.html`); await s.waitForFunction(() => document.querySelectorAll('#categories button[data-cat]').length > 2, null, { timeout: 30000 }); await s.waitForTimeout(1500);
       const wechsle = (n) => s.evaluate(async (i) => { document.querySelectorAll('dialog[open]').forEach((d) => d.close()); const k = [...document.querySelectorAll('#categories button[data-cat]')].filter((x) => !x.classList.contains('active'))[i]; const cat = k.dataset.cat; k.click(); return cat; }, n);
-      bildPause = 1300; const g1 = await wechsle(0); await s.waitForTimeout(2200); const namen = [g1];
+      const wechselStart = Date.now(); bildPause = 1300; const g1 = await wechsle(0); await s.waitForTimeout(2200); const namen = [g1];
       for (let i = 1; i < 4; i++) { namen.push(await wechsle(i)); await s.waitForTimeout(2200); }
       const t = await s.evaluate(() => window.KCHaengerMessung.nimm());
       p('Kasse: vier Wechsel einzeln gemessen, Namen stimmen, g stimmt überein', t.g === 4 && t.w && J(t.w.l.map((x) => x[1])) === J(namen), J([t, namen]));
       p('Kasse: spät geladene Bilder werden jetzt erfasst (über 1 s), gMax sieht sie weiterhin nicht', t.w.l.some((x) => x[6] >= 1000) && t.gMax < 1000, J(t));
       p('Kasse: keine Skriptfehler', !js.filter((x) => !/fetch|net::|WebSocket/i.test(x)).length, js.join(' | ')); await ctx.close(); bildPause = 0;
       t.w.l.forEach((x) => { x[7] = ''; }); // der Test tippt kurz nach dem Laden – hier geht es um Bilder und WLAN
+      // KC-TEST-FENSTERGRENZE (02.01.2027): Die Statistik zählt in 5-Minuten-Abschnitten. Lag die Grenze zwischen Wechsel und Meldung (08:24:5x /
+      // 08:25), fehlte dem Abschnitt des Wechsels die WLAN-Zeit und der Test war rot. Im Betrieb meldet sich die Kasse laufend – hier auch.
+      st.ereignis('heartbeat', 'KASSE-01', { queueDepth: 3, antwortMs: 1800 }, wechselStart);
       st.ereignis('heartbeat', 'KASSE-01', { queueDepth: 3, antwortMs: 1800, tempo: t }, Date.now()); st.tick(Date.now(), { erzwingen: true });
       const c2 = await b.newContext({ viewport: { width: 1360, height: 900 }, serviceWorkers: 'block' }), m = await c2.newPage(), jm = []; m.on('pageerror', (e) => jm.push(e.message)); m.on('dialog', (d) => d.dismiss());
       let art = 'gut'; const abrufe = [];
