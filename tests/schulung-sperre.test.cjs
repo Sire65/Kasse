@@ -77,6 +77,8 @@ const warte = (p) => p.clock.runFor(1500).then(() => p.waitForLoadState('load'))
       pruefe('Internet, 02.01.2027: statt der Kasse erscheint die Sperrseite', ort(p) === 'schulung-gesperrt.html');
       const text = await p.locator('main').innerText();
       pruefe('Meldung des Betreibers steht da', /Der Weihnachtsmarkt ist vorbei/.test(text) && /Schulungsversion nicht mehr/.test(text) && /neueste Version freigeschaltet/.test(text) && /schöne Zeit/.test(text));
+      const standSoll = `Stand r${require('../tools/stand-setzen.cjs').kasseBuild().nummer}`;
+      pruefe(`Programmstand steht auf der Sperrseite („${standSoll}“)`, await p.locator('#stand').isVisible() && (await p.locator('#stand').innerText()) === standSoll);
       pruefe('PIN-Feld erst nach Antippen', !(await p.locator('#pinForm').isVisible()));
       await p.click('#pinOeffnen'); await p.fill('#pinFeld', '0000'); await p.click('#pinOk'); await p.waitForFunction(() => !/^(|Wird geprüft …)$/.test(document.getElementById('pinMeldung').textContent));
       pruefe('falsche PIN: bleibt gesperrt, Meldung „PIN falsch“', ort(p) === 'schulung-gesperrt.html' && /PIN falsch/.test(await p.locator('#pinMeldung').innerText()));

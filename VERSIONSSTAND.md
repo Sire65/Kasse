@@ -14,6 +14,7 @@ Stand: 17.12.2026 · Wunsch Betreiber („saubere Versionskennzeichnung, Kassen 
   Änderung hochgezählt wird. `node tools/stand-setzen.cjs` trägt denselben Stand ins Release-Manifest ein
   (`stand: { nummer, kasseBuild, datum }`, alle vier Dateien) und zählt `update.buildId` hoch (JJJJMMTTNN).
 - **Kasse** zeigt unter „Version“: `V0.31.3.6 · Stand r115` (volle Kennung im Hinweistext).
+- **Ohne PIN sichtbar** (r209, KC-STAND-SICHTBAR): „Stand r209“ auf dem Startbild, unter dem Ziffernblock und auf der Sperrseite der Schulung.
 - **PC-Manager-Kopf:** `KC MarktKasse · V0.31.3.6 · Stand r115 · 17.12.2026`.
 - **Vergleich:** Die Kasse meldet ihren Stand im Lebenszeichen (`version`, kc-sync-live-event 0.9.1). Läuft eine Kasse mit einem
   anderen Stand, steht im Kopf „⚠ Kasse 2: anderer Stand“ und im Infofenster der Kasse die Zeile „Version“ gelb mit Handlung
