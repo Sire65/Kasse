@@ -89,3 +89,18 @@ direkt nach dem Öffnen des zweiten Fensters (H3).
 - **Behoben im Test** (`KC-TEST-UPDATE-SUCHE`, auch in `r176-update-atomar`): Er sucht erneut, bis der Browser den neuen Stand gefunden
   hat. Danach 18 von 18 Läufen grün. Ein gefundener, aber verworfener Stand bleibt ein Fehler.
 - **Für die Kasse ohne Folge:** Sie läuft vollständig mit dem alten Stand weiter und findet das Update bei der nächsten Suche.
+
+## Update-Tests Z3 und U6 je einmal rot (02.01.2027, Feature-ID `KC-TEST-FENSTER-STILL`)
+
+Bei der Prüfung zu PR #310 waren auf GitHub `tests/r190-update-ohne-haenger.test.cjs` (Z3, Schulung) und
+`tests/r176-update-atomar.test.cjs` (U6, Kasse) je einmal rot: umgeschaltet wurde nicht.
+
+- **Ursache:** derselbe Augenblick wie im Fall 1. In beiden Prüfungen steht ein Fenster, das seine Anfragen nicht zurückhalten kann (Z3: es
+  antwortet nicht, U6: Stand vor r176). Seine Hintergrund-Abfragen laufen im Test weiter; trifft eine den Wechsel, bleibt er hängen.
+- **Nachweis:** Fragt dieses Fenster dicht an dicht ab, sind beide Prüfungen in Kasse und Schulung rot (4 von 4). Die Läufe auf GitHub
+  selbst wurden nicht aufgezeichnet.
+- **Behoben im Test:** Die Abfragen dieses Fensters ruhen während des Wechsels. Danach unter denselben dichten Abfragen 4 von 4 grün.
+- **Gegenprobe:** Wartet der Service-Worker zu lange auf das stumme Fenster oder übernimmt er einen Stand vor r176 nicht sofort, sind
+  die Prüfungen weiter rot.
+- **Kasse unverändert.** Der Rest bleibt: Ein zweites Fenster, das nicht antwortet, aber weiter abfragt, kann den Wechsel aufhalten, bis der
+  Browser nach fünf Minuten selbst umschaltet. Empfehlung weiter: je Tablet ein Fenster.
