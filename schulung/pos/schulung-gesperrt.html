@@ -22,7 +22,7 @@
 </style>
 <script src="../shared/kc-krypto.js?build=1.1.0"></script>
 <script src="kc-schulung-sperre-config.js?build=1.0.1"></script>
-<script src="kc-schulung-sperre.js?build=1.0.0"></script>
+<script src="kc-schulung-sperre.js?build=1.1.0"></script>
 </head>
 <body>
 <main>
@@ -43,19 +43,39 @@
   var text = document.getElementById('text');
   (c.absaetze || []).forEach(function (a) { var p = document.createElement('p'); p.textContent = a; text.appendChild(p); });
   var form = document.getElementById('pinForm'), feld = document.getElementById('pinFeld'), meldung = document.getElementById('pinMeldung');
-  var fehlversuche = 0, pauseBis = 0;
+  var fehlversuche = 0, pauseBis = 0, prueft = false;
   document.getElementById('pinOeffnen').addEventListener('click', function () { form.hidden = false; feld.focus(); });
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     if (Date.now() < pauseBis) { meldung.textContent = 'Bitte kurz warten.'; return; }
+    if (prueft) return;
+    prueft = true; meldung.textContent = 'Wird geprüft …';
     window.KCSchulungSperre.pinPruefen(feld.value, function (ok) {
+      prueft = false;
       if (ok) { location.replace('index.html?schulung=1'); return; }
       fehlversuche++; feld.value = '';
       if (fehlversuche % 5 === 0) { pauseBis = Date.now() + 30000; meldung.textContent = 'PIN falsch. Bitte 30 Sekunden warten.'; }
       else meldung.textContent = 'PIN falsch.';
     });
   });
+  window.KCSchulungSperre.auffrischen();
+  /* KC-SCHULUNG-SPERRE-FRISCH: ein geladenes Update gleich umschalten (kc-update-atomar.js), sonst bleibt das Tablet auf dem alten
+     Stand haengen, solange diese Seite offen ist. Nicht, waehrend jemand die PIN tippt. */
+  window.KCProgrammVersion = { neuLadenAnfordern: function versuch() {
+    function spaeter() { setTimeout(versuch, 5000); }
+    if (prueft || feld.value) { spaeter(); return; }
+    window.KCUpdateAtomar.umschalten().then(function (e) {
+      if (e === 'umgeschaltet') window.KCUpdateAtomar.wechselAbwarten().then(function () { location.reload(); });
+      else if (e !== 'nichts') spaeter();
+    }, spaeter);
+  } };
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    window.KCSchulungSperre.auffrischen();
+    try { navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update(); })['catch'](function () { /* kein Netz */ }); } catch (e) { /* ohne Programmspeicher */ }
+  });
 })();
 </script>
+<script src="kc-update-atomar.js?build=1.2.0"></script>
 </body>
 </html>
