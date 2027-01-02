@@ -78,7 +78,7 @@ const warte = (p) => p.clock.runFor(1500).then(() => p.waitForLoadState('load'))
       const text = await p.locator('main').innerText();
       pruefe('Meldung des Betreibers steht da', /Der Weihnachtsmarkt ist vorbei/.test(text) && /Schulungsversion nicht mehr/.test(text) && /neueste Version freigeschaltet/.test(text) && /schöne Zeit/.test(text));
       pruefe('PIN-Feld erst nach Antippen', !(await p.locator('#pinForm').isVisible()));
-      await p.click('#pinOeffnen'); await p.fill('#pinFeld', '0000'); await p.click('#pinOk'); await p.waitForFunction(() => document.getElementById('pinMeldung').textContent !== '');
+      await p.click('#pinOeffnen'); await p.fill('#pinFeld', '0000'); await p.click('#pinOk'); await p.waitForFunction(() => !/^(|Wird geprüft …)$/.test(document.getElementById('pinMeldung').textContent));
       pruefe('falsche PIN: bleibt gesperrt, Meldung „PIN falsch“', ort(p) === 'schulung-gesperrt.html' && /PIN falsch/.test(await p.locator('#pinMeldung').innerText()));
       await p.goto(NETZ + '/schulung/index.html'); await p.waitForURL(/schulung-gesperrt\.html$/, { timeout: 5000 }).catch(() => {});
       pruefe('auch der Einstieg über schulung/ landet auf der Sperrseite', ort(p) === 'schulung-gesperrt.html');
